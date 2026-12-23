@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0a2a21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Carré Magique">
+<meta name="description" content="Carré Magique : un jeu de cartes roguelite où chaque main de poker peut devenir légendaire.">
+<title>Carré Magique</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='%230d3528' stroke='%23d8b45a' stroke-width='4'/%3E%3Cpath d='M32 12 L50 32 L32 52 L14 32Z' fill='%23d8b45a'/%3E%3Cpath d='M32 22 L40 32 L32 42 L24 32Z' fill='%230d3528'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ ÉCRAN TITRE ============ -->
+  <section id="scr-title" class="screen active" aria-label="Menu principal">
+    <div class="sunburst" aria-hidden="true"></div>
+    <div class="title-wrap">
+      <div class="logo">
+        <div class="logo-suits" aria-hidden="true"><span>♠</span><span class="r">♥</span><span class="r">♦</span><span>♣</span></div>
+        <h1><span class="l1">Carré</span><span class="l2">Magique</span></h1>
+        <p class="tagline">— le salon des mains impossibles —</p>
+      </div>
+      <div class="title-cards" id="titleCards" aria-hidden="true"></div>
+      <nav class="menu">
+        <button id="btnContinue" class="btn gold big" type="button">Continuer</button>
+        <button id="btnNew" class="btn big" type="button">Nouvelle partie</button>
+        <div class="menu-row">
+          <button id="btnCollection" class="btn" type="button">Collection</button>
+          <button id="btnSettings" class="btn" type="button">Réglages</button>
+        </div>
+        <button id="btnHowto" class="btn ghost" type="button">Comment jouer ?</button>
+      </nav>
+      <p class="record" id="titleRecord"></p>
+      <div class="hub-slot" data-hub></div>
+    </div>
+  </section>
+
+  <!-- ============ ÉCRAN DE JEU ============ -->
+  <section id="scr-game" class="screen" aria-label="Partie">
+    <header class="hud">
+      <div class="hud-table" id="hudTable"></div>
+      <div class="hud-score">
+        <div class="score-line"><span class="lbl">Score</span><b id="scoreVal">0</b><span class="sep">/</span><span id="targetVal">0</span></div>
+        <div class="bar"><div class="bar-fill" id="scoreBar"></div></div>
+      </div>
+      <div class="hud-money" id="moneyBox"><span class="coin">◈</span><b id="moneyVal">0</b></div>
+      <button id="btnPause" class="icon-btn" type="button" aria-label="Pause">☰</button>
+    </header>
+    <div class="hud2">
+      <div class="pill hands"><span>Mains</span><b id="handsVal">0</b></div>
+      <div class="pill discards"><span>Défausses</span><b id="discardsVal">0</b></div>
+      <div class="pill deck"><span>Paquet</span><b id="deckVal">0</b></div>
+    </div>
+    <div class="tray">
+      <div id="charmRow" class="charm-row"></div>
+      <div id="consRow" class="cons-row"></div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="scorebox" id="scorebox">
+        <div class="hand-name" id="handName">Choisissez vos cartes</div>
+        <div class="cm">
+          <div class="chips" id="chipsBox"><small>Jetons</small><b id="chipsVal">0</b></div>
+          <div class="times">×</div>
+          <div class="mult" id="multBox"><small>Mult</small><b id="multVal">0</b></div>
+        </div>
+      </div>
+      <div id="playArea" class="play-area"></div>
+      <div id="handRow" class="hand-row"></div>
+      <div class="actions">
+        <button id="btnDiscard" class="btn red" type="button">Défausser</button>
+        <div class="sort">
+          <span>Trier</span>
+          <button id="sortRank" type="button">Rang</button>
+          <button id="sortSuit" type="button">Enseigne</button>
+        </div>
+        <button id="btnPlay" class="btn gold" type="button">Jouer</button>
+      </div>
+      <div id="panel" class="panel hidden"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ MENU PAUSE (statique pour le menu des jeux) ============ -->
+<div id="pauseModal" class="modal hidden" role="dialog" aria-label="Pause">
+  <div class="modal-box deco">
+    <h2>Pause</h2>
+    <div class="menu">
+      <button class="btn gold big" data-act="resume" type="button">Reprendre</button>
+      <button class="btn" data-act="hands" type="button">Niveaux des mains</button>
+      <button class="btn" data-act="deck" type="button">Voir le paquet</button>
+      <button class="btn" data-act="settings" type="button">Réglages</button>
+      <button class="btn" data-act="menu" type="button">Menu principal</button>
+      <button class="btn red" data-act="abandon" type="button">Abandonner la partie</button>
+    </div>
+    <div class="hub-slot" data-hub></div>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog"><div class="modal-box deco" id="modalBox"></div></div>
+<div id="tip" class="tip hidden"></div>
+<div id="toast" class="toast" aria-live="polite"></div>
+
+<script src="../hub/hub.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

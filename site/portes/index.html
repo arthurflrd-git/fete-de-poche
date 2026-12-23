@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1530">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mille Portes">
+<meta name="description" content="Mille Portes : un manoir qui se redessine chaque nuit. Choisissez vos pièces, trouvez la Chambre Zéro.">
+<title>Mille Portes</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b1530'/%3E%3Cpath d='M18 54V26a14 14 0 0 1 28 0v28z' fill='none' stroke='%23c9a45c' stroke-width='4'/%3E%3Ccircle cx='39' cy='40' r='3' fill='%23f0d08a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== Titre ===== -->
+  <section id="s-title" class="screen active" aria-label="Écran titre">
+    <div class="title-bg" aria-hidden="true"></div>
+    <div class="title-wrap">
+      <div class="emblem" aria-hidden="true">
+        <svg viewBox="0 0 120 140">
+          <rect x="6" y="6" width="108" height="128" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+          <path d="M30 128V60a30 30 0 0 1 60 0v68" fill="none" stroke="currentColor" stroke-width="3"/>
+          <path d="M40 128V64a20 20 0 0 1 40 0v64" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <circle cx="60" cy="62" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M60 53v18M51 62h18" stroke="currentColor" stroke-width="1"/>
+          <circle cx="72" cy="98" r="2.6" fill="currentColor"/>
+          <path d="M20 128h80" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </div>
+      <h1 class="game-title">Mille Portes</h1>
+      <p class="subtitle">Un manoir qui se redessine chaque nuit</p>
+      <p id="title-progress" class="title-progress"></p>
+      <nav class="menu">
+        <button id="b-continue" class="btn btn-main">Continuer</button>
+        <button id="b-newday" class="btn">Nouveau jour</button>
+        <button id="b-carnet" class="btn">Carnet</button>
+        <button id="b-settings" class="btn">Réglages</button>
+      </nav>
+      <div class="hub-slot" data-hub></div>
+      <p class="title-foot">Plan n° 0 — A. Vasseur, architecte</p>
+    </div>
+  </section>
+
+  <!-- ===== Manoir ===== -->
+  <section id="s-game" class="screen" aria-label="Manoir">
+    <header id="hud">
+      <div class="hud-day" id="hud-day">Jour 1</div>
+      <div class="hud-res" id="hud-res"></div>
+      <button id="b-pause" class="icon-btn" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <main id="board-wrap">
+      <div id="board-frame">
+        <div id="goal-banner"><span class="gb-line"></span><span id="goal-label">Chambre Zéro</span><span class="gb-line"></span></div>
+        <div id="board"></div>
+        <div id="token" aria-hidden="true"><span></span></div>
+      </div>
+    </main>
+    <aside id="panel"></aside>
+  </section>
+
+  <!-- ===== Fin de journée ===== -->
+  <section id="s-end" class="screen" aria-label="Fin de journée">
+    <div class="sheet" id="end-sheet"></div>
+  </section>
+
+  <!-- ===== Carnet ===== -->
+  <section id="s-carnet" class="screen" aria-label="Carnet">
+    <div class="carnet">
+      <header class="carnet-head">
+        <button id="b-carnet-back" class="icon-btn" aria-label="Retour">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        </button>
+        <h2>Carnet</h2>
+        <span id="carnet-shards" class="chip"></span>
+      </header>
+      <nav class="tabs" id="carnet-tabs">
+        <button data-tab="rooms" class="active">Pièces</button>
+        <button data-tab="clues">Indices</button>
+        <button data-tab="notes">Notes</button>
+        <button data-tab="legacy">Héritage</button>
+        <button data-tab="stats">Registre</button>
+      </nav>
+      <div id="carnet-body" class="carnet-body"></div>
+    </div>
+  </section>
+
+  <!-- ===== Calques ===== -->
+  <div id="overlay-draft" class="overlay" aria-label="Tirage"></div>
+  <div id="overlay-modal" class="overlay"><div class="modal" id="modal" role="dialog"></div></div>
+  <div id="overlay-pause" class="overlay">
+    <div class="modal pause">
+      <h2>Pause</h2>
+      <p id="pause-info" class="muted"></p>
+      <div class="menu">
+        <button id="p-resume" class="btn btn-main">Reprendre</button>
+        <button id="p-carnet" class="btn">Carnet</button>
+        <button id="p-settings" class="btn">Réglages</button>
+        <button id="p-end" class="btn btn-warn">Finir la journée</button>
+        <button id="p-title" class="btn">Écran titre</button>
+      </div>
+      <div class="hub-slot" data-hub></div>
+    </div>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+
+<script src="../hub/hub.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
