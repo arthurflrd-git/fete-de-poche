@@ -111,7 +111,7 @@
     return b.order.slice().sort(function (x, y) { var X = b.pl[x], Y = b.pl[y]; return (X.s - Y.s) || (X.c - Y.c) || (Math.random() - 0.5); });
   }
   function resolve(b) {
-    var w = { star: b.star, pl: {} }, A = [], t = 0.4, many = b.order.length > 4;
+    var w = { star: b.star, pl: {} }, A = [], t = 1.1, many = b.order.length > 4;
     b.order.forEach(function (pid) { var p = b.pl[pid]; w.pl[pid] = { pos: p.pos, c: p.c, s: p.s, it: p.it }; });
     function add(o) { o.t = t; A.push(o); }
     function coins(pid, d, txt, ico) {
@@ -141,7 +141,7 @@
     moveOrder(b).forEach(function (pid) {
       var p = b.pl[pid], q = w.pl[pid], steps = p.roll + p.roll2;
       add({ k: 'cur', pid: pid });
-      t += 0.35;
+      t += 0.5;
       if (p.use && q.it) {
         var it = q.it; q.it = null; add({ k: 'it', pid: pid, v: null });
         if (it === 'turbo') { steps += 3; add({ k: 'msg', txt: '{p} active son turbo : +3 cases !', ico: '🚀', pid: pid }); t += 0.9; }

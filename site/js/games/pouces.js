@@ -222,7 +222,7 @@
   }
 
   Core.registerGame({
-    id: 'pouces', n: 'Course de pouces',
+    id: 'pouces', n: 'Course de pouces', retired: true,
     desc: 'Tape le plus vite possible pour courir et glisse vers le haut pour sauter les haies !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="8" y="6" width="22" height="52" rx="4" fill="#FF8A3D" stroke="#1E1A3A" stroke-width="3"/><rect x="34" y="6" width="22" height="52" rx="4" fill="#FFB27A" stroke="#1E1A3A" stroke-width="3"/><rect x="10" y="30" width="44" height="6" fill="#fff" stroke="#1E1A3A" stroke-width="2.5"/><circle cx="19" cy="46" r="6" fill="#3A86FF" stroke="#1E1A3A" stroke-width="2.5"/><circle cx="45" cy="18" r="6" fill="#FF4F9A" stroke="#1E1A3A" stroke-width="2.5"/></svg>',

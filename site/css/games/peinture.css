@@ -1,0 +1,12 @@
+/* Peinture express — barre de territoire (le reste vient de party3d.css) */
+.pe-hud .p3-top { top: 40px; }
+.pe-hud .p3-note { top: 96px; }
+.pe-bar { position: absolute; top: 8px; left: calc(10px + var(--sl, 0px)); right: calc(10px + var(--sr, 0px)); height: 24px; pointer-events: none; }
+.pe-track { position: relative; height: 100%; display: flex; overflow: hidden; border: 3px solid var(--ink); border-radius: 99px; box-shadow: 0 4px 0 var(--ink);
+  background: repeating-linear-gradient(-45deg, #FFFDF7 0 8px, #ECE7F5 8px 16px); }
+.pe-track i { display: block; height: 100%; flex: none; font-style: normal; font-family: var(--display); font-size: .82rem; line-height: 18px; text-align: center; color: #fff;
+  -webkit-text-stroke: 3px var(--ink); paint-order: stroke; overflow: hidden; white-space: nowrap; transition: width .35s ease-out; border-right: 2px solid rgba(30, 26, 58, .55);
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, .28), inset 0 -4px 0 rgba(0, 0, 0, .12); }
+.pe-track i.me { box-shadow: inset 0 0 0 3px #fff, inset 0 5px 0 rgba(255, 255, 255, .28); }
+.pe-bar.ldl .pe-track { animation: peLdl .5s infinite alternate; }
+@keyframes peLdl { to { box-shadow: 0 4px 0 var(--ink), 0 0 0 4px #FF4F5E; } }

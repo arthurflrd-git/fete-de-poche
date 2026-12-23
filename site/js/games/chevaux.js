@@ -676,7 +676,7 @@
   }
 
   Core.registerGame({
-    id: 'chevaux', n: 'Petits chevaux',
+    id: 'chevaux', n: 'Petits chevaux', calm: true,
     desc: 'Fais 6 pour sortir un cheval de l\u2019écurie, fais le tour du plateau puis grimpe l\u2019escalier (nombre exact pour la 6e marche). Le 6 fait rejouer, tomber sur un adversaire le renvoie à l\u2019écurie ! À 5 joueurs et plus : équipes de deux par couleur.',
     min: 2, max: 8, orient: 'portrait',
     options: [{ id: 'partie', n: 'Durée', choices: [['rapide', 'Partie rapide (2 chevaux, ~5 min)'], ['complete', 'Partie complète (4 chevaux, longue)']] }],

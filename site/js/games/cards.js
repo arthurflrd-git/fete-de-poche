@@ -358,7 +358,7 @@
   function unmount() { if (view) { view.el.removeEventListener('click', onClick); view.el.innerHTML = ''; } view = null; }
 
   Core.registerGame({
-    id: 'cards', n: 'Couleurs folles',
+    id: 'cards', n: 'Couleurs folles', calm: true,
     desc: 'Pose une carte de la même couleur ou de la même valeur. Videz vos mains ! Appuie sur « Dernière ! » quand il te reste une carte, sinon gare au « Pris ! ».',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="10" y="12" width="26" height="38" rx="5" transform="rotate(-14 23 31)" fill="#E8336D" stroke="#1E1A3A" stroke-width="3"/><rect x="26" y="10" width="26" height="38" rx="5" transform="rotate(10 39 29)" fill="#19B9A5" stroke="#1E1A3A" stroke-width="3"/><circle cx="39" cy="29" r="7" fill="#FFF4E0"/></svg>',

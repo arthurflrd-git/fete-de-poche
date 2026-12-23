@@ -179,7 +179,7 @@
   function unmount() { if (v) { v.root.removeEventListener('pointerdown', onTap); v.el.innerHTML = ''; } v = null; }
 
   Core.registerGame({
-    id: 'reflex', n: 'Réflexes',
+    id: 'reflex', n: 'Réflexes', retired: true,
     desc: '5 manches. Attends le signal « TAPE ! » puis tape le plus vite possible. Taper trop tôt coûte un point… et méfie-toi des pièges !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M37 4 L12 36 L29 36 L24 60 L52 26 L34 26 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/></svg>',

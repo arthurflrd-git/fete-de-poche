@@ -329,7 +329,7 @@
   }
 
   Core.registerGame({
-    id: 'trainees', n: 'Traînées lumineuses',
+    id: 'trainees', n: 'Traînées lumineuses', retired: true,
     desc: 'Ta moto laisse un mur de lumière : tourne pour éviter murs et traînées pendant que l’arène se resserre. Dernier en piste gagne !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" rx="10" fill="#1E1A3A"/><path d="M14 50 V22 H34 V40 H50" fill="none" stroke="#2EE6A8" stroke-width="5" stroke-linecap="square"/><path d="M50 14 H40 V30 H24" fill="none" stroke="#FF4F9A" stroke-width="5" stroke-linecap="square"/><rect x="45" y="36" width="12" height="8" rx="4" fill="#2EE6A8" stroke="#fff" stroke-width="2"/><rect x="17" y="26" width="10" height="8" rx="4" fill="#FF4F9A" stroke="#fff" stroke-width="2"/></svg>',

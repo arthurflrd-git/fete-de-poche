@@ -174,7 +174,7 @@
   function unmount() { if (!v) return; global.removeEventListener('keydown', v.kd); v.el.innerHTML = ''; v = null; }
 
   Core.registerGame({
-    id: 'memoire', n: 'Mémoire des couleurs',
+    id: 'memoire', n: 'Mémoire des couleurs', retired: true,
     desc: 'Regarde la séquence de couleurs puis refais-la sans erreur : elle s’allonge à chaque manche !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><g stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"><rect x="6" y="6" width="24" height="24" rx="7" fill="#FF4F6D"/><rect x="34" y="6" width="24" height="24" rx="7" fill="#FFD23F"/><rect x="6" y="34" width="24" height="24" rx="7" fill="#2EE6A8"/><rect x="34" y="34" width="24" height="24" rx="7" fill="#3A86FF"/></g><circle cx="46" cy="18" r="5" fill="#fff"/></svg>',

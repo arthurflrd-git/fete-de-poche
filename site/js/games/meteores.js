@@ -350,7 +350,7 @@
   }
 
   Core.registerGame({
-    id: 'meteores', n: 'Pluie de météores',
+    id: 'meteores', n: 'Pluie de météores', retired: true,
     desc: 'Des météores s’écrasent là où leur ombre grandit : esquive, ramasse bouclier et vitesse, bouscule les autres. Dernier debout gagne !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><ellipse cx="30" cy="50" rx="20" ry="7" fill="#1E1A3A" opacity=".35"/><ellipse cx="30" cy="50" rx="20" ry="7" fill="none" stroke="#FF4F6D" stroke-width="3" stroke-dasharray="6 4"/><path d="M36 26 L58 4 L50 30 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><circle cx="34" cy="28" r="11" fill="#9A7653" stroke="#1E1A3A" stroke-width="3"/><circle cx="31" cy="30" r="3" fill="#1E1A3A" opacity=".3"/></svg>',

@@ -150,3 +150,64 @@ Aucun nom, personnage, visuel ou son d'un jeu existant. Formes et palettes propr
 - Les onglets en arrière-plan ralentissent `requestAnimationFrame` : ne jamais faire dépendre la **logique** du rendu.
 - iOS : pas de vibration ; `DeviceOrientationEvent.requestPermission()` doit être appelé dans un clic.
 - Gros contenus (carte, circuit, parcours) : ne pas les mettre dans chaque snapshot ; y mettre une **graine** (`seed`) ou un id de niveau et régénérer le décor à l'identique côté client (générateur pseudo-aléatoire déterministe).
+
+## Kit 3D (`Party3D`)
+
+`js/games/party3d.js` (+ `css/games/party3d.css`) : scène three.js au niveau visuel de Grand Parcours, HUD, commandes et
+interpolation pour les jeux d'arène. Exemple complet et court : **`js/games/demo3d.js`** (caché, `?dev=demo3d&bots=3`).
+
+**Axes** : sol = plan `y = 0`, droite de l'écran = `+x`, bas de l'écran = `+z` (les deux caméras du kit regardent depuis `+z`).
+Un personnage regarde `+z` quand `a = 0` ; `a = Party3D.yaw(vx, vz)`. Le joystick donne directement `(x, z)` dans ces axes.
+
+**Chargement** : dans Node, les jeux sont chargés par ordre alphabétique, donc n'utilisez `global.Party3D` qu'à l'exécution (dans
+les fonctions), jamais au chargement du fichier. Dans `index.html`, mettre votre `<script>` après `party3d.js`.
+
+### Pur (utilisable chez l'hôte / dans Node)
+| | |
+|---|---|
+| `Party3D.rng(seed)`, `clamp`, `lerp`, `wrapA(a)`, `yaw(vx, vz)`, `r2(x)`, `mix(hexA, hexB, t)`, `shade(hex, f)` | utilitaires |
+| `Party3D.readMove(msg)` | valide `{t:'mv', x, z}` reçu d'un client → `{x, z}` de norme ≤ 1 (à utiliser dans `hostInput`) |
+| `Party3D.interp({delay:0.1, jump:4, angles:['a','yaw']})` | `ip.push(snap.T, {id: {x, z, a, …}})` à chaque `render` ; `ip.get(id)` → objet interpolé (champs numériques, angles par le plus court, sauts > `jump` non interpolés) ; `ip.ids()`, `ip.latest(id)`, `ip.now()`, `ip.reset()` |
+
+### Client
+- **`Party3D.create(el, ctx, {frame(dt, view, t), fog:[near,far], particles:true})`** → promesse de `view` (charge three.js,
+  rendu, brouillard/ciel/lumières du thème, boucle rAF, qualité adaptative). **La promesse a `.dispose()`** : l'appeler dans `unmount`
+  (annule si la 3D n'est pas encore prête, sinon libère tout : rAF, écouteurs, WebGL, DOM). `frame` est appelé à chaque image, avant la caméra et le rendu.
+- **`view`** :
+  - `THREE`, `scene`, `camera`, `renderer`, `theme`, `palette`, `geo` (géométries partagées : `box cyl6 cyl10 cyl24 cone6 cone8 ico ico1 dode tor octa sph`), `time`, `portrait`, `w`, `h`, `groundY`.
+  - `mat(color)` (Lambert en cache), `m4(x,y,z, sx,sy,sz, rx,ry,rz)` (matrice), `merger()` → `M.add(geo, m4(...), couleurDessus, couleurCôtés)` puis `M.mesh()` : **fusionner le décor statique en un seul maillage** (couleurs par sommet, look facetté de Grand Parcours). `add(obj)`, `canvasTex(w,h,draw)`, `label(texte, {size, color})` (sprite texte), `blob(taille)` (ombre pastille à placer vous-même).
+  - Caméras : `arenaCam(cx, cz, rayon, {tilt:58, top:0.1, bottom:0.04, follow, followAmt:0.25})` cadre tout le cercle (portrait et paysage, recalcule au redimensionnement) ; `followCam(cible, {dist:9, height:10, lerp:6, ahead:0})` (cible = `{x,y,z}`, `Object3D` ou fonction) ; `shake(0..1)`.
+  - Sol et décor : `ground({radius | w,d, shape:'circle'|'hex'|'rect', rings, tile, pattern:'none', color, color2, y, sea:true, under:true, edge:true})` (île flottante aux couleurs du thème + mer/espace en dessous) ; `decorRing(rayon, nombre, {spread, seed, skip(x,z), far:true})` (îlots avec le décor 3D du thème : sapins, palmiers, citrouilles…, collines et nuages lointains) ; `deco(nom, x, y, z, échelle)` (un élément, noms = `Themes.DECO_NAMES`).
+  - Joueurs : `avatar(pid)` (crée/cache : skin 3D + bras + chapeau + ombre + pseudo flottant ; flèche jaune au-dessus de **mon** perso) ; `animAvatar(pid|av, {x, y, z, a, air, stun, dash, dead, win, hide, scale, arms, groundY}, dt)` à chaque image (marche/balancement déduits du déplacement, atterrissage écrasé) ; `flash(pid, couleur, durée)` (coup reçu), `squash(pid)`, `removeAvatar(pid)`, `prune({pid:1…})` (retire les absents).
+  - Effets : `burst(x,y,z, {color:[…], count, speed, size, gravity, life})`, `confetti(x,y,z, {count})`, `dust(x,y,z, {count, color})` (particules en pool), `popText(x,y,z, '+1', couleur)`.
+- **`Party3D.controls(el, ctx, {buttons:[{id, label, color?}], onMove(x,z), onButton(id, down), send:true, hint:true})`** : joystick flottant
+  à gauche, 1–2 gros boutons à droite, clavier (flèches/ZQSD/WASD, **Espace/Entrée = bouton 1**, **Maj/E = bouton 2**). Envoie tout seul
+  `{t:'mv', x, z}` (≤ 16/s, seulement si ça change) et `{t:'bt', id, d:1|0}`. Méthodes : `vec()`, `isDown(id)`, `cooldown(id, 0..1)` (cadran de recharge),
+  `setLabel(id, txt)`, `enable(bool)` (ex. `enable(snap.ph === 'run' && !ctx.spectating)`), `dispose()`.
+- **`Party3D.hud(el, ctx)`** : `timer(secondes | null)` (rouge sous 10 s), `scores([{pid, v, label?, color?, out?}], {unit})` (pastilles avec avatar, moi surligné),
+  `countdown(secondesAvantDépart)` (« 3, 2, 1, Partez ! » + sons ; appeler à chaque snapshot, 0 une fois parti), `big(txt, ms, 'go'|'bad'|'small')`, `note(txt, ms)`,
+  `end(titre, [{pid, v, sub?}])` (tableau de fin), `dispose()`.
+
+### Squelette
+```js
+var S = null;
+function mount(el, ctx) {
+  S = { ip: Party3D.interp(), hud: Party3D.hud(el, ctx),
+        ctl: Party3D.controls(el, ctx, { buttons: [{ id: 'tir', label: 'Tir' }] }) };
+  S.h = Party3D.create(el, ctx, { frame: function (dt, v) {
+    var keep = {};
+    S.ip.ids().forEach(function (pid) { var o = S.ip.get(pid); keep[pid] = 1; v.animAvatar(pid, { x: o.x, z: o.z, a: o.a }, dt); });
+    v.prune(keep);
+  } });
+  S.h.then(function (v) { if (!v || !S) return; v.ground({ radius: 10 }); v.decorRing(11, 18); v.arenaCam(0, 0, 10.5); });
+}
+function render(snap, ctx) {
+  var m = {}; snap.P.forEach(function (e) { m[e[0]] = { x: e[1], z: e[2], a: e[3] }; });
+  S.ip.push(snap.T, m);
+  S.hud.countdown(snap.cd); S.hud.timer(snap.left);
+}
+function unmount() { S.h.dispose(); S.ctl.dispose(); S.hud.dispose(); S = null; }
+// hôte : if (m.t === 'mv') { var v = Party3D.readMove(m); p.ix = v.x; p.iz = v.z; } else if (m.t === 'bt' && m.id === 'tir' && m.d === 1) p.tir = true;
+```
+Effets ponctuels (but, coup, ramassage) : l'hôte garde dans le snapshot une petite liste d'événements numérotés
+(`ev: [[n, 'type', x, z, pid…]]`, 8 derniers) et le client joue ceux dont `n` est nouveau (voir `demo3d.js`).

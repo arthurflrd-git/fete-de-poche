@@ -418,10 +418,10 @@
     $('#tile-party').classList.toggle('sel', lobbySel.mode === 'party');
     $('#party-count').classList.toggle('dim', lobbySel.mode !== 'party');
     $('#party-count').querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', +b.dataset.count === lobbySel.count); });
-    $('#game-tiles').innerHTML = Core.list().map(function (g) {
+    $('#game-tiles').innerHTML = Core.list().filter(function (g) { return !g.hidden; }).map(function (g) {
       var ok = n >= g.min && n <= g.max;
       return '<button class="game-tile' + (lobbySel.mode === 'single' && lobbySel.gid === g.id ? ' sel' : '') + (ok ? '' : ' na') + '" data-gid="' + g.id + '">' +
-        '<span class="gi">' + (g.icon || '') + '</span><b>' + esc(g.n) + '</b><small>' + g.min + '–' + g.max + ' joueurs' + (g.orient === 'landscape' ? ' · paysage' : '') + '</small></button>';
+        '<span class="gi">' + (g.icon || '') + '</span><b>' + esc(g.n) + '</b><small>' + g.min + '–' + g.max + ' joueurs' + (g.orient === 'landscape' ? ' · paysage' : '') + (g.calm ? ' · calme, hors soirée' : g.retired ? ' · ancien, hors soirée' : '') + '</small></button>';
     }).join('');
     renderGameOpts();
     $('#theme-row').innerHTML = [{ id: 'random', n: 'Aléatoire', emoji: '🎲' }].concat(Themes.THEMES).map(function (t) {

@@ -346,7 +346,7 @@
       var pv = [], NP = tid === 'noel' ? 700 : 260;
       for (i = 0; i < NP; i++) pv.push((R() - 0.5) * 120, R() * 40, (R() - 0.5) * 120);
       var pg = G(new THREE.BufferGeometry()); pg.setAttribute('position', new THREE.Float32BufferAttribute(pv, 3));
-      var parts = new THREE.Points(pg, M(new THREE.PointsMaterial({ color: new THREE.Color(pcol), size: tid === 'noel' ? 0.35 : 0.45, transparent: true, opacity: 0.9 })));
+      var parts = new THREE.Points(pg, M(new THREE.PointsMaterial({ color: new THREE.Color(pcol), size: tid === 'noel' ? 3 : 3.5, sizeAttenuation: false, transparent: true, opacity: 0.9 })  /* taille en pixels : un pétale proche de la caméra ne devient plus un grand carré */));
       parts.frustumCulled = false; scene.add(parts);
       world.particles = { pts: parts, fall: tid === 'noel' ? 4 : tid === 'halloween' ? -0.3 : 2.2, sway: tid === 'halloween' ? 2 : 1.2 };
     }
@@ -475,5 +475,37 @@
     }
     var g = new THREE.Group(), m = new THREE.Mesh(world.rocketGeo, world.rocketMat), f = new THREE.Mesh(world.rflameGeo, world.rflameMat);
     f.rotation.x = -Math.PI / 2; f.position.z = -1.3; g.add(m); g.add(f); g.scale.set(1.3, 1.3, 1.3); world.scene.add(g); g.userData.f = f; return g;
+  };
+
+  /* Particules (étincelles, flammes, poussière, étoiles de choc) : un seul nuage de points recyclé */
+  KV.makeFx = function (THREE, world, max) {
+    max = max || 600;
+    var pos = new Float32Array(max * 3), col = new Float32Array(max * 3), P = [], head = 0, C = new THREE.Color();
+    for (var i = 0; i < max; i++) { P.push({ life: 0, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, g: 0, r: 1, gr: 1, b: 1, t0: 1 }); pos[i * 3 + 1] = -999; }
+    var geo = world.G(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var dot = world.canvasTex(THREE, 32, 32, function (g) { var gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+    world.texs.push(dot);
+    var pts = new THREE.Points(geo, world.M(new THREE.PointsMaterial({ size: 0.38, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    pts.frustumCulled = false; world.scene.add(pts);
+    return {
+      emit: function (x, y, z, vx, vy, vz, color, life, grav) {
+        var p = P[head]; head = (head + 1) % max;
+        C.set(color); p.r = C.r; p.gr = C.g; p.b = C.b;
+        p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.life = life; p.t0 = life; p.g = grav || 0;
+      },
+      update: function (dt) {
+        for (var i = 0; i < max; i++) {
+          var p = P[i], j = i * 3;
+          if (p.life <= 0) { if (pos[j + 1] !== -999) { pos[j + 1] = -999; } continue; }
+          p.life -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+          var a = Math.max(0, p.life / p.t0);
+          pos[j] = p.x; pos[j + 1] = p.life > 0 ? p.y : -999; pos[j + 2] = p.z;
+          col[j] = p.r * a; col[j + 1] = p.gr * a; col[j + 2] = p.b * a;
+        }
+        geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+      }
+    };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

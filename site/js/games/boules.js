@@ -415,7 +415,7 @@
   }
 
   Core.registerGame({
-    id: 'boules', n: 'Bataille de boules',
+    id: 'boules', n: 'Bataille de boules', hidden: true,
     desc: 'Bataille vue de dessus : lance tes boules (neige, citrouilles, ballons d’eau… selon le décor), cache-toi derrière les abris. 3 touches et c’est fini !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="6" y="38" width="30" height="14" rx="5" fill="#C9D8F2" stroke="#1E1A3A" stroke-width="3"/><circle cx="46" cy="22" r="11" fill="#FFFFFF" stroke="#1E1A3A" stroke-width="3"/><circle cx="49" cy="25" r="5" fill="#9CCBF0"/><path d="M10 22 Q22 8 34 18" fill="none" stroke="#1E1A3A" stroke-width="3" stroke-dasharray="4 4" stroke-linecap="round"/><circle cx="20" cy="30" r="7" fill="#FF4F9A" stroke="#1E1A3A" stroke-width="3"/></svg>',

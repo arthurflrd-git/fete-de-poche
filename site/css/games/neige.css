@@ -1,0 +1,20 @@
+/* Bataille de boules de neige (neige) — compléments du HUD Party3D */
+.ng-ui { position: absolute; inset: 0; z-index: 4; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.ng-ammo { position: absolute; right: calc(16px + var(--sr, 0px)); bottom: calc(182px + var(--sb, 0px)); display: flex; align-items: center; gap: 5px;
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 5px 9px; box-shadow: 0 4px 0 var(--ink); transition: transform .15s; }
+.ng-ammo i { width: 20px; height: 20px; border-radius: 50%; border: 2.5px dashed rgba(30, 26, 58, .35); box-sizing: border-box; transition: transform .2s cubic-bezier(.3, 1.8, .5, 1), background .2s; }
+.ng-ammo i.on { border: 2.5px solid var(--ink); background: radial-gradient(circle at 35% 30%, #fff 0 35%, #D6ECFF 70%, #A9CFF0 100%); transform: scale(1.12); }
+.ng-ammo i.on.g { background: radial-gradient(circle at 35% 30%, #fff 0 30%, #FFC48A 75%, #FF8A3D 100%); transform: scale(1.3); }
+.ng-ammo i.on.t { background: radial-gradient(circle at 35% 30%, #fff 0 30%, #9CC4FF 75%, #3A86FF 100%); }
+.ng-ammo.empty { animation: ngShake .5s infinite; background: #FFD6DC; }
+.ng-pw { display: none; font-family: var(--display); font-size: .95rem; color: var(--ink); padding-left: 3px; white-space: nowrap; }
+.ng-pw.on { display: inline; }
+@keyframes ngShake { 25% { transform: translateX(-3px) } 75% { transform: translateX(3px) } }
+.ng-storm { position: absolute; left: 50%; top: 58px; transform: translate(-50%, -16px) scale(.8); opacity: 0; transition: opacity .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1);
+  background: #3A86FF; color: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 3px 14px 4px; box-shadow: 0 4px 0 var(--ink);
+  font-family: var(--display); font-size: 1.1rem; white-space: nowrap; -webkit-text-stroke: .6px var(--ink); }
+.ng-storm.on { opacity: 1; transform: translate(-50%, 0) scale(1); animation: ngStorm 1.2s ease-in-out infinite .4s; }
+@keyframes ngStorm { 50% { transform: translate(-50%, 0) scale(1.07) rotate(-1.5deg) } }
+@media (pointer: fine) { .ng-ammo { bottom: calc(158px + var(--sb, 0px)); } }
+@media (orientation: portrait) and (pointer: coarse) { .ng-ammo { bottom: calc(196px + var(--sb, 0px)); } }
+@media (max-height: 420px) { .ng-ammo { bottom: auto; top: 48px; right: auto; left: calc(10px + var(--sl, 0px)); padding: 3px 7px; } .ng-storm { top: 44px; } }

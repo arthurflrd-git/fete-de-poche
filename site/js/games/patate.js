@@ -202,7 +202,7 @@
   function unmount() { if (!v) return; clearInterval(v.tick); v.ring.removeEventListener('pointerdown', onTap); v.el.innerHTML = ''; v = null; }
 
   Core.registerGame({
-    id: 'patate', n: 'Patate chaude',
+    id: 'patate', n: 'Patate chaude', retired: true,
     desc: 'Tape un joueur pour lui lancer la patate avant qu’elle explose : celui qui la tient au BOUM est éliminé !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M38 16 C42 8 50 8 52 4" fill="none" stroke="#1E1A3A" stroke-width="3" stroke-linecap="round"/><path d="M52 4 l3 -3 l1 4 l4 0 l-3 3 l2 4 l-4 -1 l-2 3 l-1 -4 l-4 0 l3 -3 z" fill="#FFD23F" stroke="#FF4F1A" stroke-width="1.5"/><path d="M12 30 C9 18 22 12 34 15 C48 18 56 28 53 41 C50 55 35 61 22 57 C10 53 14 42 12 30 Z" fill="#D99A4E" stroke="#1E1A3A" stroke-width="3"/><circle cx="27" cy="36" r="3" fill="#1E1A3A"/><circle cx="39" cy="35" r="3" fill="#1E1A3A"/><path d="M28 45 Q33 41 38 45" fill="none" stroke="#1E1A3A" stroke-width="2.5" stroke-linecap="round"/></svg>',

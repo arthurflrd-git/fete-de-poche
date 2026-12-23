@@ -328,7 +328,7 @@
   function unmount() { if (!v) return; v.stop(); v.joy.destroy(); v.send.destroy(); v.cv.destroy(); v.el.innerHTML = ''; v = null; }
 
   Core.registerGame({
-    id: 'tresor', n: 'Chasse au trésor',
+    id: 'tresor', n: 'Chasse au trésor', retired: true,
     desc: 'Ramasse un max de pièces et de gemmes dans le donjon en évitant piques et rochers !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M8 28 H56 V54 H8 Z" fill="#B5651D" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><path d="M8 28 C8 12 56 12 56 28 Z" fill="#D9822B" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><rect x="27" y="26" width="10" height="12" rx="2" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><circle cx="18" cy="20" r="5" fill="#FFD23F" stroke="#1E1A3A" stroke-width="2.5"/><path d="M44 12 l5 6 -5 6 -5 -6z" fill="#3DF5FF" stroke="#1E1A3A" stroke-width="2.5" stroke-linejoin="round"/></svg>',

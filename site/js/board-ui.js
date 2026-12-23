@@ -1,7 +1,9 @@
 /* Fête de poche — affichage du mode « Plateau » (DOM). La logique est dans plateau.js (hôte).
- *   BoardUI.mount(el, api)   api = { me, player(pid), avatar(pid,size), skinSVG(skin,color,size,hat), send(msg), sfx(n), vibrate(ms), nextName() }
+ *   BoardUI.mount(el, api)   api = { me, player(pid), avatar(pid,size), skinSVG(skin,color,size,hat), send(msg), sfx(n), vibrate(ms), nextName(), isScreen() }
  *   BoardUI.render(snap)     snapshot Plateau.snapshot reçu (~10 Hz)
  *   BoardUI.unmount()
+ * Plateau en 3D (board3d.js) si WebGL est disponible ; sinon (ou si three.js ne se charge pas) plateau 2D ci-dessous.
+ * `?board2d=1` force le plateau 2D.
  */
 (function (global) {
   'use strict';
@@ -82,8 +84,26 @@
     return '<svg viewBox="0 0 100 100" class="die-svg"><rect x="6" y="6" width="88" height="88" rx="20" fill="#fff" stroke="' + INK + '" stroke-width="7"/>' + P.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="' + INK + '"/>'; }).join('') + '</svg>';
   }
 
-  var BoardUI = {};
+  var BoardUI = {}, mode = null, root3 = null, last3 = null;
   BoardUI.mount = function (root, a) {
+    var B3 = global.Board3D;
+    if (B3 && B3.supported()) {
+      mode = '3d'; root3 = root; last3 = null;
+      B3.mount(root, a, function () { // la 3D n'a pas pu démarrer : plateau 2D
+        mode = '2d'; mount2D(root, a); if (last3) render2D(last3);
+      });
+      return;
+    }
+    mode = '2d'; mount2D(root, a);
+  };
+  BoardUI.render = function (snap) {
+    if (mode === '3d') { last3 = snap; global.Board3D.render(snap); } else render2D(snap);
+  };
+  BoardUI.unmount = function () {
+    if (mode === '3d') global.Board3D.unmount(); else unmount2D();
+    mode = null; root3 = null; last3 = null;
+  };
+  function mount2D(root, a) {
     api = a; el = root; last = null; mapId = null; lastMsg = 0; useItem = false; prevPos = {}; prevCoins = {};
     el.innerHTML = '<div class="bd-wrap">' +
       '<div class="bd-top"><span class="bd-chip" id="bd-turn"></span><span class="bd-chip next" id="bd-next"></span><span class="bd-chip cost" id="bd-cost"></span></div>' +
@@ -91,7 +111,7 @@
       '<div class="bd-side"><div class="bd-me panel" id="bd-me"></div><ol class="bd-rank" id="bd-rank"></ol></div>' +
       '</div>';
     el.addEventListener('click', onClick);
-  };
+  }
   function onClick(e) {
     var b = e.target.closest('[data-bd]'); if (!b || !last) return;
     if (b.dataset.bd === 'roll') {
@@ -99,7 +119,7 @@
       b.disabled = true;
     } else if (b.dataset.bd === 'item') { useItem = !useItem; api.sfx('tap'); renderMe(last); }
   }
-  BoardUI.unmount = function () { if (el) { el.removeEventListener('click', onClick); el.innerHTML = ''; } el = null; api = null; last = null; };
+  function unmount2D() { if (el) { el.removeEventListener('click', onClick); el.innerHTML = ''; } el = null; api = null; last = null; }
 
   function fmt(m) {
     return esc(m.txt).replace('{p}', '<b>' + esc(m.pid ? nameOf(m.pid) : '') + '</b>').replace('{o}', '<b>' + esc(m.o ? nameOf(m.o) : '') + '</b>');
@@ -134,7 +154,7 @@
     if (box._h !== h) { box._h = h; box.innerHTML = h; }
   }
 
-  BoardUI.render = function (snap) {
+  function render2D(snap) {
     if (!el || !snap || !global.Plateau) return;
     var prev = last; last = snap;
     if (mapId !== snap.map) { mapId = snap.map; el.querySelector('#bd-board').innerHTML = buildBoard(snap.map); el.dataset.map = snap.map; }
@@ -187,7 +207,7 @@
         '<span class="sc">⭐' + p.s + '</span><span class="sc c">🪙' + p.c + '</span></li>';
     }).join('');
     var rk = el.querySelector('#bd-rank'); if (rk.innerHTML !== rows) rk.innerHTML = rows;
-  };
+  }
   BoardUI.pips = pips;
   global.BoardUI = BoardUI;
 })(typeof window !== 'undefined' ? window : globalThis);

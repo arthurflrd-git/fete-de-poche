@@ -264,9 +264,18 @@ function unitKart(Core) {
   // tour : reculer sur la ligne ne compte pas
   const s2 = g.hostInit([{ pid: 'a' }, { pid: 'b' }], { circuit: 'anneau' });
   const k2 = s2.karts[0]; s2.t = 0.01;
-  k2.h += Math.PI; k2.inp = { s: 0, b: 0, d: 0 };
-  for (let i = 0; i < 100; i++) g.hostTick(s2, 0.05);
+  // reculer de force sur la ligne (vitesse imposée vers l'arrière à chaque pas)
+  const T2 = K.track('anneau');
+  for (let i = 0; i < 90; i++) {
+    const P2 = T2.p[k2.si]; k2.vx = -P2.tx * 20; k2.vz = -P2.tz * 20; k2.h = P2.h;
+    K.stepKart(k2, { s: 0 }, 1 / 60, T2, s2.E);
+  }
   if (k2.lap !== 1 || k2.prog > 0) throw new Error('marche arrière : tour compté (' + k2.lap + ', ' + k2.prog + ')');
+  // kart retourné : l'aide le remet dans le bon sens tout seul
+  k2.h += Math.PI; k2.vx = k2.vz = 0; k2.inp = { s: 0 };
+  for (let i = 0; i < 60; i++) g.hostTick(s2, 0.05);
+  if (Math.cos(K.wrapA(k2.h - T2.p[k2.si].h)) < 0.9) throw new Error('kart retourné non remis dans le bon sens');
+  if (k2.lap !== 1) throw new Error('kart retourné : tour compté');
   return 'courses ' + times.join(', ') + ' ; objets, pont, tours OK';
 }
 

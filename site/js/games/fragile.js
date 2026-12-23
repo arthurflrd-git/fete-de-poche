@@ -229,7 +229,7 @@
   function unmount() { if (!v) return; v.stop(); v.joy.destroy(); v.send.destroy(); v.cv.destroy(); v.el.innerHTML = ''; v = null; }
 
   Core.registerGame({
-    id: 'fragile', n: 'Plateformes fragiles',
+    id: 'fragile', n: 'Plateformes fragiles', hidden: true,
     desc: 'Les dalles se fissurent sous tes pieds puis tombent : saute les trous et reste le dernier debout !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><g stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"><rect x="6" y="6" width="24" height="24" rx="4" fill="#8EDB6A"/><rect x="34" y="6" width="24" height="24" rx="4" fill="#C9E7A8"/><rect x="6" y="34" width="24" height="24" rx="4" fill="#C9E7A8"/><rect x="38" y="40" width="18" height="18" rx="4" fill="#7FD3FF" transform="rotate(14 47 49)"/></g><path d="M40 12 L46 18 L44 26 M46 18 L54 15" fill="none" stroke="#1E1A3A" stroke-width="2.5" stroke-linecap="round"/></svg>',

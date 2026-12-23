@@ -72,7 +72,7 @@
 
     function game() { return s.gid ? Core.games[s.gid] : null; }
     function playerById(pid) { for (var i = 0; i < s.players.length; i++) if (s.players[i].pid === pid) return s.players[i]; return null; }
-    function eligibleGames(n) { return Core.list().filter(function (g) { return !g.hidden && n >= g.min && n <= g.max; }); }
+    function eligibleGames(n) { return Core.list().filter(function (g) { return !g.hidden && !g.calm && !g.retired && n >= g.min && n <= g.max; }); }
     function gamePlayers() { return s.players.filter(function (p) { return p.pid !== s.screenPid; }); }
     function online(pid) { var p = playerById(pid); return !!(p && (p.connected || p.bot)); }
     var P = function () { return global.Plateau; };

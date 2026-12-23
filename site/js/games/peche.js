@@ -247,7 +247,7 @@
   }
 
   Core.registerGame({
-    id: 'peche', n: 'Pêche aux pièces',
+    id: 'peche', n: 'Pêche aux pièces', retired: true,
     desc: 'Glisse ton panier pour attraper les pièces qui tombent… et évite les bombes !',
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><circle cx="22" cy="14" r="7" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><circle cx="42" cy="22" r="6" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><path d="M8 36 H56 L50 58 H14 Z" fill="#FF8A3D" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><path d="M12 46 H52" stroke="#1E1A3A" stroke-width="2.5" opacity=".4"/><rect x="6" y="32" width="52" height="7" rx="3" fill="#FFB27A" stroke="#1E1A3A" stroke-width="3"/></svg>',
