@@ -152,14 +152,15 @@
     if (st.ph === 'over') s.rk = E().ranking(st, function (p) { return st.got[p]; });
     return s;
   }
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.ph !== 'play') return Math.random() < 0.05 ? { t: 'mv', x: 0, y: 0 } : null;
     var i = s.ids.indexOf(pid); if (i < 0) return null;
     var me = s.p[i]; if (!me[2]) return null;
-    if (Math.random() < 0.25) return null; // réflexes humains
-    var fx = 0, fy = 0, danger = 0;
+    if (Math.random() < LV(lv, 0.55, 0.25, 0.05)) return null; // réflexes humains
+    var fx = 0, fy = 0, danger = 0, margin = LV(lv, 0.8, 1.4, 2.0);
     s.m.forEach(function (m) {
-      var dx = me[0] - m[1], dy = me[1] - m[2], d = Math.sqrt(dx * dx + dy * dy), reach = m[3] + 1.4;
+      var dx = me[0] - m[1], dy = me[1] - m[2], d = Math.sqrt(dx * dx + dy * dy), reach = m[3] + margin;
       if (d < reach) { var w = (0.3 + m[4]) * (reach - d) / reach * 3; if (d < 1e-3) { dx = Math.random() - 0.5; dy = 0.5; d = 1; } fx += dx / d * w; fy += dy / d * w; danger += w; }
     });
     // murs et centre
@@ -354,6 +355,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><ellipse cx="30" cy="50" rx="20" ry="7" fill="#1E1A3A" opacity=".35"/><ellipse cx="30" cy="50" rx="20" ry="7" fill="none" stroke="#FF4F6D" stroke-width="3" stroke-dasharray="6 4"/><path d="M36 26 L58 4 L50 30 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><circle cx="34" cy="28" r="11" fill="#9A7653" stroke="#1E1A3A" stroke-width="3"/><circle cx="31" cy="30" r="3" fill="#1E1A3A" opacity=".3"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

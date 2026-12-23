@@ -497,7 +497,7 @@
     options: [{ id: 'circuit', n: 'Circuit', choices: [['random', 'Aléatoire'], ['anneau', 'Anneau'], ['huit', 'Grand Huit'], ['col', 'Col des Cimes']] }],
     icon: '<svg viewBox="0 0 64 64"><path d="M8 40 L14 28 H36 L44 20 H52 L56 38 L50 44 H14 Z" fill="#FF4F9A" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><circle cx="31" cy="22" r="7" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><circle cx="17" cy="45" r="7" fill="#2A2440" stroke="#1E1A3A" stroke-width="3"/><circle cx="47" cy="45" r="7" fill="#2A2440" stroke="#1E1A3A" stroke-width="3"/><path d="M2 30 H8 M0 36 H6" stroke="#1E1A3A" stroke-width="3" stroke-linecap="round"/></svg>',
     hostInit: K.hostInit, hostInput: K.hostInput, hostTick: K.hostTick, hostLeave: K.hostLeave,
-    snapshot: K.snapshot, bot: K.bot,
+    snapshot: K.snapshot, bot: K.bot, botLevels: true,
     mount: mount, render: render, unmount: unmount,
     _test: K
   });

@@ -79,10 +79,11 @@
       ids: st.ids.filter(function (p) { return !st.gone[p]; }), al: st.alive, res: st.res || {}, prog: st.prog || {}, sc: st.sc, gain: st.gain || {}, fast: st.fast, outRd: st.outRd
     };
   }
-  function bot(s, pid) {
-    if (s.ph !== 'input' || s.res[pid] !== 'play' || Math.random() > 0.35) return null;
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
+    if (s.ph !== 'input' || s.res[pid] !== 'play' || Math.random() > LV(lv, 0.25, 0.35, 0.45)) return null;
     var k = s.prog[pid] || 0, good = s.seq[k];
-    var pOk = 0.985 - s.rd * 0.012;
+    var pOk = LV(lv, 0.97 - s.rd * 0.03, 0.985 - s.rd * 0.012, 0.997 - s.rd * 0.004);
     return { t: 'tap', r: s.rd, i: Math.random() < pOk ? good : (good + 1 + Math.floor(Math.random() * 3)) % 4 };
   }
 
@@ -178,6 +179,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><g stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"><rect x="6" y="6" width="24" height="24" rx="7" fill="#FF4F6D"/><rect x="34" y="6" width="24" height="24" rx="7" fill="#FFD23F"/><rect x="6" y="34" width="24" height="24" rx="7" fill="#2EE6A8"/><rect x="34" y="34" width="24" height="24" rx="7" fill="#3A86FF"/></g><circle cx="46" cy="18" r="5" fill="#fff"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

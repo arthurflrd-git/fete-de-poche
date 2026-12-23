@@ -31,6 +31,7 @@
   'use strict';
   var Core = { games: {}, order: [], POINTS: [10, 7, 5, 3], OTHER_POINTS: 1 };
   var TICK_HZ = 20, INTRO_S = 7, ENDING_S = 3, PODIUM_S = 9;
+  Core.BOT_LEVELS = ['facile', 'normal', 'fort'];
   Core.TEAMS = [{ n: 'Équipe Soleil', c: '#FFD23F', ico: '☀️' }, { n: 'Équipe Menthe', c: '#2EE6A8', ico: '🌿' }];
 
   Core.registerGame = function (def) {
@@ -290,13 +291,24 @@
       });
     }
 
+    // niveau d'un robot : p.level (réglé joueur par joueur, tests) sinon opts.botLevel (salon solo), sinon 'normal'.
+    // Le jeu reçoit le niveau en 3e argument de bot() ; s'il ne déclare pas botLevels:true, le cœur applique
+    // un réglage générique : « facile » hésite (n'agit qu'un tick sur deux environ), « fort » réfléchit 2× plus vite.
+    function botLevel(p) {
+      var l = (p && p.level) || (s.opts && s.opts.botLevel) || 'normal';
+      return Core.BOT_LEVELS.indexOf(l) >= 0 ? l : 'normal';
+    }
+    s.botLevel = botLevel;
     function runBots() {
       var g = game(); if (!g || !g.bot || !s.state) return;
       s.gamePids.forEach(function (pid) {
         var p = playerById(pid);
         if (!p || !p.bot) return;
+        var lv = botLevel(p);
         try {
-          var m = g.bot(g.snapshot(s.state, pid), pid);
+          if (!g.botLevels && lv === 'facile' && Math.random() < 0.5) return;
+          var m = g.bot(g.snapshot(s.state, pid), pid, lv);
+          if (!m && !g.botLevels && lv === 'fort') m = g.bot(g.snapshot(s.state, pid), pid, lv);
           if (m) g.hostInput(s.state, pid, m);
         } catch (e) { console.error('bot', e); }
       });

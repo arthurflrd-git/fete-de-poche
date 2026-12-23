@@ -72,6 +72,7 @@
     <div class="home-actions" id="home-actions">
       <button class="btn big pink" id="btn-create">Créer une partie</button>
       <button class="btn big sun" id="btn-join">Rejoindre</button>
+      <button class="btn big mint btn-solo" id="btn-solo">🤖 Jouer seul <small>contre des robots</small></button>
       <div class="home-row">
         <button class="btn mint" id="btn-troph">🏆 Trophées <span class="badge-n" id="troph-n">0</span></button>
         <button class="btn" id="btn-how">❓ Règles</button>
@@ -125,6 +126,14 @@
     </div>
     </div>
     <div class="lobby-col host-only">
+    <div class="panel solo-only" id="solo-panel">
+      <h3 class="ph">Tes adversaires</h3>
+      <span class="gopt-n">Nombre de robots</span>
+      <div class="seg seg-num" id="solo-bots"><button data-bots="1">1</button><button data-bots="2">2</button><button data-bots="3">3</button><button data-bots="4">4</button><button data-bots="5">5</button><button data-bots="6">6</button><button data-bots="7">7</button></div>
+      <span class="gopt-n">Niveau des robots</span>
+      <div class="seg" id="solo-level"><button data-level="facile">😊 Facile</button><button data-level="normal">😐 Normal</button><button data-level="fort">😈 Fort</button></div>
+      <p class="solo-tip" id="solo-tip"></p>
+    </div>
     <div class="panel host-only" id="mode-panel">
       <h3 class="ph">Que joue-t-on ?</h3>
       <div class="mode-row">

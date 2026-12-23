@@ -80,8 +80,9 @@
       sc: st.sc, n3: st.n3, ev: st.ev.map(function (e) { return [e[0], e[1], e[2], e[4]]; })
     };
   }
-  function bot(s, pid) {
-    if (s.ph !== 'play' || Math.random() < 0.4) return null;
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
+    if (s.ph !== 'play' || Math.random() < LV(lv, 0.65, 0.4, 0.12)) return null;
     var i = s.ids.indexOf(pid); if (i < 0) return null;
     var bx = s.b[i][0], best = null, bs = -1e9;
     s.it.forEach(function (o) {
@@ -94,8 +95,9 @@
       if (sc > bs) { bs = sc; best = o; }
     });
     var tx = best ? best[1] : bx + (Math.random() - 0.5) * 2;
+    if (lv === 'facile') tx += (Math.random() - 0.5) * 3; // vise approximativement
     // éviter une bombe qui tombe juste au-dessus
-    s.it.forEach(function (o) { if (o[3] === 4 && o[2] > FLOOR - 4 && Math.abs(o[1] - tx) < CATCH + 0.2) tx = o[1] + (tx >= o[1] ? 1.4 : -1.4); });
+    if (lv !== 'facile' || Math.random() < 0.5) s.it.forEach(function (o) { if (o[3] === 4 && o[2] > FLOOR - 4 && Math.abs(o[1] - tx) < CATCH + 0.2) tx = o[1] + (tx >= o[1] ? 1.4 : -1.4); });
     return { t: 'x', x: Math.round(tx * 10) / 10 };
   }
 
@@ -250,6 +252,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><circle cx="22" cy="14" r="7" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><circle cx="42" cy="22" r="6" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><path d="M8 36 H56 L50 58 H14 Z" fill="#FF8A3D" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><path d="M12 46 H52" stroke="#1E1A3A" stroke-width="2.5" opacity=".4"/><rect x="6" y="32" width="52" height="7" rx="3" fill="#FFB27A" stroke="#1E1A3A" stroke-width="3"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

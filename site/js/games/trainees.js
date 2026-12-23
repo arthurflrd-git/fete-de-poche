@@ -113,7 +113,8 @@
     for (var i = 0; i + 1 < str.length; i += 2) v.push([ABC.indexOf(str.charAt(i)), ABC.indexOf(str.charAt(i + 1))]);
     return v;
   }
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.ph !== 'play') return null;
     var i = s.ids.indexOf(pid); if (i < 0 || !s.b[i][3]) return null;
     var grid = new Uint8Array(GW * GH);
@@ -129,12 +130,13 @@
     s.b.forEach(function (o, j) { if (j === i || !o[3]) return; var hv = dec(s.tr[j]), h = hv[hv.length - 1]; var nx = h[0] + DX[o[2]], ny = h[1] + DY[o[2]]; if (nx >= 0 && ny >= 0 && nx < GW && ny < GH) grid[ny * GW + nx] = 1; });
     function run(dd) {
       var x = head[0], y = head[1], n = 0;
-      while (n < 14) { x += DX[dd]; y += DY[dd]; if (x < s.k || y < s.k || x >= GW - s.k || y >= GH - s.k || grid[y * GW + x]) break; n++; }
+      while (n < LV(lv, 8, 14, 24)) { x += DX[dd]; y += DY[dd]; if (x < s.k || y < s.k || x >= GW - s.k || y >= GH - s.k || grid[y * GW + x]) break; n++; }
       return n;
     }
     var L = (d + 3) % 4, R = (d + 1) % 4, rs = run(d), rl = run(L), rr = run(R);
     // anticipe le resserrement : vise loin du bord
-    if (rs < 2 + Math.random() * 2 || (rs < 6 && Math.random() < 0.05)) {
+    if (lv === 'facile' && Math.random() < 0.35) return null;
+    if (rs < LV(lv, 1, 2, 3) + Math.random() * 2 || (rs < 6 && Math.random() < 0.05)) {
       if (rl === 0 && rr === 0) return null;
       var pick = rl > rr ? L : rr > rl ? R : (Math.random() < 0.5 ? L : R);
       if (Math.max(rl, rr) > rs || rs < 2) return { t: 'dir', d: pick };
@@ -332,6 +334,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" rx="10" fill="#1E1A3A"/><path d="M14 50 V22 H34 V40 H50" fill="none" stroke="#2EE6A8" stroke-width="5" stroke-linecap="square"/><path d="M50 14 H40 V30 H24" fill="none" stroke="#FF4F9A" stroke-width="5" stroke-linecap="square"/><rect x="45" y="36" width="12" height="8" rx="4" fill="#2EE6A8" stroke="#fff" stroke-width="2"/><rect x="17" y="26" width="10" height="8" rx="4" fill="#FF4F9A" stroke="#fff" stroke-width="2"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

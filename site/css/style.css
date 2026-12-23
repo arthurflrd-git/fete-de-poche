@@ -281,3 +281,15 @@ body[data-screen="game"] { overflow: hidden; position: fixed; inset: 0; }
   .final-btns { flex-direction: row; } .final-btns .btn { flex: 1; }
   .next { margin: 6px 0 4px; }
 }
+
+/* ---- mode solo (contre des robots) ---- */
+.btn-solo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.05; }
+.btn-solo small { font-family: 'Bricolage Grotesque', sans-serif; font-size: .82rem; font-weight: 600; opacity: .8; }
+body:not(.solo) .solo-only { display: none !important; }
+body.solo #share-panel, body.solo .room-code, body.solo #tg-screen, body.solo .player-list .kick, body.solo #players .kick { display: none !important; }
+body.solo #player-list .kick { display: none !important; }
+#solo-panel .gopt-n { display: block; margin-top: 12px; }
+#solo-panel .seg { margin-top: 6px; }
+.seg-num button { padding: 10px 0; }
+.solo-tip { margin: 10px 2px 0; font-size: .88rem; opacity: .8; min-height: 1.2em; }
+body.solo #player-list .tag.host { display: none; }

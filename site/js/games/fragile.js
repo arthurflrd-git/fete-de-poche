@@ -85,7 +85,8 @@
       p: ids.map(function (q) { var p = st.pl[q]; return [r2(p.x), r2(p.y), p.st, r2(p.f), p.air > 0 ? r2(p.air / JUMP_S) : 0, p.cd > 0 ? 1 : 0, p.jumps]; })
     };
   }
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.ph !== 'play') return null;
     var i = s.ids.indexOf(pid); if (i < 0) return null;
     var me = s.p[i]; if (me[2] !== 0) return null;
@@ -101,15 +102,15 @@
       sc -= Math.hypot(x + 0.5 - me[0], y + 0.5 - me[1]) * 0.8;
       sc -= Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) * 0.25;
       s.p.forEach(function (o, j) { if (j !== i && o[2] === 0 && Math.hypot(o[0] - x - 0.5, o[1] - y - 0.5) < 1) sc -= 2; });
-      sc += Math.random() * 1.5;
+      sc += Math.random() * LV(lv, 4, 1.5, 0.4);
       if (sc > bs) { bs = sc; best = [x, y]; }
     }
     if (!best) return Math.random() < 0.05 && !me[5] ? { t: 'jump' } : null;
     var dx2 = best[0] + 0.5 - me[0], dy2 = best[1] + 0.5 - me[1], l = Math.hypot(dx2, dy2);
     // trou entre moi et la cible → sauter
     var mx = Math.floor(me[0] + dx2 / (l || 1) * 0.6), my = Math.floor(me[1] + dy2 / (l || 1) * 0.6);
-    if (!me[5] && !me[4] && l > 0.6 && T[my * N + mx] === '.' && Math.random() < 0.6) return { t: 'jump' };
-    if (Math.random() < 0.25) return null;
+    if (!me[5] && !me[4] && l > 0.6 && T[my * N + mx] === '.' && Math.random() < LV(lv, 0.35, 0.6, 0.95)) return { t: 'jump' };
+    if (Math.random() < LV(lv, 0.5, 0.25, 0.05)) return null;
     if (l < 0.15) return { t: 'mv', x: 0, y: 0 };
     return { t: 'mv', x: Math.round(dx2 / l * 20) / 20, y: Math.round(dy2 / l * 20) / 20 };
   }
@@ -233,6 +234,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><g stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"><rect x="6" y="6" width="24" height="24" rx="4" fill="#8EDB6A"/><rect x="34" y="6" width="24" height="24" rx="4" fill="#C9E7A8"/><rect x="6" y="34" width="24" height="24" rx="4" fill="#C9E7A8"/><rect x="38" y="40" width="18" height="18" rx="4" fill="#7FD3FF" transform="rotate(14 47 49)"/></g><path d="M40 12 L46 18 L44 26 M46 18 L54 15" fill="none" stroke="#1E1A3A" stroke-width="2.5" stroke-linecap="round"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

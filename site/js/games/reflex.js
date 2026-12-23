@@ -83,9 +83,10 @@
       scores: st.scores, waiting: st.phase === 'go' ? active(st).filter(function (p) { return !st.taps[p]; }).length : 0
     };
   }
-  function bot(s) {
-    if (s.phase === 'go' && s.mine === 'none' && Math.random() < 0.5) return { t: 'tap', r: s.round, ms: 170 + Math.random() * 320 };
-    if ((s.phase === 'wait' || s.phase === 'decoy') && s.mine === 'none' && Math.random() < (s.phase === 'decoy' ? 0.02 : 0.002)) return { t: 'tap', r: s.round, early: true };
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
+    if (s.phase === 'go' && s.mine === 'none' && Math.random() < LV(lv, 0.3, 0.5, 0.8)) return { t: 'tap', r: s.round, ms: LV(lv, 290, 170, 150) + Math.random() * LV(lv, 400, 320, 170) };
+    if ((s.phase === 'wait' || s.phase === 'decoy') && s.mine === 'none' && Math.random() < (s.phase === 'decoy' ? LV(lv, 0.035, 0.02, 0.006) : LV(lv, 0.003, 0.002, 0.0005))) return { t: 'tap', r: s.round, early: true };
     return null;
   }
 
@@ -183,6 +184,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M37 4 L12 36 L29 36 L24 60 L52 26 L34 26 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -123,6 +123,14 @@
   var mounted = null;         // { gid, game }
   var lastSnap = null;
   var lobbySel = { mode: 'party', count: 3, gid: null, theme: localStorage.getItem('fdp-theme') || 'random', gopts: {}, turns: 5, map: 'random', teams: false, teamOf: {}, screen: false };
+  // mode solo : réglages mémorisés (nombre de robots, niveau)
+  var SOLO = false;
+  var soloPrefs = (function () {
+    var d = { bots: 3, level: 'normal' };
+    try { var o = JSON.parse(localStorage.getItem('fdp-solo') || 'null'); if (o) { if (o.bots >= 1 && o.bots <= 7) d.bots = o.bots | 0; if (Core.BOT_LEVELS.indexOf(o.level) >= 0) d.level = o.level; } } catch (e) {}
+    return d;
+  })();
+  function saveSolo() { try { localStorage.setItem('fdp-solo', JSON.stringify(soloPrefs)); } catch (e) {} }
   var specPid = null, boardOn = false, recorded = {}, introKey = '';
   var lastErrSeq = -1, rotateDismissed = false, prevScores = {};
 
@@ -251,6 +259,39 @@
     busy($('#btn-create'), true, 'Création…');
     startHost(null);
   };
+  $('#btn-solo').onclick = function () {
+    if (!profile.name) { profile.name = 'Toi'; $('#in-name').value = ''; }
+    startSolo();
+  };
+  function startSolo() {
+    SOLO = true; document.body.classList.add('solo');
+    lobbySel.screen = false;
+    Net.local(soloPrefs.bots, { name: profile.name || 'Toi', color: profile.color, skin: profile.skin, hat: profile.hat });
+    players = Net.players();
+    session = Core.createSession({ sendTo: Net.sendTo, broadcast: Net.broadcast });
+    session.setPlayers(players);
+    startTicker();
+    requestWake();
+    Sfx.play('join');
+  }
+  var SOLO_TIPS = {
+    facile: 'Les robots hésitent et se trompent souvent : idéal pour découvrir les jeux.',
+    normal: 'Des robots qui jouent correctement, sans être parfaits.',
+    fort: 'Réflexes rapides et bonne stratégie : bonne chance !'
+  };
+  function renderSolo() {
+    $('#solo-bots').querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', +b.dataset.bots === players.length - 1); });
+    $('#solo-level').querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', b.dataset.level === soloPrefs.level); });
+    $('#solo-tip').textContent = SOLO_TIPS[soloPrefs.level];
+  }
+  $('#solo-bots').onclick = function (e) {
+    var b = e.target.closest('[data-bots]'); if (!b || !SOLO) return;
+    soloPrefs.bots = +b.dataset.bots; saveSolo(); Net.setBots(soloPrefs.bots); Sfx.play('tap');
+  };
+  $('#solo-level').onclick = function (e) {
+    var b = e.target.closest('[data-level]'); if (!b || !SOLO) return;
+    soloPrefs.level = b.dataset.level; saveSolo(); Sfx.play('tap'); renderLobby();
+  };
   function startHost(wantCode) {
     Net.host(function (code) {
       busy($('#btn-create'), false); banner('');
@@ -283,13 +324,14 @@
   function goHome() {
     clearHostRoom();
     stopTicker(); session = null; meta = null; specPid = null; unmountGame(); hideOverlays(); hideBoard(); document.body.classList.remove('screen-host');
+    SOLO = false; document.body.classList.remove('solo');
     releaseWake(); banner(''); resetJoinButtons();
     inviteCode = '';
     history.replaceState(null, '', location.pathname);
     renderInvite(); renderProfile(); show('home');
   }
   function leave() {
-    var msg = Net.isHost && players.length > 1 ? 'Fermer la partie pour tout le monde ?' : 'Quitter la partie ?';
+    var msg = SOLO ? 'Quitter la partie solo ?' : Net.isHost && players.length > 1 ? 'Fermer la partie pour tout le monde ?' : 'Quitter la partie ?';
     confirmBox(msg, 'Quitter', function () { Net.leave(); goHome(); });
   }
   $('#btn-leave-lobby').onclick = leave;
@@ -356,6 +398,7 @@
       return '<li class="pl' + (p.connected === false ? ' off' : '') + '" style="--pc:' + esc(p.color) + '">' + avatar(p.pid, 44) + '<span class="pname">' + esc(p.name) + tags + '</span>' + ping + team + kick + '</li>';
     }).join('');
     if (!isHost) return;
+    if (SOLO) renderSolo();
     // jeux
     var n = players.length - (lobbySel.screen ? 1 : 0);
     $('#board-ico').innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#2EE6A8" stroke="#1E1A3A" stroke-width="4"/><circle cx="18" cy="30" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><circle cx="30" cy="18" r="5" fill="#FF5D5D" stroke="#1E1A3A" stroke-width="3"/><circle cx="46" cy="26" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><path d="M34 34 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/></svg>';
@@ -390,6 +433,7 @@
     var hint = '', can = true;
     if (lobbySel.mode === 'single' && !g) { can = false; hint = 'Choisis un jeu.'; }
     else if (g && n < g.min) { can = false; hint = 'Il faut au moins ' + g.min + ' joueurs pour ' + g.n + '.'; }
+    else if (g && n > g.max) { can = false; hint = g.n + ' se joue à ' + g.max + ' maximum.'; }
     else if (!g && n < 2) { can = false; hint = 'Il faut au moins 2 joueurs' + (lobbySel.screen ? ' (sans compter l’écran)' : '') + '. Fais scanner le QR code !'; }
     $('#start-hint').textContent = hint;
     $('#btn-start').disabled = !can;
@@ -440,7 +484,8 @@
       ? { mode: 'single', gid: lobbySel.gid, theme: lobbySel.theme, gopts: (function () { var o = {}; o[lobbySel.gid] = lobbySel.gopts[lobbySel.gid] || {}; return o; })() }
       : lobbySel.mode === 'plateau' ? { mode: 'plateau', count: lobbySel.turns, map: lobbySel.map, theme: lobbySel.theme }
         : { mode: 'party', count: lobbySel.count, theme: lobbySel.theme };
-    if (lobbySel.screen) opts.screen = true;
+    if (lobbySel.screen && !SOLO) opts.screen = true;
+    if (SOLO) opts.botLevel = soloPrefs.level;
     if (lobbySel.teams && opts.mode === 'party') { opts.teams = true; opts.teamOf = {}; players.forEach(function (p) { opts.teamOf[p.pid] = teamOfLobby(p.pid); }); }
     saveHostRoom();
     if (!session.start(opts)) toast(session.error || 'Impossible de lancer.');
@@ -706,7 +751,7 @@
   setInterval(function () {
     var el = $('#bar-ping'); if (!el) return;
     if (Net.mode === 'client') { el.textContent = Net.ping ? Net.ping + ' ms' : '…'; el.className = 'ping' + (Net.ping > 250 ? ' bad' : Net.ping > 120 ? ' mid' : ''); }
-    else el.textContent = Net.mode === 'local' ? 'DEV' : (Net.mode === 'host' ? 'hôte' : '');
+    else el.textContent = Net.mode === 'local' ? (SOLO ? 'solo' : 'DEV') : (Net.mode === 'host' ? 'hôte' : '');
   }, 1000);
 
   /* ------------------------------ boucle de l'hôte ------------------------------ */

@@ -264,11 +264,15 @@
     };
   }
 
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.fin || s.actor !== pid) return null;
     if (s.ph === 'roll') return Math.random() < 0.18 ? { t: 'roll' } : null;
     if (s.ph === 'pick' && !s.auto && Math.random() < 0.15) {
       var ti = -1; s.teams.forEach(function (T, i) { if (T.seat === s.turn) ti = i; });
+      if (s.moves && s.moves.length && Math.random() < LV(lv, 0.7, 0.3, 0)) {
+        return { t: 'move', h: s.moves[Math.floor(Math.random() * s.moves.length)] };
+      }
       var b = bestMove(s.teams, ti, s.die, s.moves);
       return b ? { t: 'move', h: b.h } : null;
     }
@@ -678,7 +682,7 @@
     options: [{ id: 'partie', n: 'Durée', choices: [['rapide', 'Partie rapide (2 chevaux, ~5 min)'], ['complete', 'Partie complète (4 chevaux, longue)']] }],
     icon: '<svg viewBox="0 0 64 64"><rect x="30" y="26" width="26" height="26" rx="6" transform="rotate(12 43 39)" fill="#FFF8EC" stroke="#1E1A3A" stroke-width="3"/><circle cx="37" cy="33" r="2.6" fill="#1E1A3A"/><circle cx="43" cy="39" r="2.6" fill="#1E1A3A"/><circle cx="49" cy="45" r="2.6" fill="#1E1A3A"/><path d="M10 54 h22 l-4 -8 h-14 z" fill="#FF5D5D" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><path d="M15 46 C12 34 14 22 22 14 L26 10 L28 16 C33 18 35 24 32 28 L26 27 L27 46 Z" fill="#FF5D5D" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><circle cx="25" cy="19" r="1.8" fill="#1E1A3A"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount,
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount,
     _test: { PATH: PATH, glob: glob, legalMoves: legalMoves, bestMove: bestMove, HOME: HOME, FOOT: FOOT }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

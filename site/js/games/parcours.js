@@ -130,15 +130,17 @@
     return s;
   }
 
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (!s || !s.me || s.ph !== 'run') return null;
     var w = W(), c = w.build(s.seed), me = s.me;
     var tiles = [];
     for (var i = 0; i < s.ti.length; i += 2) tiles[s.ti[i]] = s.ti[i + 1];
     var mv = w.botMove(c, { x: me.x, y: me.y, z: me.z, gr: !!me.g, dead: me.dd }, s.T, tiles);
-    var msg = { t: 'i', x: Math.round(mv.x * 100) / 100, z: Math.round(mv.z * 100) / 100, j: me.js, p: me.ps };
-    if (mv.jump) msg.j = (me.js + 1) | 0;
-    if (me.dc <= 0 && !me.st && Math.random() < 0.08) {
+    var sp = LV(lv, 0.78, 1, 1);
+    var msg = { t: 'i', x: Math.round(mv.x * sp * 100) / 100, z: Math.round(mv.z * sp * 100) / 100, j: me.js, p: me.ps };
+    if (mv.jump && Math.random() < LV(lv, 0.55, 1, 1)) msg.j = (me.js + 1) | 0;
+    if (me.dc <= 0 && !me.st && Math.random() < LV(lv, 0.02, 0.08, 0.3)) {
       for (var k = 0; k < s.P.length; k++) {
         var o = s.P[k];
         if (o[0] === pid) continue;
@@ -156,7 +158,7 @@
     min: 2, max: 8, orient: 'any',
     icon: '<svg viewBox="0 0 64 64"><path d="M6 52 H22 V40 H36 V28 H50 V16" fill="none" stroke="#1E1A3A" stroke-width="7" stroke-linejoin="round"/><path d="M6 52 H22 V40 H36 V28 H50 V16" fill="none" stroke="#2EE6A8" stroke-width="3.5" stroke-linejoin="round"/><path d="M50 16 V4 L60 8 L50 12" fill="#FF4F9A" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><circle cx="14" cy="42" r="6" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot,
+    snapshot: snapshot, bot: bot, botLevels: true,
     mount: function (el, ctx) { V().mount(el, ctx); },
     render: function (s, ctx) { V().render(s, ctx); },
     unmount: function () { V().unmount(); },

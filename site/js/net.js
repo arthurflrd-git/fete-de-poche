@@ -9,7 +9,8 @@
  * API
  *   Net.host(onReady(code), profile)   crée une partie. profile = {name,color,skin}
  *   Net.join(code, name, color, skin) rejoint une partie (le statut arrive via onStatus)
- *   Net.local(nBots, profile, opts)    mode dev sans réseau : hôte + N robots locaux
+ *   Net.local(nBots, profile, opts)    mode sans réseau (solo / dev) : hôte + N robots locaux
+ *   Net.setBots(n)                     (local) change le nombre de robots
  *   Net.onPlayers(fn(list))            liste des joueurs [{pid,name,color,skin,connected,ping,bot,host}]
  *   Net.onMessage(fn(msg))             messages hôte → moi (sur l'hôte : boucle locale)
  *   Net.onInput(fn(pid, msg))          (hôte) entrées reçues des joueurs, y compris l'hôte lui-même
@@ -357,9 +358,18 @@
     opts = opts || {};
     Net.mode = 'local'; Net.isHost = true; Net.me = 'h'; Net.code = 'DEV';
     roster = [{ pid: 'h', name: profile.name || 'Toi', color: profile.color || COLORS[5], skin: profile.skin || 'robot', hat: cleanHat(profile.hat), connected: true, ping: 0, host: true, bot: !!opts.autoHost }];
-    for (var i = 0; i < Math.min(nBots, MAX_PLAYERS - 1); i++) {
-      roster.push({ pid: 'b' + (i + 1), name: BOT_NAMES[i], color: COLORS[(i + 6) % 8], skin: SKINS_IDS[(i * 5 + 1) % 12], hat: BOT_HATS[i % BOT_HATS.length], connected: true, ping: 0, bot: true });
-    }
+    for (var i = 0; i < Math.min(nBots, MAX_PLAYERS - 1); i++) roster.push(makeBot(i));
+    rosterChanged();
+  };
+  function makeBot(i) {
+    return { pid: 'b' + (i + 1), name: BOT_NAMES[i], color: COLORS[(i + 6) % 8], skin: SKINS_IDS[(i * 5 + 1) % 12], hat: BOT_HATS[i % BOT_HATS.length], connected: true, ping: 0, bot: true };
+  }
+  // mode local (solo) : change le nombre de robots (1 à 7) sans toucher au joueur
+  Net.setBots = function (n) {
+    if (Net.mode !== 'local') return;
+    n = Math.max(1, Math.min(MAX_PLAYERS - 1, n | 0));
+    roster = roster.filter(function (p) { return !p.bot || p.host; });
+    for (var i = 0; i < n; i++) roster.push(makeBot(i));
     rosterChanged();
   };
 

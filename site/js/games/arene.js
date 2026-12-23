@@ -129,18 +129,24 @@
       sc: st.sc, ko: st.ko, win: st.lastWin, out: st.out.slice()
     };
   }
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.ph !== 'play') return Math.random() < 0.05 ? { t: 'mv', x: 0, y: 0 } : null;
     var i = s.ids.indexOf(pid); if (i < 0) return null;
     var me = s.p[i]; if (me[2] !== 0) return null;
     var d = Math.sqrt(me[0] * me[0] + me[1] * me[1]);
-    if (d > s.R - 1.7) return { t: 'mv', x: -me[0] / d, y: -me[1] / d };
+    if (lv === 'facile' && Math.random() < 0.45) return null;
+    if (d > s.R - LV(lv, 1.0, 1.7, 2.3)) return { t: 'mv', x: -me[0] / d, y: -me[1] / d };
     var best = null, bd = 1e9;
     s.p.forEach(function (o, j) { if (j === i || o[2] !== 0) return; var dd = Math.hypot(o[0] - me[0], o[1] - me[1]); if (dd < bd) { bd = dd; best = o; } });
     if (!best) return { t: 'mv', x: -me[0] / (d || 1) * 0.5, y: -me[1] / (d || 1) * 0.5 };
-    if (bd < 3 && me[5] <= 0 && Math.random() < 0.12) return { t: 'dash' };
-    if (Math.random() < 0.3) return null;
-    var dx = best[0] - me[0] + (Math.random() - 0.5) * 1.5, dy = best[1] - me[1] + (Math.random() - 0.5) * 1.5, l = Math.hypot(dx, dy) || 1;
+    if (bd < 3 && me[5] <= 0 && Math.random() < LV(lv, 0.05, 0.12, 0.3)) {
+      // le fort attend d'être plus près du centre que sa cible pour la pousser vers le bord
+      if (lv !== 'fort' || Math.hypot(best[0], best[1]) > d - 0.3) return { t: 'dash' };
+    }
+    if (Math.random() < LV(lv, 0.4, 0.3, 0.1)) return null;
+    var nz = LV(lv, 2.5, 1.5, 0.6);
+    var dx = best[0] - me[0] + (Math.random() - 0.5) * nz, dy = best[1] - me[1] + (Math.random() - 0.5) * nz, l = Math.hypot(dx, dy) || 1;
     return { t: 'mv', x: Math.round(dx / l * 20) / 20, y: Math.round(dy / l * 20) / 20 };
   }
 
@@ -278,6 +284,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="40" rx="26" ry="14" fill="#7A4FD1" stroke="#1E1A3A" stroke-width="3"/><ellipse cx="32" cy="35" rx="26" ry="14" fill="#2EE6A8" stroke="#1E1A3A" stroke-width="3"/><circle cx="23" cy="30" r="7" fill="#FF4F9A" stroke="#1E1A3A" stroke-width="3"/><circle cx="41" cy="33" r="7" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><path d="M30 30 L35 31" stroke="#1E1A3A" stroke-width="3" stroke-linecap="round"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

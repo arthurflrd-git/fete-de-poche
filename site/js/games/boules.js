@@ -187,11 +187,12 @@
     if (st.ph === 'over') s.rk = E().ranking(st, function (p) { return st.ko[p]; });
     return s;
   }
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.ph !== 'play') return Math.random() < 0.05 ? { t: 'mv', x: 0, y: 0 } : null;
     var i = s.ids.indexOf(pid); if (i < 0) return null;
     var me = s.p[i]; if (!me[3]) return null;
-    if (Math.random() < 0.2) return null;
+    if (Math.random() < LV(lv, 0.5, 0.2, 0.04)) return null;
     var tg = null, td = 1e9;
     s.p.forEach(function (o, j) { if (j === i || !o[3]) return; var d = Math.hypot(o[0] - me[0], o[1] - me[1]); if (d < td) { td = d; tg = o; } });
     var mx = 0, my = 0, cz = Math.hypot(me[0] - W / 2, me[1] - H / 2);
@@ -199,7 +200,7 @@
     else if (tg) {
       var dx = (tg[0] - me[0]) / td, dy = (tg[1] - me[1]) / td, diff = Math.atan2(dy, dx) - me[4];
       while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
-      if (me[6] > 0 && !me[7] && td < 9 && Math.abs(diff) < 0.35 && Math.random() < 0.3) return { t: 'throw' };
+      if (me[6] > 0 && !me[7] && td < 9 && Math.abs(diff) < LV(lv, 0.5, 0.35, 0.25) && Math.random() < LV(lv, 0.12, 0.3, 0.7)) return { t: 'throw' };
       if (me[6] > 0 && td < 9 && Math.random() < 0.3) return { t: 'mv', x: Math.round(dx * 8) / 20, y: Math.round(dy * 8) / 20 };
       var side = (Math.floor(s.T / 1.7) + i) % 2 ? 1 : -1;
       if (td > 6) { mx = dx; my = dy; } else if (td < 3.2) { mx = -dx + -dy * side * 0.5; my = -dy + dx * side * 0.5; } else { mx = -dy * side + dx * 0.2; my = dx * side + dy * 0.2; }
@@ -207,7 +208,7 @@
       s.it.forEach(function (it) { var d = Math.hypot(it[2] - me[0], it[3] - me[1]); if (d < bd) { bd = d; best = it; } });
       if (best && bd < 4.5 && (me[2] < HP || best[1] !== 'hp')) { mx = (best[2] - me[0]) / bd; my = (best[3] - me[1]) / bd; }
     }
-    mx += (Math.random() - 0.5) * 0.5; my += (Math.random() - 0.5) * 0.5;
+    var nz = LV(lv, 1.1, 0.5, 0.2); mx += (Math.random() - 0.5) * nz; my += (Math.random() - 0.5) * nz;
     var l = Math.hypot(mx, my) || 1;
     return { t: 'mv', x: Math.round(mx / l * 20) / 20, y: Math.round(my / l * 20) / 20 };
   }
@@ -419,6 +420,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="6" y="38" width="30" height="14" rx="5" fill="#C9D8F2" stroke="#1E1A3A" stroke-width="3"/><circle cx="46" cy="22" r="11" fill="#FFFFFF" stroke="#1E1A3A" stroke-width="3"/><circle cx="49" cy="25" r="5" fill="#9CCBF0"/><path d="M10 22 Q22 8 34 18" fill="none" stroke="#1E1A3A" stroke-width="3" stroke-dasharray="4 4" stroke-linecap="round"/><circle cx="20" cy="30" r="7" fill="#FF4F9A" stroke="#1E1A3A" stroke-width="3"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

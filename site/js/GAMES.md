@@ -43,7 +43,8 @@ URL relatives uniquement (le site est servi sous un sous-dossier GitHub Pages).
     hostTick: function (state, dt) { /* dt en secondes (~0,05) */ return null; /* ou { ranking: [pid, …] } */ },
     hostLeave: function (state, pid) { /* optionnel : joueur exclu en cours de partie */ },
     snapshot: function (state, pid) { return {/* données pour CE joueur */}; },
-    bot: function (snap, pid) { return null; /* ou un msg comme ctx.send */ },  // optionnel mais fortement conseillé
+    bot: function (snap, pid, level) { return null; /* ou un msg comme ctx.send */ },  // optionnel mais fortement conseillé
+    botLevels: true,            // facultatif : le jeu gère lui-même level = 'facile' | 'normal' | 'fort'
 
     // ---- CLIENT (DOM) ----
     mount: function (el, ctx) {},       // construit l'interface dans el (plein écran sous la barre du haut)
@@ -61,7 +62,7 @@ URL relatives uniquement (le site est servi sous un sous-dossier GitHub Pages).
 | `hostInput(state, pid, msg)` | `msg` = ce que le client a passé à `ctx.send`. **Valider tout** (tour, bornes, type) : un client peut envoyer n'importe quoi. N'est appelé que pendant la phase de jeu. |
 | `hostTick(state, dt)` | 20 Hz. Pour de la physique (course, arène), faire des sous-pas internes (`while (acc >= 1/60) …`). Quand la partie est finie, renvoyer **une fois** `{ ranking: [pid1er, pid2e, …] }` : le cœur affiche encore les snapshots 3 s (écran de fin du jeu), puis le podium. Les pid manquants sont ajoutés en fin de classement. |
 | `snapshot(state, pid)` | Peut contenir des infos privées (main de cartes…). Garder petit (< ~4 Ko) : il part 20×/s. Arrondir les nombres (`Math.round(x*100)/100`), éviter les valeurs qui changent pour rien. |
-| `bot(snap, pid)` | Appelé à chaque tick pour chaque robot (mode dev, tests Node). Rester sans état ; pour « réfléchir lentement », renvoyer une action avec une probabilité (`Math.random() < 0.1`). |
+| `bot(snap, pid, level)` | Appelé à chaque tick pour chaque robot (mode solo, mode dev, tests Node). Rester sans état ; pour « réfléchir lentement », renvoyer une action avec une probabilité (`Math.random() < 0.1`). `level` vient du salon solo (« Niveau des robots »). Sans `botLevels: true`, le cœur règle le niveau lui-même : *facile* saute ~1 tick sur 2, *fort* rappelle `bot` si le 1er appel n'a rien rendu. Avec `botLevels: true`, c'est au jeu de doser (hésitation, bruit, stratégie). Vérifier avec `node tests/botlevels.js monjeu 60` : le rang moyen doit aller fort < normal < facile. |
 | `render(snap, ctx)` | Mettre à jour le DOM sans tout recréer (comparer des chaînes, cf. `cards.js`). Pour une animation fluide (course, arène) : boucle `requestAnimationFrame` lancée dans `mount`, qui **interpole** entre les deux derniers snapshots ; `render` ne fait que stocker. |
 
 ### Points
@@ -132,10 +133,12 @@ appelé avec le snapshot d'un autre joueur que l'appareil (utiliser `ctx.me`, pa
 ## Tester
 
 1. **Node** : `node tests/run.js monjeu 4` (simule des parties complètes avec `bot`, vérifie le classement, les exceptions). `node tests/run.js` lance tout.
-2. **Navigateur, une seule page** : `index.html?dev=monjeu&bots=3` (toi + 3 robots, sans réseau).
+2. **Mode solo** : bouton « Jouer seul » de l'accueil (toi + 1 à 7 robots, niveau Facile / Normal / Fort, trophées comptés).
+   **Niveaux des robots** : `node tests/botlevels.js` (tous les jeux) ou `node tests/botlevels.js monjeu 60`, `--check` pour échouer si l'ordre est faux.
+3. **Navigateur, une seule page** : `index.html?dev=monjeu&bots=3` (toi + 3 robots, sans réseau).
    `&auto=1` : ton joueur est aussi un robot. `&theme=halloween` force un décor. `?dev=party&bots=3` : soirée complète. `?dev=lobby&bots=3` : salon.
    `?dev=plateau&bots=3&map=lune&turns=5` : plateau. `&screen=1` : l'hôte sert de grand écran (spectateur). `?dev=party&teams=1` : équipes.
-3. **Réseau réel** : servir `site/` (`python -m http.server 8742`), créer une partie dans un onglet, ouvrir `?r=CODE` dans un autre.
+4. **Réseau réel** : servir `site/` (`python -m http.server 8742`), créer une partie dans un onglet, ouvrir `?r=CODE` dans un autre.
    `&lag=120` sur un onglet retarde ses envois de 120 ms ± 40 (ordre conservé) pour tester prédiction et interpolation.
 
 ## Règles d'originalité

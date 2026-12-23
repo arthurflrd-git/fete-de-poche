@@ -144,21 +144,27 @@
       c: st.coins, sc: st.sc, gm: st.gems
     };
   }
-  function bot(s, pid) {
-    if (s.ph !== 'play' || Math.random() < 0.15) return null;
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
+    if (s.ph !== 'play' || Math.random() < LV(lv, 0.45, 0.15, 0.02)) return null;
     var i = s.ids.indexOf(pid); if (i < 0) return null;
     var me = s.p[i], m = makeMap(s.seed);
     var sx = Math.floor(me[0]), sy = Math.floor(me[1]);
     var danger = {};
-    m.spikes.forEach(function (sp) { if (spikeState(sp, s.T + 0.3) || spikeState(sp, s.T)) danger[sp.x + ',' + sp.y] = 1; });
-    m.boulders.forEach(function (b) { var bp = boulderPos(b, s.T); danger[Math.floor(bp.x) + ',' + Math.floor(bp.y)] = 1; var bq = boulderPos(b, s.T + 0.3); danger[Math.floor(bq.x) + ',' + Math.floor(bq.y)] = 1; });
+    var careful = lv !== 'facile' || Math.random() < 0.4;
+    if (careful) m.spikes.forEach(function (sp) { if (spikeState(sp, s.T + 0.3) || spikeState(sp, s.T)) danger[sp.x + ',' + sp.y] = 1; });
+    if (careful) m.boulders.forEach(function (b) { var bp = boulderPos(b, s.T); danger[Math.floor(bp.x) + ',' + Math.floor(bp.y)] = 1; var bq = boulderPos(b, s.T + 0.3); danger[Math.floor(bq.x) + ',' + Math.floor(bq.y)] = 1; });
     var goal = {}; s.c.forEach(function (c) { goal[c[0] + ',' + c[1]] = c[2]; });
     // BFS jusqu'à la pièce la plus proche (gemme = « plus proche » de 4 cases)
     var prev = {}, q = [[sx, sy, 0]], seen = {}, best = null, bestScore = 1e9;
     seen[sx + ',' + sy] = 1;
     while (q.length) {
       var c = q.shift(), k = c[0] + ',' + c[1];
-      if (goal[k]) { var sc = c[2] - (goal[k] === 2 ? 4 : 0) + Math.random() * 2; if (sc < bestScore) { bestScore = sc; best = c; } }
+      if (goal[k]) {
+        var sc = c[2] - (goal[k] === 2 ? 4 : 0) + Math.random() * LV(lv, 5, 2, 0.5);
+        // le fort laisse tomber les pièces qu'un autre joueur atteindra avant lui
+        if (lv === 'fort') s.p.forEach(function (o, j) { if (j !== i && Math.abs(o[0] - c[0] - 0.5) + Math.abs(o[1] - c[1] - 0.5) < c[2] - 1) sc += 4; });
+        if (sc < bestScore) { bestScore = sc; best = c; } }
       if (c[2] > bestScore + 4) break;
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
         var nx = c[0] + d[0], ny = c[1] + d[1], nk = nx + ',' + ny;
@@ -173,7 +179,8 @@
     if (step === start) tgt = [best[0], best[1]];
     var dx = tgt[0] + 0.5 - me[0], dy = tgt[1] + 0.5 - me[1], l = Math.hypot(dx, dy);
     if (l < 0.05) return null;
-    return { t: 'mv', x: Math.round(dx / l * 20) / 20, y: Math.round(dy / l * 20) / 20 };
+    var sp = LV(lv, 0.7, 1, 1);
+    return { t: 'mv', x: Math.round(dx / l * sp * 20) / 20, y: Math.round(dy / l * sp * 20) / 20 };
   }
 
   /* ------------------------------ AFFICHAGE ------------------------------ */
@@ -326,7 +333,7 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M8 28 H56 V54 H8 Z" fill="#B5651D" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><path d="M8 28 C8 12 56 12 56 28 Z" fill="#D9822B" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><rect x="27" y="26" width="10" height="12" rx="2" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><circle cx="18" cy="20" r="5" fill="#FFD23F" stroke="#1E1A3A" stroke-width="2.5"/><path d="M44 12 l5 6 -5 6 -5 -6z" fill="#3DF5FF" stroke="#1E1A3A" stroke-width="2.5" stroke-linejoin="round"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount,
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount,
     _test: { makeMap: makeMap, spikeState: spikeState, boulderPos: boulderPos }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

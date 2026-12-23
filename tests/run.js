@@ -781,4 +781,5 @@ async function main() {
   console.log(fail ? '\n' + fail + ' échec(s)' : '\nTout est vert.');
   process.exit(fail ? 1 : 0);
 }
-main();
+if (require.main === module) main();
+else module.exports = { makeContext, simulate };

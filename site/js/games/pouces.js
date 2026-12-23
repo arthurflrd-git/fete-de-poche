@@ -59,13 +59,14 @@
       ids: ids, p: ids.map(function (q) { var p = st.pl[q]; return [r2(p.x), r2(p.v), p.air > 0 ? r2(p.air / AIR_S) : 0, p.stun > 0 ? 1 : 0, p.fin, p.crash, p.jumps]; })
     };
   }
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.ph !== 'play') return null;
     var i = s.ids.indexOf(pid); if (i < 0) return null;
     var me = s.p[i]; if (me[4] || me[3]) return null;
     var next = null; for (var k = 0; k < s.hs.length; k++) if (s.hs[k] > me[0]) { next = s.hs[k]; break; }
-    if (next !== null && !me[2]) { var d = next - me[0]; if (d < me[1] * 0.32 + 0.5 && d > 0.2 && Math.random() < 0.55) return { t: 'jump' }; }
-    return Math.random() < 0.47 ? { t: 'tap' } : null;
+    if (next !== null && !me[2]) { var d = next - me[0]; if (d < me[1] * 0.32 + 0.5 && d > 0.2 && Math.random() < LV(lv, 0.3, 0.55, 0.8)) return { t: 'jump' }; }
+    return Math.random() < LV(lv, 0.28, 0.4, 0.5) ? { t: 'tap' } : null;
   }
 
   /* ------------------------------ AFFICHAGE ------------------------------ */
@@ -226,6 +227,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="8" y="6" width="22" height="52" rx="4" fill="#FF8A3D" stroke="#1E1A3A" stroke-width="3"/><rect x="34" y="6" width="22" height="52" rx="4" fill="#FFB27A" stroke="#1E1A3A" stroke-width="3"/><rect x="10" y="30" width="44" height="6" fill="#fff" stroke="#1E1A3A" stroke-width="2.5"/><circle cx="19" cy="46" r="6" fill="#3A86FF" stroke="#1E1A3A" stroke-width="2.5"/><circle cx="45" cy="18" r="6" fill="#FF4F9A" stroke="#1E1A3A" stroke-width="2.5"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

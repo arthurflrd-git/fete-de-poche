@@ -420,21 +420,22 @@
   };
 
   /* --------------------------- robot --------------------------- */
-  K.bot = function (s, pid) {
+  K.bot = function (s, pid, lv) {
     if (!s || s.t < -0.3 || s.done) return null;
     var me = null; for (var i = 0; i < s.k.length; i++) if (s.k[i].p === pid) me = s.k[i];
     if (!me || me.fin) return null;
     var T = K.track(s.c);
     var hsh = 0; for (i = 0; i < pid.length; i++) hsh = (hsh * 31 + pid.charCodeAt(i)) % 997;
-    var lane = ((hsh % 7) - 3) * 1.2, f = me.vx * Math.sin(me.h) + me.vz * Math.cos(me.h);
+    var lane = ((hsh % 7) - 3) * (lv === 'fort' ? 0.5 : 1.2), f = me.vx * Math.sin(me.h) + me.vz * Math.cos(me.h);
     var o = { x: me.x, z: me.z, h: me.h, si: me.si };
     var dA = K.steerTo(T, o, lane, 9 + Math.max(0, f) * 0.42);
-    var steer = clamp(-dA * 2.6, -1, 1);
+    var steer = clamp(-dA * 2.6 + (lv === 'facile' ? Math.sin(s.t * 1.3 + hsh) * 0.55 : 0), -1, 1);
     var curvAhead = Math.abs(T.p[(me.si + 8) % T.N].curv) + Math.abs(T.p[(me.si + 14) % T.N].curv);
-    var drift = f > 17 && (Math.abs(dA) > 0.3 || curvAhead > 0.045) ? 1 : 0;
+    var drift = lv === 'facile' ? 0 : f > (lv === 'fort' ? 14 : 17) && (Math.abs(dA) > 0.3 || curvAhead > 0.045) ? 1 : 0;
     var brake = (Math.abs(dA) > 1.5 && f > 6) || (Math.abs(dA) > 2.2) ? 1 : 0;
+    if (lv === 'facile' && f > 13 && Math.sin(s.t * 0.7 + hsh * 3) > 0.55) brake = 1; // lève le pied de temps en temps
     if (brake && f < 3) steer = -steer;
-    if (me.it && !me.rl && Math.random() < (me.it === 'huile' ? 0.02 : 0.035)) return { t: 'use' };
+    if (me.it && !me.rl && Math.random() < (me.it === 'huile' ? 0.02 : 0.035) * (lv === 'facile' ? 0.4 : lv === 'fort' ? 2 : 1)) return { t: 'use' };
     return { t: 'in', s: Math.round(steer * 20) / 20, b: brake, d: drift };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

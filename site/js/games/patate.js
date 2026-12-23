@@ -81,9 +81,10 @@
       rem: st.ph === 'ready' ? Math.ceil(READY_S - st.pt) : 0
     };
   }
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.ph !== 'play' || s.h !== pid || s.fl || s.cd) return null;
-    if (Math.random() > 0.07 + s.heat * 0.03) return null;
+    if (Math.random() > LV(lv, 0.035, 0.07, 0.3) + s.heat * LV(lv, 0.015, 0.03, 0.08)) return null;
     var opts = s.al.filter(function (p) { return p !== pid && (p !== s.fr || s.al.length <= 2); });
     if (!opts.length) return null;
     return { t: 'pass', to: opts[Math.floor(Math.random() * opts.length)] };
@@ -206,6 +207,6 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M38 16 C42 8 50 8 52 4" fill="none" stroke="#1E1A3A" stroke-width="3" stroke-linecap="round"/><path d="M52 4 l3 -3 l1 4 l4 0 l-3 3 l2 4 l-4 -1 l-2 3 l-1 -4 l-4 0 l3 -3 z" fill="#FFD23F" stroke="#FF4F1A" stroke-width="1.5"/><path d="M12 30 C9 18 22 12 34 15 C48 18 56 28 53 41 C50 55 35 61 22 57 C10 53 14 42 12 30 Z" fill="#D99A4E" stroke="#1E1A3A" stroke-width="3"/><circle cx="27" cy="36" r="3" fill="#1E1A3A"/><circle cx="39" cy="35" r="3" fill="#1E1A3A"/><path d="M28 45 Q33 41 38 45" fill="none" stroke="#1E1A3A" stroke-width="2.5" stroke-linecap="round"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -358,8 +358,15 @@
     return { t: 'mv', x: Math.round(dx / l * 20) / 20, y: Math.round(dy / l * 20) / 20 };
   }
   function near(cx, cy, d) { return function (x, y) { return Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < d; }; }
-  function bot(s, pid) {
-    if (s.ph !== 'play' || Math.random() < 0.08) return null;
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  // facile : avance moins vite et repère le monstre plus tard ; fort : fuit plus tôt
+  function bot(s, pid, lv) {
+    var m = botCore(s, pid, lv);
+    if (m && m.t === 'mv' && lv === 'facile') { m.x = Math.round(m.x * 14) / 20; m.y = Math.round(m.y * 14) / 20; }
+    return m;
+  }
+  function botCore(s, pid, lv) {
+    if (s.ph !== 'play' || Math.random() < LV(lv, 0.4, 0.08, 0)) return null;
     var i = s.ids.indexOf(pid), me = i >= 0 ? s.p[i] : 0; if (!me) return null;
     var m = makeMap(s.seed), sx = Math.floor(me[0]), sy = Math.floor(me[1]);
     if (pid === s.mon) {
@@ -400,13 +407,13 @@
     if (me[2] || (me[3] & 2)) return null;
     var mo = s.p[s.ids.indexOf(s.mon)], wantSpr = 0, act = null;
     var md = mo ? Math.hypot(mo[0] - me[0], mo[1] - me[1]) : 99;
-    if (mo && (md < 5.5 && (!(mo[3] & 32) || md < 2.2))) {
+    if (mo && (md < LV(lv, 3.5, 5.5, 7) && (!(mo[3] & 32) || md < 2.2))) {
       var path = bfs(m, sx, sy, function (x, y, d) {
         if (d === 0) return -99;
         return Math.hypot(x + 0.5 - mo[0], y + 0.5 - mo[1]) + (m.g[y][x] === 2 ? 1.5 : 0) - d * 0.12;
       }, 7);
       act = steer(me, path);
-      wantSpr = md < 4.2 ? 1 : 0;
+      wantSpr = md < LV(lv, 2.5, 4.2, 5.5) ? 1 : 0;
     } else {
       var cagesFull = [];
       s.ids.forEach(function (q, j) { var o = s.p[j]; if (q !== s.mon && o && o[2]) cagesFull.push([Math.floor(o[0]) + 0.5, Math.floor(o[1]) + 0.5]); });
@@ -924,7 +931,7 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M14 22 L10 8 L22 16 Z M50 22 L54 8 L42 16 Z" fill="#7A4FD1" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><path d="M10 36 C10 14 54 14 54 36 C54 52 44 58 32 58 C20 58 10 52 10 36 Z" fill="#5B3FD1" stroke="#1E1A3A" stroke-width="3"/><ellipse cx="23" cy="32" rx="6" ry="7" fill="#FFF36B" stroke="#1E1A3A" stroke-width="2.5"/><ellipse cx="41" cy="32" rx="6" ry="7" fill="#FFF36B" stroke="#1E1A3A" stroke-width="2.5"/><circle cx="24" cy="33" r="2.6" fill="#1E1A3A"/><circle cx="42" cy="33" r="2.6" fill="#1E1A3A"/><path d="M16 24 L28 28 M48 24 L36 28" stroke="#1E1A3A" stroke-width="3" stroke-linecap="round"/><path d="M20 44 H44 L40 50 H24 Z" fill="#3A0F1E" stroke="#1E1A3A" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 44 L26 49 L28 44 M36 44 L38 49 L40 44" fill="#fff"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount,
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount,
     _test: { makeMap: makeMap, los: los, C: { ROUND_S: ROUND_S, ROLE_S: ROLE_S, END_S: END_S, RESCUE_T: RESCUE_T, PTS: PTS, CAGE_D: CAGE_D, GEN_D: GEN_D, BUSH_HIDE: BUSH_HIDE }, drawMonster: drawMonster }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

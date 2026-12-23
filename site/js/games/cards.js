@@ -188,15 +188,22 @@
     };
   }
 
-  function bot(s, pid) {
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
     if (s.finished) return null;
-    if (s.catchable && Math.random() < 0.04) return { t: 'catch' };
-    if (s.canLast && s.hand.length === 1 && Math.random() < 0.06) return { t: 'last' };
+    if (s.catchable && Math.random() < LV(lv, 0.015, 0.04, 0.12)) return { t: 'catch' };
+    if (s.canLast && s.hand.length === 1 && Math.random() < LV(lv, 0.02, 0.06, 0.25)) return { t: 'last' };
     if (!s.myTurn || Math.random() > 0.09) return null;
-    if (s.canLast && s.hand.length === 2 && Math.random() < 0.6) return { t: 'last' };
+    if (s.canLast && s.hand.length === 2 && Math.random() < LV(lv, 0.25, 0.6, 1)) return { t: 'last' };
+    if (s.playable.length && lv === 'facile' && s.drawn === null && Math.random() < 0.3) return { t: 'draw' }; // distrait : pioche alors qu'il pouvait jouer
     if (s.playable.length) {
       var cards = s.hand.filter(function (c) { return s.playable.indexOf(c.id) >= 0; });
-      cards.sort(function (a, b) { return (a.c ? 0 : 1) - (b.c ? 0 : 1); });
+      if (lv === 'facile') cards.sort(function () { return Math.random() - 0.5; });
+      else if (lv === 'fort') {
+        // garde les jokers, joue d'abord la couleur dont il a le plus de cartes
+        var cn = {}; s.hand.forEach(function (h) { if (h.c) cn[h.c] = (cn[h.c] || 0) + 1; });
+        cards.sort(function (a, b) { return ((a.c ? 0 : 10) - (b.c ? 0 : 10)) || ((cn[b.c] || 0) - (cn[a.c] || 0)); });
+      } else cards.sort(function (a, b) { return (a.c ? 0 : 1) - (b.c ? 0 : 1); });
       var c = cards[0], color = null;
       if (!c.c) {
         var cnt = { fr: 0, ma: 0, me: 0, la: 0 };
@@ -356,7 +363,7 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><rect x="10" y="12" width="26" height="38" rx="5" transform="rotate(-14 23 31)" fill="#E8336D" stroke="#1E1A3A" stroke-width="3"/><rect x="26" y="10" width="26" height="38" rx="5" transform="rotate(10 39 29)" fill="#19B9A5" stroke="#1E1A3A" stroke-width="3"/><circle cx="39" cy="29" r="7" fill="#FFF4E0"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount,
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount,
     _test: { makeDeck: makeDeck, canPlay: canPlay }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -57,9 +57,10 @@
     return { T: K().r2(st.pt), ph: st.ph, seed: st.seed, me: pid, tl: Math.max(0, Math.ceil(GAME_S - (st.ph === 'play' ? st.pt : 0))), rem: st.ph === 'ready' ? K().r2(READY_S - st.pt) : 0,
       ids: st.ids.filter(function (p) { return !st.gone[p]; }), sc: st.sc, gold: st.gold, stk: st.streak[pid] || 0, n: Object.keys(st.pop[pid] || {}).length };
   }
-  function bot(s, pid) {
-    if (s.ph !== 'play' || Math.random() > 0.13) return null;
-    var vis = sched(s.seed).filter(function (b) { var p = pos(b, s.T); return p.y > 0.05 && p.y < 0.95 && (b.type !== 2 || Math.random() < 0.03); });
+  function LV(lv, a, b, c) { return lv === 'facile' ? a : lv === 'fort' ? c : b; }
+  function bot(s, pid, lv) {
+    if (s.ph !== 'play' || Math.random() > LV(lv, 0.06, 0.1, 0.14)) return null;
+    var vis = sched(s.seed).filter(function (b) { var p = pos(b, s.T); return p.y > 0.05 && p.y < 0.95 && (b.type !== 2 || Math.random() < LV(lv, 0.1, 0.03, 0)); });
     if (!vis.length) return null;
     return { t: 'pop', id: vis[Math.floor(Math.random() * vis.length)].id };
   }
@@ -179,7 +180,7 @@
     min: 2, max: 8, orient: 'portrait',
     icon: '<svg viewBox="0 0 64 64"><path d="M24 40 Q22 50 26 60" fill="none" stroke="#1E1A3A" stroke-width="2.5"/><ellipse cx="24" cy="24" rx="14" ry="17" fill="#FF4F6D" stroke="#1E1A3A" stroke-width="3"/><path d="M44 46 Q46 54 42 62" fill="none" stroke="#1E1A3A" stroke-width="2.5"/><ellipse cx="44" cy="32" rx="12" ry="14" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3"/><ellipse cx="19" cy="17" rx="3" ry="5" fill="#fff" opacity=".6"/></svg>',
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave,
-    snapshot: snapshot, bot: bot, mount: mount, render: render, unmount: unmount,
+    snapshot: snapshot, bot: bot, botLevels: true, mount: mount, render: render, unmount: unmount,
     _test: { sched: sched, pos: pos }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
