@@ -83,7 +83,14 @@
       if (LAG) {
         var now = Date.now(), at = Math.max(conn._lagAt || 0, now + LAG + (Math.random() * 2 - 1) * LAG / 3);
         conn._lagAt = at;
-        setTimeout(function () { try { if (conn.open) conn.send(obj); } catch (e) {} }, at - now);
+        /* file d'attente par connexion : l'ordre d'envoi est toujours conservé */
+        var q = conn._lagQ || (conn._lagQ = []);
+        q.push({ at: at, o: obj });
+        if (q.length === 1) (function flush() {
+          var t = Date.now();
+          while (q.length && q[0].at <= t) { var m = q.shift(); try { if (conn.open) conn.send(m.o); } catch (e) {} }
+          if (q.length) setTimeout(flush, Math.max(0, q[0].at - t));
+        })();
         return true;
       }
       conn.send(obj); return true;
