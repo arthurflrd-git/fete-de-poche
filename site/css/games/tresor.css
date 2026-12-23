@@ -1,0 +1,5 @@
+/* Chasse au trésor */
+.tr { background: color-mix(in srgb, var(--th-sky, #2A1B5C) 60%, black); }
+.tr .pk-hud { justify-content: center; }
+.tr .tr-lead { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; padding-top: 7px; }
+.tr .pk-hint { bottom: calc(4px + var(--sb)); }

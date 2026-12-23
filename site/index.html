@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#2A1B5C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Fête de poche : des mini-jeux à plusieurs, chacun sur son téléphone.">
+<title>Fête de poche</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 10h48v26c0 12-10 20-24 22C18 56 8 48 8 36z' fill='%23FF4F9A' stroke='%231E1A3A' stroke-width='4'/%3E%3Ccircle cx='32' cy='30' r='8' fill='%23FFD23F' stroke='%231E1A3A' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Fête de poche">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<!-- CSS des jeux : une ligne par jeu -->
+<link rel="stylesheet" href="css/games/cards.css">
+<link rel="stylesheet" href="css/games/reflex.css">
+<!-- mini-jeux de fête (PartyKit) -->
+<link rel="stylesheet" href="css/games/arene.css">
+<link rel="stylesheet" href="css/games/tresor.css">
+<link rel="stylesheet" href="css/games/patate.css">
+<link rel="stylesheet" href="css/games/peche.css">
+<link rel="stylesheet" href="css/games/fragile.css">
+<link rel="stylesheet" href="css/games/memoire.css">
+<link rel="stylesheet" href="css/games/ballons.css">
+<link rel="stylesheet" href="css/games/pouces.css">
+<link rel="stylesheet" href="css/games/kart.css">
+<link rel="stylesheet" href="css/games/parcours.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ACCUEIL -->
+  <section id="scr-home" class="screen">
+    <header class="hero">
+      <div class="logo" id="logo"></div>
+      <p class="tagline">Des mini-jeux à plusieurs,<br>chacun sur son téléphone.</p>
+    </header>
+    <div class="panel profile" id="profile-box">
+      <div class="profile-top">
+        <div class="me-avatar" id="me-avatar"></div>
+        <label class="field">
+          <span>Ton pseudo</span>
+          <input id="in-name" maxlength="14" autocomplete="nickname" placeholder="Ex. : Camille" enterkeyhint="done">
+        </label>
+      </div>
+      <p class="mini-label">Ton personnage <em id="skin-name"></em></p>
+      <div class="pick-row skins" id="pick-skin" role="radiogroup" aria-label="Personnage"></div>
+      <p class="mini-label">Ta couleur</p>
+      <div class="pick-row colors" id="pick-color" role="radiogroup" aria-label="Couleur"></div>
+    </div>
+    <div class="invite panel hidden" id="invite-box">
+      <p>Tu es invité·e à la partie</p>
+      <strong id="invite-code">----</strong>
+      <button class="btn big sun" id="btn-join-invite">Rejoindre</button>
+      <button class="btn ghost small" id="btn-cancel-invite">Non merci</button>
+    </div>
+    <div class="home-actions" id="home-actions">
+      <button class="btn big pink" id="btn-create">Créer une partie</button>
+      <button class="btn big sun" id="btn-join">Rejoindre</button>
+    </div>
+    <p class="foot">Pas de compte, pas d’appli : ouvrez le lien, jouez.</p>
+  </section>
+
+  <!-- REJOINDRE -->
+  <section id="scr-join" class="screen hidden">
+    <button class="btn ghost small back" data-go="home">← Retour</button>
+    <div class="panel join-panel">
+      <h2>Rejoindre une partie</h2>
+      <p>Tape le code à 4 lettres affiché chez l’hôte,<br>ou scanne son QR code avec l’appareil photo.</p>
+      <input id="in-code" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" enterkeyhint="go">
+      <button class="btn big sun" id="btn-do-join">C’est parti</button>
+    </div>
+  </section>
+
+  <!-- SALON -->
+  <section id="scr-lobby" class="screen hidden">
+    <div class="lobby-head">
+      <button class="btn ghost small" id="btn-leave-lobby">Quitter</button>
+      <button class="btn ghost small mute-btn" id="btn-mute-lobby" aria-label="Son"></button>
+      <div class="room-code"><span>Code</span><strong id="lobby-code">----</strong></div>
+    </div>
+    <div class="panel share-panel host-only" id="share-panel">
+      <div class="qr" id="qr"></div>
+      <div class="share-txt">
+        <p>Scanne pour rejoindre<br>ou tape le code sur<br><b id="share-host">ce site</b></p>
+        <button class="btn small" id="btn-share">Partager le lien</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 class="ph">Joueurs <em id="player-count">1/8</em></h3>
+      <ul class="players" id="player-list"></ul>
+    </div>
+    <div class="panel host-only" id="mode-panel">
+      <h3 class="ph">Que joue-t-on ?</h3>
+      <button class="mode-tile party sel" id="tile-party" data-mode="party">
+        <span class="tile-ico" id="party-ico"></span><span class="tile-txt"><b>Soirée</b><small>Plusieurs jeux d’affilée, classement général</small></span>
+      </button>
+      <div class="seg" id="party-count">
+        <button data-count="3" class="sel">3 jeux</button><button data-count="5">5 jeux</button><button data-count="0">Tous</button>
+      </div>
+      <p class="or"><span>ou un seul jeu</span></p>
+      <div class="game-tiles" id="game-tiles"></div>
+      <div class="game-opts hidden" id="game-opts"></div>
+    </div>
+    <div class="panel host-only" id="theme-panel">
+      <h3 class="ph">Décor</h3>
+      <div class="theme-row" id="theme-row"></div>
+    </div>
+    <div class="lobby-start host-only">
+      <p class="hint" id="start-hint"></p>
+      <button class="btn big pink" id="btn-start">Lancer</button>
+    </div>
+    <div class="panel guest-only wait-host">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <p>L’hôte choisit le jeu…</p>
+    </div>
+  </section>
+
+  <!-- JEU -->
+  <section id="scr-game" class="screen hidden">
+    <div class="game-bar">
+      <button class="btn ghost tiny" id="btn-leave-game" aria-label="Quitter">✕</button>
+      <span id="bar-title"></span>
+      <span class="ping" id="bar-ping"></span>
+      <button class="btn ghost tiny mute-btn" id="btn-mute-game" aria-label="Son"></button>
+    </div>
+    <div id="game-root"></div>
+    <div class="overlay hidden" id="ov-intro"></div>
+    <div class="overlay hidden" id="ov-podium"></div>
+    <div class="overlay hidden" id="ov-final"></div>
+    <div class="overlay hidden" id="ov-spect"><div class="panel"><div class="dots"><i></i><i></i><i></i></div><h3>Partie en cours</h3><p>Tu joueras au prochain jeu !</p></div></div>
+    <div class="ending hidden" id="ending">Fin de la manche !</div>
+    <div class="rotate hidden" id="ov-rotate"><div class="phone-ico"></div><p>Tourne ton téléphone<br>en mode paysage</p><button class="btn small" id="btn-rotate-ok">Continuer quand même</button></div>
+  </section>
+
+</div>
+
+<div class="banner hidden" id="banner"></div>
+<div class="modal hidden" id="modal"><div class="panel modal-box"><p id="modal-text"></p><div class="modal-btns" id="modal-btns"></div></div></div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="js/net.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/skins.js"></script>
+<script src="js/core.js"></script>
+<!-- Jeux : une ligne par jeu (voir js/GAMES.md) -->
+<script src="js/games/cards.js"></script>
+<script src="js/games/reflex.js"></script>
+<!-- mini-jeux de fête (PartyKit) -->
+<script src="js/games/party-kit.js"></script>
+<script src="js/games/arene.js"></script>
+<script src="js/games/tresor.js"></script>
+<script src="js/games/patate.js"></script>
+<script src="js/games/peche.js"></script>
+<script src="js/games/fragile.js"></script>
+<script src="js/games/memoire.js"></script>
+<script src="js/games/ballons.js"></script>
+<script src="js/games/pouces.js"></script>
+<script src="js/games/kart-core.js"></script>
+<script src="js/games/kart-view.js"></script>
+<script src="js/games/kart.js"></script>
+<script src="js/games/parcours-world.js"></script>
+<script src="js/games/parcours-view.js"></script>
+<script src="js/games/parcours.js"></script>
+<!-- Interface (toujours en dernier) -->
+<script src="js/ui.js"></script>
+</body>
+</html>

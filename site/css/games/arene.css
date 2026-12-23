@@ -1,0 +1,3 @@
+/* Arène */
+.ar { background: var(--th-sky, #2A1B5C); }
+.ar .pk-btn { background: var(--th-accent, var(--pink)); }

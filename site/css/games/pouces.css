@@ -1,0 +1,11 @@
+/* Course de pouces */
+.po { background: var(--th-ground2, #5BB84A); }
+.po .pk-hud { padding-right: calc(52px + var(--sr)); }
+.po-help { position: absolute; z-index: 3; left: 0; right: 52px; bottom: calc(18px + var(--sb)); display: flex; justify-content: center; gap: 14px; pointer-events: none; transition: opacity .6s; }
+.po-help span { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); padding: 8px 14px; text-align: center; font-family: var(--display); font-size: 1.2rem; line-height: 1; }
+.po-help small { font-family: var(--body); font-weight: 800; font-size: .8125rem; }
+.po-help .po-tapi { animation: poTap .5s infinite alternate; }
+.po-help .po-swipe { background: var(--sun); animation: poUp 1s infinite; }
+.po-help.gone { opacity: 0; }
+@keyframes poTap { to { transform: scale(.92); } }
+@keyframes poUp { 50% { transform: translateY(-8px); } }

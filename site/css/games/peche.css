@@ -1,0 +1,5 @@
+/* Pêche aux pièces */
+.pc { background: var(--th-sky, #3EC1F0); cursor: ew-resize; }
+.pc .pk-hud { justify-content: center; }
+.pc .pc-lead { font-size: .95rem; padding-top: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pc .pk-hint { top: 46px; bottom: auto; }

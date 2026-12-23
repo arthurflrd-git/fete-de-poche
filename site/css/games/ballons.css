@@ -1,0 +1,7 @@
+/* Tir aux ballons */
+.bl { background: var(--th-sky, #8FD3FF); cursor: crosshair; }
+.bl-lb { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; min-width: 0; }
+.bl-lbi { display: flex; align-items: center; gap: 2px; background: rgba(30, 26, 58, .55); border-radius: 99px; padding: 2px 8px 2px 2px; color: #fff; font-family: var(--display); font-size: .9rem; }
+.bl-lbi.me { background: var(--sun); color: var(--ink); }
+.bl-lbi .av { display: inline-grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); overflow: hidden; }
+.bl-lbi .av svg { width: 90%; height: 90%; }
