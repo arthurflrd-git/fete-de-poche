@@ -1,0 +1,888 @@
+/* Grand Thune City — interface : écran titre, HUD, commandes (clavier, souris, tactile), usine, téléphone,
+ * dialogues, notifications, sauvegarde automatique et lien avec le hub « Mes jeux ».
+ */
+var BetonUI = (function () {
+  'use strict';
+  var Core = BetonCore, U = BetonUsine, V = BetonVille, E = BetonEco, A = BetonAction, R = BetonRender, FR = BetonUsineRender, S = BetonAudio;
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = Core.fmt;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  var st = null, demo = null, mode = 'title', paused = false, isTouch = false;
+  /* Session : solo par défaut ; la coop (coop.js) fournit un autre objet avec les mêmes méthodes. */
+  var SOLO = {
+    kind: 'solo',
+    save: function () { return st ? Core.save(st) : false; },
+    step: function (dt, inp) { var left = dt; while (left > 1e-4) { var d = Math.min(0.033, left); Core.step(st, d, inp); inp.enter = false; inp.attackPressed = false; inp.weapon = null; left -= d; } },
+    canPause: true,
+    act: null
+  };
+  var session = SOLO;
+  var OPTS = { sound: true, shake: true, name: '' };
+  try { var o = JSON.parse(localStorage.getItem('beton.opts') || '{}'); for (var k in o) OPTS[k] = o[k]; } catch (e) { /* stockage indisponible */ }
+  function saveOpts() { try { localStorage.setItem('beton.opts', JSON.stringify(OPTS)); } catch (e) { /* ignoré */ } }
+  S.setOn(OPTS.sound);
+
+  /* ================= démarrage ================= */
+  var cityCv = $('city');
+  R.init(cityCv);
+  window.addEventListener('resize', function () { R.resize(); });
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
+  window.addEventListener('touchstart', function () { setTouch(true); S.unlock(); }, { passive: true });
+  window.addEventListener('pointerdown', function () { S.unlock(); });
+  function setTouch(v) { if (isTouch === v) return; isTouch = v; document.body.classList.toggle('touch', v); }
+
+  function makeDemo() {
+    demo = Core.newGame(99); demo.tuto.done = true; demo.clock = 19 * 60 + 10;
+    demo.rt.inside = '__demo'; demo.demoT = 0;
+  }
+  makeDemo();
+  function refreshTitle() {
+    var has = Core.hasSave();
+    $('btn-continue').disabled = !has;
+    $('btn-continue').textContent = has ? 'Continuer' : 'Aucune partie solo';
+    $('btn-new').classList.toggle('big', !has);
+  }
+  refreshTitle();
+  updateSoundLabels();
+
+  $('btn-continue').onclick = function () {
+    var s = Core.load();
+    if (!s) { toast('Sauvegarde illisible : nouvelle partie.', 'bad'); return startGame(Core.newGame()); }
+    var away = (Date.now() - (s.savedAt || Date.now())) / 1000;
+    startGame(s);
+    var off = Core.offline(st, away);
+    if (off && (off.gain > 0 || off.made > 0)) toast('Pendant ton absence (' + Math.max(1, Math.round(off.seconds / 60)) + ' min) : ' + off.made + ' objets produits, ' + (off.gain >= 0 ? '+' : '') + fmt(off.gain), 'good', 6000);
+  };
+  $('btn-new').onclick = function () {
+    if (Core.hasSave()) confirmBox('Nouvelle partie', 'Ta partie solo actuelle sera remplacée. Continuer ?', 'Recommencer', function () { startGame(Core.newGame()); });
+    else startGame(Core.newGame());
+  };
+  $('btn-sound-t').onclick = toggleSound; $('p-sound').onclick = toggleSound;
+  function toggleSound() { OPTS.sound = !OPTS.sound; S.setOn(OPTS.sound); saveOpts(); if (st) st.settings.sound = OPTS.sound; updateSoundLabels(); S.unlock(); S.play('click'); }
+  function updateSoundLabels() { var t = 'Son : ' + (OPTS.sound ? 'activé' : 'coupé'); $('btn-sound-t').textContent = t; $('p-sound').textContent = t; }
+
+  function startGame(s, sess) {
+    st = s; session = sess || SOLO; st.settings.sound = OPTS.sound; st.settings.shake = OPTS.shake; mode = 'game'; paused = false;
+    R.cam.init = false;
+    $('title').classList.remove('show'); $('title').hidden = true;
+    $('hud').hidden = false;
+    document.body.classList.toggle('coop', session.kind !== 'solo');
+    session.save(); hubProgress(true);
+    if (!st.tuto.done) showTuto(); else $('banner').hidden = true;
+    S.unlock();
+  }
+  function quitToTitle() {
+    if (st) session.save();
+    if (session.leave) session.leave();
+    closeAll(); mode = 'title'; st = null; session = SOLO;
+    document.body.classList.remove('coop');
+    $('hud').hidden = true; $('title').hidden = false; $('title').classList.add('show');
+    refreshTitle();
+    S.stopLoops();
+  }
+
+  /* ================= sauvegarde & hub ================= */
+  var lastHub = '';
+  function hubProgress(force) {
+    if (!st) return;
+    var s = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st);
+    if (force || s !== lastHub) { lastHub = s; try { if (window.Hub && Hub.progress) Hub.progress('beton', s); } catch (e) { /* hub absent */ } }
+  }
+  setInterval(function () { if (st && mode === 'game') { session.save(); hubProgress(); } }, 4000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden && st) { session.save(); if (mode === 'game' && !anyOverlay() && session.canPause) openPause(); } });
+  window.addEventListener('pagehide', function () { if (st) session.save(); });
+
+  /* ================= entrées ================= */
+  var keys = {}, input = {}, enterQueued = false, attackQueued = false, weaponQueued = null;
+  var mouse = { x: 0, y: 0, down: false, t: -99 };
+  var joy = { id: null, x: 0, y: 0, vx: 0, vy: 0 }, sprintBtn = false, attackBtn = false;
+  document.addEventListener('keydown', function (e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    var k = e.key.toLowerCase();
+    if (k === 'tab') e.preventDefault();
+    if (mode !== 'game') return;
+    setTouch(false);
+    if (fOpen) { factoryKey(k, e); return; }
+    if (k === 'escape') {
+      if ($('dlg').hidden === false) closeDlg(); else if (!$('phone').hidden) closePhone(); else if (!$('pause').hidden) closePause(); else openPause();
+      return;
+    }
+    if (anyOverlay()) { if ((k === 'tab' || k === 'm') && !$('phone').hidden) closePhone(); return; }
+    keys[k] = true;
+    if (k === ' ') e.preventDefault();
+    if (k === 'e' || k === 'f' || k === 'enter') { if (!e.repeat) interact(); }
+    if (k === 'm') openPhone('carte');
+    if (k === 'tab' || k === 'p') openPhone(null);
+    if (k === 't') openPhone('recherche');
+    if (k === 'c') openPhone('contrats');
+    if (k === 'b') openPhone('business');
+    if (k >= '1' && k <= '4') weaponQueued = ['poings', 'batte', 'pistolet', 'smg'][+k - 1];
+    if (k === ' ' && !myCar()) attackQueued = true;
+  });
+  document.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('blur', function () { keys = {}; mouse.down = false; });
+  cityCv.addEventListener('mousemove', function (e) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); });
+  cityCv.addEventListener('mousedown', function (e) { if (mode !== 'game' || e.button !== 0 || isTouch) return; mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); attackQueued = true; });
+  window.addEventListener('mouseup', function () { mouse.down = false; });
+
+  // joystick virtuel
+  var jz = $('joy-zone'), jv = $('joy'), jk = $('joy-k');
+  jz.addEventListener('pointerdown', function (e) {
+    if (joy.id !== null) return;
+    joy.id = e.pointerId; joy.x = e.clientX; joy.y = e.clientY; joy.vx = joy.vy = 0;
+    jv.hidden = false; jv.style.left = joy.x + 'px'; jv.style.top = joy.y + 'px'; jk.style.transform = 'translate(-50%,-50%)';
+    try { jz.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ }
+    e.preventDefault();
+  });
+  jz.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== joy.id) return;
+    var dx = e.clientX - joy.x, dy = e.clientY - joy.y, d = Math.hypot(dx, dy), R0 = 52;
+    if (d > R0 * 1.6) { joy.x += dx / d * (d - R0 * 1.6); joy.y += dy / d * (d - R0 * 1.6); jv.style.left = joy.x + 'px'; jv.style.top = joy.y + 'px'; dx = e.clientX - joy.x; dy = e.clientY - joy.y; d = Math.hypot(dx, dy); }
+    var kk = Math.min(1, d / R0);
+    joy.vx = d ? dx / d * kk : 0; joy.vy = d ? dy / d * kk : 0;
+    jk.style.transform = 'translate(calc(-50% + ' + (joy.vx * R0) + 'px), calc(-50% + ' + (joy.vy * R0) + 'px))';
+  });
+  function joyEnd(e) { if (e.pointerId !== joy.id) return; joy.id = null; joy.vx = joy.vy = 0; jv.hidden = true; }
+  jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
+  function holdBtn(el, on, off) {
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); el.classList.add('on'); on(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ } });
+    var up = function () { el.classList.remove('on'); if (off) off(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  }
+  holdBtn($('t-attack'), function () { attackBtn = true; attackQueued = true; }, function () { attackBtn = false; });
+  holdBtn($('t-sprint'), function () { sprintBtn = true; }, function () { sprintBtn = false; });
+  holdBtn($('t-enter'), function () { interact(); });
+  holdBtn($('t-weapon'), function () { cycleWeapon(); });
+  function cycleWeapon() {
+    var m = E.mods(st), list = ['poings', 'batte', 'pistolet', 'smg'].filter(function (w) { return m.weapons[w]; });
+    var i = list.indexOf(st.player.weapon); weaponQueued = list[(i + 1) % list.length]; S.play('click');
+  }
+  function myCar() { return st && !!st.player.car; }
+
+  function buildInput() {
+    var mx = 0, my = 0;
+    if (keys.z || keys.w || keys.arrowup) my -= 1;
+    if (keys.s || keys.arrowdown) my += 1;
+    if (keys.q || keys.a || keys.arrowleft) mx -= 1;
+    if (keys.d || keys.arrowright) mx += 1;
+    var inCar = myCar(), useJoy = joy.id !== null;
+    if (useJoy) { mx = joy.vx; my = joy.vy; }
+    input = { mx: mx, my: my, abs: useJoy };
+    input.sprint = !!keys.shift || sprintBtn;
+    input.hb = inCar && (!!keys[' '] || sprintBtn);
+    input.attack = (!inCar && (!!keys[' '] || mouse.down || attackBtn));
+    input.attackPressed = attackQueued; attackQueued = false;
+    input.enter = enterQueued; enterQueued = false;
+    input.weapon = weaponQueued; weaponQueued = null;
+    input.aim = null; input.aiming = false;
+    if (!isTouch && !inCar && performance.now() - mouse.t < 2500) {
+      var w = R.toWorld(mouse.x, mouse.y);
+      if (mouse.down || input.attackPressed) input.aim = { x: w.x, y: w.y };
+      input.face = Math.atan2(w.y - st.player.y, w.x - st.player.x); input.aiming = true;
+    }
+    return input;
+  }
+
+  /* ================= interaction contextuelle ================= */
+  function context() {
+    if (!st || st.rt.inside) return null;
+    var pl = V.nearPlace(st, myCar() ? 70 : 52);
+    if (pl && (E.PTYPES[pl.type] || pl.type === 'hopital' || pl.type === 'police')) {
+      if (st.props[pl.id]) return { kind: 'place', place: pl, label: E.PTYPES[pl.type].grid ? 'Entrer' : 'Gérer', text: pl.name };
+      if (E.PTYPES[pl.type]) return { kind: 'place', place: pl, label: 'Acheter', text: pl.name + ' — ' + fmt(E.propPrice(st, pl.id)) };
+      return { kind: 'place', place: pl, label: pl.type === 'hopital' ? 'Soins' : 'Guichet', text: pl.name };
+    }
+    if (myCar()) return { kind: 'car', label: 'Sortir', text: 'Descendre de voiture' };
+    var c = V.nearCar(st);
+    if (c) return { kind: 'car', label: c.drv ? 'Voler' : 'Monter', text: (c.drv === 'npc' ? 'Voler la ' : 'Monter dans la ') + V.CARS[c.type].n };
+    return null;
+  }
+  function interact() {
+    if (!st || paused || st.rt.inside) return;
+    var c = context();
+    if (!c) return;
+    if (c.kind === 'car') { enterQueued = true; return; }
+    openPlace(c.place);
+  }
+
+  /* Actions de jeu : en solo elles s'appliquent directement, en coop elles partent à l'hôte. */
+  function act(name, args) {
+    if (session.act) return session.act(name, args);
+    return applyAction(st, name, args);
+  }
+  function applyAction(s, name, a) { return Core.applyAction(s, name, a); }
+
+  /* ================= boucle ================= */
+  var hudT = 0;
+  Core.startLoop(function (dt) {
+    if (mode === 'title') {
+      demo.demoT += dt;
+      var tt = demo.demoT * 0.05, cx = V.city().W * 16;
+      demo.player.x = cx + Math.cos(tt) * 900; demo.player.y = cx + Math.sin(tt * 1.3) * 700;
+      Core.step(demo, Math.min(dt, 0.05), {});
+      Core.drain(demo);
+      R.draw(demo, dt, { demo: { x: demo.player.x, y: demo.player.y } });
+      return;
+    }
+    if (!st) return;
+    if (!paused || !session.canPause) {
+      var inp = buildInput();
+      if (paused) inp = { mx: 0, my: 0 };
+      session.step(Math.min(dt, 0.1), inp);
+      handleEvents(Core.drain(st));
+    }
+    if (fOpen) drawFactory(dt);
+    else R.draw(st, paused && session.canPause ? 0 : dt);
+    hudT -= dt;
+    updateHudFast();
+    if (hudT <= 0) { hudT = 0.12; updateHud(); }
+    if (!$('phone').hidden && phoneTab === 'carte') drawPhoneMap();
+    S.loops(paused ? 0 : A.stars(st), st.rt.playerCar ? st.rt.playerCar.v : 0, !paused && myCar() && !fOpen);
+  });
+
+  /* ================= événements de jeu ================= */
+  var emptyT = 0;
+  setInterval(function () { if (emptyT > 0) emptyT--; }, 1000);
+  function handleEvents(evs) {
+    for (var i = 0; i < evs.length; i++) {
+      var e = evs[i], d = e.data;
+      if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush)$/.test(e.type)) continue;
+      R.onEvent(st, e);
+      switch (e.type) {
+        case 'level': bigMsg('Niveau ' + d.level, '+1 point de compétence'); S.play('level'); dotFlag = true; break;
+        case 'buy': toast('Propriété acquise : ' + d.name, 'good'); S.play('buy'); hubProgress(); break;
+        case 'research': toast('Recherche terminée : ' + d.name, 'good'); S.play('research'); if (phoneTab === 'recherche' && !$('phone').hidden) renderTab(); break;
+        case 'stars': S.play('star'); if (d.up && d.n === 1) toast('La police te recherche !', 'bad'); break;
+        case 'clear': toast('Police semée. Tranquille… pour l’instant.', 'good'); S.play('clear'); break;
+        case 'busted': bigMsg('Arrêté', 'Amende et caution : ' + fmt(d.fee)); S.play('bad'); break;
+        case 'wasted': bigMsg('K.O.', 'Réveil à ' + d.where + ' · frais : ' + fmt(d.fee)); S.play('bad'); break;
+        case 'raid': toast('Descente de police imminente : ' + d.name + ' ! Défends-la ou paie.', 'bad', 6000); S.play('bad'); break;
+        case 'raidFight': toast('Les flics débarquent à ' + d.name + ' : mets-les K.O. !', 'bad'); break;
+        case 'raidWon': toast('Descente repoussée à ' + d.name + ' ! (+250 XP)', 'good'); S.play('clear'); break;
+        case 'raidLost': toast('Saisie à ' + d.name + ' : ' + d.n + ' objets confisqués.', 'bad', 5000); break;
+        case 'raidBribe': toast('Pot-de-vin versé (' + fmt(d.cost) + '). Ils regardent ailleurs.', 'good'); S.play('coin'); break;
+        case 'mission': toast('Contrat accepté — ' + d.text, 'info'); S.play('click'); break;
+        case 'missionOk': toast(d.text + (d.reward ? ' +' + fmt(d.reward) : ''), 'good'); S.play('buy'); break;
+        case 'missionFail': toast(d.why, 'bad'); S.play('bad'); break;
+        case 'pickup': toast('Colis récupéré. Fonce !', 'info'); S.play('coin'); break;
+        case 'heist': toast('Caisse vidée : +' + fmt(d.amount) + '. Sème la police !', 'good'); S.play('coin'); break;
+        case 'ambush': toast('Embuscade ! Une voiture de gang te colle.', 'bad'); break;
+        case 'market': toast('Marché : ' + d.text, 'info', 5000); break;
+        case 'crash': S.play('crash'); vibrate(30); break;
+        case 'hit': S.play('punch'); break;
+        case 'swing': S.play('swing'); break;
+        case 'shot': S.play(d.from === 'player' ? 'shot' : 'copshot'); break;
+        case 'empty': if (!emptyT) { toast('Plus de munitions : passe à la boutique du téléphone.', 'bad'); emptyT = 4; } S.play('empty'); break;
+        case 'enterCar': case 'exitCar': case 'enterProp': case 'leaveProp': S.play('door'); break;
+        case 'carDead': S.play('boom'); vibrate(80); break;
+        case 'loot': case 'launder': S.play('coin'); break;
+        case 'tuto': showTuto(); if (d.step >= 0) S.play('click'); break;
+        case 'roadblock': toast('Barrage de police devant !', 'bad'); break;
+        case 'heli': toast('Hélicoptère en approche !', 'bad'); break;
+        case 'gang': toast((d.gang === 'requins' ? 'Les Requins du Port' : 'Les Vipères') + ' te cherchent des noises !', 'bad'); break;
+        case 'weapon': toast('Nouvelle arme : ' + A.WEAPONS[d.w].n, 'good'); break;
+        case 'heatUp': toast('Des flics t’ont vu entrer : la chaleur de la propriété monte.', 'bad'); break;
+        case 'arrived': toast('Tu es arrivé.', 'info'); break;
+        case 'day': toast('Jour ' + d.day + ' à Grand Thune City', 'info'); break;
+        case 'horn': S.play('horn'); break;
+        case 'nowitness': if (Math.random() < 0.5) toast('Personne n’a rien vu…', 'info', 1800); break;
+        case 'coop': toast(d.text, d.kind || 'info'); break;
+      }
+    }
+  }
+  function vibrate(ms) { try { if (navigator.vibrate && isTouch) navigator.vibrate(ms); } catch (e) { /* ignoré */ } }
+
+  /* ================= HUD ================= */
+  var deltaT = 0, starEls = $('stars').children, dotFlag = false;
+  function updateHudFast() {
+    var pl = st.player, mh = E.maxHp(st);
+    $('b-hp').style.width = Math.max(0, pl.hp / mh * 100) + '%';
+    $('b-ar').style.width = pl.armor + '%';
+    var pc = st.rt.playerCar;
+    $('bar-car').style.display = pc && pl.car ? '' : 'none';
+    if (pc && pl.car) $('b-car').style.width = Math.max(0, pc.hp / pc.maxhp * 100) + '%';
+    if (!fOpen) R.drawMini($('mini'), st, st.t);
+  }
+  function updateHud() {
+    var M = st.money;
+    $('m-propre').textContent = fmt(M.propre); $('m-sale').textContent = fmt(M.sale);
+    if (st.rt.saleAcc > 0.5) {
+      deltaT = 2; var md = $('m-delta'); md.textContent = '+' + fmt(st.rt.saleAcc); md.classList.remove('pop'); void md.offsetWidth; md.classList.add('pop'); st.rt.saleAcc = 0;
+      if (fOpen) S.play('coin');
+    }
+    deltaT -= 0.12; if (deltaT <= 0) $('m-delta').textContent = '';
+    $('lvl').textContent = st.level;
+    var need = E.xpNeed(st.level), ring = $('xp-ring'), circ = 2 * Math.PI * 15;
+    ring.style.strokeDasharray = circ; ring.style.strokeDashoffset = circ * (1 - (st.level >= 50 ? 1 : st.xp / need));
+    var n = A.stars(st), flash = n > 0 && !st.wanted.seen && Math.floor(st.t * 3) % 2;
+    for (var i = 0; i < 5; i++) starEls[i].className = i < n ? (flash ? 'on blink' : 'on') : '';
+    $('stars').classList.toggle('hot', n > 0);
+    var h = Math.floor(st.clock / 60), m = Math.floor(st.clock % 60);
+    $('clock').textContent = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    var pp = V.playerPos(st), dn = V.DISTRICTS[V.districtAt(pp.x, pp.y)].n, de = $('district');
+    if (de.textContent !== dn) { de.textContent = dn; de.classList.remove('show'); void de.offsetWidth; de.classList.add('show'); }
+    var c = context(), pr = $('prompt'), te = $('t-enter');
+    if (c && !anyOverlay() && !fOpen) {
+      pr.hidden = false; pr.innerHTML = (isTouch ? '' : '<kbd>E</kbd> ') + '<b>' + esc(c.label) + '</b> · ' + esc(c.text);
+      te.textContent = c.label; te.classList.add('hot');
+    } else { pr.hidden = true; te.textContent = myCar() ? 'Sortir' : 'Entrer'; te.classList.remove('hot'); }
+    $('t-sprint').textContent = myCar() ? 'Frein' : 'Sprint';
+    var w = A.WEAPONS[st.player.weapon] || A.WEAPONS.poings, ammo = w.ammo ? ' · ' + (st.player.ammo[w.ammo] || 0) : '';
+    $('weapon-chip').textContent = w.n + ammo;
+    $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 5);
+    if (st.tuto.done) {
+      var mt = A.missionText(st);
+      if (mt) { $('banner').hidden = false; $('ban-t').textContent = 'Contrat'; $('ban-s').textContent = mt; $('ban-skip').hidden = true; }
+      else $('banner').hidden = true;
+    }
+    var al = $('alert');
+    if (st.raid) {
+      var r = st.raid, html = '<b>Descente : ' + esc(r.name) + '</b><span>' + Math.ceil(r.t) + ' s' + (r.spawned ? ' · ' + (r.left || 0) + ' agent(s) restants' : '') + '</span>';
+      if (!r.spawned) html += '<div><button class="btn small" data-act="raidgo">Y aller</button><button class="btn small ghost" data-act="raidpay">Payer ' + fmt(A.raidBribe(st)) + '</button></div>';
+      al.hidden = false; if (al.__h !== html) { al.innerHTML = html; al.__h = html; }
+    } else al.hidden = true;
+    $('phone-dot').hidden = !(st.sp > 0 || dotFlag);
+    if (session.hudExtra) session.hudExtra();
+  }
+  $('alert').addEventListener('click', function (e) {
+    var a = e.target.getAttribute && e.target.getAttribute('data-act');
+    if (a === 'raidgo' && st.raid) { var d = V.propDef(st.raid.pid); act('waypoint', { w: { x: d.door.x, y: d.door.y, label: d.name } }); S.play('click'); }
+    if (a === 'raidpay') { var r = act('payRaid'); if (r && r.ok === false) { toast('Pas assez d’argent.', 'bad'); S.play('error'); } else S.play('coin'); }
+  });
+  function showTuto() {
+    if (!st) return;
+    if (st.tuto.done) { $('banner').hidden = true; return; }
+    var s = Core.TUTO[st.tuto.step]; if (!s) return;
+    $('banner').hidden = false; $('ban-t').textContent = 'Tuto ' + (st.tuto.step + 1) + '/' + Core.TUTO.length + ' · ' + s.title; $('ban-s').textContent = s.text;
+    $('ban-skip').hidden = false;
+  }
+  $('ban-skip').onclick = function () { confirmBox('Passer le tutoriel ?', 'Tu pourras toujours tout découvrir seul.', 'Passer', function () { act('skipTuto'); $('banner').hidden = true; }); };
+
+  /* ================= notifications ================= */
+  function toast(msg, kind, ms) {
+    var box = $('toasts'), el = document.createElement('div');
+    el.className = 'toast ' + (kind || 'info'); el.textContent = msg;
+    box.appendChild(el);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(function () { el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }, ms || 3200);
+  }
+  var bigT = null;
+  function bigMsg(t, s) {
+    var b = $('big'); b.querySelector('b').textContent = t; b.querySelector('span').textContent = s || '';
+    b.hidden = false; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    clearTimeout(bigT); bigT = setTimeout(function () { b.hidden = true; }, 2600);
+  }
+
+  /* ================= superpositions ================= */
+  function anyOverlay() { return !$('phone').hidden || !$('pause').hidden || !$('dlg').hidden; }
+  var dlgPauses = false;
+  function syncPause() { paused = !$('phone').hidden || !$('pause').hidden || (!$('dlg').hidden && dlgPauses); if (paused && session.canPause) S.stopLoops(); }
+  function closeAll() { closePhone(); closePause(); closeDlg(); if (fOpen) closeFactory(); }
+  function openPause() { if (!st) return; $('pause').hidden = false; $('pause-sum').textContent = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st) + ' · Jour ' + st.day + (session.kind !== 'solo' ? ' · le monde continue de tourner' : ''); session.save(); syncPause(); }
+  function closePause() { $('pause').hidden = true; syncPause(); }
+  $('btn-pause').onclick = function () { S.play('click'); openPause(); };
+  $('p-resume').onclick = function () { S.play('click'); closePause(); };
+  $('p-phone').onclick = function () { closePause(); openPhone(); };
+  $('p-quit').onclick = function () { quitToTitle(); };
+
+  function openDlg(html, pauses) { $('dlg-card').innerHTML = html; $('dlg').hidden = false; dlgPauses = !!pauses; syncPause(); }
+  function closeDlg() { $('dlg').hidden = true; $('dlg').classList.remove('top'); $('dlg').classList.remove('lock'); syncPause(); }
+  $('dlg').addEventListener('click', function (e) { if (e.target === $('dlg') && !$('dlg').classList.contains('lock')) closeDlg(); });
+  function confirmBox(title, text, ok, fn) {
+    openDlg('<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row"><button class="btn ghost" id="cf-no">Annuler</button><button class="btn" id="cf-ok">' + esc(ok) + '</button></div>', true);
+    $('cf-no').onclick = closeDlg;
+    $('cf-ok').onclick = function () { closeDlg(); fn(); };
+    if (mode === 'title') $('dlg').classList.add('top');
+  }
+
+  /* ---------- lieu (porte) ---------- */
+  function openPlace(pl) {
+    var t = E.PTYPES[pl.type], owned = st.props[pl.id], html = '<h2>' + esc(pl.name) + '</h2>';
+    S.play('click');
+    if (t) {
+      html += '<p class="muted">' + esc(t.n) + ' · ' + esc(V.DISTRICTS[pl.d].n) + '</p>';
+      if (t.grid) {
+        var gs = owned ? { w: owned.grid.w, h: owned.grid.h } : E.gridSize(st, pl.type);
+        html += '<p>Grille d’usine : <b>' + gs.w + ' × ' + gs.h + '</b>' + (t.safe ? ' · point de réveil après un K.O.' : '') + '</p>';
+      } else html += '<p>Commerce de façade : blanchit <b>' + t.facade + ' €/s</b> d’argent sale (frais ' + Math.round(E.launderFee(st) * 100) + ' %).</p>';
+      if (owned) {
+        html += owned.grid ? '<p>Chaleur : ' + heatBar(owned.heat) + '</p><p class="muted">Ventes totales : ' + fmt(owned.earned || 0) + '</p>' : '<p class="muted">Blanchi au total : ' + fmt(owned.earned || 0) + '</p>';
+        html += '<div class="row"><button class="btn ghost" id="pd-close">Fermer</button>' + (owned.grid ? '<button class="btn" id="pd-enter">Entrer</button>' : '') + '</div>';
+      } else {
+        var cb = E.canBuy(st, pl.id);
+        html += '<p class="price">' + fmt(E.propPrice(st, pl.id)) + ' <small>argent propre</small></p>';
+        if (!cb.ok) html += '<p class="warn">' + esc(cb.why) + '</p>';
+        html += '<div class="row"><button class="btn ghost" id="pd-close">Fermer</button><button class="btn" id="pd-buy"' + (cb.ok ? '' : ' disabled') + '>Acheter</button></div>';
+      }
+    } else if (pl.type === 'hopital') {
+      html += '<p>Soins complets pour ' + fmt(150) + '.</p><div class="row"><button class="btn ghost" id="pd-close">Fermer</button><button class="btn" id="pd-heal">Se soigner</button></div>';
+    } else if (pl.type === 'police') {
+      var n = A.stars(st);
+      html += n ? '<p>Un agent compréhensif pourrait « perdre » ton dossier pour ' + fmt(A.shopPrice(st, 'pot')) + ' (−1 étoile).</p>' : '<p>Rien à signaler, citoyen modèle.</p>';
+      html += '<div class="row"><button class="btn ghost" id="pd-close">Fermer</button>' + (n ? '<button class="btn" id="pd-bribe">Payer</button>' : '') + '</div>';
+    }
+    openDlg(html, false);
+    var b;
+    if ((b = $('pd-close'))) b.onclick = closeDlg;
+    if ((b = $('pd-enter'))) b.onclick = function () { closeDlg(); enterFactory(pl.id); };
+    if ((b = $('pd-buy'))) b.onclick = function () {
+      var r = act('buyProp', { pid: pl.id });
+      if (r && r.ok === false) { toast(r.why, 'bad'); S.play('error'); return; }
+      closeDlg();
+      if (E.PTYPES[pl.type].grid) setTimeout(function () { if (st.props[pl.id]) openPlace(pl); }, 350);
+    };
+    if ((b = $('pd-heal'))) b.onclick = function () { var r = act('shop', { id: 'soin' }); if (r && r.ok === false) toast(r.why, 'bad'); else toast('Remis à neuf.', 'good'); closeDlg(); };
+    if ((b = $('pd-bribe'))) b.onclick = function () { var r = act('shop', { id: 'pot' }); if (r && r.ok === false) toast(r.why, 'bad'); else toast('Dossier égaré…', 'good'); closeDlg(); };
+  }
+  function heatBar(h) { h = Math.round(h || 0); var c = h > 75 ? '#FF2D55' : h > 45 ? '#FF8A3D' : '#3DFFA2'; return '<span class="heat"><span style="width:' + h + '%;background:' + c + '"></span></span> ' + h + ' %'; }
+
+  /* ================= USINE ================= */
+  var fOpen = null, fv = null, fcv = $('f-canvas');
+  function enterFactory(pid) {
+    var r = act('enterProp', { pid: pid });
+    if (r && r.ok === false) return;
+    st.rt.inside = pid;
+    fOpen = pid; fv = { tool: null, rot: 0, sel: null, zoom: 1, px: 0, py: 0, hover: null };
+    $('factory').hidden = false; $('hud').classList.add('in-factory'); document.body.classList.add('infac');
+    var d = V.propDef(pid), p = st.props[pid];
+    $('f-name').textContent = d.name; $('f-sub').textContent = E.PTYPES[p.type].n + ' · ' + p.grid.w + '×' + p.grid.h;
+    buildTools(); closePanel();
+    if (p.grid.hints && p.grid.hints.length) fHint('Pose les machines sur les cases qui clignotent. Astuce : glisse pour tracer des convoyeurs.');
+    else fHint(isTouch ? 'Choisis une machine en bas puis touche une case. Glisse pour tracer des convoyeurs.' : 'Choisis une machine puis clique. Glisse pour tracer des convoyeurs. R : tourner, X : démolir.');
+  }
+  function closeFactory() {
+    if (!fOpen) return;
+    fOpen = null; $('factory').hidden = true; $('hud').classList.remove('in-factory'); document.body.classList.remove('infac');
+    act('leaveProp');
+    st.rt.inside = null;
+    R.cam.init = false;
+  }
+  $('f-back').onclick = function () { S.play('door'); closeFactory(); };
+  var hintT = null;
+  function fHint(t) { var h = $('f-hint'); h.textContent = t; h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(function () { h.classList.remove('show'); }, 6000); }
+
+  function toolList() {
+    return [{ t: null, n: 'Choisir', cost: null }, { t: 'delete', n: 'Démolir', cost: null }].concat(U.ORDER.map(function (t) { return { t: t, n: U.MACHINES[t].n, cost: U.MACHINES[t].cost }; }));
+  }
+  function techFor(t) { for (var i = 0; i < E.TREE.length; i++) if (E.TREE[i].unlock && E.TREE[i].unlock.indexOf(t) >= 0) return E.TREE[i]; return null; }
+  var toolsKey = '';
+  function buildTools() {
+    var nav = $('f-tools'); nav.innerHTML = '';
+    toolsKey = st.research.done.join(',');
+    toolList().forEach(function (it) {
+      var b = document.createElement('button'), locked = it.t && it.t !== 'delete' && !E.unlocked(st, it.t);
+      b.className = 'ftool' + (locked ? ' locked' : '') + (fv.tool === it.t ? ' sel' : '');
+      b.dataset.t = it.t || '';
+      var cv = document.createElement('canvas'); cv.width = cv.height = 88; b.appendChild(cv);
+      var g = cv.getContext('2d'); g.scale(2, 2);
+      if (it.t === null) { g.fillStyle = '#FFF8EC'; g.strokeStyle = '#160F24'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(14, 8); g.lineTo(32, 24); g.lineTo(23, 25); g.lineTo(28, 36); g.lineTo(24, 38); g.lineTo(19, 27); g.lineTo(13, 33); g.closePath(); g.fill(); g.stroke(); }
+      else if (it.t === 'delete') { g.fillStyle = '#FF2D55'; g.strokeStyle = '#160F24'; g.lineWidth = 2.5; g.beginPath(); g.arc(22, 22, 15, 0, 7); g.fill(); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(15, 15); g.lineTo(29, 29); g.moveTo(29, 15); g.lineTo(15, 29); g.stroke(); }
+      else FR.drawIcon(g, it.t, 22, 22, 36);
+      var lab = document.createElement('span'); lab.textContent = it.n; b.appendChild(lab);
+      if (it.cost != null) { var pr = document.createElement('em'); pr.textContent = locked ? 'Verrouillé' : fmt(it.cost); b.appendChild(pr); }
+      b.onclick = function () {
+        if (locked) { var tn = techFor(it.t); toast('À débloquer : « ' + (tn ? tn.n : '?') + ' » (Téléphone → Recherche)', 'info'); S.play('error'); return; }
+        fv.tool = fv.tool === it.t && it.t ? null : it.t; S.play('click');
+        if (it.t && it.t !== 'delete') fHint(U.MACHINES[it.t].desc + ' · Coût ' + fmt(it.cost) + (isTouch ? '' : ' · R pour tourner'));
+        refreshToolSel();
+      };
+      nav.appendChild(b);
+    });
+  }
+  function refreshToolSel() { Array.prototype.forEach.call($('f-tools').children, function (b) { b.classList.toggle('sel', (b.dataset.t || null) === fv.tool); }); }
+  var panelT = 0;
+  function drawFactory() {
+    var p = st.props[fOpen]; if (!p || !p.grid) { closeFactory(); return; }
+    if (st.research.done.join(',') !== toolsKey) buildTools();
+    FR.draw(fcv, st, fOpen, fv, st.t);
+    var pw = p.grid.pw || { prod: 0, cons: 0, ratio: 1 }, el = $('f-power');
+    el.querySelector('span').textContent = pw.prod + ' / ' + pw.cons + ' kW';
+    el.querySelector('em').style.width = Math.min(100, pw.ratio * 100) + '%';
+    el.className = 'f-power' + (pw.ratio < 1 ? ' low' : '') + (p.grid.nofuel ? ' nofuel' : '');
+    $('f-money').innerHTML = '<b class="c">' + fmt(st.money.propre) + '</b><b class="d">' + fmt(st.money.sale) + '</b>';
+    if (fv.sel && panelT-- <= 0) { panelT = 10; renderPanel(); }
+  }
+  var fp = { down: false, id: null, sx: 0, sy: 0, last: null, moved: false, pinch: null, pts: {} };
+  function fLocal(e) { var r = fcv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  fcv.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); S.unlock();
+    fp.pts[e.pointerId] = fLocal(e);
+    var ids = Object.keys(fp.pts);
+    if (ids.length === 2) { var a = fp.pts[ids[0]], b = fp.pts[ids[1]]; fp.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: fv.zoom }; fp.down = false; return; }
+    try { fcv.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ }
+    var l = fLocal(e); fp.down = true; fp.id = e.pointerId; fp.sx = l.x; fp.sy = l.y; fp.moved = false; fp.px0 = fv.px; fp.py0 = fv.py;
+    var c = FR.cellAt(fv, l.x, l.y); fp.last = c; fp.painted = false;
+    if (c && isBelt(fv.tool) && inGrid(c) && !U.get(grid(), c.x, c.y)) { paint(c, null); fp.painted = true; }
+  });
+  fcv.addEventListener('pointermove', function (e) {
+    var l = fLocal(e);
+    if (fp.pts[e.pointerId]) fp.pts[e.pointerId] = l;
+    if (fp.pinch) {
+      var ids = Object.keys(fp.pts); if (ids.length < 2) return;
+      var a = fp.pts[ids[0]], b = fp.pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
+      fv.zoom = Math.max(1, Math.min(3.5, fp.pinch.z * d / fp.pinch.d)); return;
+    }
+    var c = FR.cellAt(fv, l.x, l.y);
+    if (e.pointerType === 'mouse') fv.hover = c;
+    if (!fp.down || e.pointerId !== fp.id) return;
+    if (Math.hypot(l.x - fp.sx, l.y - fp.sy) > 8) fp.moved = true;
+    if (isBelt(fv.tool) && (fp.painted || fp.moved)) {
+      if (c && fp.last && (c.x !== fp.last.x || c.y !== fp.last.y)) {
+        var guard = 0;
+        while ((c.x !== fp.last.x || c.y !== fp.last.y) && guard++ < 30) {
+          var dx = Math.sign(c.x - fp.last.x), dy = dx ? 0 : Math.sign(c.y - fp.last.y);
+          var next = { x: fp.last.x + dx, y: fp.last.y + dy }, r = dx > 0 ? 0 : dx < 0 ? 2 : dy > 0 ? 1 : 3;
+          paint(next, r, fp.last); fp.painted = true;
+          fp.last = next;
+        }
+      }
+    } else if (fv.tool === 'delete') { if (c) deleteAt(c, true); }
+    else if (fp.moved && fv.zoom > 1.01) { fv.px = fp.px0 + l.x - fp.sx; fv.py = fp.py0 + l.y - fp.sy; }
+  });
+  function fUp(e) {
+    delete fp.pts[e.pointerId];
+    if (fp.pinch) { if (Object.keys(fp.pts).length < 2) fp.pinch = null; return; }
+    if (!fp.down || e.pointerId !== fp.id) return;
+    fp.down = false;
+    var l = fLocal(e), c = FR.cellAt(fv, l.x, l.y);
+    if (e.pointerType !== 'mouse') fv.hover = null;
+    if (fp.moved || fp.painted) return;
+    if (c) tapCell(c);
+  }
+  fcv.addEventListener('pointerup', fUp); fcv.addEventListener('pointercancel', fUp);
+  fcv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') fv.hover = null; });
+  fcv.addEventListener('wheel', function (e) { e.preventDefault(); fv.zoom = Math.max(1, Math.min(3.5, fv.zoom * (e.deltaY < 0 ? 1.12 : 0.89))); if (fv.zoom === 1) fv.px = fv.py = 0; }, { passive: false });
+  $('f-zin').onclick = function () { fv.zoom = Math.min(3.5, fv.zoom * 1.3); S.play('click'); };
+  $('f-zout').onclick = function () { fv.zoom = Math.max(1, fv.zoom / 1.3); if (fv.zoom === 1) fv.px = fv.py = 0; S.play('click'); };
+  $('f-rot').onclick = function () { rotateAction(); };
+  function rotateAction() {
+    S.play('click');
+    if (fv.sel && !fv.tool) { act('rotate', { pid: fOpen, x: fv.sel.x, y: fv.sel.y }); panelT = 0; }
+    else { fv.rot = (fv.rot + 1) % 4; fHint('Orientation : ' + ['vers la droite', 'vers le bas', 'vers la gauche', 'vers le haut'][fv.rot]); }
+  }
+  function isBelt(t) { return t && U.MACHINES[t] && U.MACHINES[t].belt; }
+  function grid() { return st.props[fOpen].grid; }
+  function inGrid(c) { var g = grid(); return c && c.x >= 0 && c.y >= 0 && c.x < g.w && c.y < g.h; }
+  var dragBelts = {};
+  function paint(c, r, prev) {
+    if (!inGrid(c)) return;
+    var g = grid();
+    if (prev && r != null && dragBelts[prev.x + ',' + prev.y]) act('setBeltRot', { pid: fOpen, x: prev.x, y: prev.y, r: r });
+    var cur = U.get(g, c.x, c.y);
+    if (cur) { if (U.MACHINES[cur.t].belt && r != null && dragBelts[c.x + ',' + c.y]) act('setBeltRot', { pid: fOpen, x: c.x, y: c.y, r: r }); return; }
+    var res = act('build', { pid: fOpen, x: c.x, y: c.y, t: fv.tool, r: r != null ? r : fv.rot });
+    if (!res || res.ok !== false) {
+      var key = c.x + ',' + c.y; dragBelts[key] = true; setTimeout(function () { delete dragBelts[key]; }, 1500);
+      if (r != null) fv.rot = r; S.play('place');
+    } else { toast(res.why, 'bad'); S.play('error'); fp.down = false; }
+  }
+  function tapCell(c) {
+    if (!inGrid(c)) { fv.sel = null; closePanel(); return; }
+    var g = grid(), cur = U.get(g, c.x, c.y);
+    if (fv.tool === 'delete') { deleteAt(c); return; }
+    if (fv.tool && !cur) {
+      var res = act('build', { pid: fOpen, x: c.x, y: c.y, t: fv.tool, r: fv.rot });
+      if (!res || res.ok !== false) { S.play('place'); if (!isBelt(fv.tool) && U.MACHINES[fv.tool].cat !== 'pow') { fv.sel = c; panelT = 0; } }
+      else { toast(res.why, 'bad'); S.play('error'); }
+      return;
+    }
+    if (cur) { fv.sel = c; S.play('click'); panelT = 0; renderPanel(); }
+    else { fv.sel = null; closePanel(); }
+  }
+  function deleteAt(c, quiet) {
+    if (!inGrid(c)) return;
+    if (!U.get(grid(), c.x, c.y)) return;
+    var r = act('destroy', { pid: fOpen, x: c.x, y: c.y });
+    S.play('remove');
+    if (!quiet && r && r.refund) toast('Démoli : +' + fmt(r.refund) + ' remboursés', 'info', 1500);
+    if (fv.sel && fv.sel.x === c.x && fv.sel.y === c.y) { fv.sel = null; closePanel(); }
+  }
+  function factoryKey(k, e) {
+    if (k === 'escape') { if (fv.tool || fv.sel) { fv.tool = null; fv.sel = null; closePanel(); refreshToolSel(); } else closeFactory(); return; }
+    if (k === 'r') rotateAction();
+    if (k === 'x' || k === 'delete' || k === 'backspace') { fv.tool = fv.tool === 'delete' ? null : 'delete'; refreshToolSel(); }
+    if (k === 'e') closeFactory();
+    if (k === 'tab') e.preventDefault();
+    var idx = '0123456789'.indexOf(k);
+    if (idx >= 0) { var list = toolList(), it = list[idx === 0 ? 0 : idx + 1]; if (it && (!it.t || it.t === 'delete' || E.unlocked(st, it.t))) { fv.tool = it.t; refreshToolSel(); } }
+  }
+  function closePanel() { $('f-panel').hidden = true; $('f-panel').__h = ''; }
+  function renderPanel() {
+    if (!fv.sel) return closePanel();
+    var g = grid(), c = U.get(g, fv.sel.x, fv.sel.y);
+    if (!c) { fv.sel = null; return closePanel(); }
+    var M = U.MACHINES[c.t], html = '<div class="fp-head"><canvas id="fp-ic" width="80" height="80"></canvas><div><b>' + esc(M.n) + (M.belt ? '' : ' <small>niv. ' + c.lv + '</small>') + '</b><span>' + esc(U.status(g, c)) + '</span></div><button class="round" id="fp-x" aria-label="Fermer">✕</button></div>';
+    html += '<p class="muted">' + esc(M.desc) + '</p>';
+    if (c.t === 'quai') {
+      html += '<div class="chips">' + U.RAWS.map(function (k) { return '<button class="chip' + (c.rc === k ? ' on' : '') + '" data-raw="' + k + '"><canvas data-item="' + k + '" width="40" height="40"></canvas>' + esc(U.ITEMS[k].n) + ' <em>' + E.rawCost(st, k).toFixed(1).replace('.', ',') + ' €</em></button>'; }).join('') + '</div>';
+    } else if (M.rec) {
+      html += '<div class="recipes">' + M.rec.map(function (id) {
+        var r = U.RECIPES[id], ins = Object.keys(r.in).map(function (k) { return '<span class="it"><canvas data-item="' + k + '" width="40" height="40"></canvas>' + r.in[k] + '× ' + esc(U.ITEMS[k].n) + ' <i>(' + (c.inb[k] || 0) + ')</i></span>'; }).join(' + ');
+        return '<button class="recipe' + (c.rc === id ? ' on' : '') + '" data-rc="' + id + '">' + ins + ' → <span class="it"><canvas data-item="' + r.out + '" width="40" height="40"></canvas>' + esc(U.ITEMS[r.out].n) + '</span> <em>' + (r.t / U.LV_SPEED[c.lv]).toFixed(1).replace('.', ',') + ' s</em></button>';
+      }).join('') + '</div>';
+      html += '<p class="muted">Fabriqués : ' + c.made + '</p>';
+    } else if (c.t === 'stock') {
+      var keysIn = Object.keys(c.inb);
+      html += '<div class="chips">' + (keysIn.length ? keysIn.map(function (k) { return '<span class="chip"><canvas data-item="' + k + '" width="40" height="40"></canvas>' + c.inb[k] + '</span>'; }).join('') : '<span class="muted">Vide</span>') + '</div>';
+    } else if (c.t === 'sortie') {
+      var d = V.propDef(fOpen).d;
+      html += '<p class="muted">Prix ici (' + esc(V.DISTRICTS[d].n) + ') : liasse ' + fmt(E.price(st, 'liasse', d)) + ' · billets ' + fmt(E.price(st, 'billets', d)) + ' · montre ' + fmt(E.price(st, 'montre', d)) + '</p>';
+    }
+    html += '<div class="row"><button class="btn small ghost" id="fp-rot">Tourner</button>';
+    if (U.canUpgrade(c)) html += '<button class="btn small" id="fp-up">Améliorer ' + fmt(U.upgradeCost(c.t, c.lv)) + '</button>';
+    html += '<button class="btn small danger" id="fp-del">Démolir +' + fmt(U.refund(c)) + '</button></div>';
+    var P = $('f-panel');
+    if (P.__h === html && !P.hidden) return;
+    P.__h = html; P.innerHTML = html; P.hidden = false;
+    FR.drawIcon($('fp-ic').getContext('2d'), c.t, 40, 40, 64);
+    P.querySelectorAll('canvas[data-item]').forEach(function (cv) { FR.drawItem(cv.getContext('2d'), cv.getAttribute('data-item'), 20, 20, 30); });
+    var sel = { x: fv.sel.x, y: fv.sel.y };
+    $('fp-x').onclick = function () { fv.sel = null; closePanel(); };
+    $('fp-rot').onclick = function () { act('rotate', { pid: fOpen, x: sel.x, y: sel.y }); S.play('click'); panelT = 0; };
+    var up = $('fp-up'); if (up) up.onclick = function () { var r = act('upgrade', { pid: fOpen, x: sel.x, y: sel.y }); if (r && r.ok === false) { toast(r.why, 'bad'); S.play('error'); } else S.play('buy'); panelT = 0; };
+    $('fp-del').onclick = function () { deleteAt(sel); };
+    P.querySelectorAll('[data-raw]').forEach(function (b) { b.onclick = function () { act('recipe', { pid: fOpen, x: sel.x, y: sel.y, rc: b.getAttribute('data-raw') }); S.play('click'); panelT = 0; }; });
+    P.querySelectorAll('[data-rc]').forEach(function (b) { b.onclick = function () { act('recipe', { pid: fOpen, x: sel.x, y: sel.y, rc: b.getAttribute('data-rc') }); S.play('click'); panelT = 0; }; });
+  }
+
+  /* ================= TÉLÉPHONE ================= */
+  var phoneTab = 'carte';
+  function openPhone(tab) {
+    if (!st) return;
+    if (tab) phoneTab = tab; else if (st.sp > 0 && dotFlag) phoneTab = 'recherche';
+    dotFlag = false;
+    $('phone').hidden = false; syncPause(); S.play('click');
+    renderTab();
+  }
+  function closePhone() { $('phone').hidden = true; syncPause(); }
+  $('btn-phone').onclick = function () { openPhone(); };
+  $('ph-close').onclick = function () { S.play('click'); closePhone(); };
+  $('phone').addEventListener('click', function (e) { if (e.target === $('phone')) closePhone(); });
+  $('ph-tabs').addEventListener('click', function (e) { var t = e.target.getAttribute('data-tab'); if (t) { phoneTab = t; S.play('click'); renderTab(); } });
+  setInterval(function () { if (st && !$('phone').hidden && (phoneTab === 'business' || phoneTab === 'marche' || phoneTab === 'contrats')) renderTab(true); }, 1000);
+
+  function renderTab(soft) {
+    Array.prototype.forEach.call($('ph-tabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === phoneTab); });
+    var body = $('ph-body'), scroll = body.scrollTop;
+    var fn = { carte: tabMap, contrats: tabContracts, business: tabBusiness, marche: tabMarket, recherche: tabResearch, boutique: tabShop, options: tabOptions }[phoneTab];
+    var html = fn(body);
+    if (soft && body.__h === html) return;
+    body.__h = html; body.innerHTML = html; body.scrollTop = scroll;
+    body.className = 'ph-body tab-' + phoneTab;
+    bindTab(body);
+  }
+  function bindTab(body) {
+    body.querySelectorAll('canvas[data-item]').forEach(function (cv) { FR.drawItem(cv.getContext('2d'), cv.getAttribute('data-item'), cv.width / 2, cv.height / 2, cv.width * 0.72); });
+    body.querySelectorAll('canvas[data-spark]').forEach(function (cv) { spark(cv, st.market.hist[cv.getAttribute('data-spark')] || []); });
+    body.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { tabAction(b.getAttribute('data-act'), b.getAttribute('data-arg')); }; });
+    if (phoneTab === 'recherche') bindTree();
+  }
+  function fail(r) { if (r && r.ok === false) { toast(r.why || 'Impossible', 'bad'); S.play('error'); return true; } return false; }
+  function tabAction(a, arg) {
+    var r;
+    S.play('click');
+    if (a === 'accept') { r = act('accept', { i: +arg }); if (!fail(r)) closePhone(); }
+    else if (a === 'abandon') act('abandon');
+    else if (a === 'launder') { r = act('launder', { f: +arg }); if (r && r.ok === false) toast('Rien à blanchir.', 'bad'); else if (r && r.got) toast('Blanchi : +' + fmt(r.got) + ' propres', 'good'); }
+    else if (a === 'gps') { var d = V.propDef(arg); act('waypoint', { w: { x: d.door.x, y: d.door.y, label: d.name } }); toast('GPS : ' + d.name, 'info'); closePhone(); }
+    else if (a === 'buy') { r = act('shop', { id: arg }); if (!fail(r)) { toast('Acheté !', 'good'); S.play('coin'); } }
+    else if (a === 'cleargps') act('waypoint', { w: null });
+    else if (a === 'sound') toggleSound();
+    else if (a === 'shake') { OPTS.shake = !OPTS.shake; st.settings.shake = OPTS.shake; saveOpts(); }
+    else if (a === 'save') { var ok = session.save(); toast(ok ? 'Partie sauvegardée.' : 'Sauvegarde impossible (stockage plein ou navigation privée).', ok ? 'good' : 'bad'); }
+    else if (a === 'reset') { confirmBox('Tout recommencer ?', 'Ta progression solo sera effacée définitivement.', 'Effacer', function () { Core.wipe(); closePhone(); startGame(Core.newGame()); }); return; }
+    else if (a === 'tuto') { st.tuto = { step: 0, done: false, t: 0 }; showTuto(); closePhone(); }
+    else if (a === 'title') { closePhone(); quitToTitle(); return; }
+    else if (a === 'research') { r = act('research', { id: arg }); if (!fail(r)) S.play('research'); selNode = arg; }
+    else if (a === 'node') selNode = arg;
+    setTimeout(function () { if (!$('phone').hidden) renderTab(); }, session.kind === 'guest' ? 250 : 0);
+  }
+  function section(t, inner) { return '<section class="ph-sec"><h3>' + t + '</h3>' + inner + '</section>'; }
+
+  /* --- carte --- */
+  var mapView = { zoom: 1 };
+  function tabMap() {
+    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button><span class="legend"><i style="background:#FFD23F"></i>À vendre <i style="background:#3DFFA2"></i>À toi <i style="background:#FF5470"></i>Hôpital <i style="background:#6CA8FF"></i>Police</span></div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
+  }
+  function drawPhoneMap() {
+    var cv = $('ph-map'); if (!cv) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    if (!cv.__bound) {
+      cv.__bound = true;
+      cv.addEventListener('click', function (e) {
+        var r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) * dpr, sy = (e.clientY - r.top) * dpr;
+        var wx = (sx - mapView.ox) / mapView.sc, wy = (sy - mapView.oy) / mapView.sc, hit = null;
+        (mapView.hits || []).forEach(function (hh) { if (Math.hypot(hh.x - wx, hh.y - wy) < hh.r) hit = hh.place; });
+        var info = $('map-info');
+        if (hit) {
+          var t = E.PTYPES[hit.type], owned = st.props[hit.id];
+          info.hidden = false;
+          info.innerHTML = '<div><b>' + esc(hit.name) + '</b><span>' + (t ? (owned ? 'À toi' : t.n + ' · ' + fmt(E.propPrice(st, hit.id)) + (t.lvl > st.level ? ' · réputation ' + t.lvl : '')) : ({ hopital: 'Hôpital', police: 'Commissariat', shop: 'Commerce', drop: 'Garage clandestin' }[hit.type] || '')) + '</span></div><button class="btn small" id="mi-go">GPS</button>';
+          $('mi-go').onclick = function () { act('waypoint', { w: { x: hit.door.x, y: hit.door.y, label: hit.name } }); S.play('click'); closePhone(); };
+        } else {
+          var c = V.city(); if (wx < 0 || wy < 0 || wx > c.W * 32 || wy > c.W * 32) return;
+          act('waypoint', { w: { x: wx, y: wy, label: 'Repère' } }); info.hidden = true; S.play('click');
+        }
+      });
+    }
+    R.drawMap(cv, st, st.t, mapView);
+  }
+
+  /* --- contrats --- */
+  function tabContracts() {
+    var M = st.missions, h = '';
+    if (M.active) {
+      var a = M.active;
+      h += section('En cours', '<div class="card hot"><b>' + esc(A.MTYPES[a.type].n) + ' · ' + esc(a.title) + '</b><p>' + esc(A.missionText(st)) + '</p><button class="btn small ghost" data-act="abandon">Abandonner</button></div>');
+    }
+    h += section('Offres du moment', M.offers.length ? M.offers.map(function (o, i) {
+      return '<div class="card"><div class="tag t-' + o.type + '">' + esc(A.MTYPES[o.type].n) + '</div><b>' + esc(o.title) + '</b><p class="muted">' + esc(A.MTYPES[o.type].d) + '</p><p>' + esc(o.txt) + '</p><div class="row"><span class="price">' + (o.type === 'braquage' ? '≈ ' : '') + fmt(o.reward) + '</span><button class="btn small" data-act="accept" data-arg="' + i + '"' + (M.active ? ' disabled' : '') + '>Accepter</button></div></div>';
+    }).join('') : '<p class="muted">Reviens plus tard.</p>');
+    h += '<p class="muted small">Nouvelles offres dans ' + Math.max(0, Math.ceil(M.refresh)) + ' s · Contrats réussis : ' + M.done + '</p>';
+    return h;
+  }
+
+  /* --- business --- */
+  function tabBusiness() {
+    var h = '', fee = E.expressFee(st);
+    h += section('Argent' + (session.kind !== 'solo' ? ' du gang' : ''), '<div class="money-big"><div class="clean"><i>Propre</i><b>' + fmt(st.money.propre) + '</b></div><div class="dirty"><i>Sale</i><b>' + fmt(st.money.sale) + '</b></div></div>' +
+      '<p class="muted">Les propriétés s’achètent avec de l’argent <b>propre</b>. Tes usines rapportent de l’argent <b>sale</b> : blanchis-le via des commerces de façade ou en express.</p>' +
+      '<div class="row wrap"><span>Blanchiment express (frais ' + Math.round(fee * 100) + ' %) :</span><button class="btn small" data-act="launder" data-arg="0.25">25 %</button><button class="btn small" data-act="launder" data-arg="0.5">50 %</button><button class="btn small" data-act="launder" data-arg="1">Tout</button></div>');
+    var rows = '';
+    V.city().places.filter(function (p) { return E.PTYPES[p.type]; }).sort(function (a, b) { return (st.props[b.id] ? 1 : 0) - (st.props[a.id] ? 1 : 0) || E.PTYPES[a.type].price - E.PTYPES[b.type].price; }).forEach(function (p) {
+      var t = E.PTYPES[p.type];
+      var o = st.props[p.id], gs = t.grid ? E.gridSize(st, p.type) : null;
+      var line = '<div class="prop' + (o ? ' own' : '') + '"><div><b>' + esc(p.name) + '</b><small>' + esc(t.n) + ' · ' + esc(V.DISTRICTS[p.d].n) + (t.grid ? ' · grille ' + gs.w + '×' + gs.h : ' · ' + t.facade + ' €/s') + '</small>';
+      if (o) line += o.grid ? '<small>Chaleur ' + heatBar(o.heat) + ' · ventes ' + fmt(o.earned || 0) + '</small>' : '<small>Blanchi : ' + fmt(o.earned || 0) + '</small>';
+      line += '</div><div class="pr">' + (o ? '<span class="ok">À toi</span>' : '<span class="price">' + fmt(E.propPrice(st, p.id)) + '</span>' + (t.lvl > st.level ? '<small>Réputation ' + t.lvl + '</small>' : '')) + '<button class="btn small ghost" data-act="gps" data-arg="' + p.id + '">GPS</button></div></div>';
+      rows += line;
+    });
+    h += section('Propriétés', '<p class="muted small">Va devant la porte (icône €) pour acheter ou entrer.</p>' + rows);
+    return h;
+  }
+
+  /* --- marché --- */
+  function tabMarket() {
+    var h = '', m = st.market;
+    if (m.ev) h += '<div class="card hot"><b>Actu</b><p>' + esc(m.ev.text) + '</p></div>';
+    var rows = E.sellables().map(function (k) {
+      var I = U.ITEMS[k], best = E.bestDistrict(st, k), avg = E.avgPrice(st, k), hist = m.hist[k] || [], prev = hist.length > 5 ? hist[hist.length - 6] : avg, tr = avg - prev;
+      return '<div class="mk"><canvas data-item="' + k + '" width="44" height="44"></canvas><div class="mk-n"><b>' + esc(I.n) + '</b><small>Palier ' + I.tier + ' · meilleur : ' + esc(V.DISTRICTS[best.d].n) + '</small></div><canvas data-spark="' + k + '" width="140" height="44" class="spark"></canvas><div class="mk-p"><b>' + fmt(best.p) + '</b><small class="' + (tr >= 0 ? 'up' : 'down') + '">' + (tr >= 0 ? '▲' : '▼') + ' moy. ' + fmt(avg) + '</small></div></div>';
+    }).join('');
+    h += section('Cours des produits', '<p class="muted small">Chaque quartier a ses goûts. Vendre beaucoup au même endroit fait baisser le prix : le Quai d’expédition vend au prix du quartier de la propriété.</p>' + rows);
+    h += section('Matières premières', '<div class="chips">' + U.RAWS.map(function (k) { return '<span class="chip"><canvas data-item="' + k + '" width="40" height="40"></canvas>' + esc(U.ITEMS[k].n) + ' <em>' + E.rawCost(st, k).toFixed(1).replace('.', ',') + ' €</em></span>'; }).join('') + '</div>');
+    return h;
+  }
+  function spark(cv, h) {
+    var g = cv.getContext('2d'), w = cv.width, hh = cv.height; g.clearRect(0, 0, w, hh);
+    if (h.length < 2) return;
+    var mn = Math.min.apply(null, h), mx = Math.max.apply(null, h), rg = Math.max(1, mx - mn);
+    g.strokeStyle = h[h.length - 1] >= h[0] ? '#3DFFA2' : '#FF5470'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath();
+    h.forEach(function (v, i) { var x = i / (h.length - 1) * (w - 4) + 2, y = hh - 4 - (v - mn) / rg * (hh - 8); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.stroke();
+  }
+
+  /* --- recherche (graphe navigable) --- */
+  var selNode = null, treePan = { x: 12, y: 28 }, TX = 178, TY = 70;
+  function tabResearch() {
+    var cur = st.research.cur, h = '<div class="tree-top"><span>Points de compétence : <b>' + st.sp + '</b></span>';
+    if (cur) { var n = E.NODE[cur.id]; h += '<span class="rs-cur">En cours : ' + esc(n.n) + ' <i class="pb"><i style="width:' + Math.round(cur.t / n.time * 100) + '%"></i></i></span>'; }
+    else h += '<span class="muted">Aucune recherche en cours</span>';
+    h += '<span class="muted small">Glisse pour parcourir l’arbre</span></div><div class="tree" id="tree"><div class="tree-in" id="tree-in" style="transform:translate(' + treePan.x + 'px,' + treePan.y + 'px)">';
+    var svg = '<svg class="tree-lines" width="' + (7 * TX) + '" height="' + (16 * TY + 40) + '">';
+    E.TREE.forEach(function (n) { n.req.forEach(function (r) { var p = E.NODE[r], done = st.research.done.indexOf(r) >= 0; svg += '<path d="M' + (p.x * TX + 150) + ' ' + (p.y * TY + 26) + ' C ' + (p.x * TX + 168) + ' ' + (p.y * TY + 26) + ', ' + (n.x * TX - 18) + ' ' + (n.y * TY + 26) + ', ' + (n.x * TX) + ' ' + (n.y * TY + 26) + '" class="' + (done ? 'done' : '') + '"/>'; }); });
+    h += svg + '</svg>';
+    var brY = { prod: 0, auto: 6, combat: 8, stealth: 11, nego: 14 };
+    for (var b in brY) h += '<div class="br-label br-' + b + '" style="top:' + (brY[b] * TY - 20) + 'px">' + E.BRANCHES[b] + '</div>';
+    E.TREE.forEach(function (n) {
+      var s = E.nodeState(st, n.id);
+      h += '<button class="node ' + s + ' k-' + n.kind + ' br-' + n.br + (selNode === n.id ? ' sel' : '') + '" style="left:' + (n.x * TX) + 'px;top:' + (n.y * TY) + 'px" data-act="node" data-arg="' + n.id + '"><b>' + esc(n.n) + '</b><small>' + (s === 'done' ? 'Acquis' : s === 'running' ? 'En cours…' : n.kind === 'skill' ? n.sp + ' pt' + (n.sp > 1 ? 's' : '') + ' · niv. ' + n.lvl : fmt(n.cost) + ' · niv. ' + n.lvl) + '</small></button>';
+    });
+    h += '</div></div>';
+    if (selNode) {
+      var nd = E.NODE[selNode], s2 = E.nodeState(st, selNode);
+      h += '<div class="node-info"><div><b>' + esc(nd.n) + '</b> <small>' + E.BRANCHES[nd.br] + ' · ' + (nd.kind === 'skill' ? 'compétence (instantanée)' : 'recherche ' + nd.time + ' s') + ' · réputation ' + nd.lvl + '</small><p>' + esc(nd.d) + '</p>' + (nd.req.length ? '<small class="muted">Requiert : ' + nd.req.map(function (r) { return esc(E.NODE[r].n); }).join(', ') + '</small>' : '') + '</div>';
+      h += s2 === 'done' ? '<span class="ok">Acquis</span>' : '<button class="btn small" data-act="research" data-arg="' + selNode + '"' + (s2 === 'available' ? '' : ' disabled') + '>' + (nd.kind === 'skill' ? 'Apprendre (' + nd.sp + ' pt)' : 'Rechercher ' + fmt(nd.cost)) + '</button>';
+      h += '</div>';
+    } else h += '<div class="node-info muted">Touche un nœud pour voir ce qu’il débloque. Les ronds sont des compétences (points gagnés à chaque niveau), les carrés des recherches (argent + temps).</div>';
+    return h;
+  }
+  function treeScale(tr) { return tr.clientWidth < 600 ? 0.74 : 1; }
+  function clampPan(tr) {
+    var k = treeScale(tr);
+    treePan.x = Math.min(40, Math.max(-((6 * TX + 170) * k - tr.clientWidth + 20), treePan.x));
+    treePan.y = Math.min(40, Math.max(-((15 * TY + 70) * k - tr.clientHeight + 20), treePan.y));
+  }
+  function bindTree() {
+    var tr = $('tree'), tin = $('tree-in'); if (!tr) return;
+    var drag = null;
+    function apply() { clampPan(tr); tin.style.transform = 'translate(' + treePan.x + 'px,' + treePan.y + 'px) scale(' + treeScale(tr) + ')'; }
+    tr.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, px: treePan.x, py: treePan.y, moved: false, id: e.pointerId }; });
+    tr.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) > 6) { drag.moved = true; try { tr.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ } }
+      if (drag.moved) { treePan.x = drag.px + dx; treePan.y = drag.py + dy; apply(); }
+    });
+    var end = function () { if (drag && drag.moved) { tr.__jd = true; setTimeout(function () { tr.__jd = false; }, 80); } drag = null; };
+    tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
+    tr.addEventListener('click', function (e) { if (tr.__jd) { e.stopPropagation(); e.preventDefault(); } }, true);
+    tr.addEventListener('wheel', function (e) { e.preventDefault(); treePan.x -= e.shiftKey ? e.deltaY : e.deltaX; treePan.y -= e.shiftKey ? 0 : e.deltaY; apply(); }, { passive: false });
+    apply();
+  }
+
+  /* --- boutique --- */
+  function tabShop() {
+    var m = E.mods(st), h = '';
+    h += section('Équipement', A.SHOP.map(function (it) {
+      var why = A.shopAvailable(st, it), price = A.shopPrice(st, it.id);
+      return '<div class="prop"><div><b>' + esc(it.n) + '</b><small>' + esc(it.d) + '</small>' + (why ? '<small class="warn">' + esc(why) + '</small>' : '') + '</div><div class="pr"><span class="price">' + fmt(price) + '</span><button class="btn small" data-act="buy" data-arg="' + it.id + '"' + (why ? ' disabled' : '') + '>Acheter</button></div></div>';
+    }).join(''));
+    h += section('Armes', Object.keys(A.WEAPONS).map(function (w, i) {
+      var W2 = A.WEAPONS[w], own = m.weapons[w];
+      return '<div class="prop' + (own ? ' own' : '') + '"><div><b>' + (i + 1) + ' · ' + esc(W2.n) + '</b><small>' + (own ? (W2.ammo ? 'Munitions : ' + (st.player.ammo[W2.ammo] || 0) : 'Prête') : 'À débloquer dans l’arbre (branche Combat)') + '</small></div><div class="pr">' + (st.player.weapon === w ? '<span class="ok">En main</span>' : '') + '</div></div>';
+    }).join(''));
+    return h;
+  }
+
+  /* --- options --- */
+  function tabOptions() {
+    var s = st.stats;
+    return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button><button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button><button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
+      (session.optionsExtra ? session.optionsExtra() : '') +
+      section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
+      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · clic : tirer vers la souris · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-4 : armes · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>Mobile : joystick à gauche, boutons à droite ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
+      section('Autres jeux', '<div class="hub-slot" data-hub></div>') +
+      section('Partie', '<div class="row wrap"><button class="btn small ghost" data-act="title">Écran titre</button>' + (session.kind === 'solo' ? '<button class="btn small danger" data-act="reset">Tout effacer</button>' : '') + '</div>');
+  }
+
+  /* Raccourcis de vérification (captures d'écran) : ?dev=jeu | usine | tel-<onglet> | nuit */
+  (function () {
+    var q = /[?&]dev=([\w-]+)/.exec(location.search); if (!q) return;
+    var d = q[1], g = Core.newGame(5);
+    if (d !== 'tuto') Core.skipTutorial(g);
+    if (d.indexOf('nuit') >= 0) g.clock = 22 * 60;
+    if (d.indexOf('usine') >= 0 || d.indexOf('tel') >= 0) {
+      g.money.propre = 60000; g.money.sale = 23000; g.level = 7; g.sp = 3;
+      E.buyProperty(g, 'pl1');
+      var gr = g.props.pl1.grid; U.place(gr, 0, 1, 'quai', 0).rc = 'papier'; U.place(gr, 0, 3, 'quai', 0).rc = 'encre';
+      [[1, 1, 0], [2, 1, 1], [1, 3, 0], [2, 3, 3], [3, 2, 0], [4, 2, 0]].forEach(function (a) { U.place(gr, a[0], a[1], 'tapis', a[2]); });
+      U.place(gr, 2, 2, 'imprimante', 0); U.place(gr, 5, 2, 'massicot', 0); U.place(gr, 6, 2, 'tapis', 1); U.place(gr, 6, 3, 'tapis', 1); U.place(gr, 6, 4, 'sortie', 1);
+      g.research.done.push('massicot', 'presse');
+      for (var i = 0; i < 300; i++) Core.step(g, 0.05, {});
+    }
+    startGame(g);
+    if (d.indexOf('usine') >= 0) enterFactory('pl1');
+    var m = /tel-(\w+)/.exec(d); if (m) openPhone(m[1]);
+    if (d.indexOf('pause') >= 0) openPause();
+    if (d.indexOf('wanted') >= 0) A.setWanted(g, 3);
+  })();
+
+  return {
+    startGame: startGame, quitToTitle: quitToTitle, toast: toast, bigMsg: bigMsg, applyAction: applyAction, confirmBox: confirmBox,
+    openDlg: openDlg, closeDlg: closeDlg, esc: esc, opts: OPTS, saveOpts: saveOpts, state: function () { return st; }, session: function () { return session; },
+    isTouch: function () { return isTouch; }, refreshTitle: refreshTitle, mode: function () { return mode; }
+  };
+})();

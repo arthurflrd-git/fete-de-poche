@@ -237,6 +237,24 @@ for (let s = 1; s <= SEEDS; s++) {
   const m2 = L.migrateMeta(JSON.parse(JSON.stringify(meta)));
   assert.strictEqual(m2.days, DAYS);
 }
+// illustrations : chaque pièce produit une tuile SVG valide, quelles que soient ses portes
+{
+  const actx = { console, Math, JSON }; actx.globalThis = actx; vm.createContext(actx);
+  ['rooms.js', 'art.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), actx, { filename: f }));
+  const A = vm.runInContext('PortesArt', actx);
+  const KINDS = ['open', 'unexplored', 'locked', 'wall', 'seal', 'entry', 'plain'];
+  R.ROOMS.forEach((r) => {
+    for (let rot = 0; rot < 4; rot++) {
+      const doors = L.rotDoors(r.shape, rot);
+      const s = A.tile(r.id, doors, doors.map((d, i) => KINDS[(i + rot) % KINDS.length]), { here: rot === 1 });
+      assert(/^<svg[\s\S]*<\/svg>$/.test(s), 'tuile SVG ' + r.id);
+      assert(!/NaN|undefined|null/.test(s), 'tuile sans valeur invalide ' + r.id);
+    }
+    assert(!/NaN|undefined/.test(A.tile(r.id, L.rotDoors(r.shape, 0), null)), 'vignette du carnet ' + r.id);
+  });
+  ['steps', 'keys', 'gems', 'gold', 'dice', 'shards'].forEach((k) => assert(A.res(k).length > 80, 'icône ' + k));
+  assert(/mp-light/.test(A.defs()) && /<svg/.test(A.token()) && /<svg/.test(A.facade()));
+}
 // migration d'une méta vide / corrompue
 assert.strictEqual(L.migrateMeta(null).v, 1);
 assert.strictEqual(L.validState({}), false);

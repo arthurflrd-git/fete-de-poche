@@ -1,0 +1,243 @@
+/* Grand Thune City — noyau : état de partie, hasard reproductible, sauvegarde, pas de simulation, tutoriel.
+ * Sans DOM : chargeable dans Node (vm). Les modules m1..m4 sont appelés à l'exécution (ordre de chargement libre).
+ *   BetonCore.newGame(seed)        → état neuf
+ *   BetonCore.step(st, dt, input)  → avance la simulation
+ *   BetonCore.serialize / deserialize / save / load
+ */
+var BetonCore = (function () {
+  'use strict';
+  var SAVE_KEY = 'beton.save.v1', VERSION = 1;
+
+  /* ---------- hasard reproductible (mulberry32, état numérique sauvegardable) ---------- */
+  function rnd(o) {
+    var s = (o.rng = (o.rng + 0x6D2B79F5) | 0);
+    var t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function makeRng(seed) { var o = { rng: seed | 0 }; return function () { return rnd(o); }; }
+  function R(st) { return rnd(st); }
+  function rint(st, a, b) { return a + Math.floor(rnd(st) * (b - a + 1)); }
+  function pick(st, arr) { return arr[Math.floor(rnd(st) * arr.length)]; }
+
+  function fmt(n) {
+    n = Math.round(n || 0);
+    var neg = n < 0, s = String(Math.abs(n)), out = '';
+    while (s.length > 3) { out = '\u202F' + s.slice(-3) + out; s = s.slice(0, -3); }
+    return (neg ? '−' : '') + s + out + '\u00A0€';
+  }
+
+  /* ---------- runtime transitoire (non sauvegardé) ---------- */
+  function ensureRuntime(st) {
+    if (st.rt) return st.rt;
+    st.rt = {
+      events: [], peds: [], cars: [], bullets: [], nextId: 1,
+      inside: null, bgAcc: 0, spawnT: 0, flowT: 0, flow: null, gps: null, gpsT: 0,
+      saleAcc: 0, cam: null, playerCar: null, hurtT: 99, attackCd: 0, ff: null
+    };
+    return st.rt;
+  }
+  function emit(st, type, data) {
+    var rt = ensureRuntime(st);
+    if (rt.events.length > 300) rt.events.shift();
+    rt.events.push({ type: type, data: data || {} });
+  }
+  function drain(st) { var rt = ensureRuntime(st), e = rt.events; rt.events = []; return e; }
+
+  /* ---------- partie neuve ---------- */
+  function newGame(seed) {
+    seed = (seed == null ? (Date.now() & 0x7fffffff) : seed) | 0;
+    var st = {
+      v: VERSION, seed: seed, rng: seed ^ 0x5bd1e995, t: 0, clock: 18 * 60 + 30, day: 1,
+      player: { x: 0, y: 0, a: 0, hp: 100, armor: 0, weapon: 'poings', ammo: { pistolet: 0, smg: 0 }, car: null },
+      money: { propre: 2500, sale: 0 }, xp: 0, xpFrac: 0, level: 1, sp: 0,
+      research: { done: ['base'], cur: null },
+      props: {}, market: null,
+      wanted: { lvl: 0, unseen: 0, lx: 0, ly: 0 },
+      missions: { offers: [], active: null, done: 0, refresh: 0 },
+      raid: null, raidCd: 120,
+      waypoint: null,
+      tuto: { step: 0, done: false, t: 0 },
+      stats: { sold: 0, earned: 0, laundered: 0, crimes: 0, busted: 0, ko: 0, missions: 0, play: 0, made: 0 },
+      settings: { sound: true, shake: true },
+      savedAt: Date.now()
+    };
+    if (typeof BetonVille !== 'undefined') BetonVille.initState(st);
+    if (typeof BetonEco !== 'undefined') BetonEco.init(st);
+    if (typeof BetonAction !== 'undefined') BetonAction.init(st);
+    ensureRuntime(st);
+    return st;
+  }
+
+  /* ---------- usines : propriété ouverte à pleine cadence, les autres par paquets de 0,25 s ---------- */
+  function stepFactories(st, dt) {
+    var rt = ensureRuntime(st);
+    if (typeof BetonUsine === 'undefined' || typeof BetonEco === 'undefined') return;
+    var ins = rt.insides || (rt.inside ? [rt.inside] : []), full = {};
+    for (var i = 0; i < ins.length; i++) {
+      var id = ins[i];
+      if (full[id] || !st.props[id] || !st.props[id].grid) continue;
+      full[id] = true;
+      BetonUsine.step(st.props[id].grid, dt, BetonEco.factoryCtx(st, id));
+    }
+    rt.bgAcc += dt;
+    while (rt.bgAcc >= 0.25) {
+      rt.bgAcc -= 0.25;
+      for (var pid in st.props) {
+        if (full[pid]) continue;
+        var p = st.props[pid];
+        if (p.grid) BetonUsine.step(p.grid, 0.25, BetonEco.factoryCtx(st, pid));
+      }
+    }
+  }
+
+  /* ---------- pas principal ---------- */
+  function step(st, dt, input) {
+    ensureRuntime(st);
+    if (!(dt > 0)) return;
+    if (dt > 0.05) dt = 0.05;
+    input = input || {};
+    stepMe(st, dt, input);
+    stepWorld(st, dt);
+    tutorial(st, dt);
+  }
+  /* Morceaux du pas, réutilisés par la coop : le joueur courant, puis le monde partagé. */
+  function stepMe(st, dt, input) {
+    if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, input, 'me');
+    if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, input, 'me');
+  }
+  function stepWorld(st, dt) {
+    st.t += dt; st.stats.play += dt;
+    st.clock += dt; // 1 minute de jeu par seconde réelle : une journée = 24 min
+    if (st.clock >= 1440) { st.clock -= 1440; st.day++; emit(st, 'day', { day: st.day }); }
+    if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, null, 'world');
+    if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, null, 'world');
+    if (typeof BetonEco !== 'undefined') BetonEco.step(st, dt);
+    stepFactories(st, dt);
+  }
+
+  /* Actions du joueur (achats, constructions…) : en solo directes, en coop exécutées par l'hôte. */
+  function applyAction(s, name, a) {
+    a = a || {};
+    var U = BetonUsine, E = BetonEco, A = BetonAction, V = BetonVille, g = a.pid && s.props[a.pid] && s.props[a.pid].grid, c;
+    switch (name) {
+      case 'buyProp': return E.buyProperty(s, a.pid);
+      case 'build': return E.buildMachine(s, a.pid, a.x, a.y, a.t, a.r);
+      case 'destroy': return { ok: true, refund: E.destroyMachine(s, a.pid, a.x, a.y) };
+      case 'rotate': return { ok: !!g && U.rotate(g, a.x, a.y) };
+      case 'setBeltRot': c = g && U.get(g, a.x, a.y); if (c && U.MACHINES[c.t].belt) c.r = a.r & 3; return { ok: !!c };
+      case 'upgrade': return E.upgradeMachine(s, a.pid, a.x, a.y);
+      case 'recipe': c = g && U.get(g, a.x, a.y); return { ok: !!c && U.setRecipe(c, a.rc) };
+      case 'research': return E.research(s, a.id);
+      case 'launder': var got = E.launderExpress(s, s.money.sale * Math.max(0, Math.min(1, +a.f || 0))); return { ok: got > 0, got: got };
+      case 'shop': return A.buy(s, a.id);
+      case 'accept': return A.acceptOffer(s, a.i);
+      case 'abandon': A.abandon(s); return { ok: true };
+      case 'payRaid': return { ok: A.payRaid(s) };
+      case 'waypoint': s.waypoint = a.w ? { x: +a.w.x || 0, y: +a.w.y || 0, label: String(a.w.label || '').slice(0, 60), keep: !!a.w.keep } : null; return { ok: true };
+      case 'enterProp': return { ok: V.enterProperty(s, a.pid) };
+      case 'leaveProp': V.leaveProperty(s); return { ok: true };
+      case 'skipTuto': skipTutorial(s); return { ok: true };
+    }
+    return { ok: false, why: '?' };
+  }
+
+  /* ---------- tutoriel des 5 premières minutes ---------- */
+  var TUTO = [
+    { id: 'goto', title: 'Ta première planque', text: 'Suis le GPS jusqu\u2019à la planque à vendre (icône €) et entre dedans.' },
+    { id: 'buy', title: 'Achète la planque', text: 'Approche-toi de la porte et achète l\u2019Arrière-boutique pour 1\u202F000\u00A0€.' },
+    { id: 'enter', title: 'Entre dans ta planque', text: 'Appuie sur ENTRER devant la porte pour ouvrir la grille d\u2019usine.' },
+    { id: 'chain', title: 'Monte ta première chaîne', text: 'Pose une Imprimante et un Quai d\u2019expédition sur les cases qui clignotent, puis relie-les avec des convoyeurs.' },
+    { id: 'sale', title: 'Première vente', text: 'Attends que la chaîne tourne : papier + encre → liasses → vente. L\u2019argent gagné est « sale ».' },
+    { id: 'launder', title: 'Blanchis ton argent', text: 'Ouvre le téléphone → Business et blanchis un peu d\u2019argent sale (frais élevés au début).' },
+    { id: 'steal', title: 'Emprunte une voiture', text: 'Sors, approche-toi d\u2019une voiture et appuie sur ENTRER pour la prendre. Attention, ça se voit…' },
+    { id: 'lose', title: 'Sème la police !', text: 'Casse la ligne de vue des flics (rues, ruelles, planque) et attends que les étoiles s\u2019éteignent.' },
+    { id: 'end', title: 'La ville est à toi', text: 'Contrats, recherche, nouvelles propriétés : bâtis ton empire. Bonne chance !' }
+  ];
+  function tutoSet(st, i) { st.tuto.step = i; st.tuto.t = 0; emit(st, 'tuto', { step: i }); }
+  function tutorial(st, dt) {
+    var tu = st.tuto; if (tu.done) return;
+    tu.t += dt;
+    var s = TUTO[tu.step] && TUTO[tu.step].id, rt = st.rt;
+    var p1 = st.props.pl1;
+    if (s === 'goto') {
+      if (p1) return tutoSet(st, 2);
+      var d = typeof BetonVille !== 'undefined' ? BetonVille.propDef('pl1') : null;
+      if (d) {
+        if (!st.waypoint) st.waypoint = { x: d.door.x, y: d.door.y, label: d.name };
+        if (Math.hypot(st.player.x - d.door.x, st.player.y - d.door.y) < 90) tutoSet(st, 1);
+      }
+    } else if (s === 'buy') { if (p1) tutoSet(st, 2); }
+    else if (s === 'enter') { if (rt.inside === 'pl1') tutoSet(st, 3); }
+    else if (s === 'chain') {
+      var g = p1 && p1.grid, hasImp = false, hasOut = false;
+      if (g) for (var i = 0; i < g.cells.length; i++) { var c = g.cells[i]; if (!c) continue; if (c.t === 'imprimante') hasImp = true; if (c.t === 'sortie') hasOut = true; }
+      if (hasImp && hasOut) tutoSet(st, 4);
+      if (st.stats.sold > 0) tutoSet(st, 5);
+    } else if (s === 'sale') { if (st.stats.sold > 0) tutoSet(st, 5); }
+    else if (s === 'launder') { if (st.stats.laundered > 0 || tu.t > 150) tutoSet(st, 6); }
+    else if (s === 'steal') { if (st.player.car) { tutoSet(st, 7); if (st.wanted.lvl < 1 && typeof BetonAction !== 'undefined') BetonAction.crime(st, 'tuto'); } }
+    else if (s === 'lose') { if (st.wanted.lvl <= 0 && tu.t > 2) { tutoSet(st, 8); if (typeof BetonEco !== 'undefined') BetonEco.addXP(st, 150); } }
+    else if (s === 'end') { if (tu.t > 9) { tu.done = true; st.waypoint = null; emit(st, 'tuto', { step: -1 }); } }
+  }
+  function skipTutorial(st) { st.tuto.done = true; st.waypoint = null; emit(st, 'tuto', { step: -1 }); }
+
+  /* ---------- sauvegarde ---------- */
+  function serialize(st) {
+    st.savedAt = Date.now();
+    var rt = st.rt;
+    if (rt && typeof BetonVille !== 'undefined') BetonVille.beforeSave(st);
+    return JSON.stringify(st, function (k, v) { return k === 'rt' || k === 'live' ? undefined : v; });
+  }
+  function deserialize(str) {
+    var st = typeof str === 'string' ? JSON.parse(str) : str;
+    if (!st || st.v !== VERSION || !st.player || !st.money) throw new Error('sauvegarde invalide');
+    var fresh = newGame(st.seed);
+    // compléter les champs manquants (sauvegardes d'anciennes versions mineures)
+    for (var k in fresh) if (!(k in st) && k !== 'rt') st[k] = fresh[k];
+    st.rt = null; ensureRuntime(st);
+    if (typeof BetonEco !== 'undefined') BetonEco.afterLoad(st);
+    if (typeof BetonVille !== 'undefined') BetonVille.afterLoad(st);
+    return st;
+  }
+  function save(st, storage) {
+    try { (storage || localStorage).setItem(SAVE_KEY, serialize(st)); return true; } catch (e) { return false; }
+  }
+  function load(storage) {
+    try { var s = (storage || localStorage).getItem(SAVE_KEY); return s ? deserialize(s) : null; } catch (e) { return null; }
+  }
+  function hasSave(storage) { try { return !!(storage || localStorage).getItem(SAVE_KEY); } catch (e) { return false; } }
+  function wipe(storage) { try { (storage || localStorage).removeItem(SAVE_KEY); } catch (e) { /* stockage indisponible */ } }
+
+  /* Production pendant l'absence (page fermée) : simulation grossière plafonnée à 15 min. */
+  function offline(st, seconds) {
+    seconds = Math.max(0, Math.min(900, seconds || 0));
+    if (seconds < 5 || typeof BetonUsine === 'undefined') return null;
+    var before = st.money.sale + st.money.propre, made = st.stats.made;
+    for (var pid in st.props) {
+      var p = st.props[pid];
+      if (p.grid) BetonUsine.simulate(p.grid, seconds, BetonEco.factoryCtx(st, pid), 0.5);
+    }
+    if (typeof BetonEco !== 'undefined') BetonEco.stepSlow(st, seconds);
+    return { seconds: seconds, gain: st.money.sale + st.money.propre - before, made: st.stats.made - made };
+  }
+
+  /* Boucle d'animation (navigateur seulement). */
+  function startLoop(frame) {
+    var last = 0;
+    function tick(ts) {
+      var dt = last ? (ts - last) / 1000 : 0.016; last = ts;
+      try { frame(Math.min(0.1, dt)); } catch (e) { if (typeof console !== 'undefined') console.error(e); }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  return {
+    SAVE_KEY: SAVE_KEY, VERSION: VERSION, TUTO: TUTO,
+    rnd: R, rint: rint, pick: pick, makeRng: makeRng, fmt: fmt,
+    newGame: newGame, step: step, stepMe: stepMe, stepWorld: stepWorld, applyAction: applyAction, stepFactories: stepFactories, emit: emit, drain: drain, ensureRuntime: ensureRuntime,
+    serialize: serialize, deserialize: deserialize, save: save, load: load, hasSave: hasSave, wipe: wipe,
+    offline: offline, startLoop: startLoop, skipTutorial: skipTutorial, tutoSet: tutoSet
+  };
+})();

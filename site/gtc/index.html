@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1A1030">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grand Thune City">
+<meta name="description" content="Grand Thune City : une ville ouverte au coucher de soleil, des usines clandestines à automatiser, la police aux trousses.">
+<title>Grand Thune City</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFD23F'/%3E%3Cstop offset='1' stop-color='%23FF3D8B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%231A1030'/%3E%3Ccircle cx='32' cy='30' r='17' fill='url(%23g)'/%3E%3Cpath d='M8 44h48M8 51h48' stroke='%23FF3D8B' stroke-width='4'/%3E%3Ctext x='32' y='37' font-family='Arial Black,sans-serif' font-size='18' text-anchor='middle' fill='%231A1030'%3EGTC%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="city" aria-label="La ville"></canvas>
+
+<!-- ===== Écran titre ===== -->
+<section id="title" class="screen show" aria-label="Écran titre">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="title-card">
+    <h1 class="logo" aria-label="Grand Thune City">
+      <span class="l-top">Grand</span>
+      <span class="l-mid">Thune</span>
+      <span class="l-bot"><i>City</i></span>
+    </h1>
+    <p class="tagline">Usines clandestines, magouilles et courses-poursuites au coucher du soleil.</p>
+    <div class="menu">
+      <button id="btn-continue" class="btn big">Continuer</button>
+      <button id="btn-new" class="btn">Nouvelle partie</button>
+      <button id="btn-coop" class="btn coop-btn">Coop en ligne <small>2 à 4 joueurs</small></button>
+      <button id="btn-sound-t" class="btn ghost">Son : activé</button>
+    </div>
+    <div class="hub-slot" data-hub></div>
+    <p class="fine">Toute ressemblance avec une ville existante serait une pure coïncidence. Aucune vraie arnaque n’a été commise pendant le développement.</p>
+  </div>
+</section>
+
+<!-- ===== Interface de jeu ===== -->
+<div id="hud" hidden>
+  <div class="coop-tag" id="coop-tag"></div>
+  <div class="hud-tl">
+    <div class="money">
+      <div class="m-row clean"><i>Propre</i><b id="m-propre">0 €</b></div>
+      <div class="m-row dirty"><i>Sale</i><b id="m-sale">0 €</b><em id="m-delta"></em></div>
+    </div>
+    <div class="vitals">
+      <div class="lvl" title="Réputation"><b id="lvl">1</b><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="ring-bg"/><circle id="xp-ring" cx="18" cy="18" r="15" class="ring"/></svg></div>
+      <div class="bars">
+        <div class="bar hp"><span id="b-hp"></span></div>
+        <div class="bar ar"><span id="b-ar"></span></div>
+        <div class="bar car" id="bar-car"><span id="b-car"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="hud-tr">
+    <div class="tr-row">
+      <div id="stars" class="stars" aria-label="Recherche"><s></s><s></s><s></s><s></s><s></s></div>
+      <button id="btn-phone" class="round" aria-label="Téléphone"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M10 18.5h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="dot" id="phone-dot" hidden></span></button>
+      <button id="btn-pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="mini-wrap"><canvas id="mini" width="240" height="240"></canvas><div class="clock" id="clock">18:30</div></div>
+  </div>
+  <div id="banner" class="banner" hidden><b id="ban-t"></b><span id="ban-s"></span><button id="ban-skip" class="link" hidden>Passer le tutoriel</button></div>
+  <div id="alert" class="alert" hidden></div>
+  <div id="district" class="district"></div>
+  <div id="prompt" class="prompt" hidden></div>
+  <div id="weapon-chip" class="weapon-chip"></div>
+
+  <div id="touch" class="tctl">
+    <div id="joy-zone" class="joy-zone"><div id="joy" class="joy" hidden><div id="joy-k" class="joy-k"></div></div></div>
+    <div class="tbtns">
+      <button id="t-weapon" class="tb small" aria-label="Changer d’arme"></button>
+      <button id="t-sprint" class="tb mid" aria-label="Sprint">Sprint</button>
+      <button id="t-enter" class="tb mid hot" aria-label="Interagir">Entrer</button>
+      <button id="t-attack" class="tb big" aria-label="Attaquer"><svg viewBox="0 0 24 24"><path d="M5 13l5-5 2 2 4-4 3 3-4 4 2 2-5 5z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="big" class="big-msg" hidden><b></b><span></span></div>
+
+<!-- ===== Usine (module 1) ===== -->
+<section id="factory" class="screen-over" hidden aria-label="Grille d’usine">
+  <header class="f-head">
+    <button id="f-back" class="btn small back">‹ Rue</button>
+    <div class="f-title"><b id="f-name"></b><small id="f-sub"></small></div>
+    <div class="f-stats">
+      <div class="f-power" id="f-power"><i>⚡</i><span></span><em></em></div>
+      <div class="f-money" id="f-money"></div>
+    </div>
+  </header>
+  <div class="f-stage"><canvas id="f-canvas"></canvas>
+    <div class="f-float">
+      <button id="f-rot" class="round" aria-label="Tourner (R)"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M19 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="f-zin" class="round" aria-label="Zoomer">+</button>
+      <button id="f-zout" class="round" aria-label="Dézoomer">−</button>
+    </div>
+    <div id="f-hint" class="f-hint"></div>
+  </div>
+  <div id="f-panel" class="f-panel" hidden></div>
+  <nav id="f-tools" class="f-tools" aria-label="Machines"></nav>
+</section>
+
+<!-- ===== Téléphone ===== -->
+<section id="phone" class="screen-over sheet" hidden aria-label="Téléphone">
+  <div class="ph-card">
+    <header class="ph-head">
+      <nav class="ph-tabs" id="ph-tabs">
+        <button data-tab="carte">Carte</button>
+        <button data-tab="contrats">Contrats</button>
+        <button data-tab="business">Business</button>
+        <button data-tab="marche">Marché</button>
+        <button data-tab="recherche">Recherche</button>
+        <button data-tab="boutique">Boutique</button>
+        <button data-tab="options">Options</button>
+      </nav>
+      <button id="ph-close" class="round" aria-label="Fermer">✕</button>
+    </header>
+    <div class="ph-body" id="ph-body"></div>
+  </div>
+</section>
+
+<!-- ===== Dialogue de lieu ===== -->
+<section id="dlg" class="screen-over dim" hidden><div class="dlg-card" id="dlg-card"></div></section>
+
+<!-- ===== Pause ===== -->
+<section id="pause" class="screen-over dim" hidden aria-label="Pause">
+  <div class="dlg-card pause-card">
+    <h2>Pause</h2>
+    <p id="pause-sum" class="muted"></p>
+    <button id="p-resume" class="btn big">Reprendre</button>
+    <button id="p-phone" class="btn">Téléphone</button>
+    <button id="p-sound" class="btn ghost">Son : activé</button>
+    <button id="p-quit" class="btn ghost">Écran titre</button>
+    <div class="hub-slot" data-hub></div>
+    <p class="keys">ZQSD / WASD / flèches : bouger · Maj : sprint · Espace : attaque (frein à main en voiture) · E : entrer / voler · M : carte · Tab : téléphone · 1-4 : armes · Échap : pause</p>
+  </div>
+</section>
+
+<script src="../hub/hub.js"></script>
+<script src="js/core.js"></script>
+<script src="js/m1-usine.js"></script>
+<script src="js/m2-ville.js"></script>
+<script src="js/m3-eco.js"></script>
+<script src="js/m4-action.js"></script>
+<script src="js/render.js"></script>
+<script src="js/render-usine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/m5-coop.js"></script>
+<script src="js/ui.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="js/coop-net.js"></script>
+<script src="js/coop-ui.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b1530">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,19 +23,10 @@
   <section id="s-title" class="screen active" aria-label="Écran titre">
     <div class="title-bg" aria-hidden="true"></div>
     <div class="title-wrap">
-      <div class="emblem" aria-hidden="true">
-        <svg viewBox="0 0 120 140">
-          <rect x="6" y="6" width="108" height="128" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
-          <path d="M30 128V60a30 30 0 0 1 60 0v68" fill="none" stroke="currentColor" stroke-width="3"/>
-          <path d="M40 128V64a20 20 0 0 1 40 0v64" fill="none" stroke="currentColor" stroke-width="1.2"/>
-          <circle cx="60" cy="62" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M60 53v18M51 62h18" stroke="currentColor" stroke-width="1"/>
-          <circle cx="72" cy="98" r="2.6" fill="currentColor"/>
-          <path d="M20 128h80" stroke="currentColor" stroke-width="2"/>
-        </svg>
-      </div>
+      <div class="title-art" id="title-art" aria-hidden="true"></div>
       <h1 class="game-title">Mille Portes</h1>
       <p class="subtitle">Un manoir qui se redessine chaque nuit</p>
+      <div class="title-orn" aria-hidden="true"><i></i><b>◆</b><i></i></div>
       <p id="title-progress" class="title-progress"></p>
       <nav class="menu">
         <button id="b-continue" class="btn btn-main">Continuer</button>
@@ -60,8 +51,11 @@
     <main id="board-wrap">
       <div id="board-frame">
         <div id="goal-banner"><span class="gb-line"></span><span id="goal-label">Chambre Zéro</span><span class="gb-line"></span></div>
-        <div id="board"></div>
-        <div id="token" aria-hidden="true"><span></span></div>
+        <div id="board-stack">
+          <div id="board"></div>
+          <div id="path-layer" aria-hidden="true"></div>
+          <div id="token" aria-hidden="true"></div>
+        </div>
       </div>
     </main>
     <aside id="panel"></aside>
@@ -116,6 +110,7 @@
 <script src="../hub/hub.js"></script>
 <script src="js/rooms.js"></script>
 <script src="js/logic.js"></script>
+<script src="js/art.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
