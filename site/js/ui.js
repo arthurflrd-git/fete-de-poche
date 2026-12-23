@@ -189,6 +189,15 @@
   $('#btn-join-invite').onclick = function () { if (needName()) doJoin(inviteCode); };
   $('#btn-join').onclick = function () { if (!needName()) return; show('join'); setTimeout(function () { $('#in-code').focus(); }, 50); };
   document.querySelectorAll('[data-go="home"]').forEach(function (b) { b.onclick = function () { show('home'); }; });
+  /* Raccourci caché : toucher 5 fois de suite le logo (en moins de 2 s) ouvre Forge & Monster's. */
+  var FORGE_URL = 'https://arthurflrd-git.github.io/forge-and-monsters/';
+  (function () {
+    var taps = [];
+    $('#logo').addEventListener('click', function () {
+      var now = Date.now(); taps = taps.filter(function (t) { return now - t < 2000; }); taps.push(now);
+      if (taps.length >= 5) { taps = []; try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} location.href = FORGE_URL; }
+    });
+  })();
   $('#in-code').addEventListener('input', function () { var v = Net.normalizeCode(this.value); if (this.value !== v) this.value = v; });
   $('#in-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#btn-do-join').click(); });
   $('#btn-do-join').onclick = function () {

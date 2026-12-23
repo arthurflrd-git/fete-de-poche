@@ -359,5 +359,77 @@
   };
 
   PK.lum = function (hex) { var n = parseInt(String(hex).slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+
+  /* ---- PartyKit.Elim : manches « dernier debout » (pur, sans DOM ; trainees, meteores, boules) ----
+   * cfg = { ready, inter, roundMax, gameS, maxRounds }  (secondes)
+   *   st = Elim.init(players, cfg)   état de base (ids, sc, wins, surv, gone, T, ph, rd…)
+   *   Elim.begin(st)                 nouvelle manche → liste des pid en jeu (st.live), tous vivants
+   *   Elim.kill(st, pid)             élimine (même pas de simulation = même rang) → true si c'était un vivant
+   *   Elim.left(st)                  vivants
+   *   Elim.tick(st, dt, play, next)  phases ready/play/inter/over ; play(dt) simule ; next() lance la manche suivante
+   *                                  → { ranking } une seule fois à la fin
+   * Points de manche = nombre de joueurs survécus (éliminés avant soi), +1 si seul survivant.
+   * Classement final : points, puis manches gagnées, puis temps de survie cumulé, puis extra(pid), puis
+   * points de la dernière manche ; un joueur parti en cours de partie est classé après les autres.
+   */
+  var Elim = {};
+  Elim.init = function (players, cfg) {
+    var st = { ids: players.map(function (p) { return p.pid; }), cfg: cfg, T: 0, ph: 'ready', pt: 0, rd: 0, el: 0, rt: 0, step: 0,
+      sc: {}, wins: {}, surv: {}, last: {}, gone: {}, alive: {}, live: [], out: [], outT: {}, win: null, order: [], reported: false };
+    st.ids.forEach(function (p) { st.sc[p] = 0; st.wins[p] = 0; st.surv[p] = 0; st.last[p] = 0; });
+    return st;
+  };
+  Elim.begin = function (st) {
+    st.rd++; st.ph = 'ready'; st.pt = 0; st.rt = 0; st.out = []; st.outT = {}; st.win = null; st.order = [];
+    st.live = st.ids.filter(function (p) { return !st.gone[p]; });
+    st.alive = {}; st.live.forEach(function (p) { st.alive[p] = 1; });
+    return st.live;
+  };
+  Elim.kill = function (st, pid) {
+    if (!st.alive[pid]) return false;
+    delete st.alive[pid]; st.out.push(pid); st.outT[pid] = st.step;
+    return true;
+  };
+  Elim.left = function (st) { return st.live.filter(function (p) { return st.alive[p]; }); };
+  Elim.finish = function (st) {
+    var surv = Elim.left(st), pts = {};
+    st.out.forEach(function (p) {
+      var before = 0; st.out.forEach(function (q) { if (st.outT[q] < st.outT[p]) before++; });
+      pts[p] = before;
+    });
+    surv.forEach(function (p) { pts[p] = st.out.length + (surv.length === 1 ? 1 : 0); });
+    st.live.forEach(function (p) { st.sc[p] += pts[p] || 0; st.last[p] = pts[p] || 0; });
+    if (surv.length === 1) { st.win = surv[0]; st.wins[surv[0]]++; } else st.win = null;
+    // ordre de la manche : dernier debout d'abord
+    st.order = st.live.slice().sort(function (a, b) { return (pts[b] || 0) - (pts[a] || 0); });
+    st.ph = 'inter'; st.pt = 0;
+  };
+  Elim.ranking = function (st, extra) {
+    return PK.rank(st.ids, function (p) { return [st.gone[p] ? -1 : 0, st.sc[p], st.wins[p], Math.round(st.surv[p] * 10), extra ? extra(p) : 0, st.last[p]]; });
+  };
+  Elim.tick = function (st, dt, play, next, extra) {
+    var c = st.cfg;
+    if (st.ph === 'over') { if (!st.reported) { st.reported = true; return { ranking: Elim.ranking(st, extra) }; } return null; }
+    st.T += dt; st.pt += dt;
+    if (st.ph === 'ready') { if (st.pt >= c.ready) { st.ph = 'play'; st.pt = 0; } return null; }
+    if (st.ph === 'inter') {
+      if (st.pt >= c.inter) {
+        var still = st.ids.filter(function (p) { return !st.gone[p]; }).length;
+        if (st.rd >= c.maxRounds || st.el >= c.gameS || still < 2) st.ph = 'over';
+        else next();
+      }
+      return null;
+    }
+    st.el += dt; st.rt += dt; st.step++;
+    play(dt);
+    var l = Elim.left(st);
+    l.forEach(function (p) { st.surv[p] += dt; });
+    if (l.length <= 1 || st.rt >= c.roundMax) Elim.finish(st);
+    return null;
+  };
+  Elim.leave = function (st, pid) { st.gone[pid] = true; return Elim.kill(st, pid); };
+  PK.Elim = Elim;
+  // libellé de rang « 1er, 2e… »
+  PK.nth = function (i) { return (i + 1) + (i === 0 ? 'er' : 'e'); };
   global.PartyKit = PK;
 })(typeof window !== 'undefined' ? window : globalThis);

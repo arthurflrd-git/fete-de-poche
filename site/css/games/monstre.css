@@ -1,0 +1,70 @@
+/* Le Monstre */
+.mo { background: #0B0818; }
+.mo .pk-hud { justify-content: center; }
+.mo .pk-hint { color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.6); }
+.mo .mo-sub { position: absolute; z-index: 4; top: 44px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 8px; pointer-events: none; }
+.mo .mo-role-chip { font-weight: 800; font-size: .8125rem; padding: 3px 10px; border-radius: 99px; border: 2px solid var(--ink); background: #2EE6A8; color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
+.mo .mo-role-chip.mon { background: #FF4F6D; color: #fff; }
+.mo .mo-role-chip.cage { background: #9AA0B8; }
+.mo .mo-role-chip.hid { background: #3E8B4A; color: #fff; }
+.mo .mo-gens { display: flex; gap: 2px; padding: 2px 6px; border-radius: 99px; background: rgba(30,26,58,.55); }
+.mo .mo-gens svg { display: block; }
+
+/* boutons */
+.mo .mo-b { display: none; }
+.mo.as-surv .mo-spr { display: block; background: #2EE6A8; color: #fff; }
+.mo.as-mon .mo-c, .mo.as-mon .mo-r, .mo.as-mon .mo-tr { display: block; }
+.mo .mo-c { background: #FF4F6D; }
+.mo .mo-r, .mo .mo-tr { width: 68px; height: 68px; font-size: .95rem; }
+.mo .mo-r { right: calc(118px + var(--sr, 0px)); bottom: calc(18px + var(--sb, 0px)); background: #FF9F1C; }
+.mo .mo-tr { right: calc(30px + var(--sr, 0px)); bottom: calc(132px + var(--sb, 0px)); background: #3E8B4A; font-size: .85rem; }
+.mo .mo-b span { position: relative; z-index: 1; }
+.mo .mo-b.cd::before { content: ''; position: absolute; inset: -3px; border-radius: 50%;
+  background: conic-gradient(rgba(10,8,25,.7) calc(var(--cd, 0) * 360deg), transparent 0); }
+.mo .mo-b.cd::after { content: attr(data-n); position: absolute; left: 0; right: 0; top: -22px; text-align: center; font-size: 1rem; color: #fff; }
+.mo.as-mon .pk-hint { left: 12px; right: 200px; text-align: left; }
+
+/* endurance */
+.mo .mo-sta { display: none; position: absolute; z-index: 4; left: calc(14px + var(--sl, 0px)); right: calc(124px + var(--sr, 0px)); bottom: calc(44px + var(--sb, 0px));
+  height: 16px; border: 2.5px solid var(--ink); border-radius: 99px; background: rgba(30,26,58,.6); overflow: hidden; pointer-events: none; box-shadow: 0 3px 0 var(--ink); }
+.mo.as-surv .mo-sta { display: block; }
+.mo .mo-sta i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2EE6A8, #B6FF6B); transition: width .12s linear; }
+.mo .mo-sta.on i { background: linear-gradient(90deg, #FFD23F, #FFF36B); }
+.mo .mo-sta.ex i { background: #FF4F6D; }
+.mo.as-surv .pk-hint { left: 14px; right: 124px; text-align: left; bottom: calc(68px + var(--sb, 0px)); }
+
+/* message d'état */
+.mo .mo-msg { position: absolute; z-index: 4; left: 0; right: 0; top: 76px; text-align: center; pointer-events: none; }
+.mo .mo-msg span { display: inline-block; font-family: var(--display); font-size: 1.25rem; color: #fff; padding: 4px 14px 3px; border-radius: 99px; background: #FF4F6D; border: 2.5px solid var(--ink); box-shadow: 0 3px 0 var(--ink); animation: pkPulse .5s infinite alternate; }
+
+/* carte de rôle / fin de manche */
+.mo .mo-card { display: none; position: absolute; z-index: 6; inset: 0; align-items: center; justify-content: center; background: rgba(8,6,20,.55); pointer-events: none; }
+.mo .mo-card.on { display: flex; }
+.mo .mo-cin { width: min(90%, 380px); max-height: 92%; overflow: hidden; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 7px 0 var(--ink); padding: 14px 16px 12px; text-align: center; animation: moIn .45s cubic-bezier(.2,1.5,.4,1); }
+.mo .is-mon .mo-cin { background: #FF4F6D; color: #fff; }
+.mo .is-surv .mo-cin { background: #2EE6A8; }
+.mo .mo-rdl { font-weight: 800; font-size: .8125rem; opacity: .8; text-transform: uppercase; letter-spacing: .06em; }
+.mo .mo-cin h3 { margin: 2px 0 4px; font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 8.5vw, 2.3rem); line-height: 1.05; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke; text-shadow: 0 4px 0 var(--ink); }
+.mo .mo-cin h3.sm { font-size: 1.4rem; margin-bottom: 10px; }
+.mo .mo-por { display: flex; justify-content: center; margin: 2px 0; animation: moWob 1.2s ease-in-out infinite alternate; }
+.mo .mo-who { margin: 2px 0 6px; font-weight: 700; }
+.mo .mo-cin ul { list-style: none; margin: 0; padding: 0; text-align: left; font-size: .9rem; font-weight: 600; }
+.mo .mo-cin li { padding: 4px 8px; margin-bottom: 4px; border-radius: 12px; background: rgba(255,255,255,.35); border: 2px solid rgba(30,26,58,.25); }
+.mo .is-mon li { background: rgba(30,26,58,.22); border-color: rgba(30,26,58,.35); }
+.mo .mo-tip { margin: 6px 0 0; font-weight: 800; font-size: .9rem; }
+.mo .mo-cd { font-family: var(--display); font-size: 2.2rem; line-height: 1; margin-top: 6px; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke; }
+.mo .is-end .pk-row { text-align: left; }
+.mo .is-end .pk-row b { min-width: 30px; }
+.mo .is-end .pk-row em:last-child { min-width: 48px; text-align: right; }
+@keyframes moIn { from { transform: scale(.5) rotate(-4deg); opacity: 0; } }
+@keyframes moWob { from { transform: rotate(-4deg) scale(1); } to { transform: rotate(4deg) scale(1.06); } }
+
+/* éclair des lanternes */
+.mo .mo-flash { position: absolute; z-index: 5; inset: 0; background: #FFF6C8; opacity: 0; pointer-events: none; }
+.mo .mo-flash.on { animation: moFlash .6s ease-out; }
+@keyframes moFlash { 0% { opacity: .75; } 100% { opacity: 0; } }
+
+@media (max-height: 640px) {
+  .mo .mo-cin ul { font-size: .8rem; }
+  .mo .mo-cin li { padding: 2px 8px; margin-bottom: 2px; }
+}

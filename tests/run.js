@@ -362,6 +362,202 @@ function unitStaticSite() {
   return refs.length + ' fichiers locaux, tous relatifs et présents ; manifeste OK';
 }
 
+function unitChevaux(Core) {
+  const g = Core.games.chevaux, X = g._test;
+  if (X.PATH.length !== 56 || new Set(X.PATH.map((c) => c.join(','))).size !== 56) throw new Error('parcours : 56 cases distinctes attendues');
+  for (let i = 0; i < 56; i++) { const a = X.PATH[i], b = X.PATH[(i + 1) % 56]; if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) throw new Error('parcours non continu en ' + i); }
+  const pl = (n) => Array.from({ length: n }, (_, i) => ({ pid: 'p' + i, name: 'P' + i }));
+  const roll = (st, d) => { st.ph = 'rolling'; st.die = d; st.wait = 0; g.hostTick(st, 0.05); };
+  const tickUntil = (st, f, max = 400) => { for (let i = 0; i < max && !f(); i++) g.hostTick(st, 0.05); };
+  // sortie sur 6 seulement, 3 essais quand tout est à l'écurie
+  let st = g.hostInit(pl(2)); const A = st.teams[st.turn], who = A.pids[0];
+  if (st.N !== 2 || A.h.join() !== '0,-1') throw new Error('partie rapide : 2 chevaux dont un en piste attendus');
+  st.teams.forEach((T) => { T.h = [-1, -1]; });
+  roll(st, 5); if (st.ph !== 'pass' || st.tries !== 1) throw new Error('un 5 ne doit pas sortir de cheval (ph ' + st.ph + ')');
+  tickUntil(st, () => st.ph === 'roll'); if (st.teams[st.turn] !== A) throw new Error('2e essai refusé');
+  roll(st, 6); if (st.ph !== 'pick' || st.moves.length !== 2) throw new Error('un 6 doit permettre de sortir');
+  g.hostInput(st, 'zz', { t: 'move', h: 0 }); if (A.h[0] !== -1) throw new Error('un intrus a joué');
+  g.hostInput(st, who, { t: 'move', h: 0 }); if (A.h[0] !== 0) throw new Error('cheval non sorti');
+  // 6 = rejoue
+  tickUntil(st, () => st.ph === 'roll'); if (st.teams[st.turn] !== A) throw new Error('le 6 ne fait pas rejouer');
+  // sans 6 : au suivant
+  roll(st, 2); tickUntil(st, () => st.ph === 'move'); tickUntil(st, () => st.ph === 'roll');
+  if (A.h[0] !== 2 || st.teams[st.turn] === A) throw new Error('après un 2, le tour doit passer (pos ' + A.h[0] + ')');
+  // capture
+  st = g.hostInit(pl(2)); const T0 = st.teams[st.turn], T1 = st.teams[1 - st.turn];
+  T0.h = [10, -1]; const gTarget = X.glob(T0.seat, 13);
+  T1.h = [((gTarget - X.glob(T1.seat, 0)) + 56) % 56, -1];
+  if (X.glob(T1.seat, T1.h[0]) !== gTarget) throw new Error('test capture mal posé');
+  roll(st, 3); g.hostInput(st, T0.pids[0], { t: 'move', h: 0 });
+  if (T0.h[0] !== 13 || T1.h[0] !== -1) throw new Error('capture : adversaire non renvoyé à l\u2019écurie');
+  if (!st.mv || st.mv.cap.length !== 1) throw new Error('capture non signalée au client');
+  // entrée exacte dans l'escalier
+  st = g.hostInit(pl(2)); const E = st.teams[st.turn];
+  E.h = [58, X.HOME];
+  roll(st, 4); if (st.ph !== 'pass') throw new Error('dépassement du sommet accepté');
+  st.ph = 'roll'; st.turn = st.teams.indexOf(E); st.tries = 0;
+  roll(st, 3); tickUntil(st, () => st.fin || st.finished);
+  if (!st.finished || st.ranking[0] !== E.pids[0]) throw new Error('arrivée exacte : victoire attendue');
+  if (X.legalMoves([{ seat: 0, h: [54] }], 0, 2)[0].to !== 56) throw new Error('le parcours doit mener à l\u2019escalier');
+  // minuteur 15 s : jeu automatique
+  st = g.hostInit(pl(3)); const rs = st.rs;
+  for (let i = 0; i < 15 / 0.05 + 2; i++) g.hostTick(st, 0.05);
+  if (st.rs !== rs + 1) throw new Error('pas de lancer automatique après 15 s');
+  // 6 joueurs → 3 équipes de 2, les coéquipiers alternent
+  st = g.hostInit(pl(6), { partie: 'complete' });
+  if (st.teams.length !== 3 || st.teams.some((t) => t.pids.length !== 2) || st.N !== 4) throw new Error('équipes à 6 joueurs');
+  const tm = st.teams[st.turn], first = tm.pids[tm.next % 2];
+  for (let k = 0; k < 3; k++) { st.tries = 2; roll(st, 3); tickUntil(st, () => st.ph === 'roll'); }
+  if (st.teams[st.turn] !== tm || tm.pids[tm.next % 2] === first) throw new Error('le coéquipier devrait jouer au tour suivant de la couleur');
+  // exclusion du joueur dont c'est le tour
+  st = g.hostInit(pl(3)); const cur = st.teams[st.turn].pids[0];
+  g.hostLeave(st, cur); if (st.teams.length !== 2 || st.ph !== 'roll') throw new Error('exclusion du joueur actif');
+  g.hostLeave(st, st.teams[0].pids[0]); if (!st.finished || st.ranking.length !== 1) throw new Error('fin quand il ne reste qu\u2019une couleur');
+  // parties complètes entre robots (rapide et complète), durée simulée
+  const times = [];
+  [[2, 'rapide'], [4, 'rapide'], [4, 'complete'], [7, 'rapide']].forEach(([n, partie]) => {
+    const s = g.hostInit(pl(n), { partie }); let res = null, t = 0, maxSnap = 0;
+    while (!res && t < 3000) {
+      s.teams.forEach((T) => T.pids.forEach((id) => { const sn = g.snapshot(s, id); maxSnap = Math.max(maxSnap, JSON.stringify(sn).length); const m = g.bot(sn, id); if (m) g.hostInput(s, id, m); }));
+      res = g.hostTick(s, 0.05); t += 0.05;
+    }
+    if (!res || res.ranking.length !== n || new Set(res.ranking).size !== n) throw new Error(n + ' robots (' + partie + ') : partie non terminée');
+    const W = s.teams.find((T) => T.seat === s.winSeat);
+    if (!W || (W.h.some((p) => p !== X.HOME) && s.t < s.maxT) || W.pids.indexOf(res.ranking[0]) < 0) throw new Error('vainqueur incohérent');
+    if (maxSnap > 4000) throw new Error('snapshot trop gros : ' + maxSnap);
+    times.push(n + ' ' + partie + ' ' + Math.round(t) + ' s');
+  });
+  return '6 pour sortir, rejoue sur 6, capture, sommet exact, minuteur, équipes, exclusion ; ' + times.join(', ');
+}
+
+function unitArcade(Core, ctx) {
+  // PartyKit.Elim : points = joueurs survécus, +1 au seul survivant ; éliminés au même pas = même rang
+  const E = ctx.PartyKit.Elim, P = (n) => Array.from({ length: n }, (_, i) => ({ pid: 'p' + i }));
+  let st = E.init(P(4), { ready: 0, inter: 0, roundMax: 99, gameS: 99, maxRounds: 1 });
+  E.begin(st); st.step = 1; E.kill(st, 'p0'); st.step = 2; E.kill(st, 'p1'); E.kill(st, 'p2'); E.finish(st);
+  if (st.sc.p0 !== 0 || st.sc.p1 !== 1 || st.sc.p2 !== 1 || st.sc.p3 !== 4 || st.win !== 'p3' || st.wins.p3 !== 1) throw new Error('Elim points ' + JSON.stringify(st.sc));
+  if (E.ranking(st)[0] !== 'p3') throw new Error('Elim classement');
+  st.gone.p3 = true; if (E.ranking(st)[3] !== 'p3') throw new Error('Elim : un joueur parti doit être dernier');
+  // traînées : foncer dans le mur élimine ; entrées invalides ignorées
+  const tr = Core.games.trainees, a = tr.hostInit(P(2), {});
+  a.ph = 'play'; a.pt = 0;
+  [null, {}, { t: 'turn', d: 7 }, { t: 'dir', d: 'x' }, { t: 'boost', d: NaN }].forEach((m) => tr.hostInput(a, 'p0', m));
+  let r = null; for (let i = 0; i < 4000 && !r; i++) r = tr.hostTick(a, 0.05);
+  if (!r || r.ranking.length !== 2) throw new Error('traînées : la partie doit finir (murs)');
+  const b = tr.hostInit(P(2), {}); b.ph = 'play'; const bk = b.b.p0; bk.x = 3; bk.y = 3; bk.d = 3; bk.pr = 0.99; b.grid[3 * 30 + 2] = 9;
+  tr.hostTick(b, 0.05); if (!bk.dead) throw new Error('traînées : traînée percutée sans crash');
+  // météores : le bouclier encaisse un impact, sans bouclier on est éliminé
+  const mt = Core.games.meteores, c = mt.hostInit(P(3), {}); c.ph = 'play'; c.spawn = 99; c.ispawn = 99;
+  const m0 = c.p.p0, m1 = c.p.p1; m0.sh = 1;
+  c.m.push({ id: 900, x: m0.x, y: m0.y, r: 1, w: 0.01, t: 0 }, { id: 901, x: m1.x, y: m1.y, r: 1, w: 0.01, t: 0 });
+  mt.hostTick(c, 0.05);
+  if (m0.dead || m0.sh || !m1.dead) throw new Error('météores : bouclier ' + JSON.stringify([m0.dead, m0.sh, m1.dead]));
+  // boules : 3 touches = éliminé, KO au dernier lanceur
+  const bo = Core.games.boules, d = bo.hostInit(P(2), {}); d.ph = 'play'; d.ispawn = 99;
+  const t0 = d.p.p0, t1 = d.p.p1; d.ob = [];
+  for (let k = 0; k < 3; k++) { t0.inv = 0; d.b.push({ id: 800 + k, o: 'p1', x: t0.x - 0.4, y: t0.y, vx: 11, vy: 0, t: 0 }); bo.hostTick(d, 0.05); }
+  if (!t0.dead || d.ko.p1 !== 1 || t1.dead) throw new Error('boules : 3 touches ' + JSON.stringify([t0.hp, d.ko]));
+  return 'Elim, traînées, météores, boules OK';
+}
+
+function unitMonstre(Core) {
+  const g = Core.games.monstre, T = g._test, C = T.C;
+  const mk = (n) => Array.from({ length: n }, (_, i) => ({ pid: 'm' + i }));
+  const toPlay = (st) => { let k = 0; while (st.ph !== 'play' && k++ < 400) g.hostTick(st, 0.05); };
+  const solid = (t) => t === 1 || t === 3 || t === 4;
+  const free4 = (m, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => !solid(m.g[b][a]));
+  const far = (m, x, y) => m.floor.slice().sort((a, b) => Math.hypot(b[0] - x, b[1] - y) - Math.hypot(a[0] - x, a[1] - y))[0];
+  // cartes : connexes, 3 lanternes + 3 cages accessibles
+  for (const seed of [1, 777, 4242, 99999, 123456]) {
+    const m = T.makeMap(seed), seen = new Set(['8,11']), q = [[8, 11]];
+    while (q.length) { const [x, y] = q.pop(); free4(m, x, y).forEach(([a, b]) => { const k = a + ',' + b; if (!seen.has(k)) { seen.add(k); q.push([a, b]); } }); }
+    if (seen.size !== m.floor.length) throw new Error('carte ' + seed + ' non connexe');
+    if (m.gens.length !== 3 || m.cages.length !== 3) throw new Error('carte ' + seed + ' : lanternes/cages');
+    m.gens.concat(m.cages).forEach(([x, y]) => { if (!free4(m, x, y).length) throw new Error('lanterne/cage inaccessible'); });
+  }
+  // parties complètes de robots : rotation du monstre, classement cohérent avec les points
+  const rot = [];
+  for (const n of [2, 4, 8]) {
+    const st = g.hostInit(mk(n)); let res = null, t = 0;
+    while (!res && t < 700) { st.ids.forEach((p) => { const m = g.bot(g.snapshot(st, p), p); if (m) g.hostInput(st, p, m); }); res = g.hostTick(st, 0.05); t += 0.05; }
+    if (!res) throw new Error(n + ' joueurs : partie non terminée');
+    const want = Math.min(4, n);
+    if (st.monHist.length !== want || new Set(st.monHist).size !== want) throw new Error(n + ' joueurs : rotation ' + st.monHist.join(','));
+    if (res.ranking.length !== n || new Set(res.ranking).size !== n) throw new Error('classement ' + res.ranking);
+    for (let i = 1; i < n; i++) if (st.sc[res.ranking[i]] > st.sc[res.ranking[i - 1]]) throw new Error('classement non trié par points');
+    rot.push(n + 'j ' + want + ' monstres distincts');
+  }
+  // capture puis sauvetage (3 s à côté de la cage, la présence doit être continue)
+  const st = g.hostInit(mk(3)); toPlay(st);
+  const m = T.makeMap(st.seed), M = st.pl[st.mon], sv = st.ids.filter((p) => p !== st.mon), A = st.pl[sv[0]], B = st.pl[sv[1]];
+  A.x = M.x + 0.5; A.y = M.y; g.hostTick(st, 0.05);
+  if (A.cag < 0) throw new Error('pas de capture au contact');
+  if (st.rs[st.mon] !== C.PTS.catch) throw new Error('points de capture : ' + st.rs[st.mon]);
+  const cg = m.cages[A.cag], nb = free4(m, cg[0], cg[1])[0], away = far(m, cg[0], cg[1]);
+  M.x = away[0] + 0.5; M.y = away[1] + 0.5; M.ix = M.iy = 0; M.stun = 99;
+  B.x = nb[0] + 0.5; B.y = nb[1] + 0.5; B.ix = B.iy = 0;
+  const tick = (s, sec) => { for (let i = 0; i < Math.round(sec / 0.05); i++) g.hostTick(s, 0.05); };
+  tick(st, 2); if (A.cag < 0) throw new Error('libéré avant 3 s');
+  B.x = away[0] + 0.5; B.y = away[1] + 0.5; tick(st, 0.6);
+  B.x = nb[0] + 0.5; B.y = nb[1] + 0.5; tick(st, 2); if (A.cag < 0) throw new Error('le sauvetage interrompu a continué');
+  tick(st, 1.2); if (A.cag >= 0) throw new Error('pas libéré après 3 s');
+  if (st.rescues[sv[1]] !== 1 || st.rs[sv[1]] < C.PTS.rescue) throw new Error('sauvetage non compté');
+  if (Math.hypot(A.x - cg[0] - 0.5, A.y - cg[1] - 0.5) > 1.6 || solid(m.g[Math.floor(A.y)][Math.floor(A.x)])) throw new Error('libéré dans un mur');
+  // snapshot par joueur : le monstre caché derrière un mur n'est pas envoyé au survivant (et inversement)
+  const s2 = g.hostInit(mk(2)); toPlay(s2);
+  const m2 = T.makeMap(s2.seed), mon = s2.mon, su = s2.ids.find((p) => p !== mon), P = s2.pl, mi = s2.ids.indexOf(mon), si = s2.ids.indexOf(su);
+  let pair = null;
+  for (const a of m2.floor) { if (m2.g[a[1]][a[0]] === 2) continue; for (const b of m2.floor) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > 2.5 && d < 5 && !T.los(m2, a[0] + 0.5, a[1] + 0.5, b[0] + 0.5, b[1] + 0.5)) { pair = [a, b]; break; } } if (pair) break; }
+  if (!pair) throw new Error('aucune paire derrière un mur trouvée');
+  P[mon].x = pair[0][0] + 0.5; P[mon].y = pair[0][1] + 0.5; P[su].x = pair[1][0] + 0.5; P[su].y = pair[1][1] + 0.5;
+  P[mon].fa = Math.atan2(P[su].y - P[mon].y, P[su].x - P[mon].x); P[mon].roar = 0; P[su].rev = 0; s2.flash = 0;
+  let ss = g.snapshot(s2, su), sm = g.snapshot(s2, mon);
+  if (ss.p[mi] !== 0 || ss.fa !== null || JSON.stringify(ss).indexOf(String(P[mon].x) + ',' + String(P[mon].y)) >= 0) throw new Error('position du monstre caché envoyée au survivant');
+  if (sm.p[si] !== 0) throw new Error('survivant derrière un mur visible par le monstre');
+  if (!sm.p[mi] || !ss.p[si]) throw new Error('chacun doit recevoir sa propre position');
+  P[mon].roar = 1; if (!g.snapshot(s2, su).p[mi]) throw new Error('le rugissement devrait révéler le monstre');
+  P[mon].roar = 0; s2.flash = 1; if (!g.snapshot(s2, su).p[mi]) throw new Error('une lanterne devrait révéler le monstre'); s2.flash = 0;
+  // buisson : invisible au-delà de 2 cases, visible tout près ; cône de vision
+  let bush = null;
+  for (const b of m2.floor) { if (m2.g[b[1]][b[0]] !== 2) continue; for (const a of m2.floor) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d >= 2.5 && d <= 3.4 && T.los(m2, a[0] + 0.5, a[1] + 0.5, b[0] + 0.5, b[1] + 0.5)) { bush = [a, b]; break; } } if (bush) break; }
+  let bushOk = 'sans buisson testable';
+  if (bush) {
+    P[mon].x = bush[0][0] + 0.5; P[mon].y = bush[0][1] + 0.5; P[su].x = bush[1][0] + 0.5; P[su].y = bush[1][1] + 0.5;
+    P[mon].fa = Math.atan2(P[su].y - P[mon].y, P[su].x - P[mon].x);
+    if (g.snapshot(s2, mon).p[si] !== 0) throw new Error('survivant dans un buisson vu de loin');
+    const k = 1.6 / Math.hypot(P[mon].x - P[su].x, P[mon].y - P[su].y);
+    P[mon].x = P[su].x + (P[mon].x - P[su].x) * k; P[mon].y = P[su].y + (P[mon].y - P[su].y) * k;
+    if (!g.snapshot(s2, mon).p[si]) throw new Error('survivant dans un buisson invisible à 1,6 case');
+    bushOk = 'buisson OK';
+  }
+  let cone = null;
+  for (const a of m2.floor) { if (m2.g[a[1]][a[0]] === 2) continue; for (const b of m2.floor) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (m2.g[b[1]][b[0]] !== 2 && d > 4.5 && d < 6.5 && T.los(m2, a[0] + 0.5, a[1] + 0.5, b[0] + 0.5, b[1] + 0.5)) { cone = [a, b]; break; } } if (cone) break; }
+  P[mon].x = cone[0][0] + 0.5; P[mon].y = cone[0][1] + 0.5; P[su].x = cone[1][0] + 0.5; P[su].y = cone[1][1] + 0.5;
+  P[mon].fa = Math.atan2(P[su].y - P[mon].y, P[su].x - P[mon].x);
+  if (!g.snapshot(s2, mon).p[si]) throw new Error('survivant dans le cône non vu');
+  P[mon].fa += Math.PI; if (g.snapshot(s2, mon).p[si] !== 0) throw new Error('survivant dans le dos vu de loin');
+  if (!g.snapshot(s2, su).p[mi]) throw new Error('les survivants voient plus loin que le monstre');
+  // entrées : un survivant ne peut pas utiliser les pouvoirs, entrées invalides ignorées
+  g.hostInput(s2, su, { t: 'ab', k: 'r' }); g.hostInput(s2, su, null); g.hostInput(s2, su, { t: 'mv', x: 'a', y: 9 }); g.hostInput(s2, 'zz', { t: 'mv', x: 1, y: 0 });
+  if (P[mon].roar || P[su].cdR || P[su].ix !== 0) throw new Error('entrée invalide acceptée');
+  // lanterne : éblouit le monstre
+  const s3 = g.hostInit(mk(2)); toPlay(s3);
+  const m3 = T.makeMap(s3.seed), M3 = s3.pl[s3.mon], S3 = s3.pl[s3.ids.find((p) => p !== s3.mon)], gn = m3.gens[0], gnb = free4(m3, gn[0], gn[1])[0], gfar = far(m3, gn[0], gn[1]);
+  M3.x = gfar[0] + 0.5; M3.y = gfar[1] + 0.5; M3.ix = M3.iy = 0; S3.x = gnb[0] + 0.5; S3.y = gnb[1] + 0.5;
+  tick(s3, 5.3);
+  if (s3.gens[0] < 1 || !(M3.stun > 0)) throw new Error('la lanterne n\u2019éblouit pas le monstre');
+  // exclusion du monstre en pleine manche → manche suivante avec un autre monstre, partie complète
+  const s4 = g.hostInit(mk(4)); toPlay(s4); tick(s4, 2);
+  const m4 = s4.mon; g.hostLeave(s4, m4);
+  if (s4.ph !== 'end' || s4.res.why !== 'left') throw new Error('le départ du monstre ne clôt pas la manche');
+  let r4 = null, t4 = 0;
+  while (!r4 && t4 < 600) { s4.ids.filter((p) => !s4.gone[p]).forEach((p) => { const mm = g.bot(g.snapshot(s4, p), p); if (mm) g.hostInput(s4, p, mm); }); r4 = g.hostTick(s4, 0.05); t4 += 0.05; }
+  if (!r4 || r4.ranking[3] !== m4 || s4.monHist.slice(1).indexOf(m4) >= 0 || s4.monHist.length !== 4) throw new Error('après exclusion : ' + (r4 && r4.ranking) + ' / ' + s4.monHist);
+  const s5 = g.hostInit(mk(2)); toPlay(s5); g.hostLeave(s5, 'm1'); const r5 = g.hostTick(s5, 0.05);
+  if (!r5 || r5.ranking[0] !== 'm0') throw new Error('seul restant : partie non terminée');
+  return rot.join(', ') + ' ; capture, sauvetage 3 s, mur/rugissement/lanterne/' + bushOk + '/cône, lanterne, exclusion du monstre OK';
+}
+
 async function main() {
   const [gameArg, nArg, repArg] = process.argv.slice(2);
   const { Core, errors, ctx } = makeContext();
@@ -376,8 +572,11 @@ async function main() {
     run('skins et thèmes', () => unitSkinsThemes(ctx));
     run('unitaires cards', () => unitCards(Core));
     run('unitaires reflex', () => unitReflex(Core));
+    if (Core.games.chevaux) run('unitaires chevaux', () => unitChevaux(Core));
+    if (Core.games.monstre) run('unitaires monstre', () => unitMonstre(Core));
     if (Core.games.kart) run('unitaires kart', () => unitKart(Core));
     if (Core.games.parcours) run('unitaires parcours', () => unitParcours(Core, ctx));
+    if (Core.games.trainees && Core.games.meteores && Core.games.boules) run('unitaires arcade (trainees, meteores, boules)', () => unitArcade(Core, ctx));
     if (Core.games.patate && Core.games.ballons && Core.games.fragile && Core.games.tresor) run('unitaires mini-jeux de fête', () => unitParty(Core));
   }
   const counts = nArg ? [+nArg] : [2, 4, 8];

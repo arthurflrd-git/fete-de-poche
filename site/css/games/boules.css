@@ -1,0 +1,11 @@
+/* Bataille de boules */
+.bo { background: var(--th-sky, #2A1B5C); }
+.bo .pk-btn { background: var(--th-accent, var(--pink)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 1.05rem; }
+.bo-am { display: flex; gap: 4px; }
+.bo-am i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); background: rgba(30,26,58,.35); }
+.bo-am i.on { background: #fff; }
+.bo-me { position: absolute; z-index: 4; left: 0; right: 0; top: 40px; display: flex; justify-content: center; align-items: center; gap: 5px; pointer-events: none; }
+.bo-me i { width: 22px; height: 20px; background: rgba(30,26,58,.45);
+  clip-path: path('M11 19 C-4 9 2 -2 11 5 C20 -2 26 9 11 19 Z'); }
+.bo-me i.on { background: #FF4F6D; filter: drop-shadow(0 2px 0 var(--ink)); }
+.bo-me b { font-family: var(--display); font-weight: 400; font-size: .95rem; padding: 2px 8px; border: 2.5px solid var(--ink); border-radius: 99px; background: var(--sun); color: var(--ink); }
