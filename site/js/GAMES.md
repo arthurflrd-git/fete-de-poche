@@ -35,6 +35,7 @@ URL relatives uniquement (le site est servi sous un sous-dossier GitHub Pages).
       { id: 'circuit', n: 'Circuit', choices: [['random', 'Aléatoire'], ['anneau', 'Anneau']] }
     ],                          // → opts.circuit dans hostInit (absent si 'random' ; valeurs inconnues filtrées)
     icon: '<svg viewBox="0 0 64 64">…</svg>',  // icône originale, contour #1E1A3A, 3 px
+    how: 'Glisse pour bouger · « Saut » pour sauter',  // facultatif : commandes résumées, affichées à l'intro
 
     // ---- HÔTE (pur, sans DOM) ----
     hostInit: function (players, opts) { return state; },
@@ -83,6 +84,8 @@ Les scores internes du jeu (pièces, manches…) ne servent qu'à produire ce cl
 | `ctx.tone(freq, dur, type?)` | note libre (Hz, s, `'triangle'` par défaut) — respecte la sourdine ; `PartyKit.tone` passe par là |
 | `ctx.hostNow()` | heure estimée de l'hôte en ms (base `Date.now()`, décalage mesuré par le ping) — pour caler un compte à rebours ou un rythme |
 | `ctx.theme` | objet thème du jeu en cours (ou `null`) |
+| `ctx.spectating` | `true` si l'écran regarde la partie d'un autre joueur (grand écran, retardataire) : `ctx.me` vaut alors le pid suivi et `ctx.send` ne fait rien. Le jeu est remonté (`unmount` puis `mount`) quand on change de joueur suivi. |
+| `ctx.trophy(clé, valeur)` | meilleur score personnel pour les trophées locaux (ex. `ctx.trophy('eclair', 31)`) |
 | `ctx.isHost`, `ctx.el` | |
 
 L'écran de jeu (`#scr-game`) porte déjà les variables CSS du thème (`--th-sky`, `--th-ground`, …) et une couche de particules (neige, pétales…) derrière `#game-root`. Un jeu 2D peut donc simplement utiliser `background: var(--th-ground)` etc.
@@ -119,11 +122,19 @@ Le jeu le reçoit dans `opts.theme` (hôte) et `ctx.theme` (client) :
 - `Themes.apply(el, theme)` / `Themes.particles(el, theme, n)` si vous voulez les variables ou les particules ailleurs.
 - La logique (hôte) peut aussi utiliser `opts.theme.id` (ex. glace glissante sur Noël), en restant déterministe côté hôte.
 
+## Modes du cœur
+
+Rien à faire dans un jeu pour être compatible : Soirée, **Plateau** (dés et étoiles entre les mini-jeux, `js/plateau.js`),
+**Équipes** (calculées à partir du classement du jeu), **Grand écran / spectateurs** (le cœur envoie à l'écran le snapshot du
+joueur suivi) et **Prêt !** sont gérés par `core.js` / `ui.js`. Seule précaution : un jeu doit fonctionner si `render` est
+appelé avec le snapshot d'un autre joueur que l'appareil (utiliser `ctx.me`, pas `Net.me`).
+
 ## Tester
 
 1. **Node** : `node tests/run.js monjeu 4` (simule des parties complètes avec `bot`, vérifie le classement, les exceptions). `node tests/run.js` lance tout.
 2. **Navigateur, une seule page** : `index.html?dev=monjeu&bots=3` (toi + 3 robots, sans réseau).
    `&auto=1` : ton joueur est aussi un robot. `&theme=halloween` force un décor. `?dev=party&bots=3` : soirée complète. `?dev=lobby&bots=3` : salon.
+   `?dev=plateau&bots=3&map=lune&turns=5` : plateau. `&screen=1` : l'hôte sert de grand écran (spectateur). `?dev=party&teams=1` : équipes.
 3. **Réseau réel** : servir `site/` (`python -m http.server 8742`), créer une partie dans un onglet, ouvrir `?r=CODE` dans un autre.
    `&lag=120` sur un onglet retarde ses envois de 120 ms ± 40 (ordre conservé) pour tester prédiction et interpolation.
 

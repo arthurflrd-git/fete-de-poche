@@ -9,6 +9,9 @@
  *       io = { sendTo(pid,msg,droppable), broadcast(msg), log?(txt) }
  *     s.setPlayers(list)              liste de Net (pid,name,color,skin,connected,bot…)
  *     s.start({mode:'party',count:3|5|0, theme, gopts}) ou s.start({mode:'single',gid, theme, gopts})
+ *       ou s.start({mode:'plateau', count:5|8|12, map:'bonbons'|'foraine'|'lune'|'random', theme})   (voir plateau.js)
+ *       options communes : teams:true (+ teamOf:{pid:0|1}) → 2 équipes (soirée) ; screen:true → l'hôte sert
+ *       d'écran partagé (télé / PC) et ne joue pas.
  *                                     theme = id de themes.js ou 'random' (tiré à chaque jeu)
  *                                     gopts = { gid: {optId: valeur} } options de jeu (def.options), fusionnées dans opts de hostInit
  *   Core.gameOptions(gid, raw)        filtre des options brutes selon def.options
@@ -20,11 +23,15 @@
  * Messages envoyés aux joueurs :
  *   {t:'meta', phase:'lobby'|'intro'|'game'|'podium'|'final', ...}  (à chaque changement)
  *   {t:'g', gid, d:snapshot}                                          (~20 Hz, seulement aux joueurs du jeu)
+ *   {t:'g', gid, d:snapshot, spec:pid}                                 (spectateurs / écran : la vue du joueur suivi)
+ *   {t:'b', d:Plateau.snapshot}                                        (~10 Hz pendant la phase « plateau »)
+ * Entrées spéciales : {_core:'ready'} (intro : « Prêt ! »), {_core:'follow', to:pid} (spectateur), {_b:{a:'roll',use}} (plateau).
  */
 (function (global) {
   'use strict';
   var Core = { games: {}, order: [], POINTS: [10, 7, 5, 3], OTHER_POINTS: 1 };
-  var TICK_HZ = 20, INTRO_S = 4.5, ENDING_S = 3, PODIUM_S = 9;
+  var TICK_HZ = 20, INTRO_S = 7, ENDING_S = 3, PODIUM_S = 9;
+  Core.TEAMS = [{ n: 'Équipe Soleil', c: '#FFD23F', ico: '☀️' }, { n: 'Équipe Menthe', c: '#2EE6A8', ico: '🌿' }];
 
   Core.registerGame = function (def) {
     var need = ['id', 'n', 'hostInit', 'hostInput', 'hostTick', 'snapshot', 'mount', 'render'];
@@ -56,13 +63,18 @@
     var s = {
       players: [], phase: 'lobby', mode: null, playlist: [], idx: -1,
       gid: null, state: null, gamePids: [], scores: {}, lastResult: null,
-      timer: 0, ending: false, seq: 0, meta: null, opts: null, error: null
+      timer: 0, ending: false, seq: 0, meta: null, opts: null, error: null,
+      ready: {}, follow: {}, screenPid: null, teamOf: null, teamScores: null, board: null, final: null
     };
+    var boardSent = '', boardAt = -9;
     var lastSent = {}, lastSentAt = {}, clock = 0;
 
     function game() { return s.gid ? Core.games[s.gid] : null; }
     function playerById(pid) { for (var i = 0; i < s.players.length; i++) if (s.players[i].pid === pid) return s.players[i]; return null; }
-    function eligibleGames(n) { return Core.list().filter(function (g) { return n >= g.min && n <= g.max; }); }
+    function eligibleGames(n) { return Core.list().filter(function (g) { return !g.hidden && n >= g.min && n <= g.max; }); }
+    function gamePlayers() { return s.players.filter(function (p) { return p.pid !== s.screenPid; }); }
+    function online(pid) { var p = playerById(pid); return !!(p && (p.connected || p.bot)); }
+    var P = function () { return global.Plateau; };
 
     function buildMeta() {
       var g = game();
@@ -73,7 +85,10 @@
         round: s.idx + 1, rounds: s.playlist.length, playlist: s.playlist.slice(),
         inGame: s.gamePids.slice(), ending: s.ending,
         left: Math.max(0, Math.round(s.timer * 10) / 10),
-        scores: copy(s.scores), lastResult: s.lastResult, error: s.error
+        scores: copy(s.scores), lastResult: s.lastResult, error: s.error,
+        ready: Object.keys(s.ready), screen: s.screenPid,
+        teamOf: s.teamOf ? copy(s.teamOf) : null, teamScores: s.teamScores ? s.teamScores.slice() : null,
+        board: s.board && P() ? P().summary(s.board) : null, final: s.final
       };
     }
     function copy(o) { var r = {}; for (var k in o) r[k] = o[k]; return r; }
@@ -89,6 +104,8 @@
         if (!nowIds[pid]) {
           if (g && s.state && s.gamePids.indexOf(pid) >= 0 && g.hostLeave) { try { g.hostLeave(s.state, pid); } catch (e) { console.error(e); } }
           s.gamePids = s.gamePids.filter(function (x) { return x !== pid; });
+          if (s.board && s.board.pl[pid] && P()) P().leave(s.board, pid);
+          if (s.teamOf) delete s.teamOf[pid];
           delete s.scores[pid];
         }
       });
@@ -103,8 +120,10 @@
 
     s.start = function (opts) {
       opts = opts || { mode: 'party', count: 3 };
-      var n = s.players.length;
       s.error = null;
+      s.screenPid = opts.screen && playerById('h') ? 'h' : null;
+      var gp = gamePlayers(), n = gp.length;
+      if (opts.mode === 'plateau' && !P()) opts.mode = 'party';
       var pl;
       if (opts.mode === 'single') {
         var g = Core.games[opts.gid];
@@ -113,6 +132,7 @@
         if (n > g.max) return fail(g.n + ' : ' + g.max + ' joueurs maximum.');
         pl = [g.id];
       } else {
+        if (opts.mode === 'plateau' && n < 2) return fail('Le plateau se joue à 2 joueurs ou plus.');
         var el = eligibleGames(n).map(function (g) { return g.id; });
         if (!el.length) return fail('Aucun jeu disponible pour ' + n + ' joueur' + (n > 1 ? 's' : '') + '.');
         var count = opts.count > 0 ? opts.count : el.length;
@@ -125,17 +145,46 @@
         pl = pl.slice(0, count);
       }
       s.opts = opts; s.mode = opts.mode; s.playlist = pl; s.idx = -1; s.scores = {};
-      s.players.forEach(function (p) { s.scores[p.pid] = 0; });
-      startRound(0);
+      gp.forEach(function (p) { s.scores[p.pid] = 0; });
+      s.final = null; s.board = null; s.teamOf = null; s.teamScores = null;
+      if (opts.teams && opts.mode !== 'plateau' && n >= 2) {
+        // 2 équipes : choix du salon (teamOf) puis équilibrage des autres joueurs
+        s.teamOf = {}; var sizes = [0, 0], raw = opts.teamOf || {};
+        gp.forEach(function (p) { if (raw[p.pid] === 0 || raw[p.pid] === 1) { s.teamOf[p.pid] = raw[p.pid]; sizes[raw[p.pid]]++; } });
+        gp.forEach(function (p) { if (s.teamOf[p.pid] === undefined) { var t = sizes[0] <= sizes[1] ? 0 : 1; s.teamOf[p.pid] = t; sizes[t]++; } });
+        if (!sizes[0] || !sizes[1]) { var first = gp[0].pid; s.teamOf[first] = sizes[0] ? 1 : 0; }
+        s.teamScores = [0, 0];
+      }
+      if (opts.mode === 'plateau') {
+        s.board = P().create(gp.map(function (p) { return { pid: p.pid, name: p.name, bot: !!p.bot }; }), { map: opts.map, turns: pl.length });
+        startBoard(0);
+      } else startRound(0);
       return true;
     };
     function fail(msg) { s.error = msg; pushMeta(); return false; }
 
+    function startBoard(i) {
+      s.idx = i; s.gid = s.playlist[i]; s.ending = false; s.state = null; s.ready = {};
+      s.gamePids = gamePlayers().map(function (p) { return p.pid; }).filter(function (pid) { return s.board.pl[pid]; });
+      P().beginTurn(s.board, i + 1);
+      s.phase = 'board'; s.timer = 0; boardSent = '';
+      pushMeta(); sendBoard(true);
+    }
+    function sendBoard(force) {
+      if (!s.board) return;
+      if (!force && clock - boardAt < 0.1) return;
+      var d = P().snapshot(s.board), str = JSON.stringify(d);
+      if (!force && str === boardSent && clock - boardAt < 1) return;
+      boardSent = str; boardAt = clock;
+      io.broadcast({ t: 'b', d: d }, true);
+    }
+
     function startRound(i) {
-      s.idx = i; s.gid = s.playlist[i]; s.ending = false;
+      s.idx = i; s.gid = s.playlist[i]; s.ending = false; s.ready = {};
       var g = game();
-      s.gamePids = s.players.map(function (p) { return p.pid; });
-      var gplayers = s.players.map(function (p) { return { pid: p.pid, name: p.name, color: p.color, skin: p.skin, bot: !!p.bot }; });
+      var gp = gamePlayers();
+      s.gamePids = gp.map(function (p) { return p.pid; });
+      var gplayers = gp.map(function (p) { return { pid: p.pid, name: p.name, color: p.color, skin: p.skin, bot: !!p.bot }; });
       var o = {}, k; for (k in (s.opts || {})) if (k !== 'gopts') o[k] = s.opts[k];
       // options propres au jeu choisies dans le salon (ex. circuit du kart) ; 'random' = laisser le jeu tirer
       var go = Core.gameOptions(s.gid, s.opts && s.opts.gopts && s.opts.gopts[s.gid]);
@@ -157,7 +206,17 @@
       var pts = {};
       r.forEach(function (pid, i) { pts[pid] = Core.pointsFor(i); s.scores[pid] = (s.scores[pid] || 0) + pts[pid]; });
       s.lastResult = { gid: s.gid, gname: game() ? game().n : '', ranking: r, points: pts, round: s.idx + 1 };
+      if (s.teamOf) {
+        // points d'équipe : somme ramenée à la taille de la plus grande équipe (équitable si 3 contre 2)
+        var sum = [0, 0], cnt = [0, 0];
+        Object.keys(s.teamOf).forEach(function (pid) { var t = s.teamOf[pid]; cnt[t]++; sum[t] += pts[pid] || 0; });
+        var big = Math.max(cnt[0], cnt[1]), tp = [0, 1].map(function (t) { return cnt[t] ? Math.round(sum[t] * big / cnt[t]) : 0; });
+        s.teamScores[0] += tp[0]; s.teamScores[1] += tp[1];
+        s.lastResult.teamPts = tp;
+      }
+      if (s.board) s.lastResult.coins = P().award(s.board, r);
       var last = s.idx >= s.playlist.length - 1;
+      if (last && s.board) s.final = P().finalize(s.board);
       s.phase = last ? 'final' : 'podium';
       s.timer = last ? 0 : PODIUM_S;
       s.ending = false;
@@ -165,19 +224,23 @@
     }
 
     s.next = function () {
-      if (s.phase === 'podium') { endGameState(); startRound(s.idx + 1); }
+      if (s.phase === 'podium') { endGameState(); if (s.board) startBoard(s.idx + 1); else startRound(s.idx + 1); }
       else if (s.phase === 'intro') { s.timer = 0; }
     };
     function endGameState() { s.state = null; }
     s.toLobby = function () {
       endGameState();
       s.phase = 'lobby'; s.gid = null; s.playlist = []; s.idx = -1; s.gamePids = []; s.lastResult = null; s.ending = false; s.error = null;
+      s.board = null; s.final = null; s.teamOf = null; s.teamScores = null; s.ready = {}; s.screenPid = null;
       pushMeta();
     };
     s.replay = function () { if (s.opts) s.start(s.opts); };
 
     s.input = function (pid, msg) {
       if (!msg) return;
+      if (msg._core === 'ready') { if (s.phase === 'intro' && s.gamePids.indexOf(pid) >= 0 && !s.ready[pid]) { s.ready[pid] = 1; checkReady(); pushMeta(); } return; }
+      if (msg._core === 'follow') { if (typeof msg.to === 'string' && s.gamePids.indexOf(msg.to) >= 0) { s.follow[pid] = msg.to; delete lastSent['spec:' + pid]; } return; }
+      if (msg._b) { if (s.phase === 'board' && s.board && s.gamePids.indexOf(pid) >= 0) { P().input(s.board, pid, msg._b); sendBoard(true); } return; }
       if (msg._core) {
         // commandes réservées à l'hôte (le pid 'h')
         if (pid !== 'h') return;
@@ -192,8 +255,28 @@
       try { game().hostInput(s.state, pid, msg); } catch (e) { console.error('hostInput', e); }
     };
 
+    // « Prêt ! » : quand tous les humains connectés du jeu sont prêts, l'intro se termine
+    function checkReady() {
+      var all = s.gamePids.every(function (pid) { var p = playerById(pid); return !p || p.bot || !p.connected || s.ready[pid]; });
+      var anyHuman = s.gamePids.some(function (pid) { var p = playerById(pid); return p && !p.bot && p.connected; });
+      if (all && (anyHuman || s.timer > 1)) s.timer = Math.min(s.timer, anyHuman ? 0.8 : 1);
+    }
+    function sendSpect(g) {
+      if (!s.gamePids.length) return;
+      s.players.forEach(function (p) {
+        if (p.bot || !p.connected || (s.gamePids.indexOf(p.pid) >= 0)) return;
+        var to = s.follow[p.pid];
+        if (s.gamePids.indexOf(to) < 0) { to = s.gamePids[0]; s.follow[p.pid] = to; }
+        var d; try { d = g.snapshot(s.state, to); } catch (e) { return; }
+        var key = 'spec:' + p.pid, str = JSON.stringify(d);
+        if (lastSent[key] === str && clock - (lastSentAt[key] || 0) < 1) return;
+        lastSent[key] = str; lastSentAt[key] = clock;
+        io.sendTo(p.pid, { t: 'g', gid: s.gid, d: d, spec: to }, true);
+      });
+    }
     function sendSnapshots(force) {
       var g = game(); if (!g || !s.state) return;
+      sendSpect(g);
       s.gamePids.forEach(function (pid) {
         var p = playerById(pid);
         if (!p || (!p.connected && !p.bot)) return;
@@ -222,7 +305,15 @@
     s.tick = function (dt) {
       dt = Math.min(Math.max(dt || 0, 0), 0.25);
       clock += dt;
+      if (s.phase === 'board') {
+        var done = false;
+        try { done = P().tick(s.board, dt, online); } catch (e) { console.error('plateau', e); done = true; }
+        sendBoard(false);
+        if (done) startRound(s.idx);
+        return;
+      }
       if (s.phase === 'intro') {
+        if (s.timer > 1) checkReady();
         s.timer -= dt;
         if (s.timer <= 0) { s.phase = 'game'; s.timer = 0; pushMeta(); sendSnapshots(true); }
         return;

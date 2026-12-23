@@ -39,6 +39,9 @@ var BetonEco = (function () {
     { id: 'eff1', br: 'prod', kind: 'tech', n: 'Optimisation', d: 'Toutes les machines +20 % de vitesse.', x: 4, y: 2, req: ['emball'], cost: 12000, time: 60, lvl: 10, fx: { speed: 0.2 } },
     { id: 'grid2', br: 'prod', kind: 'tech', n: 'Agrandissement II', d: 'Toutes les grilles : +2 colonnes, +1 ligne.', x: 4, y: 4, req: ['grid1'], cost: 18000, time: 70, lvl: 12, fx: { gw: 2, gh: 1 } },
     { id: 'eff2', br: 'prod', kind: 'tech', n: 'Chaîne parfaite', d: 'Toutes les machines encore +25 %.', x: 5, y: 2, req: ['eff1', 'assembl'], cost: 45000, time: 120, lvl: 20, fx: { speed: 0.25 } },
+    { id: 'art', br: 'prod', kind: 'tech', n: 'Atelier du faussaire', d: 'Débloque le Chevalet (toile + pigments → faux tableau).', x: 1, y: 5, req: ['base'], cost: 4000, time: 35, lvl: 4, unlock: ['chevalet'] },
+    { id: 'art2', br: 'prod', kind: 'tech', n: 'Certificats « officiels »', d: 'Débloque l\u2019Encadreuse (tableau + boîtier → œuvre).', x: 2, y: 5, req: ['art', 'presse'], cost: 16000, time: 60, lvl: 9, unlock: ['encadreuse'] },
+    { id: 'luxe', br: 'prod', kind: 'tech', n: 'Haute contrefaçon', d: 'Palier 4 : l\u2019Atelier Écrin (Coffret Prestige, jeton d\u2019art).', x: 4, y: 5, req: ['art2', 'assembl'], cost: 70000, time: 120, lvl: 16, unlock: ['ecrin'] },
     { id: 'grid3', br: 'prod', kind: 'tech', n: 'Agrandissement III', d: 'Toutes les grilles : +2 colonnes, +2 lignes.', x: 5, y: 4, req: ['grid2'], cost: 60000, time: 120, lvl: 22, fx: { gw: 2, gh: 2 } },
     // Véhicules
     { id: 'moteur1', br: 'auto', kind: 'tech', n: 'Préparation moteur', d: 'Tes voitures +12 % de vitesse.', x: 1, y: 6, req: ['base'], cost: 3000, time: 25, lvl: 3, fx: { carSpeed: 0.12 } },
@@ -73,11 +76,11 @@ var BetonEco = (function () {
 
   /* Goûts des quartiers (multiplicateur cible de la demande). */
   var TASTE = {
-    centre: { puce: 1.25, crypto: 1.3, billets: 1.1, montre: 1.1 },
-    port: { caisse_b: 1.3, caisse_m: 1.25, caisse_p: 1.3, parfum: 1.15 },
-    banlieue: { billets: 1.25, coque: 1.1, flacon: 1.1, liasse: 1.1 },
-    villas: { montre: 1.35, parfum: 1.35, caisse_m: 1.2, crypto: 1.15 },
-    industrie: { boitier: 1.2, puce: 1.1, liasse: 0.9 }
+    centre: { puce: 1.25, crypto: 1.3, billets: 1.1, montre: 1.1, nft: 1.35 },
+    port: { caisse_b: 1.3, caisse_m: 1.25, caisse_p: 1.3, parfum: 1.15, coffret: 1.2 },
+    banlieue: { billets: 1.25, coque: 1.1, flacon: 1.1, liasse: 1.1, tableau: 1.15 },
+    villas: { montre: 1.35, parfum: 1.35, caisse_m: 1.2, crypto: 1.15, oeuvre: 1.4, coffret: 1.3 },
+    industrie: { boitier: 1.2, puce: 1.1, liasse: 0.9, tableau: 0.9 }
   };
 
   /* ---------- modificateurs issus des recherches ---------- */
@@ -170,11 +173,14 @@ var BetonEco = (function () {
     { k: 'caisse_m', mul: 1.4, t: 'Un cargo cherche des caisses de montres au port.' }
   ];
   function eventMul(st, k) { var e = st.market.ev; return e && e.k === k ? e.mul : 1; }
+  /* Bonus du module « empire » (prestige de la villa, territoires) — absent dans les vieux tests. */
+  function EX() { return typeof BetonEmpire !== 'undefined' ? BetonEmpire : null; }
   function price(st, k, d) {
     var I = BetonUsine.ITEMS[k]; if (!I) return 0;
     if (I.raw) return Math.round(rawCost(st, k) * 0.5 * 100) / 100;
     var m = st.market, f = (m.d[d] && m.d[d][k]) || 1;
-    return Math.max(1, Math.round(I.v * f * (m.g[k] || 1) * eventMul(st, k) * (1 + mods(st).sell)));
+    var ex = EX(), bonus = ex ? ex.sellBonus(st, d) : 0;
+    return Math.max(1, Math.round(I.v * f * (m.g[k] || 1) * eventMul(st, k) * (1 + mods(st).sell + bonus)));
   }
   function avgPrice(st, k) {
     var s = 0; BetonVille.DLIST.forEach(function (d) { s += price(st, k, d); }); return s / BetonVille.DLIST.length;
@@ -189,9 +195,9 @@ var BetonEco = (function () {
   /* ---------- usine ↔ économie ---------- */
   function factoryCtx(st, pid) {
     var p = st.props[pid], def = BetonVille.propDef(pid), d = def ? def.d : 'centre', m = mods(st), lt = BetonVille.light(st.clock);
-    var ty = PTYPES[p.type] || PTYPES.planque;
+    var ty = PTYPES[p.type] || PTYPES.planque, ex = EX(), pm = ex ? ex.propMods(st, pid) : { speed: 0, heat: 0 };
     return {
-      speedMul: 1 + m.speed, daylight: lt.day,
+      speedMul: (1 + m.speed) * (1 + pm.speed), daylight: lt.day,
       buy: function (k) { var c = rawCost(st, k); if (!spend(st, c, 'any')) return false; p.spent = (p.spent || 0) + c; return true; },
       sell: function (k) {
         var pr = price(st, k, d);
@@ -205,7 +211,7 @@ var BetonEco = (function () {
         return true;
       },
       pay: function (eur) { return spend(st, eur, 'any'); },
-      heat: function (n) { p.heat = Math.min(100, (p.heat || 0) + n * ty.heat * (1 - m.heat)); },
+      heat: function (n) { p.heat = Math.min(100, (p.heat || 0) + n * ty.heat * (1 - m.heat) * (1 - pm.heat)); },
       made: function () { st.stats.made++; }
     };
   }
@@ -354,7 +360,8 @@ var BetonEco = (function () {
     for (var pid in st.props) {
       var t = PTYPES[st.props[pid].type];
       if (!t || !t.facade || st.money.sale <= 0) continue;
-      var amt = Math.min(st.money.sale, t.facade * dt), got = amt * (1 - fee);
+      var ex = EX(), rate = t.facade * (ex ? ex.facadeMul(st, pid) : 1);
+      var amt = Math.min(st.money.sale, rate * dt), got = amt * (1 - fee);
       st.money.sale -= amt; st.money.propre += got; st.stats.laundered += got;
       st.props[pid].earned = (st.props[pid].earned || 0) + got;
     }
@@ -381,6 +388,7 @@ var BetonEco = (function () {
     return 'Niveau ' + st.level + ' · ' + n + ' propriété' + (n > 1 ? 's' : '') + ' · ' + BetonCore.fmt(totalMoney(st));
   }
   function maxHp(st) { return 100 + mods(st).hp; }
+  function propValue(st, pid) { var def = BetonVille.propDef(pid); return def && PTYPES[def.type] ? PTYPES[def.type].price : 0; }
 
   return {
     PTYPES: PTYPES, TREE: TREE, NODE: NODE, BRANCHES: BRANCHES, TASTE: TASTE,
@@ -388,6 +396,6 @@ var BetonEco = (function () {
     xpNeed: xpNeed, addXP: addXP, init: init, price: price, avgPrice: avgPrice, rawCost: rawCost, bestDistrict: bestDistrict, sellables: sellables,
     factoryCtx: factoryCtx, gridSize: gridSize, propPrice: propPrice, canBuy: canBuy, buyProperty: buyProperty,
     buildMachine: buildMachine, destroyMachine: destroyMachine, upgradeMachine: upgradeMachine,
-    nodeState: nodeState, research: research, step: step, stepSlow: stepSlow, afterLoad: afterLoad, summary: summary, countProps: countProps, maxHp: maxHp
+    nodeState: nodeState, research: research, step: step, stepSlow: stepSlow, afterLoad: afterLoad, summary: summary, countProps: countProps, maxHp: maxHp, propValue: propValue, EVENTS: EVENTS
   };
 })();

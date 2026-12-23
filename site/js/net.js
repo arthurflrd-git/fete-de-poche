@@ -63,7 +63,9 @@
   var timers = [], closing = false, joinInfo = null, lastHostMsg = 0, reconnectTries = 0;
 
   function randCode() { var s = ''; for (var i = 0; i < 4; i++) s += LETTERS[Math.floor(Math.random() * LETTERS.length)]; return s; }
-  function publicP(p) { return { pid: p.pid, name: p.name, color: p.color, skin: p.skin, connected: p.connected, ping: p.ping, bot: !!p.bot, host: !!p.host }; }
+  // chapeau (cosmétique débloqué localement) : simple identifiant court, les inconnus sont ignorés au dessin
+  function cleanHat(h) { return typeof h === 'string' && /^[a-z-]{1,16}$/.test(h) ? h : ''; }
+  function publicP(p) { return { pid: p.pid, name: p.name, color: p.color, skin: p.skin, hat: p.hat || '', connected: p.connected, ping: p.ping, bot: !!p.bot, host: !!p.host }; }
   function every(ms, f) { var id = setInterval(f, ms); timers.push(id); return id; }
   function clearTimers() { timers.forEach(clearInterval); timers = []; }
   function status(type, text, extra) { var o = { type: type, text: text || '' }; if (extra) for (var k in extra) o[k] = extra[k]; emit('status', o); }
@@ -127,7 +129,7 @@
     p.on('open', function () {
       if (peer !== p) return;
       Net.code = code;
-      roster = [{ pid: 'h', name: profile.name, color: profile.color, skin: profile.skin, connected: true, ping: 0, host: true }];
+      roster = [{ pid: 'h', name: profile.name, color: profile.color, skin: profile.skin, hat: cleanHat(profile.hat), connected: true, ping: 0, host: true }];
       rosterChanged();
       status('ready', '', { code: code });
       if (onReady) onReady(code);
@@ -186,7 +188,7 @@
       p = { pid: 'p' + (nextPid++), name: name, ping: 0 };
       roster.push(p);
     }
-    p.color = m.color; p.skin = m.skin; p.token = m.token; p.connected = true; p.lastSeen = Date.now();
+    p.color = m.color; p.skin = m.skin; p.hat = cleanHat(m.hat); p.token = m.token; p.connected = true; p.lastSeen = Date.now();
     conns[p.pid] = conn;
     rawSend(conn, { t: 'welcome', pid: p.pid, code: Net.code });
     rosterChanged();
@@ -231,13 +233,13 @@
       return t;
     } catch (e) { return 'tok' + Math.random(); }
   }
-  Net.join = function (code, name, color, skin) {
+  Net.join = function (code, name, color, skin, hat) {
     if (!needPeerJS()) return;
     Net.leave(true);
     closing = false;
     code = Net.normalizeCode(code);
     Net.mode = 'client'; Net.isHost = false; Net.code = code; Net.me = null;
-    joinInfo = { code: code, name: name, color: color, skin: skin };
+    joinInfo = { code: code, name: name, color: color, skin: skin, hat: hat || '' };
     reconnectTries = 0; maxTries = 4; clockOff = 0; clockRtt = Infinity; clockAt = 0;
     var p = new global.Peer(PEER_OPTS);
     peer = p;
@@ -273,7 +275,7 @@
     conn.on('open', function () {
       opened = true; clearTimeout(to);
       lastHostMsg = Date.now();
-      rawSend(conn, { t: 'hello', name: joinInfo.name, color: joinInfo.color, skin: joinInfo.skin, token: token() });
+      rawSend(conn, { t: 'hello', name: joinInfo.name, color: joinInfo.color, skin: joinInfo.skin, hat: joinInfo.hat, token: token() });
     });
     conn.on('data', function (m) {
       if (hostConn !== conn || !m) return;
@@ -346,6 +348,7 @@
   };
 
   /* ------------------------------ MODE DEV LOCAL ------------------------------ */
+  var BOT_HATS = ['', 'cotillon', '', 'helice', '', 'couronne', 'fleur'];
   var BOT_NAMES = ['Robotine', 'Zigzag', 'Bip-Bop', 'Pistache', 'Turbo', 'Mimosa', 'Gadget'];
   var COLORS = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#8BD346', '#2EC4B6', '#3A86FF', '#9B5DE5', '#F15BB5'];
   var SKINS_IDS = ['robot', 'chat', 'dino', 'fantome', 'chevalier', 'astronaute', 'pingouin', 'renard', 'grenouille', 'pirate', 'lapin', 'magicien'];
@@ -353,9 +356,9 @@
     Net.leave(true);
     opts = opts || {};
     Net.mode = 'local'; Net.isHost = true; Net.me = 'h'; Net.code = 'DEV';
-    roster = [{ pid: 'h', name: profile.name || 'Toi', color: profile.color || COLORS[5], skin: profile.skin || 'robot', connected: true, ping: 0, host: true, bot: !!opts.autoHost }];
+    roster = [{ pid: 'h', name: profile.name || 'Toi', color: profile.color || COLORS[5], skin: profile.skin || 'robot', hat: cleanHat(profile.hat), connected: true, ping: 0, host: true, bot: !!opts.autoHost }];
     for (var i = 0; i < Math.min(nBots, MAX_PLAYERS - 1); i++) {
-      roster.push({ pid: 'b' + (i + 1), name: BOT_NAMES[i], color: COLORS[(i + 6) % 8], skin: SKINS_IDS[(i * 5 + 1) % 12], connected: true, ping: 0, bot: true });
+      roster.push({ pid: 'b' + (i + 1), name: BOT_NAMES[i], color: COLORS[(i + 6) % 8], skin: SKINS_IDS[(i * 5 + 1) % 12], hat: BOT_HATS[i % BOT_HATS.length], connected: true, ping: 0, bot: true });
     }
     rosterChanged();
   };

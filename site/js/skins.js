@@ -4,7 +4,8 @@
  * Sans DOM au chargement.
  *
  *   Skins.SKINS                        [{id, n}]  (12 skins)
- *   Skins.svg(skinId, color, size)     → chaîne SVG (2D : salon, podium, jeux 2D)
+ *   Skins.svg(skinId, color, size, hat?) → chaîne SVG (2D : salon, podium, jeux 2D) ; hat = id de Skins.HATS (facultatif)
+ *   Skins.HATS / Skins.hat(id)          chapeaux cosmétiques [{id, n, d}] (débloqués par les trophées)
  *   Skins.loadThree()                  → Promise<THREE> (charge three.js r128 à la demande, une seule fois)
  *   Skins.makeSkin3D(THREE, {skin, color})  → THREE.Group low-poly, ~1 unité de haut, pieds en y=0, regarde vers +z
  *        group.userData = { body, head, skinId }  (body : maillage principal à faire rebondir/écraser)
@@ -53,9 +54,31 @@
   var Skins = { SKINS: SKINS, shade: shade };
   Skins.ids = SKINS.map(function (s) { return s.id; });
   Skins.get = function (id) { for (var i = 0; i < SKINS.length; i++) if (SKINS[i].id === id) return SKINS[i]; return SKINS[0]; };
-  Skins.svg = function (id, color, size) {
+  /* Chapeaux : cosmétiques débloqués par les trophées (js/trophees.js). Dessinés au-dessus de la tête. */
+  var T3 = S.replace('4.5', '3.5');
+  var HATS = [
+    { id: 'cotillon', n: 'Cotillon', d: '<path d="M36 26 L51 -8 L66 24 Z" fill="#FF4F9A" ' + T3 + '/><path d="M41 15 L60 19 M46 4 L56 7" stroke="#FFD23F" stroke-width="4" stroke-linecap="round"/><circle cx="51" cy="-9" r="5" fill="#2EE6A8" ' + T3 + '/>' },
+    { id: 'couronne', n: 'Couronne', d: '<path d="M30 28 L28 4 L40 15 L50 -2 L60 15 L72 4 L70 28 Z" fill="#FFD23F" ' + T3 + '/><circle cx="50" cy="20" r="3.5" fill="#FF4F9A" ' + T3.replace('3.5', '2') + '/><circle cx="38" cy="22" r="2.5" fill="#3A86FF"/><circle cx="62" cy="22" r="2.5" fill="#2EE6A8"/>' },
+    { id: 'casquette', n: 'Casquette', d: '<path d="M27 28 Q28 4 50 4 Q72 4 73 28 Z" fill="#3A86FF" ' + T3 + '/><path d="M60 26 Q84 22 92 30 Q78 34 60 31 Z" fill="#2B5FC7" ' + T3 + '/><circle cx="50" cy="5" r="3.5" fill="#FFD23F" ' + T3.replace('3.5', '2') + '/>' },
+    { id: 'aureole', n: 'Auréole', d: '<ellipse cx="50" cy="6" rx="22" ry="7" fill="none" stroke="#1E1A3A" stroke-width="9"/><ellipse cx="50" cy="6" rx="22" ry="7" fill="none" stroke="#FFE680" stroke-width="5"/>' },
+    { id: 'noeud', n: 'Nœud', d: '<path d="M64 20 L50 8 L52 30 Z M64 20 L80 8 L78 30 Z" fill="#FF4F9A" ' + T3 + '/><circle cx="64" cy="19" r="5" fill="#FF8FC2" ' + T3 + '/>' },
+    { id: 'diademe', n: 'Diadème', d: '<path d="M26 30 Q50 6 74 30" fill="none" stroke="#1E1A3A" stroke-width="8" stroke-linecap="round"/><path d="M26 30 Q50 6 74 30" fill="none" stroke="#E8ECF7" stroke-width="4" stroke-linecap="round"/><path d="M50 4 L57 14 L50 22 L43 14 Z" fill="#9B5DE5" ' + T3 + '/>' },
+    { id: 'paille', n: 'Chapeau de paille', d: '<ellipse cx="50" cy="26" rx="38" ry="8" fill="#F4C95D" ' + T3 + '/><path d="M32 26 Q32 4 50 4 Q68 4 68 26 Z" fill="#F4C95D" ' + T3 + '/><path d="M33 20 H67" stroke="#E63946" stroke-width="5"/>' },
+    { id: 'etoile', n: 'Étoile filante', d: '<path d="M50 -10 L56 3 L70 4 L59 13 L63 27 L50 19 L37 27 L41 13 L30 4 L44 3 Z" fill="#FFD23F" ' + T3 + '/><path d="M70 0 Q82 -4 90 4 M68 10 Q80 10 86 16" fill="none" stroke="#FFF4E0" stroke-width="3" stroke-linecap="round"/>' },
+    { id: 'helice', n: 'Casquette hélice', d: '<path d="M28 28 Q28 8 50 8 Q72 8 72 28 Z" fill="#FF8A3D" ' + T3 + '/><path d="M28 28 Q50 8 50 8 L50 28 Z" fill="#FFD23F" opacity=".9"/><path d="M50 8 V-1" ' + T3 + '/><path d="M30 -4 Q50 -10 50 -2 Q50 6 30 -4 Z M70 -4 Q50 -10 50 -2 Q50 6 70 -4 Z" fill="#2EE6A8" ' + T3 + '/>' },
+    { id: 'haut-de-forme', n: 'Haut-de-forme', d: '<rect x="34" y="-6" width="32" height="30" rx="3" fill="#2A2440" ' + T3 + '/><path d="M34 16 H66" stroke="#E63946" stroke-width="6"/><ellipse cx="50" cy="26" rx="28" ry="5" fill="#2A2440" ' + T3 + '/>' },
+    { id: 'bandeau', n: 'Bandeau', d: '<rect x="23" y="30" width="54" height="9" rx="4" fill="#E63946" ' + T3 + '/><path d="M76 34 L90 28 L88 40 Z" fill="#E63946" ' + T3 + '/><path d="M44 30 V39 M56 30 V39" stroke="#FFF4E0" stroke-width="3"/>' },
+    { id: 'antennes', n: 'Antennes', d: '<path d="M42 26 Q36 10 30 2 M58 26 Q64 10 70 2" fill="none" ' + T3 + '/><circle cx="30" cy="1" r="6" fill="#FF4F9A" ' + T3 + '/><circle cx="70" cy="1" r="6" fill="#2EE6A8" ' + T3 + '/>' },
+    { id: 'toque', n: 'Toque de chef', d: '<rect x="35" y="14" width="30" height="14" rx="2" fill="#fff" ' + T3 + '/><path d="M35 16 Q24 2 38 -2 Q42 -12 50 -6 Q58 -12 62 -2 Q76 2 65 16 Z" fill="#fff" ' + T3 + '/>' },
+    { id: 'fleur', n: 'Fleur', d: '<g transform="translate(34 16)"><circle cx="0" cy="-9" r="6" fill="#FF8FC2" ' + T3 + '/><circle cx="9" cy="-2" r="6" fill="#FF8FC2" ' + T3 + '/><circle cx="5" cy="8" r="6" fill="#FF8FC2" ' + T3 + '/><circle cx="-6" cy="8" r="6" fill="#FF8FC2" ' + T3 + '/><circle cx="-9" cy="-2" r="6" fill="#FF8FC2" ' + T3 + '/><circle cx="0" cy="0" r="5" fill="#FFD23F" ' + T3 + '/></g>' }
+  ];
+  var HAT_BY = {}; HATS.forEach(function (h) { HAT_BY[h.id] = h; });
+  Skins.HATS = HATS;
+  Skins.hat = function (id) { return HAT_BY[id] || null; };
+  Skins.svg = function (id, color, size, hat) {
     var f = DRAW[id] || DRAW.robot; size = size || 48;
-    return '<svg class="skin" viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true"><ellipse cx="50" cy="94" rx="28" ry="4" fill="rgba(0,0,0,.18)"/>' + f(color || '#3A86FF') + '</svg>';
+    var h = hat && HAT_BY[hat];
+    return '<svg class="skin" viewBox="' + (h ? '-6 -14 112 114' : '0 0 100 100') + '" width="' + size + '" height="' + size + '" aria-hidden="true"><ellipse cx="50" cy="94" rx="28" ry="4" fill="rgba(0,0,0,.18)"/>' + f(color || '#3A86FF') + (h ? '<g class="hat">' + h.d + '</g>' : '') + '</svg>';
   };
 
   var threeP = null;

@@ -29,5 +29,22 @@ pour s'amuser vite avec des points. Hébergé gratuitement sur GitHub Pages (com
   grands boutons, plein écran, safe-area, mode portrait (paysage pour la course).
 - Tests : bot/clients simulés dans plusieurs onglets ; logique de jeu pure testable dans Node.
 
+## Modes et progression (mise à jour)
+Inspirations de genre (aucun nom, personnage, visuel ni mini-jeu copié) : jeux de plateau de fête entre mini-jeux,
+packs de jeux pour téléphones « l'écran partagé + manettes », collections de micro-jeux de 5 secondes.
+- **Plateau** (`js/plateau.js` logique pure, `js/board-ui.js` affichage) : avant chaque mini-jeu, tout le monde lance son dé
+  en même temps (pas d'attente tour par tour), puis les pions avancent un par un, le dernier du classement d'abord.
+  Cases bleues (+3), rouges (−3), événements (trésor, collecte, taxe, échange, coup de vent + un événement propre au plateau),
+  coffres à objets (Dé double, Turbo +3, Aimant −5 au plus riche). Étoile à acheter (15 pièces en 5 tours, 20 au-delà) en
+  passant dessus, elle se déplace ensuite. Mini-jeux → pièces (10/6/4/2/1). Fin : 3 étoiles bonus (mini-jeux gagnés, pièces
+  gagnées, cases parcourues), classement étoiles puis pièces. 3 plateaux : Île Bonbon, Fête foraine, Base lunaire (trous de ver).
+- **Équipes** (soirée) : Soleil contre Menthe, choisies dans le salon ; points d'équipe ramenés à la taille de la plus grande équipe.
+- **Grand écran** : l'appareil de l'hôte (télé, PC) peut ne pas jouer ; il affiche le plateau, les intros, les podiums et,
+  pendant les jeux, la vue d'un joueur (◀ ▶ pour changer). Les retardataires regardent la partie de la même façon.
+- **Prêt !** : l'intro (7 s) se termine dès que tous les joueurs ont appuyé sur « Prêt ! ».
+- **Éclair** : 10 micro-défis de 3 à 6 s (10 types), les 3 derniers comptent double.
+- **Trophées** (`js/trophees.js`, `localStorage['fdp-stats']`) : 14 badges, chacun débloque un chapeau (Skins.HATS) affiché
+  sur l'avatar chez tous les joueurs. Rien ne quitte le téléphone ; le mode test (`?dev=`) ne compte pas.
+
 ## Non-buts
 Comptes, classement en ligne, chat vocal, plus de 8 joueurs.

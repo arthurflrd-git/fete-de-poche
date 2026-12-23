@@ -20,6 +20,8 @@ var BetonUsine = (function () {
     verre: { n: 'Verre', c: '#9FF3FF', s: 'gem', raw: 3 },
     silicium: { n: 'Silicium', c: '#7C80A6', s: 'wafer', raw: 6 },
     essence: { n: 'Essence florale', c: '#FFB347', s: 'drop', raw: 5 },
+    toile: { n: 'Toile vierge', c: '#F7F0DC', s: 'sheet', raw: 3 },
+    pigment: { n: 'Pigments', c: '#FF5FD2', s: 'ball', raw: 4 },
     liasse: { n: 'Liasse vierge', c: '#DDF3C8', s: 'stack', v: 14, tier: 1 },
     boitier: { n: 'Boîtier', c: '#D6DCE6', s: 'ring', v: 11, tier: 1 },
     coque: { n: 'Coque', c: '#FF5FA2', s: 'box', v: 6, tier: 1 },
@@ -31,9 +33,13 @@ var BetonUsine = (function () {
     crypto: { n: 'Crypto-jeton', c: '#FF9F1C', s: 'coin', v: 150, tier: 3 },
     caisse_b: { n: 'Caisse de billets', c: '#3FAF5C', s: 'crate', v: 205, tier: 3 },
     caisse_m: { n: 'Caisse de montres', c: '#E0B000', s: 'crate', v: 430, tier: 3 },
-    caisse_p: { n: 'Caisse de parfums', c: '#9B5DE5', s: 'crate', v: 215, tier: 3 }
+    caisse_p: { n: 'Caisse de parfums', c: '#9B5DE5', s: 'crate', v: 215, tier: 3 },
+    tableau: { n: 'Faux tableau de maître', c: '#FFB86B', s: 'frame', v: 44, tier: 2 },
+    oeuvre: { n: 'Œuvre « authentique »', c: '#E9C46A', s: 'frame', v: 170, tier: 3 },
+    nft: { n: 'Jeton d\u2019art numérique', c: '#5EF0FF', s: 'coin', v: 560, tier: 4 },
+    coffret: { n: 'Coffret Prestige', c: '#FF3D8B', s: 'chest', v: 1100, tier: 4 }
   };
-  var RAWS = ['papier', 'encre', 'metal', 'plastique', 'verre', 'silicium', 'essence'];
+  var RAWS = ['papier', 'encre', 'metal', 'plastique', 'verre', 'silicium', 'essence', 'toile', 'pigment'];
 
   var RECIPES = {
     imp: { m: 'imprimante', in: { papier: 1, encre: 1 }, out: 'liasse', t: 2.4, heat: 0.12 },
@@ -47,7 +53,11 @@ var BetonUsine = (function () {
     min: { m: 'minage', in: { puce: 1 }, out: 'crypto', t: 8, heat: 0.3 },
     emb: { m: 'emballeuse', in: { billets: 4 }, out: 'caisse_b', t: 4, heat: 0.3 },
     emm: { m: 'emballeuse', in: { montre: 3 }, out: 'caisse_m', t: 4, heat: 0.4 },
-    emp: { m: 'emballeuse', in: { parfum: 4 }, out: 'caisse_p', t: 4, heat: 0.3 }
+    emp: { m: 'emballeuse', in: { parfum: 4 }, out: 'caisse_p', t: 4, heat: 0.3 },
+    pei: { m: 'chevalet', in: { toile: 1, pigment: 1 }, out: 'tableau', t: 3, heat: 0.08 },
+    enc: { m: 'encadreuse', in: { tableau: 1, boitier: 1 }, out: 'oeuvre', t: 4.5, heat: 0.25 },
+    cof: { m: 'ecrin', in: { montre: 1, parfum: 1, oeuvre: 1 }, out: 'coffret', t: 6, heat: 0.6 },
+    nft: { m: 'ecrin', in: { crypto: 1, tableau: 2 }, out: 'nft', t: 6, heat: 0.4 }
   };
 
   /* cat : log (logistique), prod (production), pow (énergie). tech : recherche requise (module 3). */
@@ -69,9 +79,12 @@ var BetonUsine = (function () {
     melangeur: { n: 'Mélangeur', cost: 1200, cat: 'prod', pw: 12, rec: ['mel'], tech: 'melange', desc: 'Flacon + essence → parfum.' },
     assembleuse: { n: 'Assembleuse', cost: 3000, cat: 'prod', pw: 20, rec: ['ass'], tech: 'assembl', desc: 'Boîtier + puce → montre contrefaite.' },
     minage: { n: 'Ferme de minage', cost: 5000, cat: 'prod', pw: 45, rec: ['min'], tech: 'minage', desc: 'Puce → crypto-jeton. Très gourmande en courant.' },
-    emballeuse: { n: 'Emballeuse', cost: 2500, cat: 'prod', pw: 10, rec: ['emb', 'emm', 'emp'], tech: 'emball', desc: 'Met en caisse : 4 billets, 3 montres ou 4 parfums.' }
+    emballeuse: { n: 'Emballeuse', cost: 2500, cat: 'prod', pw: 10, rec: ['emb', 'emm', 'emp'], tech: 'emball', desc: 'Met en caisse : 4 billets, 3 montres ou 4 parfums.' },
+    chevalet: { n: 'Chevalet du faussaire', cost: 1100, cat: 'prod', pw: 6, rec: ['pei'], tech: 'art', desc: 'Toile + pigments → faux tableau de maître.' },
+    encadreuse: { n: 'Encadreuse « certifiée »', cost: 3500, cat: 'prod', pw: 14, rec: ['enc'], tech: 'art2', desc: 'Tableau + boîtier doré → œuvre avec certificat (très) officiel.' },
+    ecrin: { n: 'Atelier Écrin', cost: 9000, cat: 'prod', pw: 30, rec: ['cof', 'nft'], tech: 'luxe', desc: 'Palier 4 : montre + parfum + œuvre → Coffret Prestige, ou crypto + 2 tableaux → jeton d\u2019art.' }
   };
-  var ORDER = ['tapis', 'tapis2', 'tapis3', 'quai', 'sortie', 'stock', 'generateur', 'solaire', 'imprimante', 'presse', 'mouleuse', 'souffleuse', 'massicot', 'graveuse', 'melangeur', 'assembleuse', 'minage', 'emballeuse'];
+  var ORDER = ['tapis', 'tapis2', 'tapis3', 'quai', 'sortie', 'stock', 'generateur', 'solaire', 'imprimante', 'presse', 'mouleuse', 'souffleuse', 'massicot', 'graveuse', 'melangeur', 'assembleuse', 'minage', 'emballeuse', 'chevalet', 'encadreuse', 'ecrin'];
 
   var NULLCTX = { buy: function () { return true; }, sell: function () { return true; }, pay: function () { return true; }, heat: function () {}, made: function () {}, speedMul: 1, daylight: 1 };
 

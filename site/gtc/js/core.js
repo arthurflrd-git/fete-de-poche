@@ -65,6 +65,7 @@ var BetonCore = (function () {
     if (typeof BetonVille !== 'undefined') BetonVille.initState(st);
     if (typeof BetonEco !== 'undefined') BetonEco.init(st);
     if (typeof BetonAction !== 'undefined') BetonAction.init(st);
+    if (typeof BetonEmpire !== 'undefined') BetonEmpire.init(st);
     ensureRuntime(st);
     return st;
   }
@@ -105,6 +106,7 @@ var BetonCore = (function () {
   function stepMe(st, dt, input) {
     if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, input, 'me');
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, input, 'me');
+    if (typeof BetonEmpire !== 'undefined') BetonEmpire.stepMe(st, dt, input);
   }
   function stepWorld(st, dt) {
     st.t += dt; st.stats.play += dt;
@@ -112,6 +114,7 @@ var BetonCore = (function () {
     if (st.clock >= 1440) { st.clock -= 1440; st.day++; emit(st, 'day', { day: st.day }); }
     if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, null, 'world');
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, null, 'world');
+    if (typeof BetonEmpire !== 'undefined') BetonEmpire.step(st, dt);
     if (typeof BetonEco !== 'undefined') BetonEco.step(st, dt);
     stepFactories(st, dt);
   }
@@ -139,6 +142,7 @@ var BetonCore = (function () {
       case 'leaveProp': V.leaveProperty(s); return { ok: true };
       case 'skipTuto': skipTutorial(s); return { ok: true };
     }
+    if (typeof BetonEmpire !== 'undefined') { var r = BetonEmpire.action(s, name, a); if (r) return r; }
     return { ok: false, why: '?' };
   }
 
@@ -198,6 +202,7 @@ var BetonCore = (function () {
     st.rt = null; ensureRuntime(st);
     if (typeof BetonEco !== 'undefined') BetonEco.afterLoad(st);
     if (typeof BetonVille !== 'undefined') BetonVille.afterLoad(st);
+    if (typeof BetonEmpire !== 'undefined') BetonEmpire.afterLoad(st);
     return st;
   }
   function save(st, storage) {
@@ -219,6 +224,7 @@ var BetonCore = (function () {
       if (p.grid) BetonUsine.simulate(p.grid, seconds, BetonEco.factoryCtx(st, pid), 0.5);
     }
     if (typeof BetonEco !== 'undefined') BetonEco.stepSlow(st, seconds);
+    if (typeof BetonEmpire !== 'undefined') BetonEmpire.stepSlow(st, seconds);
     return { seconds: seconds, gain: st.money.sale + st.money.propre - before, made: st.stats.made - made };
   }
 

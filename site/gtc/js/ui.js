@@ -3,7 +3,7 @@
  */
 var BetonUI = (function () {
   'use strict';
-  var Core = BetonCore, U = BetonUsine, V = BetonVille, E = BetonEco, A = BetonAction, R = BetonRender, FR = BetonUsineRender, S = BetonAudio;
+  var Core = BetonCore, U = BetonUsine, V = BetonVille, E = BetonEco, A = BetonAction, R = BetonRender, FR = BetonUsineRender, S = BetonAudio, X = BetonEmpire;
   var $ = function (id) { return document.getElementById(id); };
   var fmt = Core.fmt;
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -30,7 +30,7 @@ var BetonUI = (function () {
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
   window.addEventListener('touchstart', function () { setTouch(true); S.unlock(); }, { passive: true });
   window.addEventListener('pointerdown', function () { S.unlock(); });
-  function setTouch(v) { if (isTouch === v) return; isTouch = v; document.body.classList.toggle('touch', v); }
+  function setTouch(v) { if (isTouch === v) return; isTouch = v; document.body.classList.toggle('touch', v); R.setPerf(v); }
 
   function makeDemo() {
     demo = Core.newGame(99); demo.tuto.done = true; demo.clock = 19 * 60 + 10;
@@ -117,6 +117,9 @@ var BetonUI = (function () {
     if (k === 't') openPhone('recherche');
     if (k === 'c') openPhone('contrats');
     if (k === 'b') openPhone('business');
+    if (k === 'h') openPhone('histoire');
+    if (k === 'g') openPhone('activites');
+    if (k === 'r' && !e.repeat) radioNext();
     if (k >= '1' && k <= '4') weaponQueued = ['poings', 'batte', 'pistolet', 'smg'][+k - 1];
     if (k === ' ' && !myCar()) attackQueued = true;
   });
@@ -154,6 +157,14 @@ var BetonUI = (function () {
   holdBtn($('t-sprint'), function () { sprintBtn = true; }, function () { sprintBtn = false; });
   holdBtn($('t-enter'), function () { interact(); });
   holdBtn($('t-weapon'), function () { cycleWeapon(); });
+  var nitroBtn = false;
+  holdBtn($('t-nitro'), function () { nitroBtn = true; }, function () { nitroBtn = false; });
+  $('radio').addEventListener('click', function () { radioNext(); });
+  function radioNext() {
+    var s2 = S.radioNext(); S.unlock();
+    toast(s2 ? 'Radio : ' + s2.n + ' — ' + s2.d : 'Radio coupée', 'info', 1800);
+    updateRadio(true);
+  }
   function cycleWeapon() {
     var m = E.mods(st), list = ['poings', 'batte', 'pistolet', 'smg'].filter(function (w) { return m.weapons[w]; });
     var i = list.indexOf(st.player.weapon); weaponQueued = list[(i + 1) % list.length]; S.play('click');
@@ -171,6 +182,7 @@ var BetonUI = (function () {
     input = { mx: mx, my: my, abs: useJoy };
     input.sprint = !!keys.shift || sprintBtn;
     input.hb = inCar && (!!keys[' '] || sprintBtn);
+    input.nitro = inCar && (!!keys.shift || nitroBtn);
     input.attack = (!inCar && (!!keys[' '] || mouse.down || attackBtn));
     input.attackPressed = attackQueued; attackQueued = false;
     input.enter = enterQueued; enterQueued = false;
@@ -185,8 +197,18 @@ var BetonUI = (function () {
   }
 
   /* ================= interaction contextuelle ================= */
+  function near(p, r) { var pp = V.playerPos(st); return p && Math.hypot(pp.x - p.x, pp.y - p.y) < r; }
+  function empireContext() {
+    if (!st.story) return null;
+    var r = myCar() ? 80 : 56, i;
+    if (myCar() && X.customsOpen(st) && near(X.pos('garageport'), 110) && !V.CARS[st.rt.playerCar.type].boat) return { kind: 'customs', label: 'Garage', text: 'Ribaud Customs : peinture, moteur, nitro…' };
+    if (!st.story.active) { var av = X.availableStories(st); for (i = 0; i < av.length; i++) if (near(X.pos(av[i].at), r)) return { kind: 'story', m: av[i], label: 'Mission', text: av[i].n + ' (' + X.CAST[av[i].who].n + ')' }; }
+    if (!st.job) for (i = 0; i < X.ACTIVITIES.length; i++) { var ac = X.ACTIVITIES[i]; if (st.level >= ac.lvl && near(X.pos(ac.start), r + 10)) return { kind: 'job', ac: ac, label: 'Activité', text: ac.n }; }
+    return null;
+  }
   function context() {
     if (!st || st.rt.inside) return null;
+    var ec = empireContext(); if (ec) return ec;
     var pl = V.nearPlace(st, myCar() ? 70 : 52);
     if (pl && (E.PTYPES[pl.type] || pl.type === 'hopital' || pl.type === 'police')) {
       if (st.props[pl.id]) return { kind: 'place', place: pl, label: E.PTYPES[pl.type].grid ? 'Entrer' : 'Gérer', text: pl.name };
@@ -203,6 +225,9 @@ var BetonUI = (function () {
     var c = context();
     if (!c) return;
     if (c.kind === 'car') { enterQueued = true; return; }
+    if (c.kind === 'story') return openStory(c.m.id);
+    if (c.kind === 'job') return openActivity(c.ac.id);
+    if (c.kind === 'customs') return openCustoms();
     openPlace(c.place);
   }
 
@@ -247,7 +272,7 @@ var BetonUI = (function () {
   function handleEvents(evs) {
     for (var i = 0; i < evs.length; i++) {
       var e = evs[i], d = e.data;
-      if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush)$/.test(e.type)) continue;
+      if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs)$/.test(e.type)) continue;
       R.onEvent(st, e);
       switch (e.type) {
         case 'level': bigMsg('Niveau ' + d.level, '+1 point de compétence'); S.play('level'); dotFlag = true; break;
@@ -259,8 +284,8 @@ var BetonUI = (function () {
         case 'wasted': bigMsg('K.O.', 'Réveil à ' + d.where + ' · frais : ' + fmt(d.fee)); S.play('bad'); break;
         case 'raid': toast('Descente de police imminente : ' + d.name + ' ! Défends-la ou paie.', 'bad', 6000); S.play('bad'); break;
         case 'raidFight': toast('Les flics débarquent à ' + d.name + ' : mets-les K.O. !', 'bad'); break;
-        case 'raidWon': toast('Descente repoussée à ' + d.name + ' ! (+250 XP)', 'good'); S.play('clear'); break;
-        case 'raidLost': toast('Saisie à ' + d.name + ' : ' + d.n + ' objets confisqués.', 'bad', 5000); break;
+        case 'raidWon': closeTD(); toast('Descente repoussée à ' + d.name + ' ! (+250 XP)', 'good'); S.play('clear'); break;
+        case 'raidLost': closeTD(); toast('Saisie à ' + d.name + ' : ' + d.n + ' objets confisqués.', 'bad', 5000); break;
         case 'raidBribe': toast('Pot-de-vin versé (' + fmt(d.cost) + '). Ils regardent ailleurs.', 'good'); S.play('coin'); break;
         case 'mission': toast('Contrat accepté — ' + d.text, 'info'); S.play('click'); break;
         case 'missionOk': toast(d.text + (d.reward ? ' +' + fmt(d.reward) : ''), 'good'); S.play('buy'); break;
@@ -288,6 +313,34 @@ var BetonUI = (function () {
         case 'horn': S.play('horn'); break;
         case 'nowitness': if (Math.random() < 0.5) toast('Personne n’a rien vu…', 'info', 1800); break;
         case 'coop': toast(d.text, d.kind || 'info'); break;
+        case 'storyStart': S.play('mission'); if (d.intro) talk(d.intro, d.n); break;
+        case 'storyStep': toast(d.label, 'info', 4000); S.play('checkpoint'); break;
+        case 'storyOk': bigMsg(d.final ? 'Fin de l\u2019histoire !' : 'Mission réussie', d.n + (d.reward ? ' · +' + fmt(d.reward) : '')); S.play('level'); setTimeout(function () { if (d.outro) talk(d.outro, d.n); }, 1600); hubProgress(); break;
+        case 'storyFail': bigMsg('Mission échouée', d.why); S.play('fail'); break;
+        case 'jobStart': toast(d.n + ' : c\u2019est parti !', 'info'); S.play('mission'); break;
+        case 'jobOk': bigMsg(d.medal ? 'Médaille ' + d.medal : d.n, (d.place ? (d.place === 1 ? '1re place' : d.place + 'e place') + ' · ' + String(d.time).replace('.', ',') + ' s · ' : '') + '+' + fmt(d.earned)); S.play('level'); break;
+        case 'jobFail': toast(d.n + ' : ' + d.why, 'bad', 4000); S.play('fail'); break;
+        case 'jobStep': toast(d.text, 'good'); S.play('coin'); break;
+        case 'raceCp': S.play('checkpoint'); break;
+        case 'gold': toast('Billet doré ' + d.n + '/' + d.total + (d.all ? ' — collection complète ! +25 000 € et peinture Or massif' : ' (+500 €)'), 'good'); S.play('coin'); break;
+        case 'customs': toast(d.what, 'good'); S.play('buy'); break;
+        case 'staff': toast(d.text, 'good'); S.play('buy'); break;
+        case 'staffQuit': toast(d.text, 'bad', 4500); break;
+        case 'decor': toast('Villa : ' + d.n + ' installé(e) !', 'good'); S.play('buy'); break;
+        case 'news': toast('Bourse · ' + d.text, d.up ? 'good' : 'info', 5000); break;
+        case 'turfStart': bigMsg('Guerre de territoire', V.DISTRICTS[d.d].n + ' contre ' + d.g); S.play('alert'); break;
+        case 'turfWin': bigMsg('Quartier conquis !', d.n + ' · +10 % sur tes ventes ici'); S.play('level'); break;
+        case 'turfFail': toast('Offensive ratée sur ' + d.n + '.', 'bad'); S.play('fail'); break;
+        case 'turfAttack': toast(d.g + ' attaquent ' + d.n + ' ! Va défendre ton quartier (2 min).', 'bad', 6000); S.play('alert'); break;
+        case 'turfLost': toast(d.n + ' est tombé aux mains des ' + d.g + '.', 'bad', 5000); S.play('fail'); break;
+        case 'turfHeld': toast(d.n + ' tient bon ! +1 500 €', 'good'); S.play('clear'); break;
+        case 'wave': toast('Vague ' + d.n + (d.of ? '/' + d.of : '') + ' !', 'bad', 2000); S.play('alert'); break;
+        case 'tdStart': if (!$('td').hidden || session.me == null || true) openTD(); break;
+        case 'tdWave': toast('Défense : vague ' + d.n + '/' + d.of, 'bad', 2000); S.play('alert'); break;
+        case 'tdLeak': S.play('error'); vibrate(40); break;
+        case 'weather': toast('Météo : ' + d.n, 'info', 2500); break;
+        case 'swat': toast('La brigade d\u2019intervention débarque !', 'bad'); S.play('alert'); break;
+        case 'noExit': toast('Impossible de sauter ici : rejoins un ponton ou la côte.', 'bad'); break;
       }
     }
   }
@@ -302,6 +355,15 @@ var BetonUI = (function () {
     var pc = st.rt.playerCar;
     $('bar-car').style.display = pc && pl.car ? '' : 'none';
     if (pc && pl.car) $('b-car').style.width = Math.max(0, pc.hp / pc.maxhp * 100) + '%';
+    var sp = $('speedo'), inCar = !!(pc && pl.car);
+    sp.hidden = !inCar || !!fOpen;
+    if (inCar) {
+      $('spd').textContent = Math.round(Math.abs(pc.v) * 0.5);
+      var hasN = pc.cm && pc.cm.nitro; $('n2o').hidden = !hasN; $('t-nitro').hidden = !hasN;
+      if (hasN) $('n2o').firstChild.style.width = Math.round((pc.n2o == null ? 1 : pc.n2o) * 100) + '%';
+      sp.classList.toggle('boost', pc.boost > 0);
+    } else $('t-nitro').hidden = true;
+    if (!$('td').hidden) drawTDView();
     if (!fOpen) R.drawMini($('mini'), st, st.t);
   }
   function updateHud() {
@@ -332,14 +394,24 @@ var BetonUI = (function () {
     $('weapon-chip').textContent = w.n + ammo;
     $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 5);
     if (st.tuto.done) {
-      var mt = A.missionText(st);
-      if (mt) { $('banner').hidden = false; $('ban-t').textContent = 'Contrat'; $('ban-s').textContent = mt; $('ban-skip').hidden = true; }
-      else $('banner').hidden = true;
+      var stt = X.storyText(st), jt = X.jobText(st), mt = A.missionText(st), tw = st.turf && (st.turf.war || st.turf.atk);
+      var bn = $('banner');
+      bn.classList.toggle('story', !!stt); bn.classList.toggle('job', !stt && !!jt);
+      if (stt) { bn.hidden = false; $('ban-t').textContent = 'Histoire · ' + stt.title; $('ban-s').textContent = stt.text; $('ban-skip').hidden = true; }
+      else if (jt) { bn.hidden = false; $('ban-t').textContent = jt.title; $('ban-s').textContent = jt.text; $('ban-skip').hidden = true; }
+      else if (tw) { bn.hidden = false; $('ban-t').textContent = st.turf.war ? 'Guerre · ' + V.DISTRICTS[tw.d].n : 'Contre-attaque · ' + V.DISTRICTS[tw.d].n; $('ban-s').textContent = st.turf.war ? 'Vague ' + Math.max(1, tw.wave) + '/' + tw.waves + ' · ' + (tw.left || 0) + ' ennemi(s) · reste dans la zone' : (tw.spawned ? (tw.left || 0) + ' ennemi(s) à repousser' : 'Rejoins le quartier : ' + Math.ceil(tw.t) + ' s'); $('ban-skip').hidden = true; }
+      else if (mt) { bn.hidden = false; $('ban-t').textContent = 'Contrat'; $('ban-s').textContent = mt; $('ban-skip').hidden = true; }
+      else bn.hidden = true;
     }
+    updateRadio();
+    var wk = st.weather ? st.weather.k : 'clair';
+    $('wx').textContent = { clair: '☀', nuageux: '☁', pluie: '☂', orage: '⚡', brouillard: '≋' }[wk] || '';
+    $('wx').title = X.WEATHER[wk] ? X.WEATHER[wk].n : '';
     var al = $('alert');
     if (st.raid) {
       var r = st.raid, html = '<b>Descente : ' + esc(r.name) + '</b><span>' + Math.ceil(r.t) + ' s' + (r.spawned ? ' · ' + (r.left || 0) + ' agent(s) restants' : '') + '</span>';
-      if (!r.spawned) html += '<div><button class="btn small" data-act="raidgo">Y aller</button><button class="btn small ghost" data-act="raidpay">Payer ' + fmt(A.raidBribe(st)) + '</button></div>';
+      if (r.td) html = '<b>Défense : ' + esc(r.name) + '</b><span>Vague ' + Math.min(X.WAVES.length, r.td.wave + 1) + '/' + X.WAVES.length + ' · ' + r.td.lives + ' ♥</span><div><button class="btn small" data-act="tdopen">Plan de défense</button></div>';
+      else if (!r.spawned) html += '<div><button class="btn small" data-act="tdgo">Défendre (plan)</button><button class="btn small ghost" data-act="raidgo">Y aller</button><button class="btn small ghost" data-act="raidpay">Payer ' + fmt(A.raidBribe(st)) + '</button></div>';
       al.hidden = false; if (al.__h !== html) { al.innerHTML = html; al.__h = html; }
     } else al.hidden = true;
     $('phone-dot').hidden = !(st.sp > 0 || dotFlag);
@@ -348,6 +420,8 @@ var BetonUI = (function () {
   $('alert').addEventListener('click', function (e) {
     var a = e.target.getAttribute && e.target.getAttribute('data-act');
     if (a === 'raidgo' && st.raid) { var d = V.propDef(st.raid.pid); act('waypoint', { w: { x: d.door.x, y: d.door.y, label: d.name } }); S.play('click'); }
+    if (a === 'tdgo') { var rr = act('tdStart'); if (!fail(rr)) openTD(); }
+    if (a === 'tdopen') openTD();
     if (a === 'raidpay') { var r = act('payRaid'); if (r && r.ok === false) { toast('Pas assez d’argent.', 'bad'); S.play('error'); } else S.play('coin'); }
   });
   function showTuto() {
@@ -375,10 +449,10 @@ var BetonUI = (function () {
   }
 
   /* ================= superpositions ================= */
-  function anyOverlay() { return !$('phone').hidden || !$('pause').hidden || !$('dlg').hidden; }
+  function anyOverlay() { return !$('phone').hidden || !$('pause').hidden || !$('dlg').hidden || !$('td').hidden; }
   var dlgPauses = false;
   function syncPause() { paused = !$('phone').hidden || !$('pause').hidden || (!$('dlg').hidden && dlgPauses); if (paused && session.canPause) S.stopLoops(); }
-  function closeAll() { closePhone(); closePause(); closeDlg(); if (fOpen) closeFactory(); }
+  function closeAll() { closePhone(); closePause(); closeDlg(); closeTD(); if (fOpen) closeFactory(); }
   function openPause() { if (!st) return; $('pause').hidden = false; $('pause-sum').textContent = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st) + ' · Jour ' + st.day + (session.kind !== 'solo' ? ' · le monde continue de tourner' : ''); session.save(); syncPause(); }
   function closePause() { $('pause').hidden = true; syncPause(); }
   $('btn-pause').onclick = function () { S.play('click'); openPause(); };
@@ -660,12 +734,12 @@ var BetonUI = (function () {
   $('ph-close').onclick = function () { S.play('click'); closePhone(); };
   $('phone').addEventListener('click', function (e) { if (e.target === $('phone')) closePhone(); });
   $('ph-tabs').addEventListener('click', function (e) { var t = e.target.getAttribute('data-tab'); if (t) { phoneTab = t; S.play('click'); renderTab(); } });
-  setInterval(function () { if (st && !$('phone').hidden && (phoneTab === 'business' || phoneTab === 'marche' || phoneTab === 'contrats')) renderTab(true); }, 1000);
+  setInterval(function () { if (st && !$('phone').hidden && (phoneTab === 'business' || phoneTab === 'marche' || phoneTab === 'contrats' || phoneTab === 'empire' || phoneTab === 'histoire')) renderTab(true); }, 1000);
 
   function renderTab(soft) {
     Array.prototype.forEach.call($('ph-tabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === phoneTab); });
     var body = $('ph-body'), scroll = body.scrollTop;
-    var fn = { carte: tabMap, contrats: tabContracts, business: tabBusiness, marche: tabMarket, recherche: tabResearch, boutique: tabShop, options: tabOptions }[phoneTab];
+    var fn = { carte: tabMap, histoire: tabStory, activites: tabActivities, contrats: tabContracts, business: tabBusiness, empire: tabEmpire, marche: tabMarket, recherche: tabResearch, boutique: tabShop, garage: tabGarage, options: tabOptions }[phoneTab];
     var html = fn(body);
     if (soft && body.__h === html) return;
     body.__h = html; body.innerHTML = html; body.scrollTop = scroll;
@@ -675,6 +749,8 @@ var BetonUI = (function () {
   function bindTab(body) {
     body.querySelectorAll('canvas[data-item]').forEach(function (cv) { FR.drawItem(cv.getContext('2d'), cv.getAttribute('data-item'), cv.width / 2, cv.height / 2, cv.width * 0.72); });
     body.querySelectorAll('canvas[data-spark]').forEach(function (cv) { spark(cv, st.market.hist[cv.getAttribute('data-spark')] || []); });
+    body.querySelectorAll('canvas[data-stock]').forEach(function (cv) { spark(cv, st.bourse.h[cv.getAttribute('data-stock')] || []); });
+    body.querySelectorAll('canvas[data-face]').forEach(function (cv) { portrait(cv, cv.getAttribute('data-face')); });
     body.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { tabAction(b.getAttribute('data-act'), b.getAttribute('data-arg')); }; });
     if (phoneTab === 'recherche') bindTree();
   }
@@ -696,6 +772,23 @@ var BetonUI = (function () {
     else if (a === 'title') { closePhone(); quitToTitle(); return; }
     else if (a === 'research') { r = act('research', { id: arg }); if (!fail(r)) S.play('research'); selNode = arg; }
     else if (a === 'node') selNode = arg;
+    else if (a === 'story') { closePhone(); openStory(arg); return; }
+    else if (a === 'storygps') { var sp0 = X.pos(X.SM[arg].at); act('waypoint', { w: { x: sp0.x, y: sp0.y, label: X.SM[arg].n } }); toast('GPS : ' + X.CAST[X.SM[arg].who].n, 'info'); closePhone(); return; }
+    else if (a === 'storyabort') { confirmBox('Abandonner la mission ?', 'Tu pourras la relancer plus tard.', 'Abandonner', function () { act('storyAbort'); }); return; }
+    else if (a === 'job') { closePhone(); openActivity(arg); return; }
+    else if (a === 'jobgps') { var jp = X.pos(X.AM[arg].start); act('waypoint', { w: { x: jp.x, y: jp.y, label: X.AM[arg].n } }); closePhone(); return; }
+    else if (a === 'jobabort') act('jobAbort');
+    else if (a === 'turf') { r = act('turfStart', { d: arg }); if (!fail(r)) { var tp = X.turfPoint(arg); act('waypoint', { w: { x: tp.x, y: tp.y, label: 'Guerre : ' + V.DISTRICTS[arg].n } }); closePhone(); return; } }
+    else if (a === 'turfmap') { mapView.turf = !mapView.turf; phoneTab = 'carte'; }
+    else if (a === 'hire') { var hp = arg.split(':'); fail(act('hire', { pid: hp[0], k: hp[1] })); }
+    else if (a === 'fire') { var fp2 = arg.split(':'); act('fire', { pid: fp2[0], k: fp2[1] }); }
+    else if (a === 'facadeup') fail(act('facadeUp', { pid: arg }));
+    else if (a === 'decor') fail(act('decor', { id: arg }));
+    else if (a === 'stock') { var sa = arg.split(':'); r = act('trade', { s: sa[0], n: +sa[1] }); if (!fail(r)) S.play('coin'); }
+    else if (a === 'gcall') { r = act('garageCall', { i: +arg }); if (!fail(r)) closePhone(); }
+    else if (a === 'gsell') { r = act('garageSell', { i: +arg }); if (!fail(r) && r && r.got) toast('Vendu : +' + fmt(r.got), 'good'); }
+    else if (a === 'gstore') fail(act('garageStore'));
+    else if (a === 'radio') { S.radioSet(+arg); S.unlock(); updateRadio(true); }
     setTimeout(function () { if (!$('phone').hidden) renderTab(); }, session.kind === 'guest' ? 250 : 0);
   }
   function section(t, inner) { return '<section class="ph-sec"><h3>' + t + '</h3>' + inner + '</section>'; }
@@ -703,7 +796,7 @@ var BetonUI = (function () {
   /* --- carte --- */
   var mapView = { zoom: 1 };
   function tabMap() {
-    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button><span class="legend"><i style="background:#FFD23F"></i>À vendre <i style="background:#3DFFA2"></i>À toi <i style="background:#FF5470"></i>Hôpital <i style="background:#6CA8FF"></i>Police</span></div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
+    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button><button class="btn small ghost" data-act="turfmap">Territoires : ' + (mapView.turf ? 'oui' : 'non') + '</button><span class="legend"><i style="background:#FFD23F"></i>À vendre <i style="background:#3DFFA2"></i>À toi <i style="background:#FF5470"></i>Hôpital <i style="background:#6CA8FF"></i>Police</span></div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
   }
   function drawPhoneMap() {
     var cv = $('ph-map'); if (!cv) return;
@@ -714,9 +807,13 @@ var BetonUI = (function () {
       cv.addEventListener('click', function (e) {
         var r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) * dpr, sy = (e.clientY - r.top) * dpr;
         var wx = (sx - mapView.ox) / mapView.sc, wy = (sy - mapView.oy) / mapView.sc, hit = null;
-        (mapView.hits || []).forEach(function (hh) { if (Math.hypot(hh.x - wx, hh.y - wy) < hh.r) hit = hh.place; });
+        var poi = null;
+        (mapView.hits || []).forEach(function (hh) { if (Math.hypot(hh.x - wx, hh.y - wy) < hh.r) { hit = hh.place || null; poi = hh.poi || null; } });
         var info = $('map-info');
-        if (hit) {
+        if (poi) {
+          info.hidden = false; info.innerHTML = '<div><b>' + esc(poi.name) + '</b></div><button class="btn small" id="mi-go">GPS</button>';
+          $('mi-go').onclick = function () { act('waypoint', { w: { x: poi.x, y: poi.y, label: poi.name } }); S.play('click'); closePhone(); };
+        } else if (hit) {
           var t = E.PTYPES[hit.type], owned = st.props[hit.id];
           info.hidden = false;
           info.innerHTML = '<div><b>' + esc(hit.name) + '</b><span>' + (t ? (owned ? 'À toi' : t.n + ' · ' + fmt(E.propPrice(st, hit.id)) + (t.lvl > st.level ? ' · réputation ' + t.lvl : '')) : ({ hopital: 'Hôpital', police: 'Commissariat', shop: 'Commerce', drop: 'Garage clandestin' }[hit.type] || '')) + '</span></div><button class="btn small" id="mi-go">GPS</button>';
@@ -728,6 +825,223 @@ var BetonUI = (function () {
       });
     }
     R.drawMap(cv, st, st.t, mapView);
+  }
+
+  /* ================= EMPIRE : histoire, activités, garage, défense ================= */
+  function portrait(cv, who) {
+    var ch = X.CAST[who] || X.CAST.toi, g = cv.getContext('2d'), w = cv.width, h = cv.height, k = w / 100;
+    g.clearRect(0, 0, w, h);
+    var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, ch.col); gr.addColorStop(1, '#2A1848');
+    g.fillStyle = gr; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 2 * k, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 2 * k, 0, 7); g.clip();
+    g.fillStyle = R.shade(ch.col, -0.35); g.beginPath(); g.ellipse(50 * k, 104 * k, 36 * k, 28 * k, 0, 0, 7); g.fill();
+    g.fillStyle = ch.skin; g.strokeStyle = '#160F24'; g.lineWidth = 3 * k; g.beginPath(); g.arc(50 * k, 48 * k, 22 * k, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#160F24'; g.beginPath(); g.arc(42 * k, 46 * k, 3 * k, 0, 7); g.arc(58 * k, 46 * k, 3 * k, 0, 7); g.fill();
+    g.lineWidth = 2.5 * k; g.beginPath(); g.arc(50 * k, 54 * k, 8 * k, 0.2, Math.PI - 0.2); g.stroke();
+    g.fillStyle = ch.col; g.strokeStyle = '#160F24'; g.lineWidth = 3 * k;
+    if (ch.hat === 'turban') { g.beginPath(); g.ellipse(50 * k, 30 * k, 26 * k, 14 * k, 0, 0, 7); g.fill(); g.stroke(); }
+    else if (ch.hat === 'cap') { g.beginPath(); g.arc(50 * k, 36 * k, 22 * k, Math.PI, 0); g.fill(); g.stroke(); g.fillRect(50 * k, 32 * k, 30 * k, 6 * k); }
+    else if (ch.hat === 'hood') { g.beginPath(); g.arc(50 * k, 46 * k, 27 * k, Math.PI * 1.05, Math.PI * 1.95); g.lineTo(50 * k, 22 * k); g.fill(); g.stroke(); }
+    else if (ch.hat === 'kepi') { g.fillStyle = '#1F2A5A'; g.fillRect(30 * k, 22 * k, 40 * k, 12 * k); g.strokeRect(30 * k, 22 * k, 40 * k, 12 * k); g.fillStyle = '#FFD23F'; g.fillRect(46 * k, 25 * k, 8 * k, 6 * k); }
+    else if (ch.hat === 'tophat') { g.fillStyle = '#160F24'; g.fillRect(34 * k, 8 * k, 32 * k, 22 * k); g.fillRect(26 * k, 28 * k, 48 * k, 5 * k); g.fillStyle = ch.col; g.fillRect(34 * k, 22 * k, 32 * k, 4 * k); g.fillStyle = '#E8B828'; g.beginPath(); g.arc(58 * k, 46 * k, 6 * k, 0, 7); g.stroke(); }
+    else { g.fillStyle = '#2A1B12'; g.beginPath(); g.arc(50 * k, 42 * k, 22 * k, Math.PI * 1.05, Math.PI * 1.95); g.fill(); }
+    g.restore();
+  }
+  /* Dialogues de mission (cartes successives). */
+  var talkQ = [];
+  function talk(lines, title) { talkQ = lines.slice(); talkTitle = title; nextTalk(); }
+  var talkTitle = '';
+  function nextTalk() {
+    if (!talkQ.length) { closeDlg(); return; }
+    var l = talkQ.shift(), ch = X.CAST[l[0]] || X.CAST.toi;
+    openDlg('<div class="talk"><canvas data-face="' + l[0] + '" width="160" height="160"></canvas><div><small>' + esc(talkTitle || '') + '</small><b style="color:' + ch.col + '">' + esc(ch.n) + '</b><p>' + esc(l[1]) + '</p></div></div><div class="row"><button class="btn small ghost" id="tk-skip">Passer</button><button class="btn small" id="tk-next">' + (talkQ.length ? 'Suite ›' : 'OK') + '</button></div>', true);
+    portrait($('dlg-card').querySelector('canvas'), l[0]);
+    $('tk-next').onclick = function () { S.play('click'); nextTalk(); };
+    $('tk-skip').onclick = function () { talkQ = []; closeDlg(); };
+  }
+  function openStory(id) {
+    var m = X.SM[id], s2 = X.storyState(st, id), ch = X.CAST[m.who], html = '';
+    html += '<div class="talk"><canvas data-face="' + m.who + '" width="160" height="160"></canvas><div><small>' + esc(X.ACTS[m.act]) + '</small><b>' + esc(m.n) + '</b><p class="muted">' + esc(ch.n) + ' · ' + (m.heist ? 'Casse' : m.prep ? 'Préparation' : 'Mission') + ' · réputation ' + m.lvl + '</p></div></div>';
+    html += '<p>' + esc(m.intro[0][1]) + '</p>';
+    if (m.approaches) {
+      html += '<div class="appr">' + Object.keys(m.approaches).map(function (k) { var ap = m.approaches[k]; return '<button class="card appr-b" data-app="' + k + '"><b>' + esc(ap.n) + '</b><p class="muted small">' + esc(ap.d) + '</p><span class="price">' + fmt(ap.reward) + '</span></button>'; }).join('') + '</div>';
+    } else if (m.reward) html += '<p class="price">' + fmt(m.reward) + ' <small>argent sale</small></p>';
+    var why = s2 === 'level' ? 'Réputation ' + m.lvl + ' requise' : s2 === 'locked' ? 'Termine d\u2019abord : ' + m.req.filter(function (r) { return st.story.done.indexOf(r) < 0; }).map(function (r) { return X.SM[r].n; }).join(', ') : s2 === 'done' ? 'Déjà réussie' : st.story.active ? 'Une mission est déjà en cours' : '';
+    if (why) html += '<p class="warn">' + esc(why) + '</p>';
+    html += '<div class="row"><button class="btn ghost" id="sm-close">Plus tard</button>' + (m.approaches ? '' : '<button class="btn" id="sm-go"' + (why ? ' disabled' : '') + '>Lancer</button>') + '</div>';
+    openDlg(html, true);
+    portrait($('dlg-card').querySelector('canvas'), m.who);
+    $('sm-close').onclick = closeDlg;
+    var go = function (app) { var r = act('storyStart', { id: id, app: app }); if (fail(r)) return; closeDlg(); };
+    if ($('sm-go')) $('sm-go').onclick = function () { go(null); };
+    $('dlg-card').querySelectorAll('[data-app]').forEach(function (b) { b.disabled = !!why; b.onclick = function () { go(b.getAttribute('data-app')); }; });
+  }
+  function medalTxt(m) { return m === 'or' ? '<span class="medal or">OR</span>' : m === 'argent' ? '<span class="medal ag">ARGENT</span>' : m === 'bronze' ? '<span class="medal br">BRONZE</span>' : ''; }
+  function openActivity(id) {
+    var ac = X.AM[id], html = '<h2>' + esc(ac.n) + '</h2><p>' + esc(ac.d) + '</p>';
+    if (ac.k === 'course') {
+      var md = X.medals(ac), best = st.side.best[id];
+      html += '<p class="muted">Temps à battre : or ' + md.or.toFixed(1).replace('.', ',') + ' s · argent ' + md.argent.toFixed(1).replace('.', ',') + ' s · bronze ' + md.bronze.toFixed(1).replace('.', ',') + ' s</p>';
+      html += '<p>' + (best ? 'Ton record : <b>' + String(best).replace('.', ',') + ' s</b> ' + medalTxt(st.side.medals[id]) : 'Pas encore de record.') + '</p>';
+      html += '<p class="muted small">' + (ac.boat ? 'Il faut être à bord d\u2019un bateau (pontons ⚓).' : 'Il faut être au volant. Deux pilotes rivaux prennent le départ.') + '</p>';
+    } else if (ac.k === 'taxi') html += '<p class="muted small">Au volant d\u2019une voiture. Courses réalisées : ' + st.side.taxi + '.</p>';
+    else html += '<p class="muted small">À pied, en moto ou en voiture. Pizzas livrées : ' + st.side.pizzas + '.</p>';
+    html += '<div class="row"><button class="btn ghost" id="ac-close">Fermer</button><button class="btn" id="ac-go">Démarrer</button></div>';
+    openDlg(html, true);
+    $('ac-close').onclick = closeDlg;
+    $('ac-go').onclick = function () { var r = act('jobStart', { id: id }); if (fail(r)) return; closeDlg(); };
+  }
+  function openCustoms() {
+    var c = st.rt.playerCar; if (!c || !st.player.car) return;
+    var cm = c.cm || {}, html = '<h2>Ribaud Customs</h2><p class="muted">' + esc(V.CARS[c.type].n) + ' · ' + fmt(E.totalMoney(st)) + ' disponibles</p>';
+    html += '<h3 class="sub">Peinture</h3><div class="paints">' + X.PAINTS.map(function (p) {
+      var lock = (p.gold && !st.story.flags.gold) || (p.lvl && st.level < p.lvl);
+      return '<button class="paint' + (c.col === p.col ? ' on' : '') + '" data-paint="' + p.id + '"' + (lock ? ' disabled' : '') + ' title="' + esc(p.n) + '"><i style="background:' + p.col + '"></i><small>' + (lock ? 'Verrouillé' : fmt(p.price)) + '</small></button>';
+    }).join('') + '</div>';
+    html += '<h3 class="sub">Préparation</h3>' + Object.keys(X.UPGRADES).map(function (k) {
+      var u = X.UPGRADES[k], lv = cm[k] || 0, cost = X.upgradeCost(st, k);
+      var pips = ''; for (var i = 0; i < u.costs.length; i++) pips += '<i class="' + (i < lv ? 'on' : '') + '"></i>';
+      return '<div class="prop"><div><b>' + esc(u.n) + ' <span class="pips">' + pips + '</span></b><small>' + esc(u.d) + '</small></div><div class="pr">' + (cost == null ? '<span class="ok">Max</span>' : '<button class="btn small" data-up="' + k + '">' + fmt(cost) + '</button>') + '</div></div>';
+    }).join('');
+    html += '<div class="row"><button class="btn ghost" id="cu-close">Fermer</button><button class="btn ghost" id="cu-fix"' + (c.hp >= c.maxhp ? ' disabled' : '') + '>Réparer</button><button class="btn" id="cu-store">Ranger</button></div>';
+    openDlg(html, true);
+    var card = $('dlg-card');
+    card.querySelectorAll('[data-paint]').forEach(function (b) { b.onclick = function () { if (!fail(act('paint', { id: b.getAttribute('data-paint') }))) setTimeout(openCustoms, session.kind === 'guest' ? 250 : 0); }; });
+    card.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { if (!fail(act('carUp', { k: b.getAttribute('data-up') }))) setTimeout(openCustoms, session.kind === 'guest' ? 250 : 0); }; });
+    $('cu-close').onclick = closeDlg;
+    $('cu-fix').onclick = function () { var r = act('carFix'); if (!fail(r)) { toast('Comme neuve !', 'good'); setTimeout(openCustoms, 100); } };
+    $('cu-store').onclick = function () { if (!fail(act('garageStore'))) closeDlg(); };
+  }
+
+  /* --- onglet Histoire --- */
+  function tabStory() {
+    var h = '', a = st.story.active;
+    if (a) {
+      var m = X.SM[a.id], t = X.storyText(st);
+      h += section('En cours', '<div class="card hot story-card"><canvas data-face="' + m.who + '" width="96" height="96"></canvas><div><b>' + esc(m.n) + '</b><p>' + esc(t ? t.text : '') + '</p><button class="btn small ghost" data-act="storyabort">Abandonner</button></div></div>');
+    }
+    var nx = X.nextStory(st);
+    X.ACTS.forEach(function (an, i) {
+      var list = X.STORY.filter(function (m) { return m.act === i; }), done = list.filter(function (m) { return st.story.done.indexOf(m.id) >= 0; }).length;
+      h += section(esc(an) + ' <small class="muted">' + done + '/' + list.length + '</small>', list.map(function (m) {
+        var s2 = X.storyState(st, m.id), ch = X.CAST[m.who];
+        var badge = s2 === 'done' ? '<span class="ok">Réussie</span>' : s2 === 'active' ? '<span class="tag">En cours</span>' : s2 === 'level' ? '<small class="warn">Réputation ' + m.lvl + '</small>' : s2 === 'locked' ? '<small class="muted">Verrouillée</small>' : '';
+        var btns = s2 === 'available' ? '<button class="btn small ghost" data-act="storygps" data-arg="' + m.id + '">GPS</button><button class="btn small" data-act="story" data-arg="' + m.id + '">Voir</button>' : '';
+        return '<div class="prop story-row ' + s2 + (nx && nx.id === m.id ? ' next' : '') + '"><div class="sr-l"><canvas data-face="' + m.who + '" width="64" height="64"></canvas><div><b>' + esc(m.n) + '</b><small>' + esc(ch.n) + (m.heist ? ' · CASSE' : m.prep ? ' · préparation' : '') + '</small></div></div><div class="pr">' + badge + btns + '</div></div>';
+      }).join(''));
+    });
+    h += section('Les personnages', '<div class="cast">' + ['mama', 'ribaud', 'zezette', 'mollet', 'baron'].map(function (k) { return '<div class="cast-i"><canvas data-face="' + k + '" width="96" height="96"></canvas><b>' + esc(X.CAST[k].n) + '</b></div>'; }).join('') + '</div>');
+    return h;
+  }
+  /* --- onglet Activités --- */
+  function tabActivities() {
+    var h = '';
+    if (st.job) { var jt = X.jobText(st); h += section('En cours', '<div class="card hot"><b>' + esc(jt.title) + '</b><p>' + esc(jt.text) + '</p><button class="btn small ghost" data-act="jobabort">Arrêter</button></div>'); }
+    h += section('Courses, petits boulots', X.ACTIVITIES.map(function (ac) {
+      var lock = st.level < ac.lvl, best = st.side.best[ac.id];
+      return '<div class="prop"><div><b>' + esc(ac.n) + ' ' + medalTxt(st.side.medals[ac.id]) + '</b><small>' + esc(ac.d) + '</small>' + (best ? '<small>Record : ' + String(best).replace('.', ',') + ' s</small>' : '') + (lock ? '<small class="warn">Réputation ' + ac.lvl + '</small>' : '') + '</div><div class="pr"><button class="btn small ghost" data-act="jobgps" data-arg="' + ac.id + '">GPS</button><button class="btn small" data-act="job" data-arg="' + ac.id + '"' + (lock || st.job ? ' disabled' : '') + '>Voir</button></div></div>';
+    }).join(''));
+    var g = st.side.gold.length;
+    h += section('Billets dorés', '<div class="card"><b>' + g + ' / 24 trouvés</b><div class="pbar"><i style="width:' + Math.round(g / 24 * 100) + '%"></i></div><p class="muted small">Des billets dorés sont cachés dans les recoins de la ville (trottoirs, parcs, quais). +500 € chacun, et une récompense secrète pour la collection complète.</p></div>');
+    h += section('Radio', '<div class="row wrap">' + S.STATIONS.map(function (s2, i) { var on = S.radioInfo() && S.radioInfo().st.id === s2.id; return '<button class="btn small ' + (on ? '' : 'ghost') + '" data-act="radio" data-arg="' + i + '">' + esc(s2.n) + '</button>'; }).join('') + '<button class="btn small ghost" data-act="radio" data-arg="-1">Couper</button></div><p class="muted small">La radio joue en voiture. Touche R (PC) ou le bandeau radio pour changer de station.</p>');
+    return h;
+  }
+  /* --- onglet Empire --- */
+  function tabEmpire() {
+    var h = '', tu = st.turf, owned = 0, d;
+    for (d in tu.d) if (tu.d[d].g === 'joueur') owned++;
+    h += section('Bilan', '<div class="money-big"><div><i>Fortune nette</i><b>' + fmt(X.netWorth(st)) + '</b></div><div><i>Progression</i><b>' + X.completion(st) + ' %</b></div><div><i>Salaires</i><b>' + fmt(X.payroll(st)) + '/min</b></div><div><i>Racket</i><b>' + fmt(owned * 4 * 60) + '/min</b></div></div>');
+    // territoires
+    var trows = Object.keys(tu.d).map(function (dn) {
+      var o = tu.d[dn], gg = X.GANGS[o.g];
+      return '<div class="prop' + (o.g === 'joueur' ? ' own' : '') + '"><div><b><i class="gdot" style="background:' + gg.col + '"></i>' + esc(V.DISTRICTS[dn].n) + '</b><small>Contrôlé par : ' + esc(gg.n) + (o.g === 'joueur' ? ' · +10 % de ventes · 4 €/s' : '') + '</small></div><div class="pr">' + (o.g === 'joueur' ? '<span class="ok">À toi</span>' : '<button class="btn small" data-act="turf" data-arg="' + dn + '"' + (X.turfOpen(st) && !tu.war ? '' : ' disabled') + '>Attaquer</button>') + '</div></div>';
+    }).join('');
+    h += section('Territoires', (X.turfOpen(st) ? '' : '<p class="warn small">Débloqué après « La Guerre des Docks » (acte II) ou à la réputation 9.</p>') + '<button class="btn small ghost" data-act="turfmap">Voir sur la carte</button>' + trows);
+    // personnel
+    var prow = Object.keys(st.props).map(function (pid) {
+      var p = st.props[pid], t = E.PTYPES[p.type], def = V.propDef(pid), o = st.staff[pid] || {};
+      var chips = Object.keys(X.STAFF).filter(function (k) { return (X.STAFF[k].grid && t.grid) || (X.STAFF[k].facade && t.facade); }).map(function (k) {
+        var S2 = X.STAFF[k]; return o[k] ? '<button class="chip on" data-act="fire" data-arg="' + pid + ':' + k + '" title="Renvoyer">' + esc(S2.n) + ' <em>' + S2.pay + ' €/min</em> ✕</button>' : '<button class="chip" data-act="hire" data-arg="' + pid + ':' + k + '" title="' + esc(S2.d) + '">+ ' + esc(S2.n) + ' <em>' + fmt(S2.pay * 8) + '</em></button>';
+      }).join('');
+      var fu = X.facadeUpCost(st, pid);
+      return '<div class="card"><b>' + esc(def.name) + '</b> <small class="muted">' + esc(t.n) + (t.facade ? ' · niveau ' + (p.lv || 1) + ' · ' + (t.facade * X.facadeMul(st, pid)).toFixed(0) + ' €/s' : '') + '</small><div class="chips" style="margin-top:8px">' + chips + '</div>' + (fu != null ? '<div class="row" style="margin-top:8px"><span class="muted small">Rénover la façade (blanchit plus vite)</span><button class="btn small" data-act="facadeup" data-arg="' + pid + '">' + fmt(fu) + '</button></div>' : '') + '</div>';
+    }).join('');
+    h += section('Personnel & façades', prow || '<p class="muted">Achète des propriétés pour embaucher (Gérant, Guetteur, Livreur, Vigile, Comptable).</p>');
+    // villa
+    var home = X.hasHome(st);
+    h += section('Villa · prestige ' + st.decor.prestige, '<p class="muted small">Le prestige fait grimper tes prix de vente (jusqu\u2019à +15 %).' + (home ? '' : ' <b class="warn">Achète d\u2019abord une maison ou une villa.</b>') + '</p>' + X.DECOR.map(function (dd) {
+      var has = st.decor.items.indexOf(dd.id) >= 0;
+      return '<div class="prop' + (has ? ' own' : '') + '"><div><b>' + esc(dd.n) + '</b><small>+' + dd.pr + ' prestige</small></div><div class="pr">' + (has ? '<span class="ok">Installé</span>' : '<span class="price">' + fmt(dd.price) + '</span><button class="btn small" data-act="decor" data-arg="' + dd.id + '"' + (home ? '' : ' disabled') + '>Acheter</button>') + '</div></div>';
+    }).join(''));
+    // bourse
+    var b = st.bourse;
+    h += section('Bourse de Port-Lagune · portefeuille ' + fmt(X.portfolio(st)), (b.news ? '<div class="card hot"><b>Flash</b><p>' + esc(b.news.t) + '</p></div>' : '') + X.SYMS.map(function (y) {
+      var hst = b.h[y.s], prev = hst.length > 6 ? hst[hst.length - 7] : hst[0], tr = b.p[y.s] - prev, own = b.own[y.s];
+      return '<div class="mk stock"><b class="sym">' + y.s + '</b><div class="mk-n"><b>' + esc(y.n) + '</b><small>' + (own ? own + ' actions · PRU ' + fmt(b.avg[y.s]) : 'Aucune action') + '</small></div><canvas data-stock="' + y.s + '" width="140" height="44" class="spark"></canvas><div class="mk-p"><b>' + fmt(b.p[y.s]) + '</b><small class="' + (tr >= 0 ? 'up' : 'down') + '">' + (tr >= 0 ? '▲' : '▼') + ' ' + Math.abs(tr / (prev || 1) * 100).toFixed(1).replace('.', ',') + ' %</small><span class="bs"><button class="btn small" data-act="stock" data-arg="' + y.s + ':10">+10</button><button class="btn small ghost" data-act="stock" data-arg="' + y.s + ':-' + (own || 0) + '"' + (own ? '' : ' disabled') + '>Vendre</button></span></div></div>';
+    }).join('') + '<p class="muted small">Achat/vente en argent propre (frais 1 %). Les cours réagissent aux actus… et à tes casses.</p>');
+    return h;
+  }
+  /* --- onglet Garage --- */
+  function tabGarage() {
+    var h = '', c = st.player.car && st.rt.playerCar;
+    h += section('Ribaud Customs', '<p class="muted">' + (X.customsOpen(st) ? 'Va au Garage clandestin du port avec une voiture : peinture, moteur, pneus, blindage, nitro, bandes de course.' : 'Débloqué en aidant Tonton Ribaud (acte I) ou à la réputation 4.') + '</p>' + (c ? '<div class="row wrap"><span>Au volant : <b>' + esc(V.CARS[c.type].n) + '</b></span><button class="btn small" data-act="gstore">Ranger ce véhicule</button></div>' : ''));
+    var cars = st.garage.cars;
+    h += section('Mes véhicules (' + cars.length + '/6)', cars.length ? cars.map(function (g, i) {
+      var cm = g.cm || {}, mods = ['eng', 'grip', 'arm'].map(function (k) { return cm[k] ? X.UPGRADES[k].n + ' ' + cm[k] : ''; }).filter(Boolean).concat(cm.nitro ? ['Nitro'] : []).join(' · ');
+      return '<div class="prop"><div><b><i class="gdot" style="background:' + g.col + '"></i>' + esc(V.CARS[g.type].n) + '</b><small>' + (mods || 'Série') + '</small></div><div class="pr"><button class="btn small" data-act="gcall" data-arg="' + i + '">Livrer ici</button><button class="btn small ghost" data-act="gsell" data-arg="' + i + '">Vendre</button></div></div>';
+    }).join('') : '<p class="muted">Garage vide. Range une voiture préparée pour la retrouver où tu veux.</p>');
+    return h;
+  }
+
+  /* --- défense des descentes --- */
+  var tdSel = { k: 'confettis', i: null, x: null, y: null }, tdLay = null;
+  function openTD() {
+    if (!st || !st.raid || !st.raid.td) return;
+    $('td').hidden = false; buildTDTools(); drawTDView();
+  }
+  function closeTD() { $('td').hidden = true; }
+  function buildTDTools() {
+    var nav = $('td-tools'); nav.innerHTML = '';
+    Object.keys(X.TOWERS).forEach(function (k) {
+      var T2 = X.TOWERS[k], b = document.createElement('button');
+      b.className = 'tdtool' + (tdSel.k === k ? ' sel' : ''); b.dataset.k = k;
+      b.innerHTML = '<i style="background:' + T2.col + '"></i><b>' + esc(T2.n) + '</b><small>' + esc(T2.d) + '</small><em>' + T2.cost + '</em>';
+      b.onclick = function () { tdSel.k = k; tdSel.i = null; S.play('click'); Array.prototype.forEach.call(nav.children, function (x) { x.classList.toggle('sel', x.dataset.k === k); }); };
+      nav.appendChild(b);
+    });
+  }
+  function drawTDView() {
+    var cv = $('td-canvas'), td = st && st.raid && st.raid.td;
+    if (!td) { closeTD(); return; }
+    var dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    tdLay = R.drawTD(cv, st, st.t, tdSel); tdLay.dpr = dpr;
+    var info = 'Vague ' + Math.min(X.WAVES.length, td.wave + 1) + '/' + X.WAVES.length + ' · ' + td.lives + ' ♥ · matos ' + td.cash + (td.free ? ' · vigile gratuit ×' + td.free : '') + (td.phase === 'build' ? ' · arrivée dans ' + Math.ceil(td.bt) + ' s' : ' · ' + (td.en.length + td.q.length) + ' flics');
+    if ($('td-stats').textContent !== info) $('td-stats').textContent = info;
+    $('td-wave').disabled = td.phase !== 'build';
+  }
+  $('td-canvas').addEventListener('click', function (e) {
+    var td = st && st.raid && st.raid.td; if (!td || !tdLay) return;
+    var r = this.getBoundingClientRect(), sx = Math.floor(((e.clientX - r.left) * tdLay.dpr - tdLay.ox) / tdLay.cs), sy = Math.floor(((e.clientY - r.top) * tdLay.dpr - tdLay.oy) / tdLay.cs);
+    var x = tdLay.tr ? sy : sx, y = tdLay.tr ? sx : sy;
+    if (x < 0 || y < 0 || x >= X.TDW || y >= X.TDH) return;
+    var idx = -1; td.tw.forEach(function (t2, i) { if (t2[0] === x && t2[1] === y) idx = i; });
+    if (idx >= 0 && tdSel.i !== idx) { tdSel.i = idx; S.play('click'); toast(X.TOWERS[td.tw[idx][2]].n + (td.tw[idx][3] > 1 ? ' (amélioré)' : ' · touche encore pour améliorer (' + Math.round(X.TOWERS[td.tw[idx][2]].cost * 0.8) + ')'), 'info', 1800); return; }
+    var res = act('tdPlace', { x: x, y: y, k: tdSel.k });
+    if (!fail(res)) { S.play(res && res.up ? 'buy' : 'place'); tdSel.i = idx >= 0 ? idx : null; }
+  });
+  $('td-wave').onclick = function () { act('tdWave'); S.play('alert'); };
+  $('td-close').onclick = function () { S.play('click'); closeTD(); };
+
+  /* --- radio (bandeau) --- */
+  var radioKey = '';
+  function updateRadio(force) {
+    var ri = S.radioInfo(), el = $('radio'), show = !!(ri && myCar() && !fOpen);
+    el.hidden = !show; if (!show) return;
+    var key = ri.st.id + '|' + ri.ad;
+    if (!force && key === radioKey) return; radioKey = key;
+    el.style.borderColor = ri.st.col;
+    el.innerHTML = '<b style="color:' + ri.st.col + '">♪ ' + esc(ri.st.n) + '</b><span><i>' + esc(ri.ad) + '</i></span>';
   }
 
   /* --- contrats --- */
@@ -853,7 +1167,7 @@ var BetonUI = (function () {
     return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button><button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button><button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
       (session.optionsExtra ? session.optionsExtra() : '') +
       section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
-      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · clic : tirer vers la souris · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-4 : armes · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>Mobile : joystick à gauche, boutons à droite ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
+      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · clic : tirer vers la souris · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-4 : armes · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite (N2O pour la nitro) ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
       section('Autres jeux', '<div class="hub-slot" data-hub></div>') +
       section('Partie', '<div class="row wrap"><button class="btn small ghost" data-act="title">Écran titre</button>' + (session.kind === 'solo' ? '<button class="btn small danger" data-act="reset">Tout effacer</button>' : '') + '</div>');
   }
@@ -862,9 +1176,10 @@ var BetonUI = (function () {
   (function () {
     var q = /[?&]dev=([\w-]+)/.exec(location.search); if (!q) return;
     var d = q[1], g = Core.newGame(5);
+    if (d.indexOf('touch') >= 0) setTouch(true);
     if (d !== 'tuto') Core.skipTutorial(g);
     if (d.indexOf('nuit') >= 0) g.clock = 22 * 60;
-    if (d.indexOf('usine') >= 0 || d.indexOf('tel') >= 0) {
+    if (d.indexOf('usine') >= 0 || d.indexOf('tel') >= 0 || d.indexOf('td') >= 0 || d.indexOf('empire') >= 0) {
       g.money.propre = 60000; g.money.sale = 23000; g.level = 7; g.sp = 3;
       E.buyProperty(g, 'pl1');
       var gr = g.props.pl1.grid; U.place(gr, 0, 1, 'quai', 0).rc = 'papier'; U.place(gr, 0, 3, 'quai', 0).rc = 'encre';
@@ -878,6 +1193,19 @@ var BetonUI = (function () {
     var m = /tel-(\w+)/.exec(d); if (m) openPhone(m[1]);
     if (d.indexOf('pause') >= 0) openPause();
     if (d.indexOf('wanted') >= 0) A.setWanted(g, 3);
+    var wk = /(pluie|orage|brouillard|nuageux)/.exec(d); if (wk) g.weather.k = wk[1];
+    if (d.indexOf('histoire') >= 0) { g.level = 6; g.story.done.push('a1m1', 'a1m2', 'a1m3'); }
+    if (d.indexOf('dialogue') >= 0) { g.level = 6; g.story.done.push('a1m1', 'a1m2', 'a1m3'); act('storyStart', { id: 'a2m1' }); handleEvents(Core.drain(g)); }
+    if (d.indexOf('casse') >= 0) { g.level = 8; g.story.done.push('a1m1', 'a1m2', 'a1m3', 'a2m1', 'a2p1', 'a2p2'); openStory('a2h'); }
+    if (d.indexOf('infiltration') >= 0) { g.level = 6; g.story.done.push('a1m1', 'a1m2', 'a1m3'); act('storyStart', { id: 'a2m1' }); Core.drain(g); var dd = V.propDef('en2').door; V.teleport(g, dd.x, dd.y - 110); for (var j2 = 0; j2 < 10; j2++) Core.step(g, 0.05, {}); g.rt.peds.forEach(function (q) { if (q.guard) q.a0 = q.a = Math.atan2(dd.y - q.y, dd.x - q.x) + Math.PI; }); V.teleport(g, dd.x - 330, dd.y - 60); for (j2 = 0; j2 < 2; j2++) Core.step(g, 0.05, {}); Core.drain(g); }
+    if (d.indexOf('course') >= 0) { var sp1 = X.pos(X.AM.r0.start), car1 = V.makeCar(g, 'sport', sp1.x, sp1.y, -Math.PI / 2, null, { col: '#FF3D8B', cm: { eng: 2, grip: 1, arm: 0, nitro: 1, stripe: 1 } }); V.teleport(g, sp1.x + 20, sp1.y); V.enterCar(g, car1); act('jobStart', { id: 'r0' }); for (var j3 = 0; j3 < 50; j3++) Core.step(g, 0.05, {}); Core.drain(g); S.radioSet(0); }
+    if (d.indexOf('bateau') >= 0) { var dk = V.city().docks[0], bt = V.makeCar(g, 'bateau', dk.x + 120, dk.y + 40, 0, null); V.teleport(g, bt.x - 30, bt.y); V.enterCar(g, bt); bt.v = 250; for (var j4 = 0; j4 < 20; j4++) Core.step(g, 0.05, { my: -1 }); Core.drain(g); }
+    if (d.indexOf('garage') >= 0) { g.money.propre = 90000; g.story.flags.customs = true; var gp = X.pos('garageport'), car2 = V.makeCar(g, 'muscle', gp.x + 30, gp.y + 30, 0, null); V.teleport(g, car2.x, car2.y); V.enterCar(g, car2); openCustoms(); }
+    if (d.indexOf('td') >= 0) { g.raid = { pid: 'pl1', t: 90, spawned: false, name: V.propDef('pl1').name }; act('tdStart'); var td0 = g.raid.td; [[1, 0, 'confettis'], [5, 2, 'mousse'], [2, 3, 'petards'], [9, 3, 'vigile'], [6, 6, 'confettis']].forEach(function (q) { X.tdPlace(g, q[0], q[1], q[2]); }); td0.bt = 0; for (var j5 = 0; j5 < 120; j5++) Core.step(g, 0.05, {}); Core.drain(g); openTD(); }
+    if (d.indexOf('empire') >= 0) { g.turf.d.port.g = 'joueur'; g.turf.d.banlieue.g = 'joueur'; X.hire(g, 'pl1', 'gerant'); g.money.propre += 300000; E.buyProperty(g, 'vi1'); X.buyDecor(g, 'neons'); X.trade(g, 'LGT', 40); for (var j6 = 0; j6 < 40; j6++) X.step(g, 5); }
+    if (d.indexOf('swat') >= 0) { var mc = V.makeCar(g, 'muscle', g.player.x, g.player.y - 40, 0, null, { col: '#FFD23F', cm: { eng: 1, grip: 1, arm: 1, nitro: 1, stripe: 1 } }); V.teleport(g, mc.x + 10, mc.y); V.enterCar(g, mc); A.setWanted(g, 5); for (var j7 = 0; j7 < 3; j7++) { var sc = A.spawnCopCar(g, 'swat'); if (sc) { sc.x = mc.x - 140 - j7 * 70; sc.y = mc.y + (j7 % 2) * 30; } } for (j7 = 0; j7 < 16; j7++) { Core.step(g, 0.05, { my: 0 }); g.player.hp = 100; } Core.drain(g); }
+    if (d.indexOf('turfmap') >= 0) mapView.turf = true;
+    var m2 = /tel-(\w+)/.exec(d); if (m2 && (d.indexOf('empire') >= 0 || d.indexOf('histoire') >= 0)) openPhone(m2[1]);
   })();
 
   return {

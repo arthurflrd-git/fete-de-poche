@@ -3,6 +3,7 @@
  * Paramètres d'URL :
  *   ?r=CODE                     invitation directe à une partie
  *   ?dev=GAMEID&bots=3          mode test local sans réseau (hôte + N robots), dev=party : soirée complète, dev=lobby : salon
+ *   ?dev=plateau&map=lune&turns=5   mode plateau ; &teams=1 (soirée en équipes) ; &screen=1 (l'hôte = grand écran, spectateur)
  *   &auto=1                     l'hôte est lui aussi joué par un robot ; &theme=noel  force un décor
  */
 (function () {
@@ -19,6 +20,9 @@
   })();
   if (SKIN_IDS.indexOf(profile.skin) < 0) profile.skin = SKIN_IDS[0];
   if (COLORS.indexOf(profile.color) < 0) profile.color = COLORS[0];
+  if (window.Trophees) Trophees.init();
+  function hatOK(h) { return !!(h && window.Trophees && Trophees.hats().indexOf(h) >= 0 && Skins.hat(h)); }
+  if (!hatOK(profile.hat)) profile.hat = '';
   function saveProfile() { try { localStorage.setItem('fdp-profile', JSON.stringify(profile)); } catch (e) {} }
 
   /* ------------------------------ sons ------------------------------ */
@@ -89,7 +93,7 @@
   var current = 'home';
   function show(name) {
     current = name;
-    ['home', 'join', 'lobby', 'game'].forEach(function (n) { $('#scr-' + n).classList.toggle('hidden', n !== name); });
+    ['home', 'join', 'lobby', 'game', 'troph'].forEach(function (n) { $('#scr-' + n).classList.toggle('hidden', n !== name); });
     document.body.dataset.screen = name;
     window.scrollTo(0, 0);
   }
@@ -118,22 +122,26 @@
   var session = null;         // Core session (hôte seulement)
   var mounted = null;         // { gid, game }
   var lastSnap = null;
-  var lobbySel = { mode: 'party', count: 3, gid: null, theme: localStorage.getItem('fdp-theme') || 'random', gopts: {} };
+  var lobbySel = { mode: 'party', count: 3, gid: null, theme: localStorage.getItem('fdp-theme') || 'random', gopts: {}, turns: 5, map: 'random', teams: false, teamOf: {}, screen: false };
+  var specPid = null, boardOn = false, recorded = {}, introKey = '';
   var lastErrSeq = -1, rotateDismissed = false, prevScores = {};
 
   function player(pid) { for (var i = 0; i < players.length; i++) if (players[i].pid === pid) return players[i]; return null; }
   function avatar(pid, size) {
     var p = player(pid) || { skin: 'robot', color: '#999' };
-    return '<span class="av' + (p.connected === false ? ' off' : '') + '" style="--pc:' + esc(p.color) + '">' + Skins.svg(p.skin, p.color, size || 40) + '</span>';
+    return '<span class="av' + (p.connected === false ? ' off' : '') + '" style="--pc:' + esc(p.color) + '">' + Skins.svg(p.skin, p.color, size || 40, p.hat) + '</span>';
   }
   var ctx = {
-    get me() { return Net.me; },
+    get me() { return specPid || Net.me; },
+    get spectating() { return !!specPid; },
     get players() { return players; },
     get isHost() { return Net.isHost; },
     get theme() { return meta && meta.theme ? Themes.get(meta.theme) : null; },
     player: player, avatar: avatar,
-    skinSVG: function (skin, color, size) { return Skins.svg(skin, color, size); },
-    send: function (msg) { Net.sendInput(msg); },
+    skinSVG: function (skin, color, size, hat) { return Skins.svg(skin, color, size, hat); },
+    send: function (msg) { if (!specPid) Net.sendInput(msg); },
+    // meilleur score personnel (ex. Éclair) → trophées locaux ; ignoré en spectateur
+    trophy: function (key, v) { if (!specPid && !DEV && window.Trophees) showUnlocks(Trophees.recordBest(key, v)); },
     sfx: function (n) { Sfx.play(n); },
     tone: function (freq, dur, type) { Sfx.tone(freq, dur, type); },
     hostNow: function () { return Net.hostNow ? Net.hostNow() : Date.now(); },
@@ -158,7 +166,6 @@
     '</svg>';
 
   function renderProfile() {
-    $('#me-avatar').innerHTML = Skins.svg(profile.skin, profile.color, 86);
     $('#in-name').value = profile.name || '';
     $('#skin-name').textContent = Skins.get(profile.skin).n;
     $('#pick-skin').innerHTML = Skins.SKINS.map(function (s) {
@@ -167,6 +174,49 @@
     $('#pick-color').innerHTML = COLORS.map(function (c) {
       return '<button role="radio" aria-label="Couleur" aria-checked="' + (c === profile.color) + '" class="swatch' + (c === profile.color ? ' sel' : '') + '" style="--c:' + c + '" data-color="' + c + '"></button>';
     }).join('');
+    $('#me-avatar').innerHTML = Skins.svg(profile.skin, profile.color, 86, profile.hat);
+    var hats = window.Trophees ? Trophees.hats() : [];
+    $('#hat-name').textContent = profile.hat ? Skins.hat(profile.hat).n : 'Aucun';
+    $('#pick-hat').innerHTML = '<button role="radio" aria-label="Sans chapeau" aria-checked="' + !profile.hat + '" class="pick hat-pick' + (!profile.hat ? ' sel' : '') + '" data-hat=""><span class="none">Aucun</span></button>' +
+      Skins.HATS.map(function (h) {
+        var ok = hats.indexOf(h.id) >= 0, b = window.Trophees ? Trophees.badgeForHat(h.id) : null;
+        return '<button role="radio" aria-label="' + esc(h.n) + (ok ? '' : ' (verrouillé)') + '" aria-checked="' + (profile.hat === h.id) + '" class="pick hat-pick' + (profile.hat === h.id ? ' sel' : '') + (ok ? '' : ' locked') + '" data-hat="' + h.id + '"' + (b ? ' data-how="' + esc(b.n + ' : ' + b.desc) + '"' : '') + '>' + Skins.svg(profile.skin, profile.color, 46, h.id) + '</button>';
+      }).join('');
+    $('#troph-n').textContent = (window.Trophees ? Trophees.stats.got.length : 0) + '/' + (window.Trophees ? Trophees.BADGES.length : 0);
+  }
+  $('#pick-hat').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-hat]'); if (!b) return;
+    if (b.classList.contains('locked')) { toast('🔒 ' + (b.dataset.how || 'Chapeau verrouillé') + ' pour le débloquer.', 3200); Sfx.play('error'); return; }
+    profile.hat = b.dataset.hat; saveProfile(); renderProfile(); Sfx.play('tap');
+  });
+  /* ------------------------------ trophées ------------------------------ */
+  function renderTroph() {
+    var T = window.Trophees; if (!T) return;
+    var st = T.stats, list = T.list();
+    var nbGames = Object.keys(st.per).length;
+    $('#troph-stats').innerHTML = [[st.games, 'jeux joués'], [st.wins, 'victoires'], [st.podiums, 'podiums'], [st.soirees, 'soirées'], [st.plateaux, 'plateaux'], [nbGames, 'jeux essayés']].map(function (x) { return '<div class="sg"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('');
+    $('#troph-count').textContent = st.got.length + '/' + list.length;
+    $('#troph-list').innerHTML = list.map(function (b) {
+      return '<div class="badge' + (b.done ? '' : ' locked') + '"><span class="bico">' + b.ico + '</span><span class="btx"><b>' + esc(b.n) + '</b><small>' + esc(b.desc) + '</small><small>Chapeau : ' + esc(Skins.hat(b.hat).n) + (b.done ? ' ✓' : '') + '</small>' +
+        (b.done ? '' : '<span class="prog"><i style="width:' + Math.round(b.cur / b.max * 100) + '%"></i></span>') + '</span>' + Skins.svg(profile.skin, profile.color, 44, b.hat) + '</div>';
+    }).join('');
+  }
+  $('#btn-troph').onclick = function () { renderTroph(); show('troph'); Sfx.play('tap'); };
+  $('#btn-how').onclick = function () {
+    modal('Un téléphone crée la partie (l’hôte), les autres scannent le QR code ou tapent le code à 4 lettres. Choisissez une Soirée (des jeux d’affilée) ou le Plateau (dés, pièces et étoiles entre les jeux). Chaque jeu explique ses règles avant de commencer : appuyez sur « Prêt ! ». Une télé ou un PC peut servir de grand écran. Les badges débloquent des chapeaux !');
+  };
+  var popT = 0;
+  function showUnlocks(list) {
+    if (!list || !list.length) return;
+    list.forEach(function (b, i) {
+      setTimeout(function () {
+        var old = document.querySelector('.unlock-pop'); if (old) old.remove();
+        var d = document.createElement('div'); d.className = 'unlock-pop';
+        d.innerHTML = '<span class="ui">' + Skins.svg(profile.skin, profile.color, 54, b.hat) + '</span><span>' + b.ico + ' Badge « ' + esc(b.n) + ' » !<small>Chapeau débloqué : ' + esc(Skins.hat(b.hat).n) + '</small></span>';
+        document.body.appendChild(d); Sfx.play('fanfare'); vibrate([30, 40, 60]);
+        clearTimeout(popT); popT = setTimeout(function () { d.remove(); }, 3600);
+      }, i * 3800 + 600);
+    });
   }
   $('#pick-skin').addEventListener('click', function (e) { var b = e.target.closest('[data-skin]'); if (!b) return; profile.skin = b.dataset.skin; saveProfile(); renderProfile(); Sfx.play('tap'); });
   $('#pick-color').addEventListener('click', function (e) { var b = e.target.closest('[data-color]'); if (!b) return; profile.color = b.dataset.color; saveProfile(); renderProfile(); Sfx.play('tap'); });
@@ -211,7 +261,7 @@
       requestWake();
       Sfx.play('join');
       if (wantCode) toast(code === wantCode ? 'Partie ' + code + ' reprise : les joueurs se reconnectent…' : 'Nouveau code : ' + code + ' (l’ancien n’était plus disponible).', 4000);
-    }, { name: profile.name, color: profile.color, skin: profile.skin }, 0, wantCode);
+    }, { name: profile.name, color: profile.color, skin: profile.skin, hat: profile.hat }, 0, wantCode);
   }
   // rechargement de la page de l'hôte : on mémorise le code et les choix du salon pour recréer la même partie
   function saveHostRoom() {
@@ -226,13 +276,13 @@
   function doJoin(code) {
     banner('Connexion à la partie ' + code + '…');
     busy($('#btn-do-join'), true, 'Connexion…'); busy($('#btn-join-invite'), true, 'Connexion…');
-    Net.join(code, profile.name, profile.color, profile.skin);
+    Net.join(code, profile.name, profile.color, profile.skin, profile.hat);
   }
   function resetJoinButtons() { busy($('#btn-do-join'), false); busy($('#btn-join-invite'), false); busy($('#btn-create'), false); }
 
   function goHome() {
     clearHostRoom();
-    stopTicker(); session = null; meta = null; unmountGame(); hideOverlays();
+    stopTicker(); session = null; meta = null; specPid = null; unmountGame(); hideOverlays(); hideBoard(); document.body.classList.remove('screen-host');
     releaseWake(); banner(''); resetJoinButtons();
     inviteCode = '';
     history.replaceState(null, '', location.pathname);
@@ -273,6 +323,7 @@
     if (!m) return;
     if (m.t === 'meta') onMeta(m);
     else if (m.t === 'g') onSnap(m);
+    else if (m.t === 'b') onBoard(m.d);
   });
 
   /* ------------------------------ salon ------------------------------ */
@@ -296,11 +347,30 @@
       var tags = (p.host ? '<i class="tag host">hôte</i>' : '') + (p.bot ? '<i class="tag">robot</i>' : '') + (p.pid === Net.me ? '<i class="tag me">toi</i>' : '');
       var ping = p.connected === false ? '<em class="pg off">déconnecté</em>' : (p.host || p.bot ? '' : '<em class="pg ' + (p.ping > 250 ? 'bad' : p.ping > 120 ? 'mid' : '') + '">' + (p.ping || '…') + ' ms</em>');
       var kick = isHost && p.pid !== Net.me ? '<button class="kick" data-kick="' + p.pid + '" aria-label="Exclure ' + esc(p.name) + '">✕</button>' : '';
-      return '<li class="pl' + (p.connected === false ? ' off' : '') + '" style="--pc:' + esc(p.color) + '">' + avatar(p.pid, 44) + '<span class="pname">' + esc(p.name) + tags + '</span>' + ping + kick + '</li>';
+      var team = '';
+      if (isHost && lobbySel.teams && lobbySel.mode === 'party' && !(lobbySel.screen && p.pid === 'h')) {
+        var T = Core.TEAMS[teamOfLobby(p.pid)];
+        team = '<button class="team-badge" style="--tc:' + T.c + '" data-team="' + p.pid + '" aria-label="Changer d’équipe">' + T.ico + ' ' + esc(T.n.replace('Équipe ', '')) + '</button>';
+      }
+      if (isHost && lobbySel.screen && p.pid === 'h') tags += '<i class="tag">écran</i>';
+      return '<li class="pl' + (p.connected === false ? ' off' : '') + '" style="--pc:' + esc(p.color) + '">' + avatar(p.pid, 44) + '<span class="pname">' + esc(p.name) + tags + '</span>' + ping + team + kick + '</li>';
     }).join('');
     if (!isHost) return;
     // jeux
-    var n = players.length;
+    var n = players.length - (lobbySel.screen ? 1 : 0);
+    $('#board-ico').innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#2EE6A8" stroke="#1E1A3A" stroke-width="4"/><circle cx="18" cy="30" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><circle cx="30" cy="18" r="5" fill="#FF5D5D" stroke="#1E1A3A" stroke-width="3"/><circle cx="46" cy="26" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><path d="M34 34 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/></svg>';
+    $('#tile-board').classList.toggle('sel', lobbySel.mode === 'plateau');
+    $('#party-opts').classList.toggle('dim', lobbySel.mode !== 'party');
+    $('#board-opts').classList.toggle('dim', lobbySel.mode !== 'plateau');
+    $('#board-turns').querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', +b.dataset.turns === lobbySel.turns); });
+    $('#map-row').innerHTML = [{ id: 'random', n: 'Au hasard', emoji: '🎲' }].concat(Plateau.MAPS).map(function (m) {
+      return '<button class="map-chip' + (lobbySel.map === m.id ? ' sel' : '') + '" data-map="' + m.id + '"' + (m.desc ? ' title="' + esc(m.desc) + '"' : '') + '><span>' + m.emoji + '</span>' + esc(m.n) + '</button>';
+    }).join('');
+    $('#tg-teams').setAttribute('aria-checked', String(!!lobbySel.teams));
+    $('#tg-teams').disabled = lobbySel.mode !== 'party';
+    $('#tg-teams').style.opacity = lobbySel.mode === 'party' ? '' : '.5';
+    $('#tg-screen').setAttribute('aria-checked', String(!!lobbySel.screen));
+    document.body.classList.toggle('screen-host', !!lobbySel.screen);
     $('#party-ico').innerHTML = '<svg viewBox="0 0 64 64"><path d="M10 54 L24 14 L50 40 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="4" stroke-linejoin="round"/><circle cx="44" cy="14" r="4" fill="#FF4F9A"/><circle cx="54" cy="26" r="3" fill="#2EE6A8"/><path d="M34 8 l3 6" stroke="#3A86FF" stroke-width="4" stroke-linecap="round"/></svg>';
     $('#tile-party').classList.toggle('sel', lobbySel.mode === 'party');
     $('#party-count').classList.toggle('dim', lobbySel.mode !== 'party');
@@ -320,10 +390,10 @@
     var hint = '', can = true;
     if (lobbySel.mode === 'single' && !g) { can = false; hint = 'Choisis un jeu.'; }
     else if (g && n < g.min) { can = false; hint = 'Il faut au moins ' + g.min + ' joueurs pour ' + g.n + '.'; }
-    else if (!g && n < 2) { can = false; hint = 'Il faut au moins 2 joueurs. Fais scanner le QR code !'; }
+    else if (!g && n < 2) { can = false; hint = 'Il faut au moins 2 joueurs' + (lobbySel.screen ? ' (sans compter l’écran)' : '') + '. Fais scanner le QR code !'; }
     $('#start-hint').textContent = hint;
     $('#btn-start').disabled = !can;
-    $('#btn-start').textContent = g ? 'Lancer « ' + g.n + ' »' : 'Lancer la soirée';
+    $('#btn-start').textContent = g ? 'Lancer « ' + g.n + ' »' : lobbySel.mode === 'plateau' ? 'Lancer le plateau' : 'Lancer la soirée';
   }
   // options du jeu choisi (def.options), ex. circuit du kart
   function renderGameOpts() {
@@ -344,10 +414,22 @@
     o[b.dataset.oid] = b.dataset.ov; Sfx.play('tap'); saveHostRoom(); renderLobby();
   };
   $('#tile-party').onclick = function () { lobbySel.mode = 'party'; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
+  $('#tile-board').onclick = function () { lobbySel.mode = 'plateau'; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
+  $('#board-turns').onclick = function (e) { var b = e.target.closest('[data-turns]'); if (!b) return; lobbySel.mode = 'plateau'; lobbySel.turns = +b.dataset.turns; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
+  $('#map-row').onclick = function (e) { var b = e.target.closest('[data-map]'); if (!b) return; lobbySel.mode = 'plateau'; lobbySel.map = b.dataset.map; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
+  $('#tg-teams').onclick = function () { lobbySel.teams = !lobbySel.teams; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
+  $('#tg-screen').onclick = function () { lobbySel.screen = !lobbySel.screen; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
+  function teamOfLobby(pid) {
+    if (lobbySel.teamOf[pid] === 0 || lobbySel.teamOf[pid] === 1) return lobbySel.teamOf[pid];
+    var list = players.filter(function (p) { return !(lobbySel.screen && p.pid === 'h'); }), i = list.map(function (p) { return p.pid; }).indexOf(pid);
+    return i < 0 ? 0 : i % 2;
+  }
   $('#party-count').onclick = function (e) { var b = e.target.closest('[data-count]'); if (!b) return; lobbySel.mode = 'party'; lobbySel.count = +b.dataset.count; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
   $('#game-tiles').onclick = function (e) { var b = e.target.closest('[data-gid]'); if (!b) return; lobbySel.mode = 'single'; lobbySel.gid = b.dataset.gid; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
   $('#theme-row').onclick = function (e) { var b = e.target.closest('[data-theme]'); if (!b) return; lobbySel.theme = b.dataset.theme; try { localStorage.setItem('fdp-theme', lobbySel.theme); } catch (x) {} Sfx.play('tap'); renderLobby(); };
   $('#player-list').onclick = function (e) {
+    var tb = e.target.closest('[data-team]');
+    if (tb) { lobbySel.teamOf[tb.dataset.team] = 1 - teamOfLobby(tb.dataset.team); Sfx.play('tap'); saveHostRoom(); renderLobby(); return; }
     var b = e.target.closest('[data-kick]'); if (!b) return;
     var p = player(b.dataset.kick);
     confirmBox('Exclure ' + (p ? p.name : 'ce joueur') + ' de la partie ?', 'Exclure', function () { Net.kick(b.dataset.kick); });
@@ -356,7 +438,10 @@
     if (!session) return;
     var opts = lobbySel.mode === 'single'
       ? { mode: 'single', gid: lobbySel.gid, theme: lobbySel.theme, gopts: (function () { var o = {}; o[lobbySel.gid] = lobbySel.gopts[lobbySel.gid] || {}; return o; })() }
-      : { mode: 'party', count: lobbySel.count, theme: lobbySel.theme };
+      : lobbySel.mode === 'plateau' ? { mode: 'plateau', count: lobbySel.turns, map: lobbySel.map, theme: lobbySel.theme }
+        : { mode: 'party', count: lobbySel.count, theme: lobbySel.theme };
+    if (lobbySel.screen) opts.screen = true;
+    if (lobbySel.teams && opts.mode === 'party') { opts.teams = true; opts.teamOf = {}; players.forEach(function (p) { opts.teamOf[p.pid] = teamOfLobby(p.pid); }); }
     saveHostRoom();
     if (!session.start(opts)) toast(session.error || 'Impossible de lancer.');
   };
@@ -368,53 +453,95 @@
   };
 
   /* ------------------------------ phases de jeu ------------------------------ */
-  function hideOverlays() { ['#ov-intro', '#ov-podium', '#ov-final', '#ov-spect', '#ending', '#ov-rotate'].forEach(function (s) { $(s).classList.add('hidden'); }); }
+  function hideOverlays() { ['#ov-intro', '#ov-podium', '#ov-final', '#ov-spect', '#ending', '#ov-rotate', '#spec-bar'].forEach(function (s) { $(s).classList.add('hidden'); }); }
   function onMeta(m) {
     var prev = meta; meta = m;
     if (m.error && m.seq !== lastErrSeq && m.phase === 'lobby') { lastErrSeq = m.seq; toast(m.error, 3500); }
-    if (m.phase === 'lobby') { unmountGame(); hideOverlays(); show('lobby'); renderLobby(); return; }
+    document.body.classList.toggle('screen-host', !!(m.screen && m.screen === Net.me));
+    if (m.phase !== 'board') hideBoard();
+    if (m.phase === 'lobby') { introKey = ''; unmountGame(); hideOverlays(); show('lobby'); renderLobby(); return; }
     show('game');
     var th = m.theme ? Themes.get(m.theme) : null;
     var scr = $('#scr-game');
     if (th && scr.dataset.theme !== th.id) { scr.dataset.theme = th.id; Themes.apply(scr, th); Themes.particles(scr, th, 22); }
-    $('#bar-title').textContent = (m.gname || '') + (m.rounds > 1 ? ' · ' + m.round + '/' + m.rounds : '');
+    $('#bar-title').textContent = m.phase === 'board' ? 'Plateau · tour ' + m.round + '/' + m.rounds : (m.gname || '') + (m.rounds > 1 ? ' · ' + m.round + '/' + m.rounds : '');
     var inGame = m.inGame.indexOf(Net.me) >= 0;
-    hideOverlays();
-    if (m.phase === 'intro') { unmountGame(); renderIntro(m); }
+    if (m.phase === 'intro' && m.round === 1 && !(prev && prev.phase === 'intro' && prev.round === 1)) recorded = {};
+    if (m.phase === 'board' && m.round === 1 && !(prev && prev.phase === 'board')) recorded = {};
+    var keepIntro = m.phase === 'intro' && introKey === m.round + ':' + m.gid && !$('#ov-intro').classList.contains('hidden');
+    if (!keepIntro) hideOverlays();
+    if (m.phase === 'intro') { unmountGame(); if (keepIntro) updateIntro(m); else renderIntro(m); }
+    else if (m.phase === 'board') { introKey = ''; unmountGame(); showBoard(); }
     else if (m.phase === 'game') {
-      if (!inGame) { unmountGame(); $('#ov-spect').classList.remove('hidden'); }
-      else ensureMounted(m.gid);
+      introKey = '';
+      if (!inGame) { if (!specPid) { unmountGame(); $('#ov-spect').classList.remove('hidden'); } else renderSpecBar(); }
+      else { specPid = null; ensureMounted(m.gid); }
       $('#ending').classList.toggle('hidden', !m.ending);
       checkRotate();
       if (m.ending && !(prev && prev.ending)) Sfx.play('ding');
-    } else if (m.phase === 'podium') { unmountGame(); renderPodium(m); }
-    else if (m.phase === 'final') { unmountGame(); renderFinal(m); }
+    } else if (m.phase === 'podium') { introKey = ''; unmountGame(); recordRound(m); renderPodium(m); }
+    else if (m.phase === 'final') { introKey = ''; unmountGame(); recordRound(m); recordFinal(m); renderFinal(m); }
   }
   function onSnap(m) {
     if (!meta || meta.phase !== 'game' || m.gid !== meta.gid) return;
+    if (m.spec) {
+      // vue spectateur : on affiche le jeu tel que le voit le joueur suivi
+      if (meta.inGame.indexOf(Net.me) >= 0) return;
+      if (specPid !== m.spec) { specPid = m.spec; unmountGame(); }
+      $('#ov-spect').classList.add('hidden');
+      renderSpecBar();
+    } else if (specPid) { specPid = null; unmountGame(); $('#spec-bar').classList.add('hidden'); }
     lastSnap = m.d;
     ensureMounted(m.gid);
     if (mounted) { try { mounted.game.render(m.d, ctx); } catch (e) { console.error('render', e); } }
   }
+  function renderSpecBar() {
+    var bar = $('#spec-bar'); if (!specPid || !meta) { bar.classList.add('hidden'); return; }
+    bar.classList.remove('hidden');
+    var h = '<span class="eye">👀</span>' + avatar(specPid, 30) + '<span>' + esc(nameOf(specPid)) + '</span>';
+    if ($('#spec-who')._h !== h) { $('#spec-who')._h = h; $('#spec-who').innerHTML = h; }
+  }
+  function specStep(d) {
+    if (!meta || !meta.inGame.length) return;
+    var i = meta.inGame.indexOf(specPid), to = meta.inGame[(i + d + meta.inGame.length) % meta.inGame.length];
+    Net.sendInput({ _core: 'follow', to: to }); Sfx.play('tap');
+  }
+  $('#spec-prev').onclick = function () { specStep(-1); };
+  $('#spec-next').onclick = function () { specStep(1); };
   function ensureMounted(gid) {
     if (mounted && mounted.gid === gid) return;
     unmountGame();
     var g = Core.games[gid]; if (!g) return;
     var root = $('#game-root');
-    root.innerHTML = ''; root.className = 'g-' + gid;
+    root.innerHTML = ''; root.className = 'g-' + gid + (specPid ? ' spectating' : '');
     ctx.el = root;
     mounted = { gid: gid, game: g };
     try { g.mount(root, ctx); } catch (e) { console.error('mount', e); }
     if (lastSnap && meta && meta.gid === gid) { try { g.render(lastSnap, ctx); } catch (e) { console.error(e); } }
   }
   function unmountGame() {
-    if (!mounted) return;
+    if (!mounted) { if (!meta || meta.phase !== 'game') specPid = null; return; }
     try { mounted.game.unmount && mounted.game.unmount(); } catch (e) { console.error('unmount', e); }
     mounted = null; lastSnap = null;
     $('#game-root').innerHTML = '';
+    if (!meta || meta.phase !== 'game') specPid = null;
   }
+  /* plateau */
+  function boardApi() {
+    return { me: Net.me, player: player, avatar: avatar, skinSVG: function (a, b, c, d) { return Skins.svg(a, b, c, d); },
+      send: function (m) { Net.sendInput(m); }, sfx: function (n) { Sfx.play(n); }, vibrate: vibrate,
+      nextName: function () { return meta && meta.gname; }, isScreen: function () { return !!(meta && meta.screen === Net.me); } };
+  }
+  function showBoard() {
+    var el = $('#ov-board');
+    el.classList.remove('hidden');
+    if (!boardOn) { boardOn = true; BoardUI.mount(el, boardApi()); Sfx.play('whoosh'); }
+  }
+  function hideBoard() { if (boardOn) { BoardUI.unmount(); boardOn = false; } $('#ov-board').classList.add('hidden'); }
+  function onBoard(d) { if (meta && meta.phase === 'board') { showBoard(); BoardUI.render(d); } }
+
   function checkRotate() {
-    var need = meta && meta.orient === 'landscape' && !rotateDismissed && matchMedia('(orientation: portrait)').matches && matchMedia('(pointer: coarse)').matches;
+    var need = meta && meta.orient === 'landscape' && !specPid && !rotateDismissed && matchMedia('(orientation: portrait)').matches && matchMedia('(pointer: coarse)').matches;
     $('#ov-rotate').classList.toggle('hidden', !need);
   }
   window.addEventListener('resize', function () { if (meta && meta.phase === 'game') checkRotate(); });
@@ -427,38 +554,86 @@
     function step() { var left = Math.max(0, Math.ceil((end - performance.now()) / 1000)); if (el.textContent !== String(left)) { el.textContent = left; if (onTick) onTick(left); } if (left <= 0) clearInterval(cdT); }
     step(); cdT = setInterval(step, 100);
   }
+  function teamChips(m) {
+    if (!m.teamOf) return '';
+    return '<div class="intro-teams">' + [0, 1].map(function (t) {
+      var T = Core.TEAMS[t];
+      return '<span class="tm" style="--tc:' + T.c + '">' + T.ico + ' ' + Object.keys(m.teamOf).filter(function (p) { return m.teamOf[p] === t; }).map(function (p) { return avatar(p, 26); }).join('') + '</span>';
+    }).join('') + '</div>';
+  }
+  function readyRow(m) {
+    return m.inGame.map(function (pid) { var p = player(pid) || {}; var ok = p.bot || m.ready.indexOf(pid) >= 0; return avatar(pid, 34).replace('class="av', 'class="av ' + (ok ? 'yes' : 'no')); }).join('');
+  }
   function renderIntro(m) {
     var g = Core.games[m.gid] || {};
     var th = m.theme ? Themes.get(m.theme) : null;
     var ov = $('#ov-intro');
+    introKey = m.round + ':' + m.gid;
+    var playing = m.inGame.indexOf(Net.me) >= 0, isReady = (m.ready || []).indexOf(Net.me) >= 0;
     ov.innerHTML = '<div class="intro-card">' +
-      (m.rounds > 1 ? '<p class="intro-round">Jeu ' + m.round + ' sur ' + m.rounds + '</p>' : '') +
+      (m.rounds > 1 ? '<p class="intro-round">' + (m.mode === 'plateau' ? 'Mini-jeu du tour ' : 'Jeu ') + m.round + ' sur ' + m.rounds + '</p>' : '') +
       '<div class="intro-ico">' + (g.icon || '') + '</div><h2>' + esc(g.n) + '</h2><p class="intro-desc">' + esc(g.desc) + '</p>' +
+      ((g.how || HOW[g.id]) ? '<p class="intro-how">' + esc(g.how || HOW[g.id]) + '</p>' : '') +
       (th ? '<p class="intro-theme">' + th.emoji + ' Décor : ' + esc(th.n) + '</p>' : '') +
+      teamChips(m) +
+      '<div class="ready-row" id="ready-row">' + readyRow(m) + '</div>' +
       '<div class="intro-cd" id="intro-cd"></div>' +
-      (Net.isHost ? '<button class="btn small ghost" id="btn-skip-intro">Passer</button>' : '') + '</div>';
+      (playing ? '<button class="btn big ' + (isReady ? 'mint done' : 'pink') + ' btn-ready" id="btn-ready"' + (isReady ? ' disabled' : '') + '>' + (isReady ? 'Prêt·e ✓' : 'Prêt ! 👍') + '</button>' : '<p class="next">Tu regardes cette manche.</p>') +
+      (Net.isHost ? '<button class="btn small ghost" id="btn-skip-intro" style="margin-top:8px">Passer</button>' : '') + '</div>';
     ov.classList.remove('hidden');
     countdown($('#intro-cd'), m.left, function (l) { if (l > 0 && l <= 3) Sfx.play('tick'); if (l === 0) Sfx.play('go'); });
     var sk = $('#btn-skip-intro'); if (sk) sk.onclick = function () { if (session) session.next(); };
+    var rb = $('#btn-ready'); if (rb) rb.onclick = function () { Net.sendInput({ _core: 'ready' }); rb.disabled = true; rb.className = 'btn big mint done btn-ready'; rb.textContent = 'Prêt·e ✓'; Sfx.play('play'); vibrate(20); };
     Sfx.play('whoosh');
   }
+  function updateIntro(m) {
+    var r = $('#ready-row'); if (r) { var h = readyRow(m); if (r._h !== h) { r._h = h; r.innerHTML = h; } }
+    countdown($('#intro-cd'), m.left, function (l) { if (l > 0 && l <= 3) Sfx.play('tick'); if (l === 0) Sfx.play('go'); });
+  }
+  // commandes résumées pour l'écran d'intro (si le jeu ne fournit pas def.how)
+  var HOW = {
+    arene: '👆 Glisse pour bouger · bouton « Élan » pour pousser', ballons: '👆 Tape les ballons', boules: '👆 Glisse pour bouger · « Lancer » tire devant toi',
+    cards: '👆 Touche une carte pour la poser · « Piocher » si tu ne peux pas jouer', chevaux: '🎲 Lance le dé puis touche le cheval à avancer',
+    fragile: '👆 Glisse pour bouger · « Saut » pour franchir un trou', kart: '📱 Paysage · boutons à gauche pour tourner, à droite dérapage et objet',
+    memoire: '👆 Regarde, puis touche les couleurs dans l’ordre', meteores: '👆 Glisse pour esquiver · « Choc » pour bousculer',
+    monstre: '👆 Glisse pour bouger · boutons de pouvoir en bas', parcours: '👆 Joystick à gauche · « Sauter » et « Pousser » à droite',
+    patate: '👆 Touche un joueur pour lui lancer la patate', peche: '👆 Glisse le doigt pour déplacer ton panier', pouces: '👆 Tape vite pour courir · glisse vers le haut pour sauter',
+    reflex: '👆 Tape dès que « TAPE ! » apparaît', trainees: '👆 Boutons ou glisse pour tourner', tresor: '👆 Glisse n’importe où pour te déplacer'
+  };
   var MEDALS = ['🥇', '🥈', '🥉'];
   function nameOf(pid) { var p = player(pid); return p ? p.name : '(parti)'; }
+  function teamBars(m, plus) {
+    if (!m.teamScores) return '';
+    var lead = m.teamScores[0] === m.teamScores[1] ? -1 : (m.teamScores[0] > m.teamScores[1] ? 0 : 1);
+    return '<div class="team-bars">' + [0, 1].map(function (t) {
+      var T = Core.TEAMS[t];
+      return '<div class="tb' + (lead === t ? ' lead' : '') + '" style="--tc:' + T.c + '"><span>' + T.ico + ' ' + esc(T.n) + '</span><b>' + m.teamScores[t] + '</b>' + (plus && plus[t] ? '<em>+' + plus[t] + '</em>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function boardOrder(b) { return Object.keys(b.pl).sort(function (x, y) { return (b.pl[y].s - b.pl[x].s) || (b.pl[y].c - b.pl[x].c); }); }
   function renderPodium(m) {
     var r = m.lastResult || { ranking: [], points: {} };
     var totals = Object.keys(m.scores).sort(function (a, b) { return m.scores[b] - m.scores[a]; });
     var max = Math.max.apply(null, totals.map(function (p) { return m.scores[p]; }).concat([1]));
-    var ov = $('#ov-podium');
-    ov.innerHTML = '<div class="podium-card">' +
-      '<p class="intro-round">Jeu ' + m.round + ' sur ' + m.rounds + ' terminé</p><h2>' + esc(r.gname) + '</h2>' +
-      '<ol class="res">' + r.ranking.map(function (pid, i) {
-        return '<li style="--d:' + (i * 0.12) + 's">' + '<span class="rk">' + (MEDALS[i] || (i + 1)) + '</span>' + avatar(pid, 38) + '<span class="nm">' + esc(nameOf(pid)) + '</span><b class="plus">+' + r.points[pid] + '</b></li>';
-      }).join('') + '</ol>' +
-      '<h3>Classement général</h3><div class="bars">' + totals.map(function (pid, i) {
+    var ov = $('#ov-podium'), b = m.board;
+    var general;
+    if (b) {
+      general = '<h3>Classement du plateau</h3><ol class="res">' + boardOrder(b).map(function (pid, i) {
+        return '<li style="--d:' + (0.4 + i * 0.08) + 's"><span class="rk">' + (i + 1) + '</span>' + avatar(pid, 30) + '<span class="nm">' + esc(nameOf(pid)) + '</span><b>⭐ ' + b.pl[pid].s + '</b>&nbsp;<b>🪙 ' + b.pl[pid].c + '</b></li>';
+      }).join('') + '</ol>';
+    } else {
+      general = (m.teamScores ? '<h3>Équipes</h3>' + teamBars(m, r.teamPts) : '') + '<h3>Classement général</h3><div class="bars">' + totals.map(function (pid, i) {
         var from = (prevScores[pid] || 0) / max * 100, to = m.scores[pid] / max * 100;
         return '<div class="bar" style="--pc:' + esc((player(pid) || {}).color || '#888') + '">' + avatar(pid, 28) + '<span class="bn">' + esc(nameOf(pid)) + '</span><div class="track"><i style="width:' + from + '%" data-to="' + to + '"></i></div><b>' + m.scores[pid] + '</b></div>';
-      }).join('') + '</div>' +
-      '<p class="next">Jeu suivant dans <b id="pod-cd"></b> s</p>' +
+      }).join('') + '</div>';
+    }
+    ov.innerHTML = '<div class="podium-card">' +
+      '<p class="intro-round">' + (b ? 'Tour ' : 'Jeu ') + m.round + ' sur ' + m.rounds + ' terminé</p><h2>' + esc(r.gname) + '</h2>' +
+      '<ol class="res">' + r.ranking.map(function (pid, i) {
+        var gain = b && r.coins ? '<b class="coin-plus">+' + (r.coins[pid] || 0) + ' 🪙</b>' : '<b class="plus">+' + r.points[pid] + '</b>';
+        return '<li style="--d:' + (i * 0.12) + 's">' + '<span class="rk">' + (MEDALS[i] || (i + 1)) + '</span>' + avatar(pid, 38) + '<span class="nm">' + esc(nameOf(pid)) + '</span>' + gain + '</li>';
+      }).join('') + '</ol>' + general +
+      '<p class="next">' + (b ? 'Retour au plateau dans ' : 'Jeu suivant dans ') + '<b id="pod-cd"></b> s</p>' +
       (Net.isHost ? '<button class="btn sun" id="btn-next">Suivant →</button>' : '') + '</div>';
     ov.classList.remove('hidden');
     requestAnimationFrame(function () { setTimeout(function () { ov.querySelectorAll('.track i').forEach(function (i) { i.style.width = i.dataset.to + '%'; }); }, 300); });
@@ -471,16 +646,27 @@
   }
   function renderFinal(m) {
     prevScores = {};
-    var totals = Object.keys(m.scores).sort(function (a, b) { return m.scores[b] - m.scores[a]; });
+    var b = m.board && m.final ? m.board : null;
+    var totals = b ? m.final.ranking.slice() : Object.keys(m.scores).sort(function (a, c) { return m.scores[c] - m.scores[a]; });
     var steps = [totals[1], totals[0], totals[2]];
     var ov = $('#ov-final');
-    ov.innerHTML = '<div class="final-card"><h2>' + (m.mode === 'single' ? esc(m.gname) : 'Fin de la soirée !') + '</h2>' +
+    var label = function (pid) { return b && b.pl[pid] ? '<b class="stars">⭐ ' + b.pl[pid].s + '</b><b>🪙 ' + b.pl[pid].c + '</b>' : '<b>' + m.scores[pid] + ' pts</b>'; };
+    var head = '';
+    if (b) {
+      head = '<p class="intro-round">Étoiles bonus</p><ul class="bonus-list">' + m.final.bonus.map(function (x, i) {
+        return '<li style="--d:' + (0.2 + i * 0.35) + 's"><span class="bi">' + x.ico + '</span><span class="bt">' + esc(x.n) + '<small>' + (x.pids.length ? '+1 ⭐ pour ' + x.pids.map(nameOf).map(esc).join(', ') : 'Personne') + '</small></span><span class="bw">' + x.pids.slice(0, 3).map(function (p) { return avatar(p, 30); }).join('') + '</span></li>';
+      }).join('') + '</ul>';
+    } else if (m.teamScores) {
+      var w = m.teamScores[0] === m.teamScores[1] ? -1 : (m.teamScores[0] > m.teamScores[1] ? 0 : 1);
+      head = '<p class="intro-round">' + (w < 0 ? 'Égalité parfaite !' : Core.TEAMS[w].ico + ' ' + esc(Core.TEAMS[w].n) + ' gagne !') + '</p>' + teamBars(m);
+    }
+    ov.innerHTML = '<div class="final-card"><h2>' + (m.mode === 'single' ? esc(m.gname) : b ? 'Fin du plateau !' : 'Fin de la soirée !') + '</h2>' + head +
       '<div class="steps">' + steps.map(function (pid, i) {
         if (!pid) return '<div class="step empty"></div>';
         var place = [2, 1, 3][i];
-        return '<div class="step s' + place + '" style="--pc:' + esc((player(pid) || {}).color || '#888') + '"><div class="who">' + avatar(pid, place === 1 ? 74 : 58) + '<span>' + esc(nameOf(pid)) + '</span><b>' + m.scores[pid] + ' pts</b></div><div class="block">' + place + '</div></div>';
+        return '<div class="step s' + place + '" style="--pc:' + esc((player(pid) || {}).color || '#888') + '"><div class="who">' + avatar(pid, place === 1 ? 74 : 58) + '<span>' + esc(nameOf(pid)) + '</span>' + label(pid) + '</div><div class="block">' + place + '</div></div>';
       }).join('') + '</div>' +
-      '<ol class="rest" start="4">' + totals.slice(3).map(function (pid) { return '<li>' + avatar(pid, 28) + '<span>' + esc(nameOf(pid)) + '</span><b>' + m.scores[pid] + '</b></li>'; }).join('') + '</ol>' +
+      '<ol class="rest" start="4">' + totals.slice(3).map(function (pid) { return '<li>' + avatar(pid, 28) + '<span>' + esc(nameOf(pid)) + '</span>' + label(pid) + '</li>'; }).join('') + '</ol>' +
       (Net.isHost ? '<div class="final-btns"><button class="btn big pink" id="btn-replay">Rejouer</button><button class="btn sun" id="btn-lobby">Retour au salon</button></div>'
         : '<p class="next">L’hôte va relancer une partie…</p>') + '</div>';
     ov.classList.remove('hidden');
@@ -488,6 +674,24 @@
     Sfx.play(totals[0] === Net.me ? 'fanfare' : 'win');
     var rp = $('#btn-replay'); if (rp) rp.onclick = function () { if (session) session.replay(); };
     var lb = $('#btn-lobby'); if (lb) lb.onclick = function () { if (session) session.toLobby(); };
+  }
+  /* trophées : une seule fois par manche / par partie */
+  function recordRound(m) {
+    var r = m.lastResult; if (!r || !window.Trophees || DEV) return; // le mode test (robots) ne compte pas
+    var key = 'r' + r.round + ':' + r.gid;
+    if (recorded[key]) return; recorded[key] = 1;
+    var rank = r.ranking.indexOf(Net.me); if (rank < 0) return;
+    showUnlocks(Trophees.recordRound({ gid: r.gid, rank: rank, n: r.ranking.length, mode: m.mode }));
+  }
+  function recordFinal(m) {
+    if (!window.Trophees || DEV || recorded.final || m.mode === 'single') return;
+    recorded.final = 1;
+    var rank, extra = {};
+    if (m.board && m.final) { rank = m.final.ranking.indexOf(Net.me); extra.stars = m.board.pl[Net.me] ? m.board.pl[Net.me].s : 0; }
+    else rank = Object.keys(m.scores).sort(function (a, c) { return m.scores[c] - m.scores[a]; }).indexOf(Net.me);
+    if (rank < 0) return;
+    var team = !!m.teamScores, my = m.teamOf ? m.teamOf[Net.me] : -1;
+    showUnlocks(Trophees.recordFinal({ mode: m.mode, rank: rank, stars: extra.stars || 0, team: team, teamWon: team && my >= 0 && m.teamScores[my] > m.teamScores[1 - my] }));
   }
   function confetti(el) {
     var cols = ['#FF4F9A', '#FFD23F', '#2EE6A8', '#3A86FF', '#FF8A3D', '#9B5DE5'];
@@ -562,10 +766,11 @@
     session.setPlayers(players);
     startTicker();
     var theme = params.get('theme') || 'random';
-    if (DEV === 'party') session.start({ mode: 'party', count: 0, theme: theme });
+    if (DEV === 'party') session.start({ mode: 'party', count: 0, theme: theme, teams: params.get('teams') === '1', screen: params.get('screen') === '1' });
+    else if (DEV === 'plateau') session.start({ mode: 'plateau', count: +params.get('turns') || 5, map: params.get('map') || 'random', theme: theme, screen: params.get('screen') === '1' });
     else if (DEV !== 'lobby') {
       if (!Core.games[DEV]) { show('lobby'); renderLobby(); toast('Jeu inconnu : ' + DEV); }
-      else session.start({ mode: 'single', gid: DEV, theme: theme });
+      else session.start({ mode: 'single', gid: DEV, theme: theme, screen: params.get('screen') === '1' });
     }
   } else {
     // reprise après rechargement de la page
@@ -574,7 +779,7 @@
     var hroom = null;
     try { hroom = JSON.parse(sessionStorage.getItem('fdp-host') || 'null'); } catch (e) {}
     if (hroom && profile.name && hroom.name === profile.name && Net.validCode(hroom.code) && Date.now() - hroom.t < 30 * 60 * 1000 && typeof Peer === 'function') {
-      if (hroom.sel) { ['mode', 'count', 'gid', 'theme'].forEach(function (k) { if (hroom.sel[k] !== undefined) lobbySel[k] = hroom.sel[k]; }); lobbySel.gopts = hroom.sel.gopts || {}; }
+      if (hroom.sel) { ['mode', 'count', 'gid', 'theme', 'turns', 'map', 'teams', 'screen'].forEach(function (k) { if (hroom.sel[k] !== undefined) lobbySel[k] = hroom.sel[k]; }); lobbySel.gopts = hroom.sel.gopts || {}; }
       banner('Reprise de la partie ' + hroom.code + '…');
       startHost(hroom.code);
     } else if (room && profile.name && (!inviteCode || inviteCode === room.code) && room.name === profile.name) doJoin(room.code);

@@ -8,10 +8,18 @@ Des mini-jeux à plusieurs (2 à 8 joueurs). Chacun joue sur son téléphone, sa
    Un **code de 4 lettres** et un **QR code** s'affichent.
 2. **Les autres rejoignent** en scannant le QR code avec l'appareil photo, ou en touchant **Rejoindre** puis en tapant le code.
 3. **L'hôte choisit** :
-   - **Soirée** : 3 jeux, 5 jeux ou tous les jeux à la suite, avec un classement général ;
+   - **Soirée** : 3 jeux, 5 jeux ou tous les jeux à la suite, avec un classement général (option **Deux équipes**) ;
+   - **Plateau** : 5, 8 ou 12 tours. Avant chaque mini-jeu, tout le monde lance son dé en même temps, les pions avancent
+     sur le plateau (Île Bonbon, Fête foraine ou Base lunaire), on gagne des pièces et on achète des étoiles. Le plus d'étoiles gagne ;
    - ou **un seul jeu**. Certains jeux ont des options, par exemple le circuit de *Turbo Galets*.
    - le **décor** : Noël, Printemps, Forêt, Plage, Halloween, Espace ou Aléatoire.
 4. À chaque jeu : 1er **10 pts**, 2e **7**, 3e **5**, 4e **3**, les suivants **1**. Un podium s'affiche entre les jeux.
+5. Avant chaque jeu, les règles s'affichent : touchez **Prêt !** pour commencer tout de suite.
+
+Bonus :
+- **Grand écran** : dans le salon, l'hôte peut cocher « Cet appareil sert de grand écran » (télé, PC). Il affiche la partie
+  sans jouer ; pendant les jeux, ◀ ▶ change le joueur regardé. Un joueur arrivé en retard regarde aussi la partie.
+- **Trophées** : 14 badges à gagner, chacun débloque un chapeau pour votre personnage (sauvegardés sur votre téléphone).
 
 Conseils :
 - **Même Wi‑Fi pour tout le monde** si possible. Les téléphones se connectent directement entre eux. Certains réseaux 4G/5G ou Wi‑Fi publics bloquent cette connexion directe.
@@ -20,7 +28,8 @@ Conseils :
 - **Sur l'écran d'accueil** : dans Safari, Partager → « Sur l'écran d'accueil » ; dans Chrome, ⋮ → « Ajouter à l'écran d'accueil ».
 
 Jeux : Couleurs folles (cartes), Réflexes, Turbo Galets (karts 3D), Grand Parcours (obstacles 3D), Arène, Chasse au trésor,
-Patate chaude, Pêche aux pièces, Plateformes fragiles, Mémoire des couleurs, Tir aux ballons, Course de pouces.
+Patate chaude, Pêche aux pièces, Plateformes fragiles, Mémoire des couleurs, Tir aux ballons, Course de pouces,
+Petits chevaux, Le Monstre, Traînées lumineuses, Pluie de météores, Bataille de boules, Éclair (micro-défis).
 
 ## Publier sur GitHub Pages (gratuit)
 

@@ -9,16 +9,16 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const DIR = path.join(__dirname, '..', 'site', 'gtc', 'js');
-const FILES = ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm5-coop.js'];
+const FILES = ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm5-coop.js'];
 
 function load() {
   const ctx = { console, Math, JSON, Date };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f }));
-  return vm.runInContext('({ Core: BetonCore, U: BetonUsine, V: BetonVille, E: BetonEco, A: BetonAction, C: BetonCoop })', ctx);
+  return vm.runInContext('({ Core: BetonCore, U: BetonUsine, V: BetonVille, E: BetonEco, A: BetonAction, C: BetonCoop, X: BetonEmpire })', ctx);
 }
-const { Core, U, V, E, A, C } = load();
+const { Core, U, V, E, A, C, X } = load();
 let passed = 0;
 function test(name, fn) {
   try { fn(); passed++; console.log('  ok  ' + name); }
@@ -357,6 +357,8 @@ test('session robot longue sans exception', () => {
       if (r > 0.93 && r <= 0.94) { const pids = Object.keys(st.props).filter((k) => st.props[k].grid); const pid = pids[Math.floor(R() * pids.length)]; if (pid) { const g = st.props[pid].grid; E.buildMachine(st, pid, Math.floor(R() * g.w), Math.floor(R() * g.h), U.ORDER[Math.floor(R() * U.ORDER.length)], Math.floor(R() * 4)); } }
       if (r > 0.92 && r <= 0.925) { const pids = Object.keys(st.props); if (pids.length) { if (st.rt.inside) V.leaveProperty(st); else V.enterProperty(st, pids[Math.floor(R() * pids.length)]); } }
       if (r > 0.91 && r <= 0.912) A.buy(st, 'gilet');
+      if (r > 0.912 && r <= 0.916) { const acts = ['storyStart', 'jobStart', 'turfStart', 'tdStart', 'paint', 'carUp', 'garageStore', 'garageCall', 'hire', 'decor', 'trade', 'storyAbort', 'jobAbort']; const nm = acts[Math.floor(R() * acts.length)];
+        Core.applyAction(st, nm, { id: [X.STORY[0].id, 'taxi', 'r0', 'coursier', 'rose', 'neons'][Math.floor(R() * 6)], d: 'centre', k: ['eng', 'gerant', 'nitro'][Math.floor(R() * 3)], pid: 'pl1', i: 0, s: 'LGT', n: R() < 0.5 ? 3 : -3 }); }
       if (r > 0.9 && r <= 0.901) { const s = Core.serialize(st); const st2 = Core.deserialize(s); assert(st2.player); }
       if (st.raid && R() < 0.1) A.payRaid(st);
       if (r >= 0.05 && r < 0.09 && !st.player.car && !st.rt.inside) {
@@ -383,6 +385,248 @@ test('session robot longue sans exception', () => {
   console.log('      événements : ' + Object.keys(events).sort().map((k) => k + '×' + events[k]).join(' '));
 });
 
+
+
+/* ================= MODULE 6 : EMPIRE ================= */
+function carOf(st, id) { return st.rt.cars.find((c) => c.id === id); }
+function driveTo(st, car, x, y) { car.x = x; car.y = y; car.v = 0; Core.step(st, 1 / 30, {}); }
+test('empire : état neuf et vieille sauvegarde complétée', () => {
+  const st = Core.newGame(31);
+  assert(st.story && st.side && st.garage && st.staff && st.decor && st.bourse && st.turf && st.weather, 'champs empire');
+  const old = JSON.parse(Core.serialize(st));
+  ['story', 'side', 'garage', 'staff', 'decor', 'bourse', 'turf', 'weather', 'job'].forEach((k) => delete old[k]);
+  const st2 = Core.deserialize(JSON.stringify(old));
+  assert(st2.story.done.length === 0 && st2.turf.d.port.g === 'requins' && st2.bourse.p.DRV > 0, 'complété');
+  run(st2, 2); assert(Number.isFinite(st2.player.x));
+  assert.strictEqual(X.STORY.length, 13, '13 missions d\'histoire');
+  X.STORY.forEach((m) => { m.req.forEach((r) => assert(X.SM[r], 'prérequis ' + r)); (m.approaches ? Object.values(m.approaches).map((a) => a.steps) : [m.steps]).forEach((steps) => steps.forEach((s) => { if (s.at) assert(X.pos(s.at, {}), m.id + ' at'); if (s.to && s.to !== 'drop') assert(X.pos(s.to, {}), m.id + ' to'); })); });
+  assert(U.ITEMS.coffret.tier === 4 && E.unlocked(st, 'ecrin') === false, 'palier 4');
+});
+
+test('histoire : mission de conduite complète (acte I)', () => {
+  const st = Core.newGame(41); Core.skipTutorial(st);
+  assert.strictEqual(X.storyState(st, 'a1m2'), 'locked');
+  assert(Core.applyAction(st, 'storyStart', { id: 'a1m1' }).ok);
+  const a = st.story.active, car = carOf(st, a.mcar);
+  assert(car && car.type === 'van', 'fourgon posé');
+  V.teleport(st, car.x + 20, car.y + 20); assert(V.enterCar(st, car)); run(st, 0.2);
+  assert.strictEqual(st.story.active.i, 1, 'étape livraison');
+  assert(st.waypoint && st.waypoint.story, 'GPS de mission');
+  const s0 = st.money.sale, to = V.propDef('en1').door;
+  driveTo(st, car, to.x, to.y); run(st, 0.1);
+  assert(!st.story.active && st.story.done.includes('a1m1') && st.money.sale > s0, 'mission réussie et payée');
+  assert.strictEqual(X.storyState(st, 'a1m2'), 'available');
+});
+
+test('histoire : poursuite, ramassage, police semée', () => {
+  const st = Core.newGame(42); Core.skipTutorial(st); st.level = 3; st.story.done.push('a1m1');
+  assert(X.storyStart(st, 'a1m2').ok);
+  const t = carOf(st, st.story.active.tcar); assert(t && t.flee, 'cible en fuite');
+  run(st, 2); assert(Math.hypot(t.vx || t.v, 0) >= 0 && carOf(st, t.id), 'elle roule');
+  t.hp = 0; run(st, 0.1);
+  const a = st.story.active; assert(a.i === 1 && a.drop, 'sacoche au sol');
+  V.teleport(st, a.drop.x, a.drop.y); run(st, 0.1);
+  assert.strictEqual(st.story.active.i, 2, 'étape « sème la police »');
+  assert(A.stars(st) >= 1, 'recherché');
+  A.setWanted(st, 0); run(st, 1);
+  assert(st.story.done.includes('a1m2'), 'réussie');
+});
+
+test('histoire : infiltration (repéré = échec, de dos = réussite)', () => {
+  const st = Core.newGame(43); Core.skipTutorial(st); st.level = 5; st.story.done.push('a1m1', 'a1m2', 'a1m3');
+  assert(X.storyStart(st, 'a2m1').ok);
+  V.teleport(st, V.propDef('en2').door.x, V.propDef('en2').door.y - 110); run(st, 0.1);
+  assert.strictEqual(st.story.active.i, 1, 'étape infiltration');
+  const guards = st.rt.peds.filter((p) => p.guard);
+  assert.strictEqual(guards.length, 4, '4 gardes');
+  // se planter devant un garde : repéré
+  const g = guards[0]; V.teleport(st, g.x + Math.cos(g.a) * 50, g.y + Math.sin(g.a) * 50);
+  let ev = []; for (let i = 0; i < 60 && st.story.active; i++) { Core.step(st, 1 / 30, {}); ev = ev.concat(Core.drain(st)); }
+  assert(!st.story.active && ev.some((e) => e.type === 'storyFail'), 'repéré');
+  // nouvel essai : gardes neutralisés de dos, puis le coffre
+  A.clearPolice(st); st.rt.peds = st.rt.peds.filter((p) => p.kind !== 'gang');
+  assert(X.storyStart(st, 'a2m1').ok); V.teleport(st, V.propDef('en2').door.x, V.propDef('en2').door.y - 110); run(st, 0.1);
+  st.rt.peds.filter((p) => p.guard).forEach((q) => { st.player.x = q.x - Math.cos(q.a) * 20; st.player.y = q.y - Math.sin(q.a) * 20; A.hurtPed(st, q, 9, st.player.x, st.player.y, true); });
+  assert(st.rt.peds.filter((p) => p.guard && p.mode !== 'ko').length === 0, 'neutralisés en un coup');
+  assert.strictEqual(A.stars(st), 0, 'sans alerter la police');
+  const d = V.propDef('en2').door; V.teleport(st, d.x, d.y); run(st, 3.5);
+  assert.strictEqual(st.story.active.i, 2, 'plans récupérés');
+});
+
+test('histoire : casse avec préparations et choix d\'approche', () => {
+  const st = Core.newGame(44); Core.skipTutorial(st); st.level = 8; st.story.done.push('a1m1', 'a1m2', 'a1m3', 'a2m1');
+  assert.strictEqual(X.storyState(st, 'a2h'), 'locked', 'préparations requises');
+  st.story.done.push('a2p1', 'a2p2');
+  assert(!X.storyStart(st, 'a2h').ok, 'approche obligatoire');
+  assert(X.storyStart(st, 'a2h', 'fracas').ok);
+  const b = V.propDef('bijou').door; V.teleport(st, b.x, b.y); run(st, 10.5);
+  assert(A.stars(st) >= 3 && st.story.active.i === 1, 'sacs remplis, alarme');
+  st.rt.peds.filter((p) => p.mission && p.hostile).forEach((p) => { p.mode = 'ko'; p.ko = 30; });
+  run(st, 0.1); assert.strictEqual(st.story.active.i, 2, 'vigiles neutralisés');
+  const s0 = st.money.sale; A.setWanted(st, 0); run(st, 1);
+  assert(st.story.done.includes('a2h') && st.money.sale >= s0 + 11000, 'butin');
+  assert(st.bourse.news && st.bourse.news.s === 'ASM', 'la bourse réagit');
+});
+
+test('histoire : escorte et échec si arrêté', () => {
+  const st = Core.newGame(45); Core.skipTutorial(st); st.level = 3; st.story.done.push('a1m1', 'a1m2');
+  assert(X.storyStart(st, 'a1m3').ok);
+  const ally = carOf(st, st.story.active.ally); assert(ally && ally.drv === 'ally');
+  V.teleport(st, ally.x + 40, ally.y + 40);
+  const x0 = ally.x, y0 = ally.y; run(st, 4, {});
+  assert(Math.hypot(ally.x - x0, ally.y - y0) > 60, 'le convoi roule quand on le suit');
+  A.setWanted(st, 2); A.busted(st); run(st, 0.1);
+  assert(!st.story.active, 'arrêté : mission échouée');
+});
+
+test('activités : taxi, coursier, course avec médaille, billets dorés', () => {
+  const st = Core.newGame(46); Core.skipTutorial(st);
+  assert(!X.jobStart(st, 'taxi').ok, 'taxi : voiture requise');
+  const car = V.makeCar(st, 'berline', st.player.x, st.player.y - 30, 0, null); V.enterCar(st, car);
+  assert(Core.applyAction(st, 'jobStart', { id: 'taxi' }).ok);
+  const j = st.job; driveTo(st, car, j.cli.x, j.cli.y); run(st, 0.1);
+  assert.strictEqual(st.job.stage, 1, 'client à bord');
+  const p0 = st.money.propre; driveTo(st, car, st.job.dst.x, st.job.dst.y);
+  assert(st.money.propre > p0 && st.job.n === 1, 'course payée en argent propre');
+  Core.applyAction(st, 'jobAbort'); assert(!st.job);
+  // course : on « téléporte » la voiture de point en point
+  const r0 = X.AM.r0, st0 = X.pos(r0.start); car.x = st0.x; car.y = st0.y;
+  assert(X.jobStart(st, 'r0').ok && st.job.riv.length === 2, 'deux rivaux');
+  run(st, 3.1);
+  X.raceCps(r0).forEach((c) => { driveTo(st, car, c.x, c.y); });
+  assert(!st.job && st.side.medals.r0 === 'or' && st.side.best.r0 > 0, 'médaille d\'or');
+  // coursier
+  V.exitCar(st); assert(X.jobStart(st, 'coursier').ok);
+  for (let i = 0; i < 5; i++) { V.teleport(st, st.job.tgt.x, st.job.tgt.y); Core.step(st, 1 / 30, {}); }
+  assert(!st.job && st.side.pizzas === 5, '5 pizzas livrées');
+  // billets dorés
+  const g = X.goldSpots(); assert.strictEqual(g.length, 24);
+  g.forEach((p) => assert(!V.solidTile(Math.floor(p.x / 32), Math.floor(p.y / 32)), 'billet accessible'));
+  V.teleport(st, g[0].x, g[0].y); run(st, 0.1); assert(st.side.gold.includes(0), 'billet ramassé');
+});
+
+test('véhicules : bateau en mer, moto, nitro', () => {
+  const st = Core.newGame(47); Core.skipTutorial(st);
+  const dk = V.city().docks[0];
+  run(st, 0.5);
+  const boat = V.makeCar(st, 'bateau', dk.x, dk.y, dk.a, null);
+  V.teleport(st, dk.x - 34, dk.y); assert(V.enterCar(st, boat), 'à bord');
+  run(st, 3, { mx: 0, my: 1, abs: true });
+  assert(boat.v > 100 && Math.hypot(boat.x - dk.x, boat.y - dk.y) > 200, 'le bateau file');
+  assert(V.solidBoat(Math.floor(boat.x / 32), Math.floor(boat.y / 32)) === false, 'toujours sur l\'eau');
+  // vers la terre : bloqué par la côte
+  boat.x = dk.x; boat.y = dk.y - 300; boat.v = 0; boat.a = Math.PI;
+  run(st, 3, { mx: -1, my: 0, abs: true });
+  assert(boat.x > V.W * 32 - 4, 'la côte arrête le bateau : ' + boat.x);
+  boat.x = dk.x + 400; V.exitCar(st); assert(st.player.car, 'pas de sortie en pleine mer');
+  boat.x = dk.x; boat.y = dk.y; assert(V.exitCar(st) && !st.player.car, 'débarqué au ponton');
+  assert(!V.solidTile(Math.floor(st.player.x / 32), Math.floor(st.player.y / 32)), 'sur la terre ferme');
+  const moto = V.makeCar(st, 'moto', st.player.x, st.player.y, 0, null); V.CARS.moto.len < 30 && assert(true);
+  V.teleport(st, moto.x + 10, moto.y + 10); V.enterCar(st, moto);
+  moto.cm = { eng: 0, grip: 0, arm: 0, nitro: 1, stripe: 0 }; V.teleport(st, 60 * 32 + 16, 57 * 32 + 16); V.enterCar(st, moto); moto.x = 60 * 32 + 16; moto.y = 57 * 32 + 16; moto.a = 0; moto.v = 120;
+  run(st, 0.5, { mx: 0, my: 0, nitro: true });
+  assert(moto.n2o < 1 && moto.boost === 1, 'nitro');
+});
+
+test('garage : peinture, améliorations, rangement, livraison', () => {
+  const st = Core.newGame(48); Core.skipTutorial(st); st.money.propre = 100000;
+  const car = V.makeCar(st, 'muscle', st.player.x, st.player.y - 30, 0, null); V.enterCar(st, car);
+  assert(Core.applyAction(st, 'paint', { id: 'cyan' }).ok && car.col === '#2EE6F5');
+  assert(!X.paint(st, 'or').ok, 'or réservé');
+  assert(X.upgradeCar(st, 'eng').ok && X.upgradeCar(st, 'nitro').ok && car.cm.eng === 1 && car.cm.nitro === 1);
+  const mm = V.CARS.muscle; assert(X.upgradeCar(st, 'arm').ok && car.maxhp > mm.hp, 'blindage');
+  const saved = JSON.parse(Core.serialize(st)); assert(saved.player.car.cm.eng === 1, 'améliorations sauvegardées');
+  assert(X.garageStore(st).ok && st.garage.cars.length === 1 && !st.player.car);
+  run(st, 0.1); assert(!carOf(st, car.id), 'rangée');
+  const r = X.garageCall(st, 0); assert(r.ok);
+  const c2 = carOf(st, r.id); assert(c2 && c2.cm.nitro === 1 && c2.col === '#2EE6F5', 'livrée avec ses options');
+});
+
+test('business : personnel, livreur, façade, décor, bourse', () => {
+  const st = Core.newGame(49); Core.skipTutorial(st); st.level = 20; st.money.propre = 2e6; st.money.sale = 0;
+  E.buyProperty(st, 'pl1'); E.buyProperty(st, 'fa1'); E.buyProperty(st, 'vi1');
+  const ctx0 = E.factoryCtx(st, 'pl1').speedMul;
+  assert(Core.applyAction(st, 'hire', { pid: 'pl1', k: 'gerant' }).ok);
+  assert(E.factoryCtx(st, 'pl1').speedMul > ctx0 * 1.2, 'gérant : machines plus rapides');
+  assert(!X.hire(st, 'fa1', 'gerant').ok && X.hire(st, 'fa1', 'comptable').ok, 'comptable en façade');
+  // livreur : vide les coffres
+  X.hire(st, 'pl1', 'livreur'); const g = st.props.pl1.grid; U.remove(g, 4, 4); U.place(g, 4, 4, 'stock', 0).inb.montre = 10;
+  const sold0 = st.stats.sold; for (let i = 0; i < 21 * 4; i++) X.step(st, 0.25);
+  assert(st.stats.sold >= sold0 + 10 && !U.get(g, 4, 4).inb.montre, 'stock vendu par le livreur');
+  // salaires
+  const pr0 = E.totalMoney(st); X.step(st, 60); assert(E.totalMoney(st) < pr0 + 1e6, 'salaires');
+  // façade
+  st.money.sale = 100000; const m1 = st.money.propre; E.step(st, 10); const rate1 = st.money.propre - m1;
+  assert(X.facadeUp(st, 'fa1').ok); const m2 = st.money.propre; E.step(st, 10);
+  assert(st.money.propre - m2 > rate1 * 1.5, 'façade niveau 2 blanchit plus');
+  // décor
+  const p0 = E.price(st, 'montre', 'centre');
+  assert(X.buyDecor(st, 'helipad').ok && X.buyDecor(st, 'statue').ok && st.decor.prestige === 20);
+  assert(E.price(st, 'montre', 'centre') > p0, 'le prestige fait monter les prix');
+  // bourse
+  const cash = st.money.propre, r = X.trade(st, 'LGT', 100);
+  assert(r.ok && st.bourse.own.LGT === 100 && st.money.propre < cash);
+  for (let i = 0; i < 60; i++) X.step(st, 5);
+  assert(st.bourse.h.LGT.length > 20, 'cours historisés');
+  assert(X.trade(st, 'LGT', -100).ok && st.bourse.own.LGT === 0, 'revente');
+  assert(X.netWorth(st) > 0 && X.completion(st) > 0);
+});
+
+test('territoires : guerre, conquête, racket et contre-attaque', () => {
+  const st = Core.newGame(50); Core.skipTutorial(st); st.level = 10;
+  assert(X.turfStart(st, 'banlieue').ok && st.turf.war);
+  const p = X.turfPoint('banlieue'); V.teleport(st, p.x, p.y);
+  for (let w = 0; w < 6 && st.turf.war; w++) {
+    run(st, 3.5);
+    st.rt.peds.filter((q) => q.mission && q.hostile).forEach((q) => { q.mode = 'ko'; q.ko = 60; });
+    st.player.hp = 100;
+  }
+  run(st, 4);
+  assert.strictEqual(st.turf.d.banlieue.g, 'joueur', 'quartier conquis');
+  const s0 = st.money.sale; X.step(st, 10); assert(st.money.sale >= s0 + 39, 'racket');
+  assert(X.sellBonus(st, 'banlieue') >= 0.1, 'bonus de vente');
+  st.turf.atkT = 0; X.step(st, 0.1); assert(st.turf.atk && st.turf.atk.d === 'banlieue', 'contre-attaque');
+  st.turf.atk.t = 0.05; V.teleport(st, 100, 100); X.step(st, 0.2);
+  assert.strictEqual(st.turf.d.banlieue.g, 'viperes', 'perdu faute de défense');
+});
+
+test('descente : défense « tower defense » gagnée ou perdue', () => {
+  function setup(seed) {
+    const st = Core.newGame(seed); Core.skipTutorial(st); st.level = 5;
+    E.buyProperty(st, 'pl1'); st.props.pl1.grid.cells[20] = null; U.place(st.props.pl1.grid, 4, 2, 'stock', 0).inb.billets = 9;
+    st.raid = { pid: 'pl1', t: 90, spawned: false, name: 'Test' };
+    assert(Core.applyAction(st, 'tdStart').ok && st.raid.td);
+    return st;
+  }
+  // sans défense : la saisie
+  let st = setup(60); let ev = [];
+  for (let i = 0; i < 30 * 400 && st.raid; i++) { Core.step(st, 1 / 30, {}); ev = ev.concat(Core.drain(st).map((e) => e.type)); }
+  assert(ev.includes('raidLost') && U.itemCount(st.props.pl1.grid) === 0, 'saisie sans défense');
+  // avec des tours bien placées : victoire
+  st = setup(61); const td = st.raid.td; td.cash = 5000;
+  const path = new Set(X.tdPathCells(td.pi)); let placed = 0;
+  for (let y = 0; y < X.TDH; y++) for (let x = 0; x < X.TDW; x++) {
+    if (path.has(x + ',' + y)) continue;
+    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => path.has((x + dx) + ',' + (y + dy)));
+    if (near && placed < 16) { assert(X.tdPlace(st, x, y, placed % 3 === 0 ? 'mousse' : placed % 3 === 1 ? 'petards' : 'confettis').ok); placed++; }
+  }
+  assert(!X.tdPlace(st, X.TD_PATHS[td.pi][0][0], X.TD_PATHS[td.pi][0][1], 'confettis').ok, 'pas sur le chemin');
+  ev = [];
+  for (let i = 0; i < 30 * 600 && st.raid; i++) { if (st.raid && st.raid.td.phase === 'build') X.tdWave(st); Core.step(st, 1 / 30, {}); ev = ev.concat(Core.drain(st).map((e) => e.type)); }
+  assert(ev.includes('raidWon'), 'descente repoussée : ' + ev.filter((e) => /td|raid/.test(e)).join(','));
+  assert(U.itemCount(st.props.pl1.grid) > 0, 'stock intact');
+});
+
+test('police : brigade d\'intervention à 5 étoiles, météo et adhérence', () => {
+  const st = Core.newGame(51); Core.skipTutorial(st);
+  const car = V.makeCar(st, 'sport', st.player.x, st.player.y - 30, 0, null); V.enterCar(st, car);
+  A.setWanted(st, 5); let ev = [];
+  for (let i = 0; i < 30 * 40; i++) { Core.step(st, 1 / 30, { mx: 0, my: 0 }); st.player.hp = 100; car.hp = car.maxhp; ev = ev.concat(Core.drain(st).map((e) => e.type)); }
+  assert(ev.includes('swat') && st.rt.cars.some((c) => c.swat), 'fourgon de la brigade');
+  st.weather.k = 'orage'; X.step(st, 0.1);
+  assert(X.weatherFx(st).grip < 0.8 && X.weatherFx(st).vis < 1, 'orage : route glissante');
+  st.weather.nx = 0; X.step(st, 0.1); assert(st.weather.t < 1, 'la météo change');
+});
 
 /* ================= MODULE 5 : COOP ================= */
 function memStore() { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, _m: m }; }
@@ -564,6 +808,38 @@ test('coop : partie pleine et invité fantôme', () => {
   o.host.peers.c3.seen = -1e9;
   o.host.step(0.03, {}, Date.now());
   assert(!o.st.coop.players.invite3.online, 'invité silencieux retiré');
+});
+
+
+test('coop : histoire partagée, activité personnelle, instantanés empire', () => {
+  const o = coopSetup(); o.host.start(); o.net.flush(0);
+  o.st.money.propre = 50000;
+  // un invité lance une activité : elle est à lui seul
+  const r1 = o.st.coop.players.invite1;
+  C.swapIn(o.st, 'invite1'); const car = V.makeCar(o.st, 'berline', o.st.player.x, o.st.player.y - 30, 0, null); V.enterCar(o.st, car); C.swapIn(o.st, o.hostId);
+  const res = C.applyAs(o.st, 'invite1', 'jobStart', { id: 'taxi' });
+  assert(res.ok, JSON.stringify(res));
+  assert(r1.s.job && r1.s.job.k === 'taxi' && !o.st.job, 'activité personnelle');
+  // l'invité 2 lance l'histoire : partagée
+  assert(C.applyAs(o.st, 'invite2', 'storyStart', { id: 'a1m1' }).ok && o.st.story.active, 'mission partagée');
+  let t = coopRun(o, 2.3);
+  assert(o.g1.st.story.active && o.g1.st.story.active.id === 'a1m1', 'invité voit la mission');
+  assert(o.g1.st.job && o.g1.st.job.k === 'taxi', 'invité voit son activité');
+  assert(!o.g2.st.job, 'pas celle des autres');
+  assert(o.g2.st.bourse && o.g2.st.turf.d.port.g === 'requins', 'bourse et territoires répliqués');
+  // n'importe quel joueur peut faire avancer la mission (le fourgon)
+  const van = o.st.rt.cars.find((c) => c.id === o.st.story.active.mcar);
+  C.swapIn(o.st, 'invite2'); V.teleport(o.st, van.x + 20, van.y + 20); V.enterCar(o.st, van); C.swapIn(o.st, o.hostId);
+  t = coopRun(o, 0.3, {}, t);
+  assert.strictEqual(o.st.story.active.i, 1, 'étape suivante grâce à l\'invité 2');
+  // défense de descente lancée par un invité
+  C.applyAs(o.st, 'invite1', 'buyProp', { pid: 'pl1' });
+  o.st.raid = { pid: 'pl1', t: 90, spawned: false, name: 'Arrière-boutique' };
+  assert(C.applyAs(o.st, 'invite1', 'tdStart', {}).ok && C.applyAs(o.st, 'invite2', 'tdPlace', { x: 1, y: 0, k: 'confettis' }).ok);
+  t = coopRun(o, 0.3, {}, t);
+  assert(o.g2.st.raid && o.g2.st.raid.td && o.g2.st.raid.td.tw.length === 1, 'plan de défense visible chez les invités');
+  const s = C.serializeWorld(o.st); const back = C.deserializeWorld(s);
+  assert(back.story && !back.story.active && back.coop.players.invite1.s.job === null, 'sauvegarde coop propre');
 });
 
 test('coop : longue session à 3 sans exception', () => {

@@ -76,6 +76,7 @@ var BetonAction = (function () {
   }
   function hurtPed(st, p, dmg, fx, fy, byPlayer) {
     if (p.mode === 'ko') return;
+    if (p.guard && byPlayer && (p.susp || 0) < 0.6) dmg = Math.max(dmg, p.hp); // neutralisation silencieuse (infiltration)
     p.hp -= dmg;
     var dx = p.x - fx, dy = p.y - fy, dl = Math.hypot(dx, dy) || 1;
     BetonCore.emit(st, 'hit', { x: p.x, y: p.y, kind: p.kind });
@@ -91,7 +92,7 @@ var BetonAction = (function () {
     if (byPlayer) {
       if (p.kind === 'civ') crime(st, 'assault');
       else if (p.kind === 'cop') crime(st, 'copassault');
-      else if (p.kind === 'gang') provoke(st, p.x, p.y, p.gang);
+      else if (p.kind === 'gang' && !p.guard) provoke(st, p.x, p.y, p.gang);
     }
   }
   function provoke(st, x, y, gang) {
@@ -188,8 +189,9 @@ var BetonAction = (function () {
       var p = V().lanePt(i, j, d), dist = Math.hypot(p.x - pp.x, p.y - pp.y);
       if (dist < 560 || dist > 1000) continue;
       if (tries < 10 && V().los(p.x, p.y, pp.x, pp.y)) continue;
-      var c = V().makeCar(st, kind === 'gang' ? 'gang' : 'police', p.x, p.y, Math.atan2(pp.y - p.y, pp.x - p.x), kind === 'gang' ? 'gang' : 'cop');
-      c.col = kind === 'gang' ? '#1F8A70' : '#F4F4F8'; c.siren = kind !== 'gang'; c.chase = { rev: 0, stuck: 0 };
+      var c = V().makeCar(st, kind === 'gang' ? 'gang' : kind === 'swat' ? 'swat' : 'police', p.x, p.y, Math.atan2(pp.y - p.y, pp.x - p.x), kind === 'gang' ? 'gang' : 'cop');
+      c.col = kind === 'gang' ? '#1F8A70' : kind === 'swat' ? '#23263A' : '#F4F4F8'; c.siren = kind !== 'gang'; c.chase = { rev: 0, stuck: 0 };
+      if (kind === 'swat') c.swat = true;
       if (kind === 'gang') c.keep = true;
       return c;
     }
@@ -228,6 +230,7 @@ var BetonAction = (function () {
     var ch = c.chase || (c.chase = { rev: 0, stuck: 0 });
     var want = Math.atan2(tgt.y - c.y, tgt.x - c.x), diff = V2.angDiff(want, c.a);
     var lvl = stars(st), maxMul = c.drv === 'gang' ? 0.95 : (0.72 + lvl * 0.07);
+    if (!see && dist < 300 && c.search) { tgt = c.search; }
     var thr = Math.abs(diff) > 1.3 ? 0.35 : 1, steer = Math.max(-1, Math.min(1, diff * 2.6));
     var C = V2.CARS[c.type];
     if (c.v > C.v * maxMul) thr = 0;
@@ -241,7 +244,8 @@ var BetonAction = (function () {
   }
   function stepCops(st, dt) {
     var rt = st.rt, lvl = stars(st), pp = V().playerPos(st), m = mods(st), i;
-    var vision = 400 * (1 - m.vision);
+    var wfx = typeof BetonEmpire !== 'undefined' ? BetonEmpire.weatherFx(st) : null;
+    var vision = 400 * (1 - m.vision) * (wfx ? wfx.vis : 1);
     // vision
     var seen = false;
     if (lvl > 0 && !rt.inside) {
@@ -267,6 +271,12 @@ var BetonAction = (function () {
       rt.ff = V().flowField(tx, ty);
     }
     var target = (seen || lvl === 0) ? pp : { x: st.wanted.lx, y: st.wanted.ly };
+    // vitesse du joueur (anticipation des trajectoires)
+    var pcv = st.player.car && rt.playerCar ? rt.playerCar : null, pvx = pcv ? Math.cos(pcv.a) * pcv.v : 0, pvy = pcv ? Math.sin(pcv.a) * pcv.v : 0;
+    // zone de recherche : chaque agent fouille autour de la dernière position connue
+    rt.searchT = (rt.searchT || 0) - dt;
+    var reroll = rt.searchT <= 0;
+    if (reroll) rt.searchT = 5 + BetonCore.rnd(st) * 3;
     // effectifs
     var copCars = 0, copPeds = 0;
     for (i = 0; i < rt.cars.length; i++) if (rt.cars[i].drv === 'cop') copCars++;
@@ -277,7 +287,11 @@ var BetonAction = (function () {
     if (lvl >= 4) {
       rt.blockT = (rt.blockT || 0) - dt;
       if (rt.blockT <= 0 && !rt.inside && st.player.car) { rt.blockT = 22; roadblock(st); }
-    }
+      // la brigade d'intervention de Port-Lagune : fourgons d'intervention
+      var swats = 0; for (i = 0; i < rt.cars.length; i++) if (rt.cars[i].swat && rt.cars[i].drv === 'cop') swats++;
+      rt.swatT = (rt.swatT == null ? 6 : rt.swatT) - dt;
+      if (rt.swatT <= 0 && swats < (lvl >= 5 ? 2 : 1) && !rt.inside) { rt.swatT = 25; if (spawnCopCar(st, 'swat')) BetonCore.emit(st, 'swat', {}); }
+    } else rt.swatT = null;
     // hélicoptère à 5 étoiles
     if (lvl >= 5) {
       if (!rt.heli) { rt.heli = { x: pp.x - 600, y: pp.y - 500, a: 0 }; BetonCore.emit(st, 'heli', {}); }
@@ -296,13 +310,18 @@ var BetonAction = (function () {
       }
       if (c.hp <= 0) { c.drv = null; continue; }
       var tgtc = c.drv === 'gang' ? pp : target;
+      if (c.drv === 'cop' && seen && pcv && c.id % 2 === 0) tgtc = { x: pp.x + pvx * 0.9, y: pp.y + pvy * 0.9 }; // coupe la route
+      if (c.drv === 'cop' && !seen && (reroll || !c.search)) { var ra = BetonCore.rnd(st) * 6.283, rr = 150 + BetonCore.rnd(st) * 300; c.search = { x: st.wanted.lx + Math.cos(ra) * rr, y: st.wanted.ly + Math.sin(ra) * rr }; }
+      if (seen) c.search = null;
       var dist = stepChaseCar(st, c, dt, tgtc);
       // descendre de voiture quand le joueur est à pied
       if (!st.player.car && !rt.inside && dist < 170 && Math.abs(c.v) < 90 && (c.drv === 'gang' || seen)) {
-        var n = c.drv === 'gang' ? 2 : (lvl >= 3 ? 2 : 1);
+        var n = c.drv === 'gang' ? 2 : c.swat ? 3 : (lvl >= 3 ? 2 : 1);
         for (var k = 0; k < n; k++) {
-          var ox = c.x + Math.cos(c.a + (k ? -1.57 : 1.57)) * 26, oy = c.y + Math.sin(c.a + (k ? -1.57 : 1.57)) * 26;
+          var sa = k === 2 ? Math.PI : (k ? -1.57 : 1.57);
+          var ox = c.x + Math.cos(c.a + sa) * 28, oy = c.y + Math.sin(c.a + sa) * 28;
           if (c.drv === 'gang') { var g = V().makePed(st, 'gang', ox, oy, { mode: 'chase', hostile: true, gang: 'requins', col: '#1F8A70', hp: 50, maxhp: 50, keep: true }); g.mission = true; }
+          else if (c.swat) spawnCop(st, ox, oy, { swat: true, hp: 90, maxhp: 90, spd: 135, col: '#23263A' });
           else spawnCop(st, ox, oy);
         }
         c.drv = null; c.parked = true;
@@ -326,12 +345,16 @@ var BetonAction = (function () {
           if (ll > 520) p.dead = true;
           continue;
         }
-        var dist2 = stepHunter(st, p, dt, p.raid ? pp : target, seen || p.raid);
+        if (!seen && !p.raid && (reroll || !p.search)) { var pa = BetonCore.rnd(st) * 6.283, pr = 80 + BetonCore.rnd(st) * 260; p.search = { x: st.wanted.lx + Math.cos(pa) * pr, y: st.wanted.ly + Math.sin(pa) * pr }; }
+        if (seen) p.search = null;
+        var ptgt = p.raid ? pp : (!seen && p.search && Math.hypot(p.x - st.wanted.lx, p.y - st.wanted.ly) < 320 ? p.search : target);
+        var dist2 = stepHunter(st, p, dt, ptgt, seen || p.raid);
+        if (!seen && !p.raid) dist2 = Math.hypot(pp.x - p.x, pp.y - p.y);
         if (!st.player.car && !rt.inside && dist2 < 22 && !p.raid) nearArrest = true;
         var shooty = p.raid || lvl >= 3;
         if (shooty && !rt.inside && dist2 < 320 && dist2 > 24 && V().los(p.x, p.y, pp.x, pp.y)) {
           p.cd -= dt;
-          if (p.cd <= 0) { p.cd = 1.3 + BetonCore.rnd(st) * 0.6; var a2 = Math.atan2(pp.y - p.y, pp.x - p.x) + (BetonCore.rnd(st) - 0.5) * 0.2; fire(st, p.x + Math.cos(a2) * 10, p.y + Math.sin(a2) * 10, a2, p.raid ? 7 : 6, 'cop', 340); }
+          if (p.cd <= 0) { p.cd = (p.swat ? 0.8 : 1.3) + BetonCore.rnd(st) * 0.6; var a2 = Math.atan2(pp.y - p.y, pp.x - p.x) + (BetonCore.rnd(st) - 0.5) * (p.swat ? 0.12 : 0.2); fire(st, p.x + Math.cos(a2) * 10, p.y + Math.sin(a2) * 10, a2, p.swat ? 8 : p.raid ? 7 : 6, 'cop', 340); }
         }
       } else if (p.kind === 'gang' && p.hostile) {
         var d3 = stepHunter(st, p, dt, pp, true, 120);
@@ -438,7 +461,7 @@ var BetonAction = (function () {
       for (var pid in st.props) {
         var p = st.props[pid];
         if (!p.grid || p.heat < 75) continue;
-        if (BetonCore.rnd(st) < 0.3) {
+        if (BetonCore.rnd(st) < 0.3 * (p.heat >= 90 ? 2 : 1) * (typeof BetonEmpire !== 'undefined' ? BetonEmpire.raidChance(st, pid) : 1)) {
           var d = V().propDef(pid);
           st.raid = { pid: pid, t: 90, spawned: false, name: d.name };
           BetonCore.emit(st, 'raid', { pid: pid, name: d.name });
@@ -447,6 +470,7 @@ var BetonAction = (function () {
       }
     }
     var r = st.raid; if (!r) return;
+    if (r.td) return; // défense en mode « plan de bataille » : gérée par le module empire
     var def = V().propDef(r.pid), pp = V().playerPos(st);
     if (!st.props[r.pid]) { st.raid = null; return; }
     r.t -= dt;
@@ -651,7 +675,7 @@ var BetonAction = (function () {
     if (!rt.inside && !st.player.car) {
       for (var i = 0; i < rt.peds.length; i++) {
         var p = rt.peds[i];
-        if (p.kind === 'gang' && !p.hostile && p.mode !== 'ko' && Math.hypot(p.x - pl.x, p.y - pl.y) < 46) {
+        if (p.kind === 'gang' && !p.hostile && !p.guard && p.mode !== 'ko' && Math.hypot(p.x - pl.x, p.y - pl.y) < 46) {
           p.annoy = (p.annoy || 0) + dt;
           if (p.annoy > 2.5) { provoke(st, p.x, p.y, p.gang); BetonCore.emit(st, 'gang', { gang: p.gang }); }
         }
@@ -664,6 +688,6 @@ var BetonAction = (function () {
     init: init, stars: stars, crime: crime, setWanted: setWanted, hurtPlayer: hurtPlayer, hurtPed: hurtPed, attack: attack, fire: fire,
     busted: busted, wasted: wasted, clearPolice: clearPolice, onEnterProperty: onEnterProperty, raidBribe: raidBribe, payRaid: payRaid,
     genOffers: genOffers, acceptOffer: acceptOffer, abandon: abandon, missionText: missionText,
-    shopPrice: shopPrice, shopAvailable: shopAvailable, buy: buy, step: step, spawnCopCar: spawnCopCar
+    shopPrice: shopPrice, shopAvailable: shopAvailable, buy: buy, step: step, spawnCopCar: spawnCopCar, spawnCop: spawnCop, provoke: provoke, takeMoney: takeMoney
   };
 })();

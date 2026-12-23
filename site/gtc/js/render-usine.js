@@ -7,7 +7,7 @@ var BetonUsineRender = (function () {
   var MCOL = {
     tapis: '#FFD23F', tapis2: '#FF6B3D', tapis3: '#5EF0FF', quai: '#2EC4B6', sortie: '#FF3D8B', stock: '#B5835A', generateur: '#FFB020', solaire: '#3A6BFF',
     imprimante: '#7B61FF', presse: '#9AA5B1', mouleuse: '#FF7EB6', souffleuse: '#4CC9F0', massicot: '#4FD978', graveuse: '#14B88A', melangeur: '#C77DFF',
-    assembleuse: '#FFD23F', minage: '#FF9F1C', emballeuse: '#C49A6C'
+    assembleuse: '#FFD23F', minage: '#FF9F1C', emballeuse: '#C49A6C', chevalet: '#FF8FAB', encadreuse: '#E9C46A', ecrin: '#FF3D8B'
   };
   function U() { return BetonUsine; }
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -33,6 +33,8 @@ var BetonUsineRender = (function () {
       case 'watch': g.fillStyle = '#2A2440'; g.fillRect(-h * 0.35, -h, h * 0.7, h * 2); g.fillStyle = I.c; circ(g, 0, 0, h * 0.7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -h * 0.45); g.moveTo(0, 0); g.lineTo(h * 0.3, 0); g.stroke(); break;
       case 'coin': circ(g, 0, 0, h * 0.9); g.fill(); g.stroke(); g.fillStyle = OUT; g.font = '900 ' + (s * 0.6) + 'px Rubik,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¢', 0, h * 0.06); break;
       case 'crate': rr(g, -h * 0.95, -h * 0.8, h * 1.9, h * 1.6, s * 0.06); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-h * 0.95, -h * 0.8); g.lineTo(h * 0.95, h * 0.8); g.moveTo(h * 0.95, -h * 0.8); g.lineTo(-h * 0.95, h * 0.8); g.stroke(); break;
+      case 'frame': g.fillStyle = '#B07A45'; rr(g, -h * 0.95, -h * 0.75, h * 1.9, h * 1.5, s * 0.05); g.fill(); g.stroke(); g.fillStyle = I.c; g.fillRect(-h * 0.65, -h * 0.45, h * 1.3, h * 0.9); g.strokeRect(-h * 0.65, -h * 0.45, h * 1.3, h * 0.9); g.fillStyle = '#3DA35D'; g.beginPath(); g.moveTo(-h * 0.65, h * 0.45); g.lineTo(-h * 0.2, -h * 0.1); g.lineTo(h * 0.15, h * 0.2); g.lineTo(h * 0.65, -h * 0.25); g.lineTo(h * 0.65, h * 0.45); g.closePath(); g.fill(); break;
+      case 'chest': rr(g, -h * 0.95, -h * 0.35, h * 1.9, h * 1.15, s * 0.08); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-h * 0.95, -h * 0.35); g.quadraticCurveTo(0, -h * 1.1, h * 0.95, -h * 0.35); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#FFD23F'; g.fillRect(-h * 0.18, -h * 0.5, h * 0.36, h * 0.5); g.strokeRect(-h * 0.18, -h * 0.5, h * 0.36, h * 0.5); break;
       default: circ(g, 0, 0, h * 0.8); g.fill(); g.stroke();
     }
     g.restore();
@@ -57,6 +59,9 @@ var BetonUsineRender = (function () {
       case 'assembleuse': g.beginPath(); for (var k = 0; k < 16; k++) { var a = k * Math.PI / 8, r = k % 2 ? h * 0.62 : h * 0.85; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); g.fillStyle = MCOL.assembleuse; circ(g, 0, 0, h * 0.28); g.fill(); g.stroke(); break;
       case 'minage': g.fillStyle = '#FFD23F'; circ(g, -h * 0.15, h * 0.15, h * 0.6); g.fill(); g.stroke(); g.fillStyle = OUT; g.font = '900 ' + (s * 0.5) + 'px Rubik,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¢', -h * 0.15, h * 0.2); g.strokeStyle = '#FFF8EC'; g.lineWidth = s * 0.1; g.beginPath(); g.moveTo(h * 0.2, -h * 0.2); g.lineTo(h * 0.85, -h * 0.85); g.stroke(); g.beginPath(); g.arc(h * 0.75, -h * 0.75, h * 0.35, 0.6, 2.6); g.stroke(); break;
       case 'emballeuse': g.fillStyle = '#E0B583'; rr(g, -h * 0.75, -h * 0.6, h * 1.5, h * 1.2, 3); g.fill(); g.stroke(); g.fillStyle = '#FFF8EC'; g.fillRect(-h * 0.15, -h * 0.6, h * 0.3, h * 1.2); g.strokeRect(-h * 0.15, -h * 0.6, h * 0.3, h * 1.2); break;
+      case 'chevalet': g.beginPath(); g.moveTo(-h * 0.6, h * 0.9); g.lineTo(0, -h * 0.9); g.lineTo(h * 0.6, h * 0.9); g.stroke(); g.fillStyle = '#FFB86B'; g.fillRect(-h * 0.55, -h * 0.55, h * 1.1, h * 0.8); g.strokeRect(-h * 0.55, -h * 0.55, h * 1.1, h * 0.8); g.fillStyle = '#FF5FD2'; circ(g, -h * 0.15, -h * 0.15, h * 0.18); g.fill(); break;
+      case 'encadreuse': g.fillStyle = '#B07A45'; g.fillRect(-h * 0.8, -h * 0.65, h * 1.6, h * 1.3); g.strokeRect(-h * 0.8, -h * 0.65, h * 1.6, h * 1.3); g.fillStyle = '#FFF8EC'; g.fillRect(-h * 0.5, -h * 0.38, h, h * 0.76); g.strokeRect(-h * 0.5, -h * 0.38, h, h * 0.76); g.fillStyle = '#FF2D55'; circ(g, h * 0.5, h * 0.45, h * 0.22); g.fill(); g.stroke(); break;
+      case 'ecrin': g.beginPath(); g.moveTo(-h * 0.85, -h * 0.1); g.lineTo(-h * 0.45, -h * 0.7); g.lineTo(h * 0.45, -h * 0.7); g.lineTo(h * 0.85, -h * 0.1); g.lineTo(0, h * 0.85); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-h * 0.85, -h * 0.1); g.lineTo(h * 0.85, -h * 0.1); g.moveTo(-h * 0.2, -h * 0.7); g.lineTo(0, h * 0.85); g.lineTo(h * 0.2, -h * 0.7); g.stroke(); break;
       default:
         if (U().MACHINES[t] && U().MACHINES[t].belt) { g.strokeStyle = OUT; g.lineWidth = s * 0.14; g.beginPath(); for (var c = -1; c <= 1; c++) { g.moveTo(c * h * 0.5 - h * 0.25, -h * 0.5); g.lineTo(c * h * 0.5 + h * 0.15, 0); g.lineTo(c * h * 0.5 - h * 0.25, h * 0.5); } g.stroke(); }
     }

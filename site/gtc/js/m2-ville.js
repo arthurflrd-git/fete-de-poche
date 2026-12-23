@@ -25,8 +25,16 @@ var BetonVille = (function () {
     sport: { n: 'Faucon GT', v: 370, acc: 330, grip: 6.6, steer: 2.8, hp: 100, len: 42, wid: 22 },
     luxe: { n: 'Prestige S', v: 330, acc: 260, grip: 6, steer: 2.6, hp: 130, len: 46, wid: 23 },
     police: { n: 'Patrouille', v: 335, acc: 300, grip: 6.6, steer: 2.8, hp: 160, len: 44, wid: 23 },
-    gang: { n: 'Requin', v: 300, acc: 270, grip: 5.5, steer: 2.6, hp: 120, len: 44, wid: 23 }
+    gang: { n: 'Requin', v: 300, acc: 270, grip: 5.5, steer: 2.6, hp: 120, len: 44, wid: 23 },
+    moto: { n: 'Moto Éclair', v: 355, acc: 360, grip: 7.2, steer: 3.4, hp: 70, len: 28, wid: 12, moto: true },
+    camion: { n: 'Camion Mammouth', v: 205, acc: 130, grip: 4.6, steer: 1.8, hp: 260, len: 66, wid: 28 },
+    swat: { n: 'Fourgon d\u2019intervention', v: 310, acc: 250, grip: 5.8, steer: 2.3, hp: 280, len: 54, wid: 26 },
+    bateau: { n: 'Hors-bord Mouette', v: 340, acc: 250, grip: 2.4, steer: 2.3, hp: 150, len: 48, wid: 20, boat: true },
+    yacht: { n: 'Yacht « Petit Baron »', v: 250, acc: 150, grip: 2, steer: 1.6, hp: 300, len: 80, wid: 30, boat: true }
   };
+  /* météo (module empire) : adhérence globale */
+  var WGRIP = 1;
+  function setGrip(g) { WGRIP = g > 0 ? g : 1; }
   var CAR_COLS = ['#FF4F9A', '#2EC4B6', '#FFD23F', '#F25F5C', '#3A86FF', '#F7F7F2', '#8338EC', '#FB8B24', '#06D6A0', '#222831'];
   var SHIRTS = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#A06CD5', '#F7FFF7', '#FF9F1C', '#2EC4B6', '#E71D36', '#5BC0EB', '#9BC53D'];
   var SKINS = ['#F1C27D', '#E0AC69', '#C68642', '#8D5524', '#FFDBAC'];
@@ -202,9 +210,23 @@ var BetonVille = (function () {
       }
     }
     var spawn = { x: (4 * P + 2 + 0.5) * T, y: (4 * P + 8) * T };
+    // monuments (décor, sans collision)
+    var pk3 = 3 * P + 3;
+    decos.push({ k: 'wheel', x: (pk3 + 1.6) * T, y: (pk3 + 1.6) * T, n: 'Grande Roue' });
+    decos.push({ k: 'statue', x: (pk3 + 8.2) * T, y: (pk3 + 8.2) * T, n: 'Statue de la Thune' });
+    decos.push({ k: 'phare', x: (W + 5) * T, y: (H - 3) * T, n: 'Phare de la Pointe' });
+    var tallest = null;
+    blds.forEach(function (b) { if (b.d === 'centre' && b.kind === 'tower' && (!tallest || b.z > tallest.z)) tallest = b; });
+    if (tallest) { tallest.landmark = 'Tour Thune'; tallest.z = Math.max(tallest.z, 300); }
+    // pontons : bateaux amarrés en pleine mer, au bord de la ville
+    var docks = [
+      { id: 'dk_est', x: (W + 0.75) * T, y: (6 * P + 8) * T, a: Math.PI / 2, n: 'Ponton du Port' },
+      { id: 'dk_nord', x: (2 * P + 8) * T, y: -0.75 * T, a: 0, n: 'Ponton des Villas' },
+      { id: 'dk_ouest', x: -0.75 * T, y: (5 * P + 8) * T, a: -Math.PI / 2, n: 'Ponton des Mouettes' }
+    ];
     return {
       T: T, P: P, NB: NB, W: W, H: H, tiles: tiles, dist: dist, blds: blds, trees: trees, lamps: lamps,
-      places: places, props: props, decos: decos, parking: parking, spawn: spawn
+      places: places, props: props, decos: decos, parking: parking, spawn: spawn, docks: docks
     };
   }
 
@@ -219,18 +241,25 @@ var BetonVille = (function () {
     var v = CITY.tiles[ty * W + tx];
     return v === BUILD || v === WATER;
   }
+  /* Pour les bateaux : tout est solide sauf l'eau (bassins et pleine mer autour de la ville). */
+  var SEA = 36;
+  function solidBoat(tx, ty) {
+    if (tx < 0 || ty < 0 || tx >= W || ty >= H) return tx < -SEA || ty < -SEA || tx >= W + SEA || ty >= H + SEA;
+    return CITY.tiles[ty * W + tx] !== WATER;
+  }
   function districtAt(x, y) {
     var tx = Math.max(0, Math.min(W - 1, Math.floor(x / T))), ty = Math.max(0, Math.min(H - 1, Math.floor(y / T)));
     return DLIST[city().dist[ty * W + tx]];
   }
   /* Repousse un cercle hors des tuiles solides. Renvoie {x,y,hit,nx,ny}. */
-  function pushOut(x, y, r) {
+  function pushOut(x, y, r, boat) {
     city();
+    var solid = boat ? solidBoat : solidTile;
     var hit = false, nx = 0, ny = 0;
     for (var pass = 0; pass < 2; pass++) {
       var x0 = Math.floor((x - r) / T), x1 = Math.floor((x + r) / T), y0 = Math.floor((y - r) / T), y1 = Math.floor((y + r) / T);
       for (var ty = y0; ty <= y1; ty++) for (var tx = x0; tx <= x1; tx++) {
-        if (!solidTile(tx, ty)) continue;
+        if (!solid(tx, ty)) continue;
         var cx = Math.max(tx * T, Math.min(x, tx * T + T)), cy = Math.max(ty * T, Math.min(y, ty * T + T));
         var dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
         if (d2 >= r * r) continue;
@@ -382,12 +411,14 @@ var BetonVille = (function () {
   }
   function carMods(st, c) {
     if (c.drv !== 'player' || typeof BetonEco === 'undefined') return { v: 1, grip: 1 };
-    var m = BetonEco.mods(st);
-    return { v: 1 + m.carSpeed, grip: 1 + m.carGrip };
+    var m = BetonEco.mods(st), cm = c.cm || {};
+    return { v: 1 + m.carSpeed + (cm.eng || 0) * 0.07, grip: 1 + m.carGrip + (cm.grip || 0) * 0.12 };
   }
   /* Physique arcade commune à toutes les voitures. */
   function drive(c, thr, steer, hb, dt, mm) {
-    var C = CARS[c.type] || CARS.berline, vmax = C.v * (mm ? mm.v : 1), acc = C.acc * (mm ? (0.5 + mm.v * 0.5) : 1), grip = C.grip * (mm ? mm.grip : 1);
+    var C = CARS[c.type] || CARS.berline, vmax = C.v * (mm ? mm.v : 1), acc = C.acc * (mm ? (0.5 + mm.v * 0.5) : 1), grip = C.grip * (mm ? mm.grip : 1) * (C.boat ? 1 : WGRIP);
+    if (c.boost > 0) { vmax *= 1.4; acc *= 1.9; thr = Math.max(thr, 0.6); }
+    c.brk = thr < -0.05 && c.v > 10 || (hb && Math.abs(c.v) > 10);
     if (c.hp <= 0) { thr = 0; steer *= 0.3; }
     if (thr > 0.05) c.v += (c.v < 0 ? 620 : acc * Math.max(0, 1 - Math.max(0, c.v) / vmax)) * thr * dt;
     else if (thr < -0.05) c.v -= (c.v > 0 ? 620 : acc * 0.6 * Math.max(0, 1 + c.v / (vmax * 0.35))) * -thr * dt;
@@ -407,7 +438,7 @@ var BetonVille = (function () {
   function carWalls(st, c) {
     var C = CARS[c.type] || CARS.berline, fx = Math.cos(c.a), fy = Math.sin(c.a), off = C.len * 0.28, r = C.wid * 0.55, impact = 0;
     for (var s = -1; s <= 1; s += 2) {
-      var px = c.x + fx * off * s, py = c.y + fy * off * s, o = pushOut(px, py, r);
+      var px = c.x + fx * off * s, py = c.y + fy * off * s, o = pushOut(px, py, r, C.boat);
       if (o.hit) {
         c.x += o.x - px; c.y += o.y - py;
         var vx = fx * c.v - fy * c.vs, vy = fy * c.v + fx * c.vs, into = -(vx * o.nx + vy * o.ny);
@@ -421,7 +452,7 @@ var BetonVille = (function () {
     }
     if (impact > 70) {
       var dmg = (impact - 70) * 0.12;
-      if (c.drv === 'player' && typeof BetonEco !== 'undefined') dmg /= (1 + BetonEco.mods(st).carHp);
+      if (c.drv === 'player' && typeof BetonEco !== 'undefined') dmg /= (1 + BetonEco.mods(st).carHp + (c.cm ? c.cm.arm * 0.35 : 0));
       c.hp = Math.max(0, c.hp - dmg);
       if (c.drv === 'player') BetonCore.emit(st, 'crash', { x: c.x, y: c.y, f: Math.min(1, impact / 300) });
     }
@@ -436,7 +467,7 @@ var BetonVille = (function () {
   }
   function beforeSave(st) {
     var rt = st.rt, pc = rt && rt.playerCar;
-    if (pc && st.player.car) { st.player.car = { type: pc.type, col: pc.col, hp: pc.hp }; st.player.x = pc.x; st.player.y = pc.y; st.player.a = pc.a; }
+    if (pc && st.player.car) { st.player.car = { type: pc.type, col: pc.col, hp: pc.hp }; if (pc.cm) st.player.car.cm = pc.cm; st.player.x = pc.x; st.player.y = pc.y; st.player.a = pc.a; }
   }
   function afterLoad(st) {
     var o = pushOut(st.player.x, st.player.y, 8);
@@ -475,12 +506,29 @@ var BetonVille = (function () {
     c.drv = 'player'; c.nav = null; c.parked = false; c.siren = false;
     rt.playerCar = c;
     st.player.car = { type: c.type, col: c.col, hp: c.hp };
+    if (c.cm) st.player.car.cm = c.cm;
     BetonCore.emit(st, 'enterCar', { type: c.type });
     return true;
+  }
+  function landNear(x, y) {
+    for (var d = 24; d <= 96; d += 12) for (var k = 0; k < 12; k++) {
+      var a = k / 12 * Math.PI * 2, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, tx = Math.floor(px / T), ty = Math.floor(py / T);
+      if (tx < 0 || ty < 0 || tx >= W || ty >= H || solidTile(tx, ty)) continue;
+      var o = pushOut(px, py, 8); if (!o.hit) return { x: px, y: py };
+    }
+    return null;
   }
   function exitCar(st) {
     var rt = st.rt, c = rt.playerCar;
     if (!c) { st.player.car = null; return false; }
+    if ((CARS[c.type] || {}).boat) {
+      var land = landNear(c.x, c.y);
+      if (!land) { BetonCore.emit(st, 'noExit', {}); return false; }
+      st.player.x = land.x; st.player.y = land.y;
+      c.drv = null; c.parked = true; c.v *= 0.3; rt.playerCar = null; st.player.car = null;
+      BetonCore.emit(st, 'exitCar', {});
+      return true;
+    }
     var side = [1.57, -1.57, 0, Math.PI], placed = false;
     for (var i = 0; i < side.length && !placed; i++) {
       var px = c.x + Math.cos(c.a + side[i]) * 28, py = c.y + Math.sin(c.a + side[i]) * 28;
@@ -496,7 +544,7 @@ var BetonVille = (function () {
   /* Entrer dans une propriété (le joueur disparaît de la rue). */
   function enterProperty(st, pid) {
     if (!st.props[pid]) return false;
-    if (st.player.car) exitCar(st);
+    if (st.player.car && !exitCar(st)) return false;
     var d = propDef(pid);
     st.rt.inside = pid;
     st.player.x = d.door.x; st.player.y = d.door.y;
@@ -510,7 +558,7 @@ var BetonVille = (function () {
     BetonCore.emit(st, 'leaveProp', {});
   }
   function teleport(st, x, y) {
-    if (st.player.car) exitCar(st);
+    if (st.player.car && !exitCar(st)) { st.rt.playerCar.drv = null; st.rt.playerCar = null; st.player.car = null; }
     st.rt.inside = null;
     var o = pushOut(x, y, 8);
     st.player.x = o.x; st.player.y = o.y;
@@ -536,7 +584,8 @@ var BetonVille = (function () {
       var dist = districtAt(x, y), roll = R(st), type;
       if (dist === 'villas') type = roll < 0.35 ? 'luxe' : roll < 0.6 ? 'sport' : 'berline';
       else if (dist === 'industrie' || dist === 'port') type = roll < 0.45 ? 'van' : roll < 0.7 ? 'muscle' : 'citadine';
-      else type = roll < 0.4 ? 'citadine' : roll < 0.75 ? 'berline' : roll < 0.88 ? 'muscle' : roll < 0.95 ? 'van' : 'sport';
+      else type = roll < 0.34 ? 'citadine' : roll < 0.68 ? 'berline' : roll < 0.8 ? 'muscle' : roll < 0.88 ? 'moto' : roll < 0.95 ? 'van' : 'sport';
+      if (dist === 'industrie' && roll > 0.92) type = 'camion';
       var c = makeCar(st, type, x, y, Math.atan2(DV[d][1], DV[d][0]), 'npc');
       c.nav = { i: ti, j: tj, d: d, next: -1 };
       c.v = 60 + R(st) * 40; c.cruise = 95 + R(st) * 40;
@@ -713,6 +762,7 @@ var BetonVille = (function () {
     if (pl.car && !rt.playerCar) {
       var pc = makeCar(st, pl.car.type, pl.x, pl.y, pl.a, 'player');
       pc.col = pl.car.col || pc.col; pc.hp = pl.car.hp != null ? pl.car.hp : pc.hp;
+      if (pl.car.cm) pc.cm = pl.car.cm;
       rt.playerCar = pc;
     }
     var mx = input.mx || 0, my = input.my || 0, ml = Math.hypot(mx, my);
@@ -730,6 +780,12 @@ var BetonVille = (function () {
           else { thr = ml * (Math.abs(diff) > 1.7 ? 0.3 : 1); steer = Math.max(-1, Math.min(1, diff * 2)); }
           if (c.v < -5) steer = -steer;
         } else { thr = -(input.my || 0); steer = input.mx || 0; if (input.brake) thr = -1; }
+        // nitro (améliorations du garage)
+        if (c.cm && c.cm.nitro) {
+          if (c.n2o == null) c.n2o = 1;
+          if (input.nitro && c.n2o > 0.05 && c.v > 40) { c.boost = 1; c.n2o = Math.max(0, c.n2o - dt * 0.35); }
+          else { c.boost = 0; c.n2o = Math.min(1, c.n2o + dt * 0.08); }
+        } else c.boost = 0;
         drive(c, thr, steer, !!input.hb, dt, carMods(st, c));
         carWalls(st, c);
         pl.x = c.x; pl.y = c.y; pl.a = c.a;
@@ -762,7 +818,7 @@ var BetonVille = (function () {
       if (car.burnT) car.burnT -= dt;
       if (car.drv === 'npc') { stepNpcCar(st, car, dt); carWalls(st, car); if (car.stuck > 6) car.dead = true; }
       else if (car.drv === null) { drive(car, 0, 0, true, dt); carWalls(st, car); }
-      if (car.drv === 'npc' || car.drv === 'player' || car.drv === 'cop') carHitsPeds(st, car);
+      if ((car.drv === 'npc' || car.drv === 'player' || car.drv === 'cop' || car.drv === 'ally' || car.drv === 'racer') && !(CARS[car.type] || {}).boat) carHitsPeds(st, car);
     }
     collideCars(st);
     // piétons civils (les flics et gangs sont gérés par le module 4)
@@ -800,11 +856,22 @@ var BetonVille = (function () {
           var used = false;
           for (var k = 0; k < rt.cars.length; k++) if (rt.cars[k].spot === pk.id) { used = true; break; }
           if (!used && (!rt.spotT || !rt.spotT[pk.id] || st.t > rt.spotT[pk.id])) {
-            var R = BetonCore.rnd, tp = ['citadine', 'berline', 'muscle', 'van'][Math.floor(R(st) * 4)];
+            var R = BetonCore.rnd, tp = ['citadine', 'berline', 'muscle', 'van', 'moto'][Math.floor(R(st) * 5)];
             var pcar = makeCar(st, tp, pk.x, pk.y, pk.a, null, { spot: pk.id, parked: true });
             rt.spotT = rt.spotT || {}; rt.spotT[pk.id] = st.t + 60;
             pcar.col = CAR_COLS[Math.floor(R(st) * CAR_COLS.length)];
           }
+        }
+      }
+      // bateaux amarrés aux pontons
+      for (i = 0; i < cc.docks.length; i++) {
+        var dk = cc.docks[i], ddk = distAll(st, dk.x, dk.y);
+        if (ddk > 1100 || ddk < (first ? 0 : 380)) continue;
+        var usedB = false;
+        for (var kb = 0; kb < rt.cars.length; kb++) if (rt.cars[kb].spot === dk.id) { usedB = true; break; }
+        if (!usedB && (!rt.spotT || !rt.spotT[dk.id] || st.t > rt.spotT[dk.id])) {
+          makeCar(st, 'bateau', dk.x, dk.y, dk.a, null, { spot: dk.id, parked: true, col: '#F5F1E8' });
+          rt.spotT = rt.spotT || {}; rt.spotT[dk.id] = st.t + 45;
         }
       }
       rt.populated = true;
@@ -819,6 +886,7 @@ var BetonVille = (function () {
     makePed: makePed, makeCar: makeCar, drive: drive, carWalls: carWalls, carRadius: carRadius, angDiff: angDiff, scare: scare,
     initState: initState, beforeSave: beforeSave, afterLoad: afterLoad, propDef: propDef, playerPos: playerPos,
     nearPlace: nearPlace, nearCar: nearCar, enterCar: enterCar, exitCar: exitCar, enterProperty: enterProperty, leaveProperty: leaveProperty,
-    teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY
+    teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
+    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, anchors: anchors, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext
   };
 })();

@@ -28,7 +28,7 @@
       <span class="l-mid">Thune</span>
       <span class="l-bot"><i>City</i></span>
     </h1>
-    <p class="tagline">Usines clandestines, magouilles et courses-poursuites au coucher du soleil.</p>
+    <p class="tagline">Une histoire en 3 actes, des casses, des courses, des usines clandestines et toute la ville à conquérir.</p>
     <div class="menu">
       <button id="btn-continue" class="btn big">Continuer</button>
       <button id="btn-new" class="btn">Nouvelle partie</button>
@@ -63,18 +63,21 @@
       <button id="btn-phone" class="round" aria-label="Téléphone"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M10 18.5h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="dot" id="phone-dot" hidden></span></button>
       <button id="btn-pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
     </div>
-    <div class="mini-wrap"><canvas id="mini" width="240" height="240"></canvas><div class="clock" id="clock">18:30</div></div>
+    <div class="mini-wrap"><canvas id="mini" width="240" height="240"></canvas><div class="clock"><span id="clock">18:30</span> <span id="wx"></span></div></div>
   </div>
   <div id="banner" class="banner" hidden><b id="ban-t"></b><span id="ban-s"></span><button id="ban-skip" class="link" hidden>Passer le tutoriel</button></div>
   <div id="alert" class="alert" hidden></div>
   <div id="district" class="district"></div>
   <div id="prompt" class="prompt" hidden></div>
   <div id="weapon-chip" class="weapon-chip"></div>
+  <div id="speedo" class="speedo" hidden><b id="spd">0</b><small>km/h</small><i id="n2o" hidden><span></span></i></div>
+  <button id="radio" class="radio-chip" hidden></button>
 
   <div id="touch" class="tctl">
     <div id="joy-zone" class="joy-zone"><div id="joy" class="joy" hidden><div id="joy-k" class="joy-k"></div></div></div>
     <div class="tbtns">
       <button id="t-weapon" class="tb small" aria-label="Changer d’arme"></button>
+      <button id="t-nitro" class="tb n2o" aria-label="Nitro" hidden>N2O</button>
       <button id="t-sprint" class="tb mid" aria-label="Sprint">Sprint</button>
       <button id="t-enter" class="tb mid hot" aria-label="Interagir">Entrer</button>
       <button id="t-attack" class="tb big" aria-label="Attaquer"><svg viewBox="0 0 24 24"><path d="M5 13l5-5 2 2 4-4 3 3-4 4 2 2-5 5z" fill="currentColor"/></svg></button>
@@ -113,17 +116,32 @@
     <header class="ph-head">
       <nav class="ph-tabs" id="ph-tabs">
         <button data-tab="carte">Carte</button>
+        <button data-tab="histoire">Histoire</button>
+        <button data-tab="activites">Activités</button>
         <button data-tab="contrats">Contrats</button>
         <button data-tab="business">Business</button>
+        <button data-tab="empire">Empire</button>
         <button data-tab="marche">Marché</button>
         <button data-tab="recherche">Recherche</button>
         <button data-tab="boutique">Boutique</button>
+        <button data-tab="garage">Garage</button>
         <button data-tab="options">Options</button>
       </nav>
       <button id="ph-close" class="round" aria-label="Fermer">✕</button>
     </header>
     <div class="ph-body" id="ph-body"></div>
   </div>
+</section>
+
+<!-- ===== Défense des descentes ===== -->
+<section id="td" class="screen-over td" hidden aria-label="Plan de défense">
+  <header class="td-head">
+    <div class="td-title"><b>Plan de défense</b><small id="td-stats"></small></div>
+    <button id="td-wave" class="btn small">Envoyer la vague</button>
+    <button id="td-close" class="round" aria-label="Fermer">✕</button>
+  </header>
+  <div class="td-stage"><canvas id="td-canvas"></canvas></div>
+  <nav id="td-tools" class="td-tools" aria-label="Défenses"></nav>
 </section>
 
 <!-- ===== Dialogue de lieu ===== -->
@@ -139,7 +157,7 @@
     <button id="p-sound" class="btn ghost">Son : activé</button>
     <button id="p-quit" class="btn ghost">Écran titre</button>
     <div class="hub-slot" data-hub></div>
-    <p class="keys">ZQSD / WASD / flèches : bouger · Maj : sprint · Espace : attaque (frein à main en voiture) · E : entrer / voler · M : carte · Tab : téléphone · 1-4 : armes · Échap : pause</p>
+    <p class="keys">ZQSD / WASD / flèches : bouger · Maj : sprint · Espace : attaque (frein à main en voiture) · E : entrer / voler · M : carte · Tab : téléphone · 1-4 : armes · Échap : pause · en voiture : Maj nitro, R radio · H histoire · G activités</p>
   </div>
 </section>
 
@@ -149,6 +167,7 @@
 <script src="js/m2-ville.js"></script>
 <script src="js/m3-eco.js"></script>
 <script src="js/m4-action.js"></script>
+<script src="js/m6-empire.js"></script>
 <script src="js/render.js"></script>
 <script src="js/render-usine.js"></script>
 <script src="js/audio.js"></script>

@@ -25,7 +25,9 @@ function makeContext() {
   const load = (f) => vm.runInContext(fs.readFileSync(path.join(SITE, f), 'utf8'), ctx, { filename: f });
   load('js/themes.js');
   load('js/skins.js');
+  load('js/plateau.js');
   load('js/core.js');
+  load('js/trophees.js');
   const games = fs.readdirSync(path.join(SITE, 'js', 'games')).filter((f) => f.endsWith('.js'));
   games.forEach((f) => load('js/games/' + f));
   return { ctx, errors, Core: ctx.Core };
@@ -558,6 +560,162 @@ function unitMonstre(Core) {
   return rot.join(', ') + ' ; capture, sauvetage 3 s, mur/rugissement/lanterne/' + bushOk + '/cône, lanterne, exclusion du monstre OK';
 }
 
+function unitPlateau(Core, ctx, errors) {
+  const P = ctx.Plateau;
+  const mk = (n, turns) => P.create(Array.from({ length: n }, (_, i) => ({ pid: 'p' + i, name: 'P' + i, bot: false })), { map: 'bonbons', turns: turns || 5 });
+  const run = (b) => { let g = 0; while (!P.tick(b, 0.05, () => true) && g++ < 4000); if (g >= 4000) throw new Error('tour de plateau sans fin'); };
+  const flat = (b) => { b.sp = b.sp.map((x, i) => (i ? 'b' : 's')); };
+  // achat d'étoile en passant dessus
+  let b = mk(2); flat(b); P.beginTurn(b, 1);
+  b.star = 3; Object.assign(b.pl.p0, { c: 20, pos: 0 }); Object.assign(b.pl.p1, { c: 0, pos: 10 });
+  b.pl.p0.rolled = true; b.pl.p0.roll = 3; b.pl.p1.rolled = true; b.pl.p1.roll = 1;
+  run(b);
+  if (b.pl.p0.s !== 1 || b.pl.p0.c !== 20 - b.cost + 3 || b.star === 3) throw new Error('achat d’étoile : ' + JSON.stringify(b.pl.p0) + ' étoile en ' + b.star);
+  if (b.pl.p1.pos !== 11 || b.pl.p1.c !== 3) throw new Error('case bleue / déplacement : ' + JSON.stringify(b.pl.p1));
+  // pas assez de pièces : pas d'étoile
+  b = mk(2); flat(b); P.beginTurn(b, 1); b.star = 2; b.pl.p0.c = 4; b.pl.p0.rolled = true; b.pl.p0.roll = 4; b.pl.p1.rolled = true; b.pl.p1.roll = 1; run(b);
+  if (b.pl.p0.s !== 0 || b.pl.p0.c !== 7) throw new Error('étoile achetée sans assez de pièces');
+  // objet turbo : +3 cases ; objet utilisé une seule fois
+  b = mk(2); flat(b); P.beginTurn(b, 1); b.star = 20; b.pl.p0.it = 'turbo'; b.pl.p0.c = 0;
+  P.input(b, 'p0', { a: 'roll', use: true }); P.input(b, 'p0', { a: 'roll', use: false }); P.input(b, 'p1', { a: 'roll' });
+  const r0 = b.pl.p0.roll; run(b);
+  if (b.pl.p0.pos !== r0 + 3 || b.pl.p0.it !== null) throw new Error('turbo : position ' + b.pl.p0.pos + ' pour un dé de ' + r0);
+  // aimant : vole au plus riche
+  b = mk(3); flat(b); P.beginTurn(b, 1); b.star = 23; b.pl.p0.it = 'aimant'; b.pl.p0.c = 0; b.pl.p1.c = 9; b.pl.p2.c = 2;
+  P.input(b, 'p0', { a: 'roll', use: 1 }); P.input(b, 'p1', { a: 'roll' }); P.input(b, 'p2', { a: 'roll' }); run(b);
+  if (b.pl.p1.c !== 9 - 5 + 3 || b.pl.p0.c < 5) throw new Error('aimant : ' + JSON.stringify([b.pl.p0.c, b.pl.p1.c]));
+  // entrées invalides ignorées
+  b = mk(2); P.beginTurn(b, 1); P.input(b, 'zz', { a: 'roll' }); P.input(b, 'p0', null); P.input(b, 'p0', { a: 'x' });
+  if (b.pl.p0.rolled) throw new Error('entrée invalide acceptée');
+  // joueur absent : lancer automatique ; minuteur 15 s
+  b = mk(2); P.beginTurn(b, 1); P.input(b, 'p0', { a: 'roll' });
+  for (let i = 0; i < 40; i++) P.tick(b, 0.05, (pid) => pid !== 'p1');
+  if (b.ph === 'roll') throw new Error('joueur déconnecté : pas de lancer automatique');
+  // robustesse : 120 tours au hasard, 8 joueurs, objets et événements
+  b = P.create(Array.from({ length: 8 }, (_, i) => ({ pid: 'r' + i, bot: true })), { map: 'lune', turns: 30 });
+  for (let t = 1; t <= 120; t++) {
+    b.map = P.MAPS[t % 3].id; b.sp = P.spaces(b.map);
+    P.beginTurn(b, t); run(b);
+    P.award(b, P.ranking(b).slice().reverse());
+    b.order.forEach((pid) => { const p = b.pl[pid]; if (p.c < 0 || p.pos < 0 || p.pos >= P.N || !Number.isInteger(p.c)) throw new Error('état incohérent ' + JSON.stringify(p)); });
+    if (JSON.stringify(P.snapshot(b)).length > 2500) throw new Error('snapshot du plateau trop gros');
+  }
+  // gains des mini-jeux, étoiles bonus et classement final
+  b = mk(3); const g = P.award(b, ['p2', 'p0', 'p1']);
+  if (g.p2 !== 10 || g.p0 !== 6 || g.p1 !== 4 || b.pl.p2.wins !== 1) throw new Error('pièces des mini-jeux : ' + JSON.stringify(g));
+  b.pl.p1.s = 1; b.pl.p0.steps = 9;
+  const fin = P.finalize(b);
+  if (fin.bonus.length !== 3 || fin.ranking.length !== 3) throw new Error('finalisation');
+  if (b.pl.p2.s !== 2 || b.pl.p0.s !== 1) throw new Error('étoiles bonus : ' + JSON.stringify(fin.bonus));
+  // session complète : phase plateau avant chaque mini-jeu, classement final par étoiles
+  const metas = [], bs = [];
+  const s = Core.createSession({ sendTo() {}, broadcast(m) { if (m.t === 'meta') metas.push(m.phase); else if (m.t === 'b') bs.push(m); } });
+  const pl = ['h', 'b1', 'b2', 'b3'].map((pid) => ({ pid, name: pid, connected: true, bot: true }));
+  s.setPlayers(pl);
+  if (!s.start({ mode: 'plateau', count: 3, map: 'foraine' })) throw new Error(s.error);
+  let t = 0, kicked = false;
+  while (s.phase !== 'final' && t < 900) { s.tick(0.05); t += 0.05; if (!kicked && s.phase === 'board' && s.idx === 1) { kicked = true; s.setPlayers(pl.filter((p) => p.pid !== 'b3')); } }
+  if (s.phase !== 'final') throw new Error('plateau non terminé');
+  const boards = metas.filter((x, i) => x === 'board' && metas[i - 1] !== 'board').length;
+  if (boards !== 3) throw new Error(boards + ' phases plateau au lieu de 3');
+  if (!s.final || s.final.ranking.length !== 3 || s.final.ranking.indexOf('b3') >= 0) throw new Error('classement final du plateau : ' + JSON.stringify(s.final));
+  if (!bs.length || !s.meta.board || s.meta.board.map !== 'foraine') throw new Error('instantanés du plateau absents');
+  if (errors.length) throw new Error('erreurs console : ' + errors.slice(0, 2).join(' | '));
+  return 'étoile, objets, absent, 120 tours au hasard, bonus, session 3 tours (+ exclusion) en ' + Math.round(t) + ' s simulées';
+}
+
+function unitModes(Core) {
+  const mkS = (players, log) => { const s = Core.createSession({ sendTo(pid, m) { if (log) log.push([pid, m]); }, broadcast() {} }); s.setPlayers(players); return s; };
+  const bots = (n) => Array.from({ length: n }, (_, i) => ({ pid: i ? 'b' + i : 'h', name: 'R' + i, connected: true, bot: true }));
+  // équipes : choix du salon respecté, points d'équipe cumulés, 3 contre 2 équitable
+  let s = mkS(bots(5));
+  s.start({ mode: 'party', count: 2, teams: true, teamOf: { h: 1, b1: 1, b2: 1 } });
+  if (s.teamOf.h !== 1 || s.teamOf.b3 !== 0 || s.teamOf.b4 !== 0) throw new Error('répartition des équipes : ' + JSON.stringify(s.teamOf));
+  let t = 0; while (s.phase !== 'final' && t < 600) { s.tick(0.05); t += 0.05; }
+  if (s.phase !== 'final' || !(s.teamScores[0] + s.teamScores[1] > 0) || !s.meta.teamScores) throw new Error('scores d’équipe : ' + JSON.stringify(s.teamScores));
+  // tout le monde dans la même équipe → rééquilibré
+  s = mkS(bots(2)); s.start({ mode: 'party', count: 1, teams: true, teamOf: { h: 0, b1: 0 } });
+  if (s.teamOf.h === s.teamOf.b1) throw new Error('une équipe vide');
+  // grand écran : l'hôte ne joue pas, reçoit la vue d'un joueur, peut changer de joueur suivi
+  const log = [];
+  const pl = bots(4); pl[0].bot = false;
+  s = mkS(pl, log);
+  if (!s.start({ mode: 'single', gid: 'reflex', screen: true })) throw new Error(s.error);
+  if (s.gamePids.indexOf('h') >= 0 || 'h' in s.scores) throw new Error('l’écran joue');
+  t = 0; while (s.phase !== 'game' && t < 20) { s.tick(0.05); t += 0.05; }
+  for (let i = 0; i < 10; i++) s.tick(0.05);
+  const specs = log.filter(([pid, m]) => pid === 'h' && m.t === 'g' && m.spec);
+  if (!specs.length || s.gamePids.indexOf(specs[0][1].spec) < 0) throw new Error('pas de vue spectateur pour l’écran');
+  s.input('h', { _core: 'follow', to: 'b3' }); log.length = 0; for (let i = 0; i < 25; i++) s.tick(0.05);
+  if (!log.some(([pid, m]) => pid === 'h' && m.spec === 'b3')) throw new Error('changement de joueur suivi ignoré');
+  s.input('h', { _core: 'follow', to: 'h' }); if (s.follow.h !== 'b3') throw new Error('suivi d’un non-joueur accepté');
+  const s2 = mkS(bots(1)); if (s2.start({ mode: 'party', screen: true })) throw new Error('soirée lancée sans joueur (écran seul)');
+  // « Prêt ! » : intro écourtée quand tous les humains sont prêts ; un invité ne peut pas lancer
+  const hp = bots(3); hp[0].bot = false; hp[1].bot = false;
+  s = mkS(hp); s.start({ mode: 'single', gid: 'reflex' });
+  s.tick(0.05); if (!(s.timer > 5)) throw new Error('intro trop courte : ' + s.timer);
+  s.input('h', { _core: 'ready' }); s.tick(0.05); if (!(s.timer > 5)) throw new Error('intro écourtée alors qu’un joueur n’est pas prêt');
+  s.input('b1', { _core: 'ready' }); if (!(s.timer <= 0.8)) throw new Error('intro non écourtée : ' + s.timer);
+  s.input('b1', { _core: 'lobby' }); if (s.phase === 'lobby') throw new Error('un invité a renvoyé au salon');
+  return 'équipes (choix + équilibrage), grand écran + suivi, Prêt ! OK';
+}
+
+function unitTrophees(ctx) {
+  const T = ctx.Trophees, mem = {};
+  const store = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+  T.init(store);
+  if (T.hats().length) throw new Error('chapeaux débloqués au départ');
+  let got = T.recordRound({ gid: 'reflex', rank: 0, n: 4, mode: 'single' }).map((b) => b.id);
+  if (got.indexOf('premier') < 0 || got.indexOf('gagnant') < 0) throw new Error('badges premier/gagnant : ' + got);
+  if (T.recordRound({ gid: 'reflex', rank: 0, n: 4 }).length) throw new Error('badge redonné');
+  got = T.recordFinal({ mode: 'plateau', rank: 0, stars: 3 }).map((b) => b.id);
+  if (got.join() !== 'plateau,etoile') throw new Error('badges plateau : ' + got);
+  T.recordBest('eclair', 31);
+  T.init(store); // rechargement
+  const hats = T.hats();
+  ['cotillon', 'couronne', 'paille', 'etoile', 'antennes'].forEach((h) => { if (hats.indexOf(h) < 0) throw new Error('chapeau manquant après rechargement : ' + h); });
+  hats.forEach((h) => { if (!ctx.Skins.hat(h)) throw new Error('chapeau sans dessin : ' + h); if (ctx.Skins.svg('chat', '#f00', 40, h).indexOf('class="hat"') < 0) throw new Error('chapeau non dessiné'); });
+  if (ctx.Skins.svg('chat', '#f00', 40, 'inconnu').indexOf('class="hat"') >= 0) throw new Error('chapeau inconnu dessiné');
+  mem['fdp-stats'] = '{cassé'; T.init(store); if (T.stats.games !== 0) throw new Error('sauvegarde corrompue mal gérée');
+  mem['fdp-stats'] = JSON.stringify({ games: 'x', wins: 3 }); T.init(store); if (T.stats.games !== 0 || T.stats.wins !== 3) throw new Error('champs invalides non filtrés');
+  if (T.BADGES.length !== ctx.Skins.HATS.length) throw new Error('un chapeau par badge attendu');
+  return T.BADGES.length + ' badges / chapeaux, sauvegarde rechargée, données corrompues ignorées';
+}
+
+function unitEclair(Core) {
+  const g = Core.games.eclair, M = g._test;
+  for (let i = 0; i < 300; i++) M.KINDS.forEach((k) => {
+    const c = M.make(k);
+    if (['couleur', 'compte', 'calcul', 'grand', 'memo', 'fleche'].indexOf(k) >= 0 && !(c.ans >= 0 && c.ans <= 3)) throw new Error(k + ' : réponse ' + c.ans);
+    if (k === 'couleur') { const o = c.q.opts[c.ans]; if ((c.q.mode === 'mot' ? o[0] : o[1]) !== c.q.target) throw new Error('couleur : mauvaise réponse'); }
+    if (k === 'compte' && c.q.items.filter((x) => x[2] === c.q.shape).length !== c.q.opts[c.ans]) throw new Error('compte faux');
+    if (k === 'grand' && c.q.opts[c.ans] !== Math.max.apply(null, c.q.opts)) throw new Error('grand faux');
+    if (k === 'memo' && c.q.seq.some((x) => x[0] === c.q.opts[c.ans])) throw new Error('mémoire : la réponse était affichée');
+    if (k === 'intrus' && !(c.ans >= 0 && c.ans < 16)) throw new Error('intrus hors grille');
+  });
+  const st = g.hostInit([{ pid: 'a' }, { pid: 'b' }]);
+  st.kinds = ['calcul', 'tap', 'reflexe', 'memo', 'calcul', 'calcul', 'calcul', 'calcul', 'calcul', 'calcul'];
+  while (st.ph !== 'q') g.hostTick(st, 0.05);
+  for (let i = 0; i < 20; i++) g.hostTick(st, 0.05);
+  const ans = st.cur.ans;
+  g.hostInput(st, 'a', { t: 'ans', r: 1, a: ans, ms: 700 }); g.hostInput(st, 'a', { t: 'ans', r: 1, a: (ans + 1) % 4, ms: 800 });
+  g.hostInput(st, 'b', { t: 'ans', r: 1, a: (ans + 1) % 4, ms: 300 });
+  g.hostTick(st, 0.05);
+  if (st.ph !== 'res' || st.sc.a !== 5 || st.sc.b !== 0) throw new Error('calcul : ' + JSON.stringify(st.sc));
+  while (st.ph !== 'q') g.hostTick(st, 0.05);
+  g.hostInput(st, 'a', { t: 'tap', r: 2, n: 500 }); if (st.resp.a.n > 5) throw new Error('taps impossibles acceptés : ' + st.resp.a.n);
+  while (st.ph !== 'q' || st.cur.k !== 'reflexe') g.hostTick(st, 0.05);
+  g.hostInput(st, 'a', { t: 'tap', r: 3, ms: 250 }); if (!st.resp.a.early) throw new Error('réflexe avant le signal accepté');
+  while (st.ph !== 'q' || st.cur.k !== 'memo') g.hostTick(st, 0.05);
+  g.hostInput(st, 'b', { t: 'ans', r: 4, a: st.cur.ans, ms: 400 }); if (st.resp.b) throw new Error('mémoire : réponse avant la fin de l’affichage');
+  while (st.r < 8 || st.ph !== 'q') g.hostTick(st, 0.05);
+  const before = st.sc.b; for (let i = 0; i < 30; i++) g.hostTick(st, 0.05);
+  g.hostInput(st, 'b', { t: 'ans', r: st.r, a: st.cur.ans, ms: 1400 });
+  while (st.ph === 'q') g.hostTick(st, 0.05);
+  if (st.sc.b - before !== 10) throw new Error('points doublés à la fin : ' + (st.sc.b - before));
+  return '300 tirages × 10 types justes, une réponse, taps plafonnés, faux départ, mémoire, ×2 final';
+}
+
 async function main() {
   const [gameArg, nArg, repArg] = process.argv.slice(2);
   const { Core, errors, ctx } = makeContext();
@@ -578,6 +736,10 @@ async function main() {
     if (Core.games.parcours) run('unitaires parcours', () => unitParcours(Core, ctx));
     if (Core.games.trainees && Core.games.meteores && Core.games.boules) run('unitaires arcade (trainees, meteores, boules)', () => unitArcade(Core, ctx));
     if (Core.games.patate && Core.games.ballons && Core.games.fragile && Core.games.tresor) run('unitaires mini-jeux de fête', () => unitParty(Core));
+    if (Core.games.eclair) run('unitaires éclair', () => unitEclair(Core));
+    run('mode plateau (logique + session)', () => unitPlateau(Core, ctx, errors));
+    run('modes : équipes, grand écran, prêt', () => unitModes(Core));
+    run('trophées et chapeaux (sauvegarde locale)', () => unitTrophees(ctx));
   }
   const counts = nArg ? [+nArg] : [2, 4, 8];
   const reps = +repArg || 3;
@@ -600,6 +762,15 @@ async function main() {
     run('soirée complète (tous les jeux, 5 joueurs)', () => {
       const r = simulate(Core, errors, { n: 5, start: { mode: 'party', count: 0 } });
       return r.rounds.map((x) => x.gid).join(' → ') + ' ; scores ' + JSON.stringify(r.scores);
+    });
+    run('plateau complet (5 joueurs, 5 tours, plateau au hasard)', () => {
+      const r = simulate(Core, errors, { n: 5, start: { mode: 'plateau', count: 5, map: 'random' } });
+      if (r.rounds.length !== 5) throw new Error(r.rounds.length + ' mini-jeux');
+      return r.rounds.map((x) => x.gid).join(' → ');
+    });
+    run('soirée en équipes (6 joueurs, 4 jeux)', () => {
+      const r = simulate(Core, errors, { n: 6, start: { mode: 'party', count: 4, teams: true } });
+      return r.rounds.map((x) => x.gid + ' ' + x.teamPts.join('-')).join(' → ');
     });
     run('soirée en 5 manches (jeux répétés)', () => {
       const r = simulate(Core, errors, { n: 3, start: { mode: 'party', count: 5 } });

@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/board.css">
 <!-- CSS des jeux : une ligne par jeu -->
 <link rel="stylesheet" href="css/games/cards.css">
 <link rel="stylesheet" href="css/games/reflex.css">
@@ -36,6 +37,7 @@
 <link rel="stylesheet" href="css/games/boules.css">
 <link rel="stylesheet" href="css/games/kart.css">
 <link rel="stylesheet" href="css/games/parcours.css">
+<link rel="stylesheet" href="css/games/eclair.css">
 </head>
 <body>
 <div id="app">
@@ -58,6 +60,8 @@
       <div class="pick-row skins" id="pick-skin" role="radiogroup" aria-label="Personnage"></div>
       <p class="mini-label">Ta couleur</p>
       <div class="pick-row colors" id="pick-color" role="radiogroup" aria-label="Couleur"></div>
+      <p class="mini-label">Ton chapeau <em id="hat-name"></em></p>
+      <div class="pick-row hats" id="pick-hat" role="radiogroup" aria-label="Chapeau"></div>
     </div>
     <div class="invite panel hidden" id="invite-box">
       <p>Tu es invité·e à la partie</p>
@@ -68,9 +72,21 @@
     <div class="home-actions" id="home-actions">
       <button class="btn big pink" id="btn-create">Créer une partie</button>
       <button class="btn big sun" id="btn-join">Rejoindre</button>
+      <div class="home-row">
+        <button class="btn mint" id="btn-troph">🏆 Trophées <span class="badge-n" id="troph-n">0</span></button>
+        <button class="btn" id="btn-how">❓ Règles</button>
+      </div>
     </div>
     <div data-hub></div>
     <p class="foot">Pas de compte, pas d’appli : ouvrez le lien, jouez.</p>
+  </section>
+
+  <!-- TROPHÉES -->
+  <section id="scr-troph" class="screen hidden troph-screen">
+    <button class="btn ghost small back" data-go="home">← Retour</button>
+    <h2>Trophées</h2>
+    <div class="panel"><h3 class="ph">Tes stats</h3><div class="stat-grid" id="troph-stats"></div></div>
+    <div class="panel"><h3 class="ph">Badges <em id="troph-count"></em></h3><p class="mini-label" style="margin-top:0">Chaque badge débloque un chapeau pour ton personnage.</p><div class="badges" id="troph-list"></div></div>
   </section>
 
   <!-- REJOINDRE -->
@@ -91,6 +107,7 @@
       <button class="btn ghost small mute-btn" id="btn-mute-lobby" aria-label="Son"></button>
       <div class="room-code"><span>Code</span><strong id="lobby-code">----</strong></div>
     </div>
+    <div class="lobby-col">
     <div class="panel share-panel host-only" id="share-panel">
       <div class="qr" id="qr"></div>
       <div class="share-txt">
@@ -102,13 +119,36 @@
       <h3 class="ph">Joueurs <em id="player-count">1/8</em></h3>
       <ul class="players" id="player-list"></ul>
     </div>
+    <div class="panel guest-only wait-host">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <p id="wait-txt">L’hôte choisit le jeu…</p>
+    </div>
+    </div>
+    <div class="lobby-col host-only">
     <div class="panel host-only" id="mode-panel">
       <h3 class="ph">Que joue-t-on ?</h3>
-      <button class="mode-tile party sel" id="tile-party" data-mode="party">
-        <span class="tile-ico" id="party-ico"></span><span class="tile-txt"><b>Soirée</b><small>Plusieurs jeux d’affilée, classement général</small></span>
-      </button>
-      <div class="seg" id="party-count">
-        <button data-count="3" class="sel">3 jeux</button><button data-count="5">5 jeux</button><button data-count="0">Tous</button>
+      <div class="mode-row">
+        <button class="mode-tile party sel" id="tile-party" data-mode="party">
+          <span class="tile-ico" id="party-ico"></span><span class="tile-txt"><b>Soirée</b><small>Des jeux d’affilée, classement général</small></span>
+        </button>
+        <button class="mode-tile board" id="tile-board" data-mode="plateau">
+          <span class="tile-ico" id="board-ico"></span><span class="tile-txt"><b>Plateau</b><small>Dés, pièces et étoiles entre les jeux</small></span>
+        </button>
+      </div>
+      <div class="sub-opts" id="party-opts">
+        <div class="seg" id="party-count">
+          <button data-count="3" class="sel">3 jeux</button><button data-count="5">5 jeux</button><button data-count="0">Tous</button>
+        </div>
+      </div>
+      <div class="sub-opts dim" id="board-opts">
+        <span class="gopt-n">Nombre de tours</span>
+        <div class="seg" id="board-turns" style="margin-top:0"><button data-turns="5" class="sel">5 tours</button><button data-turns="8">8 tours</button><button data-turns="12">12 tours</button></div>
+        <span class="gopt-n">Plateau</span>
+        <div class="map-row" id="map-row"></div>
+      </div>
+      <div class="toggles">
+        <button class="toggle" id="tg-teams" role="switch" aria-checked="false"><span class="sw"></span><span class="tt">Deux équipes<small>Soirée : Soleil contre Menthe, touche un badge pour changer d’équipe</small></span></button>
+        <button class="toggle" id="tg-screen" role="switch" aria-checked="false"><span class="sw"></span><span class="tt">Cet appareil sert de grand écran<small>Télé ou PC : il affiche la partie mais ne joue pas</small></span></button>
       </div>
       <p class="or"><span>ou un seul jeu</span></p>
       <div class="game-tiles" id="game-tiles"></div>
@@ -122,9 +162,6 @@
       <p class="hint" id="start-hint"></p>
       <button class="btn big pink" id="btn-start">Lancer</button>
     </div>
-    <div class="panel guest-only wait-host">
-      <div class="dots"><i></i><i></i><i></i></div>
-      <p>L’hôte choisit le jeu…</p>
     </div>
   </section>
 
@@ -137,6 +174,8 @@
       <button class="btn ghost tiny mute-btn" id="btn-mute-game" aria-label="Son"></button>
     </div>
     <div id="game-root"></div>
+    <div class="board-screen hidden" id="ov-board"></div>
+    <div class="spec-bar hidden" id="spec-bar"><button id="spec-prev" aria-label="Joueur précédent">◀</button><span class="who" id="spec-who"></span><button id="spec-next" aria-label="Joueur suivant">▶</button></div>
     <div class="overlay hidden" id="ov-intro"></div>
     <div class="overlay hidden" id="ov-podium"></div>
     <div class="overlay hidden" id="ov-final"></div>
@@ -157,7 +196,10 @@
 <script src="js/net.js"></script>
 <script src="js/themes.js"></script>
 <script src="js/skins.js"></script>
+<script src="js/plateau.js"></script>
 <script src="js/core.js"></script>
+<script src="js/trophees.js"></script>
+<script src="js/board-ui.js"></script>
 <!-- Jeux : une ligne par jeu (voir js/GAMES.md) -->
 <script src="js/games/cards.js"></script>
 <script src="js/games/reflex.js"></script>
@@ -182,6 +224,7 @@
 <script src="js/games/parcours-world.js"></script>
 <script src="js/games/parcours-view.js"></script>
 <script src="js/games/parcours.js"></script>
+<script src="js/games/eclair.js"></script>
 <!-- Interface (toujours en dernier) -->
 <script src="js/ui.js"></script>
 </body>
