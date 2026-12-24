@@ -343,7 +343,7 @@
         if (p.bot || !p.connected || (s.gamePids.indexOf(p.pid) >= 0)) return;
         var to = s.follow[p.pid];
         if (s.gamePids.indexOf(to) < 0) { to = s.gamePids[0]; s.follow[p.pid] = to; }
-        var d; try { d = g.snapshot(s.state, to); } catch (e) { return; }
+        var d; try { d = g.snapshot(s.state, to); if (g.voile) g.voile(d); } catch (e) { return; } // les secrets du joueur suivi ne quittent pas l'hôte
         var key = 'spec:' + p.pid, str = JSON.stringify(d);
         if (lastSent[key] === str && clock - (lastSentAt[key] || 0) < 1) return;
         lastSent[key] = str; lastSentAt[key] = clock;

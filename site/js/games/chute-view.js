@@ -234,13 +234,13 @@
     clearWorld();
     var v = V.view, T = v.THREE, G = v.geo, m4 = v.m4, C = K().build(id, seed, pi), S = STY[id], c = C;
     for (var gk in G) G[gk].userData.keep = true;
-    var W = V.W = { key: id + seed + ':' + pi, id: id, c: c, S: S, g: new T.Group(), ham: [], bar: [], disc: [], plat: [], cush: [], ring: [], fan: [], pist: [], ball: [], signs: [], lift: [], tiles: null, sq: {}, segI: -1, tAnim: [], bumpT: {} };
+    var W = V.W = { key: id + seed + ':' + pi, id: id, c: c, S: S, g: new T.Group(), ham: [], bar: [], disc: [], plat: [], cush: [], ring: [], fan: [], pist: [], ball: [], signs: [], lift: [], chunks: [], tiles: null, sq: {}, segI: -1, tAnim: [], bumpT: {} };
     v.scene.add(W.g);
     function add(o) { W.g.add(o); return o; }
     // ciel, brouillard, mer de nuages (légèrement teintés par le thème de la partie)
     var th = v.palette, mix = P3().mix, sky = [mix(S.sky[0], th.sky, 0.22), mix(S.sky[1], th.sky2, 0.12), S.sky[2]], fog = mix(S.fog, th.fog, 0.1);
     v.root.style.background = 'linear-gradient(180deg,' + sky[0] + ' calc(var(--hz, 40%) - 48%),' + sky[1] + ' calc(var(--hz, 40%) - 13%),' + fog + ' var(--hz, 40%))';
-    v.scene.fog.color.set(fog); v.scene.fog.near = 34; v.scene.fog.far = 125; v.camera.far = 170; v.camera.updateProjectionMatrix();
+    v.scene.fog.color.set(fog); v.scene.fog.near = 30; v.scene.fog.far = 98; v.camera.far = 170; v.camera.updateProjectionMatrix();
     var geoOf = function (f) { var M = v.merger(); f(M); return M.geometry(); };
     var R = P3().rng(seed ^ 0x5a5a), E = [], ns = c.segs.length, Ms = [], i;
     for (i = 0; i < ns; i++) Ms.push(v.merger());
@@ -296,13 +296,13 @@
     var props = PROPS[id], half = 9;
     function yAt(d) { var best = null; c.cps.forEach(function (cp) { if (cp.d <= d) best = cp.y; }); var nx = c.cps.filter(function (cp) { return cp.d > d; })[0]; var pr = c.cps.filter(function (cp) { return cp.d <= d; }).pop(); if (nx && pr) return pr.y + (nx.y - pr.y) * (d - pr.d) / (nx.d - pr.d); return d > c.fin.d ? c.pool.y : best; }
     function secOf(d) { for (var k = ns - 1; k >= 0; k--) if (d >= c.segs[k].d0) return k; return 0; }
-    for (var d = -10; d < c.end + 24; d += 5.2) {
+    for (var d = -10; d < c.end + 24; d += 6.8) {
       for (var sde = -1; sde <= 1; sde += 2) {
         if (R() < 0.22) continue;
         var far = R() < 0.3, x = sde * (far ? 24 + R() * 16 : half + 2.5 + R() * 6), y = yAt(d) + (far ? 4 - R() * 14 : -1.5 - R() * 5), sc = far ? 2.6 + R() * 2 : 0.9 + R() * 0.65;
         if (Math.abs(x) < 14 && d > c.fin.d - 4) x += sde * 7;
         props[Math.floor(R() * props.length)](Ms[secOf(d)], G, m4, x, y, -d, sc);
-        if (R() < 0.6) cloud(Ms[secOf(d)], G, m4, sde * (14 + R() * 26), yAt(d) - 6 - R() * 12 + (R() < 0.3 ? 16 : 0), -d - R() * 5, 1.4 + R() * 2, S.cl, R);
+        if (R() < 0.5) cloud(Ms[secOf(d)], G, m4, sde * (14 + R() * 26), yAt(d) - 6 - R() * 12 + (R() < 0.3 ? 16 : 0), -d - R() * 5, 1.4 + R() * 2, S.cl, R);
       }
     }
     // bassin d'arrivée
@@ -318,7 +318,7 @@
       else if (id === 'chantier') { if (i < 26) ML.add(G.cyl24, m4(bx, po.y - 0.05, bz, 0.4 + R() * 0.6, 0.06, 0.4 + R() * 0.6), i % 2 ? '#BCC3CF' : '#959DAD'); }
       else ML.add(G.ico, m4(bx, po.y - 0.05, bz, 0.95, 0.95, 0.95, R(), R(), 0), cc);
     }
-    for (i = 0; i < ns; i++) add(new T.Mesh(Ms[i].geometry(), v.vmat));
+    for (i = 0; i < ns; i++) W.chunks.push({ m: add(new T.Mesh(Ms[i].geometry(), v.vmat)), d: c.segs[i].d0 });
     var eg = new T.BufferGeometry(); eg.setAttribute('position', new T.Float32BufferAttribute(E, 3)); add(new T.LineSegments(eg, V.inkLine));
     var sea = new T.Mesh(new T.PlaneGeometry(700, 900), own(new T.MeshBasicMaterial({ color: new T.Color(P3().mix(S.sea, fog, 0.5)) }))); sea.rotation.x = -Math.PI / 2; sea.position.set(0, po.y - 16, -c.end / 2); add(sea);
     // arrivée : grande banderole au bout du tremplin
@@ -387,7 +387,8 @@
   /* ================================ animation du décor ================================ */
   function animWorld(dt, v, t, T, cd) { // cd : d de la caméra (on n'anime que ce qui est proche)
     var W = V.W, C = K(), m4 = v.m4, i;
-    function near(d) { return d > cd - 14 && d < cd + 105; }
+    function near(d) { return d > cd - 14 && d < cd + 88; }
+    for (i = 0; i < W.chunks.length; i++) W.chunks[i].m.visible = W.chunks[i].d < cd + 98 && (!W.chunks[i + 1] || W.chunks[i + 1].d > cd - 22);
     for (i = 0; i < W.ham.length; i++) { var h = W.ham[i], on = near(h.h.d); h.g.visible = h.sh.visible = on; if (on) { var a = C.hammerAng(h.h, T); h.g.rotation.z = a; var hx = h.h.x + Math.sin(a) * h.h.L, gr = C.ground(W.c, hx, h.h.d, 1e6, T, V.st); if (gr.y > -1e8 && gr.y < h.h.y) h.sh.position.set(hx, gr.y + 0.05, -h.h.d); else h.sh.visible = false; } }
     for (i = 0; i < W.bar.length; i++) { var b = W.bar[i]; b.m.visible = near(b.h.d); b.m.rotation.y = -(b.h.w * T + b.h.ph); }
     for (i = 0; i < W.disc.length; i++) { var o = W.disc[i]; o.m.visible = near(o.o.d); o.m.rotation.y = -o.o.w * T; }

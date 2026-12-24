@@ -47,22 +47,22 @@
       gardes: { n: 'Rondes', op: 'Un pas à la fois : la clé, puis la sortie.', info: 'Tu vois des rondes : préviens avant chaque pas.' },
       fioles: { n: 'Mixture', op: 'Verse tes fioles dans le bon ordre.', info: 'Lis ta part de la recette.', go: 'Mélanger' },
       musique: { n: 'Mélodie', op: 'Joue tes tuyaux quand c’est leur tour.', info: 'Écoute ta note, dis sa hauteur et son numéro.' },
-      miroirs: { n: 'Laser', op: 'Tourne tes miroirs pour guider le rayon.', info: 'Dis d’où part le rayon et par où il doit passer.', go: 'Allumer le laser' },
+      miroirs: { n: 'Laser', op: 'Tourne tes miroirs pour guider le rayon.', info: 'Décris le trajet. On compte depuis le haut ou la gauche.', go: 'Allumer le laser' },
       statues: { n: 'Statues', op: 'Oriente tes statues : la vue est du dessus.', info: 'Ta caméra montre la bonne pose. De quel mur filme-t-elle ?', go: 'Vérifier les poses' },
       balance: { n: 'Balance', op: 'Pose les bons objets pour le poids exact.', info: 'Annonce les poids que tu connais.', go: 'Peser' },
       mosaique: { n: 'Voyants', op: 'Allume les bonnes cases de tes colonnes.', info: 'Tes nombres comptent les cases allumées à la suite.', go: 'Valider le dessin' }
     },
     LEVELS: {
-      facile: { n: 'Tranquille', d: 0, s: 125, cost: 6, hintAt: 40, hintCost: 10 },
-      normal: { n: 'Normal', d: 1, s: 100, cost: 9, hintAt: 60, hintCost: 15 },
-      expert: { n: 'Expert', d: 2, s: 82, cost: 12, hintAt: 60, hintCost: 20 }
+      facile: { n: 'Tranquille', d: 0, s: 145, cost: 6, hintAt: 40, hintCost: 10 },
+      normal: { n: 'Normal', d: 1, s: 105, cost: 9, hintAt: 60, hintCost: 15 },
+      expert: { n: 'Expert', d: 2, s: 85, cost: 12, hintAt: 60, hintCost: 20 }
     },
     WORDS: { // lettres toutes différentes : chaque signe du code sert une fois
       5: ['POULE', 'NUAGE', 'TIGRE', 'CRANE', 'SUCRE', 'PLUME', 'VOILE', 'MAGIE', 'JOUET', 'BIDON', 'LAPIN', 'CIDRE', 'RUBAN', 'GOUDA', 'MOULE'],
       6: ['PIRATE', 'FLACON', 'BOUGIE', 'DRAGON', 'JARDIN', 'VOLCAN', 'POTAGE', 'CITRON', 'SIPHON', 'COUPLE', 'CHEMIN', 'BALCON'],
-      7: ['FROMAGE', 'POULAIN', 'PLANCHE', 'VAMPIRE', 'MONTAGE', 'JOURNAL', 'SURPLIE', 'TRICHEA'].slice(0, 6)
+      7: ['FROMAGE', 'POULAIN', 'PLANCHE', 'VAMPIRE', 'MONTAGE', 'JOURNAL']
     },
-    PERSOS: ['Oncle Gaston', 'Tante Odile', 'Le Baron', 'La Diva', 'Capitaine Ragoût', 'Mamie Turbo'],
+    PERSOS: ['Gaston', 'Odile', 'Le Baron', 'La Diva', 'Ragoût', 'Mamie'],
     COULEURS: [['rouge', '#E8483F'], ['bleu', '#3F7FE0'], ['jaune', '#F5C52B'], ['vert', '#3FB868'], ['violet', '#9A5BD8'], ['orange', '#F28A2E']],
     OBJETS: ['l’enclume', 'le canard', 'la boule', 'le trophée', 'la théière', 'le cactus', 'le saucisson'],
     FORMES: ['rond', 'carré', 'triangle', 'étoile', 'lune', 'goutte', 'croix', 'losange'],

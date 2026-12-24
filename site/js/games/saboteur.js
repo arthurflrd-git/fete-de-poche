@@ -22,6 +22,7 @@
     ],
     botLevels: true,
     hostInit: K.hostInit, hostInput: K.hostInput, hostTick: K.hostTick, hostLeave: K.hostLeave, hostConn: K.hostConn, snapshot: K.snapshot, bot: K.bot,
+    voile: function (d) { if (d.ph === 'film' || d.ph === 'fin') return; d.me.r = 0; d.me.pal = []; d.me.notes = []; d.me.liv = 0; delete d.me.lens; delete d.me.used; if (d.my) d.my = null; }, // ce qu'un spectateur ne doit pas recevoir
     mount: V.mount, render: V.render, unmount: V.unmount
   });
 })(typeof window !== 'undefined' ? window : globalThis);

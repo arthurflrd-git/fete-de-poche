@@ -23,6 +23,7 @@
     ],
     botLevels: true,
     hostInit: K.hostInit, hostInput: K.hostInput, hostTick: K.hostTick, hostLeave: K.hostLeave, hostConn: K.hostConn, snapshot: K.snapshot, bot: K.bot,
+    voile: function (d) { if (d.ph === 'mime') ['w', 'np', 'my', 'good'].forEach(function (k) { delete d[k]; }); }, // ce qu'un spectateur ne doit pas recevoir
     mount: function (el, ctx) { V().mount(el, ctx); }, render: function (s, ctx) { V().render(s, ctx); }, unmount: function () { V().unmount(); }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

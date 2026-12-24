@@ -2,6 +2,8 @@
 /* Test réseau RÉEL : plusieurs téléphones simulés (Chrome sans fenêtre) dans une vraie partie WebRTC / PeerJS.
  *   node tests/reseau.e2e.js                      scénario complet (~1 min)
  *   node tests/reseau.e2e.js --jeux golf,intrus   lance ces jeux l'un après l'autre à 4 téléphones et vérifie que chacun reçoit et affiche la partie
+ *   --fin [vitesse]                               avec --jeux : joue chaque partie jusqu'aux résultats, en accéléré (×8 par défaut)
+ *   --spect                                       avec --jeux : un 5e téléphone arrive pendant le premier jeu et regarde
  *   --url https://…/fete-de-poche/                teste le site publié au lieu du dossier local
  *   --photos dossier                              enregistre l'écran de chaque téléphone
  * Demande Internet (serveur de mise en relation PeerJS), donc hors de la CI. Pseudos fictifs uniquement. */
@@ -58,6 +60,28 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); console.log('  ✓ '
         await N.wait(5000); await shot(g);
         const r = await Promise.all(P.map((p) => p.evaluate(() => [window._recu, document.querySelector('#game-root').childElementCount])));
         ok(r.every((x) => x[0] >= 1 && x[1] > 0), g + ' : affiché et synchronisé sur 4 téléphones (messages reçus en 5 s : ' + r.map((x) => x[0]).join(', ') + ')');
+        if (A.includes('--spect') && !pages.Emile) {
+          const E = await open('Emile', '?r=' + room); await click(E, '#btn-join-invite');
+          await until(E, () => FDP.meta() && FDP.meta().phase === 'game' && FDP.ctx.spectating && document.querySelector('#game-root').childElementCount > 0, 'spectateur');
+          ok(true, g + ' : un 5e téléphone arrivé en retard regarde la partie');
+        }
+        if (A.includes('--fin')) {
+          const t0 = Date.now();
+          await H.evaluate((v) => {
+            const s = FDP.session(), g = Core.games[s.gid]; clearInterval(window._fin);
+            window._fin = setInterval(() => {
+              for (let k = 0; k < v && s.phase === 'game'; k++) {
+                if (!s.ending) s.gamePids.forEach((pid) => { try { const m = g.bot(g.snapshot(s.state, pid), pid, 'normal'); if (m) g.hostInput(s.state, pid, m); } catch (e) { console.error('robot', e); } });
+                s.tick(0.05);
+              }
+            }, 50);
+          }, +arg('fin') || 8);
+          await N.wait(9000); await shot(g + '-milieu');
+          await all(P, () => FDP.meta().phase === 'podium' || FDP.meta().phase === 'final', g + ' : résultats partout', 100000);
+          await H.evaluate(() => clearInterval(window._fin)); await N.wait(700); await shot(g + '-fin');
+          const f = await Promise.all(P.map((p) => p.evaluate(() => { const m = FDP.meta(), r = m.lastResult || {}, o = document.querySelector('#ov-podium:not(.hidden), #ov-final:not(.hidden)'); return JSON.stringify([m.phase, r.coop ? r.coop.stars : r.ranking || r.ranks, !!(o && o.textContent.length > 20), !!r.skipped]); })));
+          ok(f.every((x) => x === f[0]) && /true,false\]$/.test(f[0]), g + ' : partie entière en ' + Math.round((Date.now() - t0) / 1000) + ' s, mêmes résultats affichés sur 4 téléphones ' + f[0]);
+        }
         await H.evaluate(() => FDP.session().toLobby()); await all(P, () => document.body.dataset.screen === 'lobby', 'retour au salon');
       }
     } else {

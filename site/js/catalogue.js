@@ -55,7 +55,7 @@
       desc: 'Des bolides, une arène, des gadgets : quatre façons de tout casser.' }),
     neuf({ id: 'bombe', n: 'Bombe Minute', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [3, 3], deps: ['party3d'],
       desc: 'Pose tes bombes dans le labyrinthe et cours. Dernier entier, gagné !' }),
-    neuf({ id: 'golf', n: 'Golf de l’Impossible', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [4, 7], deps: ['party3d'],
+    neuf({ id: 'golf', n: 'Golf de l’Impossible', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [3, 7], deps: ['party3d'],
       desc: 'Mini-golf avec canons, portails et trous baladeurs. Tout le monde joue en même temps.' }),
     neuf({ id: 'dessin', n: 'Dessine-moi ça !', cats: ['ensemble', 'chaos'], mode: 'solo', min: 2, max: 8, dur: [5, 8], data: true, humains: true,
       desc: 'Dessine ton mot au doigt, fais deviner les autres, ris du résultat.' }),
@@ -71,7 +71,7 @@
       desc: 'Un bastion, des vagues de monstres, un rôle pour chacun. Tenez bon.' }),
     neuf({ id: 'relais', n: 'Nuit des Relais', cats: ['ensemble', 'defi'], mode: 'coop', min: 2, max: 8, dur: [5, 10], deps: ['party3d'],
       desc: 'Survivez à la nuit dos à dos : montez de niveau, combinez vos pouvoirs, relevez-vous.' }),
-    neuf({ id: 'minuit', n: 'Opération Minuit', cats: ['ensemble'], mode: 'coop', min: 2, max: 8, dur: [5, 10], data: true, humains: true,
+    neuf({ id: 'minuit', n: 'Opération Minuit', cats: ['ensemble'], mode: 'coop', min: 2, max: 8, dur: [4, 10], data: true, humains: true,
       desc: 'Une évasion à plusieurs : chacun n’a qu’un morceau de la solution. Parlez-vous !' }),
 
     /* ---- jeux déjà connus ---- */

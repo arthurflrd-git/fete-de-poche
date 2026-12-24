@@ -56,7 +56,7 @@
         var sub = clip(clip(clip(clip(cell, 0, x, false), 0, x + 0.25, true), 1, z, false), 1, z + 0.25, true); if (sub.length < 3) continue;
         var cc = col; H.bo.forEach(function (b) {
           var dx = x + 0.125 - b.x, dz = z + 0.125 - b.z, d = Math.hypot(dx, dz); if (d > b.r) return;
-          if (H.id === 'citrouille') cc = Math.sin(Math.atan2(dx, dz) * 9) > 0.55 ? '#E8701A' : '#FF9430'; else cc = Math.floor(d / 0.5) & 1 ? P3().shade(S.g2, -0.03) : P3().shade(S.g1, 0.12);
+          if (H.id === 'citrouille') cc = Math.sin(Math.atan2(dx, dz) * 9) > 0.55 ? '#E8701A' : '#FF9430'; else cc = P3().mix(col, '#FFFFFF', 0.34 * (0.5 + 0.5 * Math.cos(Math.PI * d / b.r)));
         });
         put(sub, cc);
       }
@@ -161,7 +161,7 @@
     } else if (o.t === 'taupe') {
       var col = COLS[W.nt++ % 3]; [[o.x, o.z, o.r], [o.ex[0], o.ex[1], 0.42]].forEach(function (h, j) {
         for (i = 0; i < 12; i++) { a = i / 12 * Math.PI * 2; if (j === 0 && Math.cos(a) > 0.2) continue; if (j === 1 && Math.sin(a) * o.v[0] + Math.cos(a) * o.v[1] > 2) continue; M.add(G.dode, m(h[0] + Math.sin(a) * h[2] * 1.18, y + 0.12, h[1] + Math.cos(a) * h[2] * 1.18, 0.42, 0.38, 0.42, i, i, 0), i % 2 ? '#8A5A34' : '#A06A3E'); }
-        M.add(G.cyl10, m(h[0], y + 0.016, h[1], h[2] * 2.35, 0.02, h[2] * 2.35), col); M.add(G.cyl10, m(h[0], y + 0.03, h[1], h[2] * 1.8, 0.02, h[2] * 1.8), '#120D24');
+        M.add(G.cyl10, m(h[0], y + 0.016, h[1], h[2] * 2.7, 0.02, h[2] * 2.7), col); M.add(G.cyl10, m(h[0], y + 0.03, h[1], h[2] * 1.8, 0.02, h[2] * 1.8), '#120D24');
       });
       B = v.merger(); B.add(G.sph, m(0, 0.15, 0, 0.62, 0.8, 0.55), '#6B4B63'); B.add(G.sph, m(0, 0.22, 0.27, 0.2), '#FF8FB0'); [-1, 1].forEach(function (k) { B.add(G.sph, m(k * 0.14, 0.38, 0.22, 0.14), '#FFFFFF'); B.add(G.sph, m(k * 0.14, 0.38, 0.28, 0.07), INK); }); B.add(G.cone8, m(0, 0.62, 0, 0.5, 0.32, 0.5), col);
       grp().add(B.mesh()); g.position.set(o.x, y, o.z - o.r * 1.15);
@@ -191,6 +191,7 @@
       else { floorMesh(M, H, f, S, E, 0); M.add(G.box, m(f.cx, -900, f.cz, 0.01), '#fff'); }
       if (f.k === 'belt') { var x0 = f.p[0][0], x1 = f.p[1][0], z0 = f.p[0][1], z1 = f.p[2][1]; for (var q = 0; q < Math.floor((z1 - z0) / 1); q++) W.chev.push({ x: (x0 + x1) / 2, z0: z0, L: z1 - z0, k: q, n: Math.floor(z1 - z0), v: f.bz }); }
     });
+    H.bo.forEach(function (b) { [0.35, 0.65, 1].forEach(function (q) { var pr = null; for (var k = 0; k <= 32; k++) { var a = k / 32 * Math.PI * 2, x = b.x + Math.sin(a) * b.r * q, z = b.z + Math.cos(a) * b.r * q, y = C.topY(H, x, z, 0.001); if (y !== null && pr) E.push(pr[0], pr[1], pr[2], x, y + 0.02, z); pr = y === null ? null : [x, y + 0.02, z]; } }); });
     // écume au ras de l'eau
     H.fl.forEach(function (f) { if (f.mv) return; var pts = f.e.map(function (e, i) { var p = f.e[(i + f.e.length - 1) % f.e.length], nx = e[2] + p[2], nz = e[3] + p[3]; return [e[0] + nx * 0.34, WY + 0.02, e[1] + nz * 0.34]; }); for (var i = 1; i + 1 < pts.length; i++) tri(M, pts[0], pts[i], pts[i + 1], S.fo, 1); });
     H.sg.forEach(function (w, i) {
@@ -308,23 +309,23 @@
     if (o && A && A.on) {
       var b = C.newBall(o.x, o.z, o.y); b.f = C.floorAt(W.H, b.x, b.z, b.y + 0.3, tt).f; b.gr = b.f >= 0; C.shoot(b, A.a, A.p);
       var L = 2.4 + A.p * 6.2, l = 0, last = 0, px = b.x, pz = b.z, T = tt + 0.25;
-      V.tc.set(A.p < 0.5 ? P3().mix('#FFFFFF', '#FFD23F', A.p * 2) : P3().mix('#FFD23F', '#FF3D4F', A.p * 2 - 1));
+      V.tc.set(A.p < 0.5 ? P3().mix('#FFFFFF', '#FFC400', A.p * 2) : P3().mix('#FFD23F', '#FF3D4F', A.p * 2 - 1));
       for (var i = 0; i < 200 && l < L && n < 40; i++) {
         C.step(W.H, b, T, 1 / 100, W.M0, null); T += 0.01; if (b.st > 1) { if (b.st !== 2) break; if (W.H.ob[b.ri].t !== 'loop') break; }
         var d = Math.hypot(b.x - px, b.z - pz); if (d > 1.5) { last = l; } else l += d; px = b.x; pz = b.z;
-        if (l - last >= 0.3) { last = l; var k = (1 - l / L * 0.65) * 0.17; Q.position.set(b.x, b.y + 0.08, b.z); Q.rotation.set(0, 0, 0); Q.scale.set(k, 0.04, k); Q.updateMatrix(); im.setMatrixAt(n, Q.matrix); im.setColorAt(n++, V.tc); }
+        if (l - last >= 0.3) { last = l; var k = (1 - l / L * 0.65) * 0.2; Q.position.set(b.x, b.y + 0.08, b.z); Q.rotation.set(0, 0, 0); Q.scale.set(k, 0.04, k); Q.updateMatrix(); im.setMatrixAt(n, Q.matrix); im.setColorAt(n, V.tc); Q.position.y -= 0.03; Q.scale.set(k + 0.085, 0.03, k + 0.085); Q.updateMatrix(); V.dotsI.setMatrixAt(n++, Q.matrix); }
         if (b.st === 0 && i > 5) break;
       }
       var bl = 0.5 + A.p * 1.6; V.band.visible = true; V.band.position.set(o.x - Math.sin(A.a) * (0.25 + bl / 2), o.y + 0.06, o.z - Math.cos(A.a) * (0.25 + bl / 2)); V.band.rotation.y = A.a; V.band.scale.set(0.1 + A.p * 0.12, 0.03, bl); V.band.material.color.copy(V.tc);
     }
-    im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    V.dotsI.count = im.count = n; V.dotsI.instanceMatrix.needsUpdate = im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
   function pull() { return clamp(Math.min(V.pad.clientWidth, V.pad.clientHeight) * 0.4, 110, 190); }
   function setAim(dx, dy) { // vecteur écran, du doigt au départ
     var d = Math.hypot(dx, dy), A = V.aim, dead = 20, was = A.on;
     A.on = d > dead; if (!A.on) { V.pw.classList.toggle('hide', !A.moved); if (A.moved) { V.pw.classList.add('no'); V.pwT.textContent = 'Relâche pour annuler'; } return; }
     A.moved = true; A.a = Math.atan2(-dx, -dy / 0.82); A.p = clamp((d - dead) / pull(), 0.03, 1);
-    if (!was) V.ctx.sfx('click');
+    if (!was) { V.ctx.sfx('click'); hint(false); }
     V.pw.classList.remove('hide', 'no'); V.pwT.textContent = Math.round(A.p * 100) + ' %'; V.pwB.style.width = A.p * 100 + '%'; V.pwB.style.background = A.p < 0.5 ? '#FFD23F' : A.p < 0.8 ? '#FF9A2E' : '#FF3D4F';
   }
   function endAim(fire) {
@@ -355,7 +356,7 @@
       var k = e.key, m = mineE(); if (/INPUT|TEXTAREA/.test((e.target || {}).tagName) || !m || V.snap.ph !== 'jeu') return;
       if (k === 'Escape' && V.aim) { V.ptr = null; endAim(false); return; }
       if (k === 'v') { V.over = !V.over; return; }
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(k) >= 0) { e.preventDefault(); if (V.ptr != null) return; var K2 = V.kb = V.kb || { a: Math.PI, p: 0.4 }; if (k === 'ArrowLeft') K2.a += 0.05; if (k === 'ArrowRight') K2.a -= 0.05; if (k === 'ArrowUp') K2.p = Math.min(1, K2.p + 0.03); if (k === 'ArrowDown') K2.p = Math.max(0.04, K2.p - 0.03); V.aim = V.aim || { on: true, moved: true }; var d = 20 + K2.p * pull(); setAim(-Math.sin(K2.a) * d, -Math.cos(K2.a) * d * 0.82); }
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(k) >= 0) { e.preventDefault(); if (V.ptr != null) return; var K2 = V.kb = V.kb || { a: Math.PI, p: 0.4 }; if (k === 'ArrowLeft') K2.a += 0.05; if (k === 'ArrowRight') K2.a -= 0.05; if (k === 'ArrowUp') K2.p = Math.min(1, K2.p + 0.03); if (k === 'ArrowDown') K2.p = Math.max(0.04, K2.p - 0.03); V.aim = V.aim || { on: false, moved: true }; var d = 20 + K2.p * pull(); setAim(-Math.sin(K2.a) * d, -Math.cos(K2.a) * d * 0.82); }
       if ((k === ' ' || k === 'Enter') && V.aim && V.ptr == null) { e.preventDefault(); endAim(true); }
     });
     V.on(V.ui, 'click', function (e) {
@@ -368,14 +369,14 @@
 
   /* ================================ caméra ================================ */
   function camera(dt, s, em, mine, tt) {
-    var v = V.view, H = V.W.H, C = K(), c = V.cam, P = v.portrait, bb = H.bb, fx, fz, fy = 0, D = P ? 18.5 : 15.5, over = V.over && !V.aim, tgt = mine;
+    var v = V.view, H = V.W.H, C = K(), c = V.cam, P = v.portrait, bb = H.bb, fx, fz, fy = 0, D = P ? 20 : 13.8, over = V.over && !V.aim, tgt = mine;
     var cx = C.cupAt(H, tt), done = !em || em[4] === 3 || em[4] === 5; V.watch = null;
     if (done && s.ph === 'jeu') { var L = s.P.filter(function (e) { return e[4] !== 3 && e[4] !== 5; }); if (L.length) { var w = L[V.watchI % L.length][0]; if (V.doneT > 1.8) { V.watch = w; tgt = V.ip.get(w); } } V.doneT = (V.doneT || 0) + dt; } else V.doneT = 0;
     if (s.ph === 'vue') { // on part du drapeau, puis on revient à la balle
-      var u = clamp((C.VUE - s.left - (performance.now() - V.snapAt) / -1000 - 0.9) / 1.9, 0, 1); u = u * u * (3 - 2 * u); fx = cx * (1 - u); fz = (H.cup.z + 1) * (1 - u) + (-2.6) * u; D *= 1 + 0.25 * Math.sin(u * Math.PI); if (!V.camI) { c.lx = fx; c.lz = fz; c.D = D; c.ly = 0; V.camI = true; }
-    } else if (over || s.ph === 'carte' || s.ph === 'fin') { fx = (bb[0] + bb[2]) / 2; fz = (bb[1] + bb[3]) / 2; D = Math.max((bb[3] - bb[1]) * (P ? 1.12 : 1.5), (bb[2] - bb[0]) * (P ? 2.55 : 1)) + 3; }
+      var u = clamp((C.VUE - s.left - (performance.now() - V.snapAt) / -1000 - 0.9) / 1.9, 0, 1); u = u * u * (3 - 2 * u); fx = cx * (1 - u); fz = (H.cup.z + 1) * (1 - u) + (P ? -3.4 : -0.5) * u; D *= 1 + 0.25 * Math.sin(u * Math.PI); if (!V.camI) { c.lx = fx; c.lz = fz; c.D = D; c.ly = 0; V.camI = true; }
+    } else if (over || s.ph === 'carte' || s.ph === 'fin') { fx = (bb[0] + bb[2]) / 2; fz = (bb[1] + bb[3]) / 2 - (P ? 0.9 : 0.4); D = Math.max((bb[3] - bb[1]) * (P ? 1.2 : 1.6), (bb[2] - bb[0]) * (P ? 2.55 : 1)) + 3; }
     else if (tgt) {
-      var dz = H.cup.z - tgt.z, dx = cx - tgt.x, d = Math.hypot(dx, dz) || 1, k = Math.min(1, (P ? 3.4 : 2.2) / d); fx = tgt.x * 0.8 + dx * k * 0.45; fz = tgt.z + (dz < 0 ? dz * k : dz * k * 0.6) + (P ? 0.4 : 0.3); fy = Math.max(0, tgt.y * 0.5);
+      var dz = H.cup.z - tgt.z, dx = cx - tgt.x, d = Math.hypot(dx, dz) || 1, k = Math.min(1, (P ? 3.4 : 2.2) / d); fx = tgt.x * 0.8 + dx * k * 0.45; fz = tgt.z + (dz < 0 ? dz * k : dz * k * 0.6) + (P ? -0.9 : 1.1); fy = Math.max(0, tgt.y * 0.5);
       if (tgt.st === 3) { fx = cx; fz = H.cup.z; D *= 0.72; } if (V.aim && V.aim.on && !V.watch) { D *= 1 + V.aim.p * 0.1; }
     } else { fx = cx; fz = H.cup.z; }
     if (!V.camI) { c.lx = fx; c.lz = fz; c.D = D; c.ly = fy; V.camI = true; }
@@ -433,7 +434,7 @@
       q('.gf-pl').innerHTML = ''; V.chips = {}; s.P.forEach(function (e) { var d = document.createElement('div'); d.className = 'gf-chip' + (e[0] === ctx.me ? ' me' : ''); d.innerHTML = ctx.avatar(e[0], 26) + '<b></b>'; q('.gf-pl').appendChild(d); V.chips[e[0]] = d; });
     });
     s.P.forEach(function (e) { set('c' + e[0], e[4] === 3 ? 'ok' + e[5] : e[4] === 5 ? 'ko' : e[5], function (x) { var d = V.chips[e[0]]; if (!d) return; d.classList.toggle('ok', e[4] === 3); d.classList.toggle('ko', e[4] === 5); d.querySelector('b').textContent = e[4] === 5 ? 'raté' : e[5]; void x; }); });
-    if (me) { set('n', me[5], function (n) { q('.gf-coup b').textContent = n; q('.gf-coup').classList.toggle('last', n >= C.MAXC - 1); }); }
+    if (me) { set('n', me[5], function (n) { if (n > 0) hint(false); q('.gf-coup b').textContent = n; q('.gf-coup').classList.toggle('last', n >= C.MAXC - 1); }); }
     var done = s.ph === 'jeu' && me && (me[4] === 3 || me[4] === 5) && s.P.some(function (e) { return e[4] !== 3 && e[4] !== 5; }); set('fun', !!done, function (x) { q('.gf-fun').classList.toggle('hide', !x); });
     set('w', done && V.watch ? V.watch : '', function (w) { q('.gf-watch').classList.toggle('hide', !w); if (w) q('.gf-watch').innerHTML = ctx.avatar(w, 26) + '<span>Tu regardes <b>' + esc(pname(w)) + '</b></span>'; });
     var ply = s.ph === 'jeu' && me && !done && me[4] !== 3 && me[4] !== 5; set('ply', !!ply, function (x) { q('.gf-coup').classList.toggle('hide', !x); });
@@ -446,7 +447,7 @@
       var C = K(), ctx = V.ctx, tot = {}, ids = s.P.map(function (e) { return e[0]; }), fin = s.ph === 'fin', i;
       ids.forEach(function (p) { tot[p] = s.sc[p].reduce(function (a, b) { return a + (b || 0); }, 0); }); ids.sort(function (a, b) { return tot[a] - tot[b]; });
       var hs = '', pr = '', pt = 0; for (i = 0; i <= s.h; i++) hs += '<th>' + (i + 1) + '</th>';
-      var list = V.pars; list[s.h] = C.TROUS[s.id].par; for (i = 0; i <= s.h; i++) { pr += '<td>' + (list[i] || '·') + '</td>'; pt += list[i] || 0; }
+      var list = s.pr; for (i = 0; i <= s.h; i++) { pr += '<td>' + (list[i] || '·') + '</td>'; pt += list[i] || 0; }
       var rows = ids.map(function (p, r) {
         var rk = r && tot[p] === tot[ids[r - 1]] ? null : r + 1, t = ''; for (var j = 0; j <= s.h; j++) { var n = s.sc[p][j], pa = list[j]; t += '<td><i class="' + (n == null ? '' : n === 1 ? 'one' : n < pa ? 'lo' : n === pa ? '' : n >= C.RATE ? 'ko' : 'hi') + '">' + (n == null ? '·' : n) + '</i></td>'; }
         return '<tr class="' + (p === ctx.me ? 'me' : '') + '" style="animation-delay:' + r * 0.07 + 's"><td class="r">' + (rk || '=') + '</td><td class="n"><div>' + ctx.avatar(p, 26) + '<span>' + esc(p === ctx.me ? 'Toi' : pname(p)) + '</span></div></td>' + t + '<td class="t">' + tot[p] + '</td></tr>';
@@ -466,7 +467,7 @@
       '<div class="gf-coup hide"><b>0</b><span>coups<br>sur ' + K().MAXC + '</span></div><button class="gf-vue" data-k="vue" aria-label="Voir tout le trou"><svg viewBox="0 0 32 32" width="30" height="30"><path d="M3 16 Q16 3 29 16 Q16 29 3 16Z" fill="#fff" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/><circle cx="16" cy="16" r="5" fill="#1E1A3A"/></svg></button>' +
       '<div class="gf-watch hide"></div><div class="gf-fun hide"><button data-k="conf">Confettis</button><button data-k="bravo">Applaudir</button><button data-k="vent">Souffler</button></div><div class="gf-tb hide"></div>';
     el.appendChild(ui);
-    V = { el: el, ctx: ctx, ui: ui, pad: ui.querySelector('.gf-pad'), pw: ui.querySelector('.gf-pw'), pwT: ui.querySelector('.gf-pw b'), pwB: ui.querySelector('.gf-pw u'), ip: P3().interp({ jump: 2 }), snap: null, snapAt: 0, W: null, view: null, balls: {}, chips: {}, c: {}, off: [], timers: [], lastEv: null, aim: null, ptr: null, over: false, watchI: 0, watch: null, cam: { lx: 0, lz: 0, ly: 0, D: 18 }, camI: false, pars: [], av: {} };
+    V = { el: el, ctx: ctx, ui: ui, pad: ui.querySelector('.gf-pad'), pw: ui.querySelector('.gf-pw'), pwT: ui.querySelector('.gf-pw b'), pwB: ui.querySelector('.gf-pw u'), ip: P3().interp({ jump: 2 }), snap: null, snapAt: 0, W: null, view: null, balls: {}, chips: {}, c: {}, off: [], timers: [], lastEv: null, aim: null, ptr: null, over: false, watchI: 0, watch: null, cam: { lx: 0, lz: 0, ly: 0, D: 18 }, camI: false, av: {} };
     V.hud = P3().hud(el, ctx); bind();
     V.h = P3().create(el, ctx, { frame: frame, bg: true, fog: [45, 90] });
     V.h.then(function (v) {
@@ -480,6 +481,7 @@
       V.seaTex = wave(5, 13); V.seaTex2 = wave(9, 9); [V.seaTex, V.seaTex2].forEach(function (x) { x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(18, 18); });
       V.sea = plane(WY - 0.08); V.sea2 = plane(WY - 0.05, V.seaTex, 1); V.sea3 = plane(WY - 0.03, V.seaTex2, 0.35); V.sea2.renderOrder = -2; V.sea3.renderOrder = -1;
       V.dots = new T.InstancedMesh(v.geo.cyl10, new T.MeshBasicMaterial({ color: 0xffffff }), 40); V.dots.count = 0; V.dots.frustumCulled = false; v.scene.add(V.dots);
+      V.dotsI = new T.InstancedMesh(v.geo.cyl10, new T.MeshBasicMaterial({ color: new T.Color(INK) }), 40); V.dotsI.count = 0; V.dotsI.frustumCulled = false; v.scene.add(V.dotsI);
       V.wind = new T.InstancedMesh(v.geo.box, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }), 40); V.wind.count = 0; V.wind.frustumCulled = false; v.scene.add(V.wind);
       V.band = new T.Mesh(v.geo.box, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); V.band.visible = false; v.scene.add(V.band);
       V.ring = new T.Mesh(new T.RingGeometry(0.8, 1, 32), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false })); V.ring.rotation.x = -Math.PI / 2; V.ring.visible = false; v.scene.add(V.ring);

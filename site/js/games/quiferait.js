@@ -22,6 +22,7 @@
     ],
     botLevels: true,
     hostInit: K.hostInit, hostInput: K.hostInput, hostTick: K.hostTick, hostLeave: K.hostLeave, snapshot: K.snapshot, bot: K.bot,
+    voile: function (d) { if (d.ph === 'vote' || d.ph === 'suspense') d.c = {}; delete d.me; }, // ce qu'un spectateur ne doit pas recevoir
     mount: function (el, ctx) { V().mount(el, ctx); }, render: function (s, ctx) { V().render(s, ctx); }, unmount: function () { V().unmount(); }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

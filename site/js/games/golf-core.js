@@ -451,12 +451,12 @@
   function ranks(st) { var o = order(st), r = {}; o.forEach(function (p, i) { r[p] = i && total(st, p) === total(st, o[i - 1]) ? r[o[i - 1]] : i; }); return r; }
   function awards(st) {
     var A = active(st), out = [];
-    function best(k, n, min, unit) { var b = null; A.forEach(function (p) { if (st.tot[p][k] >= min && (!b || st.tot[p][k] > st.tot[b][k])) b = p; }); if (b) out.push([n, b, Math.round(st.tot[b][k]) + ' ' + unit]); }
-    best('un', 'Coup de génie', 1, 'trou(s) en un'); best('plouf', 'Pied marin', 1, 'ploufs'); best('reb', 'Flipper humain', 6, 'rebonds'); best('m', 'Grand voyageur', 1, 'm roulés'); best('choc', 'Auto-tamponneuse', 2, 'chocs');
+    function best(k, n, min, unit) { var b = null; A.forEach(function (p) { if (st.tot[p][k] >= min && (!b || st.tot[p][k] > st.tot[b][k])) b = p; }); if (b) out.push([n, b, Math.round(st.tot[b][k]) + ' ' + (Math.round(st.tot[b][k]) > 1 ? unit[1] : unit[0])]); }
+    best('un', 'Coup de génie', 1, ['trou en un', 'trous en un']); best('plouf', 'Pied marin', 1, ['plouf', 'ploufs']); best('reb', 'Flipper humain', 6, ['rebond', 'rebonds']); best('m', 'Grand voyageur', 1, ['m roulé', 'm roulés']); best('choc', 'Auto-tamponneuse', 2, ['choc', 'chocs']);
     return out.slice(0, 4);
   }
   function snapshot(st, pid) {
-    var A = active(st), s = { T: Math.round(st.T * 1000) / 1000, ph: st.ph, left: r2(Math.max(0, st.left)), h: st.h, n: st.n, id: st.hid, pc: st.pc, sp: st.sp, k: st.chocs ? 1 : 0,
+    var A = active(st), s = { T: Math.round(st.T * 1000) / 1000, ph: st.ph, left: r2(Math.max(0, st.left)), h: st.h, n: st.n, id: st.hid, pc: st.pc, sp: st.sp, k: st.chocs ? 1 : 0, pr: st.list.slice(0, st.h + 1).map(function (t) { return TROUS[t].par; }),
       P: A.map(function (p) { var b = st.P[p]; return [p, r2(b.x), r2(b.y), r2(b.z), b.out ? 5 : b.st, b.n, canShoot(b) && !finished(b) && b.n < MAXC ? 1 : 0, b.r]; }), sc: {}, ev: st.ev };
     A.forEach(function (p) { s.sc[p] = st.sc[p]; });
     if (st.ph === 'fin') s.aw = awards(st);

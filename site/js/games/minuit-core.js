@@ -101,8 +101,9 @@
     gen: function (r, d, need) {
       var S = 5 + Math.min(2, d), w = seq(S * S).map(function () { return 3; }), st = [ri(r, 0, S * S - 1)], seen = {}; seen[st[0]] = 1;
       while (st.length) { var c = st[st.length - 1], x = c % S, y = N(c / S), o = Object.keys(DX).filter(function (k) { var a = x + DX[k][0], b = y + DX[k][1]; return a >= 0 && b >= 0 && a < S && b < S && !seen[b * S + a]; }); if (!o.length) { st.pop(); continue; } var k = pick(r, o), n = c + DX[k][0] + DX[k][1] * S; if (k === 'd') w[c] &= 2; if (k === 'b') w[c] &= 1; if (k === 'g') w[n] &= 2; if (k === 'h') w[n] &= 1; seen[n] = 1; st.push(n); }
-      var a = S * (S - 1) + ri(r, 0, S - 1), far = seq(S * S).filter(function (c) { return c !== a; }).sort(function (p, q) { return route(w, S, a, q).length - route(w, S, a, p).length; }), ex = [far[0]];
-      far.forEach(function (c) { if (ex.length < 3 && ex.every(function (e) { return Math.abs(e % S - c % S) + Math.abs(N(e / S) - N(c / S)) >= 3; })) ex.push(c); }); while (ex.length < 3) ex.push(far.filter(function (c) { return ex.indexOf(c) < 0; })[0]);
+      // portes dans des culs-de-sac : une fausse sortie ne se trouve jamais sur le bon chemin
+      var a = S * (S - 1) + ri(r, 0, S - 1), far = seq(S * S).filter(function (c) { return c !== a && Object.keys(DX).filter(function (k) { return open(w, S, c % S, N(c / S), k); }).length === 1; }).sort(function (p, q) { return route(w, S, a, q).length - route(w, S, a, p).length; }), ex = [far[0]];
+      far.forEach(function (c) { if (ex.length < 3 && ex.every(function (e) { return Math.abs(e % S - c % S) + Math.abs(N(e / S) - N(c / S)) >= 3; })) ex.push(c); }); if (ex.length < 3) return null;
       ex = shuffle(r, ex); var good = ri(r, 0, 2), zc = need > 4 ? 6 : 4, zx = zc === 6 ? 3 : 2, F = [];
       seq(zc).forEach(function (i) { var cs = seq(S * S).filter(function (c) { return N((c % S) * zx / S) + zx * N(N(c / S) * 2 / S) === i; }); F.push({ z: i, m: cs.map(function (c) { return [c, w[c]]; }), tx: 'Un morceau du plan', for: null }); });
       F.push({ ex: good, tx: 'La vraie sortie est la porte ' + LET[good] + '.', for: null });
@@ -133,7 +134,7 @@
   /* ---- leviers : chacun règle le sien d'après un autre, puis tout le monde tient en même temps ---- */
   P.leviers = {
     all: true,
-    gen: function (r, d, need, n) { var L = Math.max(4, n), sol = seq(L).map(function () { return ri(r, 0, 4); }); return { pub: { L: L }, F: sol.map(function (v, i) { return { l: i, v: v, tx: 'Levier ' + D.FORMES[i] + ' : cran ' + (v + 1) + ' en partant du bas.', for: [i] }; }), C: seq(L), cv: {}, sol: sol, s: { v: sol.map(function (v) { return (v + ri(r, 1, 4)) % 5; }), h: [], k: 0 } }; },
+    gen: function (r, d, need, n) { var L = Math.max(4, n), sol = seq(L).map(function () { return ri(r, 0, 4); }); return { pub: { L: L }, F: sol.map(function (v, i) { return { l: i, v: v, tx: 'Levier ' + D.FORMES[i] + ' : cran ' + (v + 1) + '.', for: [i] }; }), C: seq(L), cv: {}, sol: sol, s: { v: sol.map(function (v) { return (v + ri(r, 1, 4)) % 5; }), h: [], k: 0 } }; },
     act: function (z, m, has, pid) { if (m.h !== undefined) { var i = z.s.h.indexOf(pid); if (m.h && i < 0) z.s.h.push(pid); if (!m.h && i >= 0) { z.s.h.splice(i, 1); z.s.k = 0; z.lock = false; } return 'ok'; } if (!int(m.c, 0, z.pub.L - 1) || !has(m.c) || !int(m.v, 0, 4)) return null; z.s.v[m.c] = m.v; z.s.k = 0; return 'ok'; },
     tick: function (z, dt, owners) { z.s.h = z.s.h.filter(function (p) { return owners.indexOf(p) >= 0; }); if (!owners.length || z.lock || !owners.every(function (p) { return z.s.h.indexOf(p) >= 0; })) { z.s.k = 0; return null; } z.s.k = Math.min(1, z.s.k + dt / 1.4); if (z.s.k < 1) return null; if (eq(z.s.v, z.sol)) { z.s.ok = 1; return 'ok'; } z.s.k = 0; z.lock = true; return 'bad'; },
     solve: function (z, F) { var o = []; for (var i = 0; i < z.pub.L; i++) { var f = F.filter(function (x) { return x.l === i; })[0]; if (!f) return ['?', '??']; o.push(f.v); } return [o]; },
@@ -149,8 +150,8 @@
     nb: [function (p, a, b, n) { return p[a] > 0 && p[a] < n - 1; }, function (a) { return a + ' n’est pas à un bout.'; }],
     bo: [function (p, a, b, n) { return p[a] === 0 || p[a] === n - 1; }, function (a) { return a + ' est à un bout.'; }]
   };
-  function minName(x) { return x.replace(/^L([ea]) /, 'l$1 ').replace('Oncle', 'oncle').replace('Tante', 'tante').replace('Mamie', 'mamie').replace('Capitaine', 'capitaine'); }
-  function deLe(t) { return t.replace(/\bde le /g, 'du ').replace(/de oncle/g, 'd’oncle'); }
+  function minName(x) { return x.replace(/^L([ea]) /, 'l$1 '); }
+  function deLe(t) { return t.replace(/\bde le /g, 'du ').replace(/de Odile/g, 'd’Odile'); }
   function sat(n, F) { return permsOf(n).filter(function (o) { var p = []; o.forEach(function (x, i) { p[x] = i; }); return F.every(function (f) { return PT[f.k][0](p, f.a, f.b, n); }); }); }
   P.portraits = {
     gen: function (r, d, need) {
@@ -172,11 +173,11 @@
   /* ---- message codé ---- */
   P.chiffre = {
     gen: function (r, d, need) {
-      var L = clamp(Math.max(5 + Math.min(2, d - 0), need), 5, 7), w = pick(r, D.WORDS[L]).split(''), abc = shuffle(r, 'ABCDEFGHIJLMNOPRSTUV'.split('').filter(function (c) { return w.indexOf(c) < 0; })).slice(0, 12 - L), keys = w.concat(abc).sort(), g = glyphs(r, L), cv = {};
+      var L = clamp(Math.max(5 + Math.min(2, d), need), 5, 7), w = pick(r, D.WORDS[L]).split(''), abc = shuffle(r, 'ABCDEFGHIJLMNOPRSTUV'.split('').filter(function (c) { return w.indexOf(c) < 0; })).slice(0, 12 - L), keys = w.concat(abc).sort(), g = glyphs(r, L), cv = {};
       keys.forEach(function (k, i) { cv[i] = { msg: g }; });
       return { pub: { L: L, keys: keys }, F: w.map(function (c, i) { return { g: g[i], l: c, tx: 'Ce signe vaut ' + c, for: [keys.indexOf(c)] }; }), C: seq(12), cv: cv, msg: g, sol: w.map(function (c) { return keys.indexOf(c); }), key: w.map(function (c) { return keys.indexOf(c); }), s: { n: 0 } };
     },
-    act: function (z, m, has) { var n = z.s.n, o = seqAct(z, m, has); if (o === 'bad') z.s.n = n; return o; }, bot: seqBot,
+    act: function (z, m, has) { var n = z.s.n, o = seqAct(z, m, has); if (o === 'bad') z.s.n = n; else if (z.s.n > n) z.s.w = (z.s.w || '') + z.pub.keys[m.c]; return o; }, bot: seqBot,
     solve: function (z, F) { var o = []; for (var i = 0; i < z.msg.length; i++) { var f = F.filter(function (x) { return x.g === z.msg[i]; })[0]; if (!f) return ['?', '??']; o.push(z.pub.keys.indexOf(f.l)); } return [o]; }
   };
   /* ---- rondes : au tour par tour, chaque garde fait des allers-retours ---- */
@@ -213,7 +214,7 @@
     gen: function (r, d, need) {
       var V = d >= 1 || need > 5 ? 5 : 4, cols = shuffle(r, seq(6)).slice(0, V), q, tot; do { q = cols.map(function () { return ri(r, 0, 3); }); tot = q.reduce(function (a, b) { return a + b; }, 0); } while (tot < 4 || tot > 8 || q.filter(function (x) { return x; }).length < 3);
       var on = shuffle(r, seq(V).filter(function (i) { return q[i]; })), f = on[0], l = on[1], F = [], done = [], nm = function (i) { return COL[cols[i]][0]; };
-      shuffle(r, seq(V)).forEach(function (i) { var b = done.filter(function (j) { return q[j] === q[i] - 1 || q[j] === q[i]; })[0]; if (d >= 2 && b !== undefined && done.length > 1) F.push({ v: i, rel: b, dq: q[i] - q[b], tx: 'Fiole ' + nm(i) + ' : ' + (q[i] === q[b] ? 'autant de doses que de ' : 'une dose de plus que de ') + nm(b) + '.', for: [i] }); else F.push({ v: i, q: q[i], tx: 'Fiole ' + nm(i) + ' : ' + (q[i] ? q[i] + ' dose' + (q[i] > 1 ? 's' : '') : 'surtout pas !').replace('surtout pas !', 'zéro dose, surtout pas !') + (q[i] ? '.' : ''), for: [i] }); done.push(i); });
+      shuffle(r, seq(V)).forEach(function (i) { var b = done.filter(function (j) { return q[j] === q[i] - 1 || q[j] === q[i]; })[0]; if (d >= 2 && b !== undefined && done.length > 1) F.push({ v: i, rel: b, dq: q[i] - q[b], tx: 'Fiole ' + nm(i) + ' : ' + (q[i] === q[b] ? 'autant de doses que de ' : 'une dose de plus que de ') + nm(b) + '.', for: [i] }); else F.push({ v: i, q: q[i], tx: 'Fiole ' + nm(i) + ' : ' + (q[i] ? q[i] + ' dose' + (q[i] > 1 ? 's' : '') + '.' : 'zéro dose, surtout pas !'), for: [i] }); done.push(i); });
       F.push({ first: f, tx: 'La toute première dose est de la fiole ' + nm(f) + '.', for: null }, { last: l, tx: 'La toute dernière dose est de la fiole ' + nm(l) + '.', for: null });
       return { pub: { V: V, col: cols }, F: F, C: seq(V), cv: {}, sol: [q, f, l], s: { g: [] } };
     },
@@ -230,23 +231,25 @@
   // dirs : 0 haut 1 droite 2 bas 3 gauche ; miroir 0 = « / », 1 = « \ »
   var DV = [[0, -1], [1, 0], [0, 1], [-1, 0]], REF = [[1, 0, 3, 2], [3, 2, 1, 0]];
   function beam(S, src, mir, o) { var x = src[0], y = src[1], d = src[2], path = [], g = 0; while (x >= 0 && y >= 0 && x < S && y < S && g++ < 60) { path.push(y * S + x); var i = mir.indexOf(y * S + x); if (i >= 0) d = REF[o[i]][d]; x += DV[d][0]; y += DV[d][1]; } return { p: path, end: [x, y] }; }
+  function edge(S, side, k) { return side === 0 ? [k, 0, 2] : side === 1 ? [S - 1, k, 3] : side === 2 ? [k, S - 1, 0] : [0, k, 1]; }
+  function rang(k) { return ['1re', '2e', '3e', '4e', '5e'][k]; }
   function msolve(S, mir, src, end, cr) { var out = []; for (var k = 0; k < 1 << mir.length; k++) { var o = mir.map(function (_, i) { return k >> i & 1; }), b = beam(S, src, mir, o); if (b.end[0] === end[0] && b.end[1] === end[1] && cr.every(function (c) { return b.p.indexOf(c) >= 0; })) out.push(o); } return out; }
   P.miroirs = {
     gen: function (r, d, need) {
       var S = 5, M = clamp(3 + d, 4, 6);
       for (var g = 0; g < 4000; g++) {
-        var side = ri(r, 0, 3), k = ri(r, 0, S - 1), src = side === 0 ? [k, 0, 2] : side === 1 ? [S - 1, k, 3] : side === 2 ? [k, S - 1, 0] : [0, k, 1], x = src[0], y = src[1], dd = src[2], mir = [], o = [], seen = {}, okk = true, cells = [];
+        var side = ri(r, 0, 3), k = ri(r, 0, S - 1), src = edge(S, side, k), x = src[0], y = src[1], dd = src[2], mir = [], o = [], seen = {}, okk = true, cells = [];
         while (x >= 0 && y >= 0 && x < S && y < S) { var c = y * S + x; if (mir.indexOf(c) >= 0 || seen[c] > 1) { okk = false; break; } cells.push(c); if (!seen[c] && mir.length < M && r() < 0.5) { var q = ri(r, 0, 1); mir.push(c); o.push(q); dd = REF[q][dd]; } seen[c] = (seen[c] || 0) + 1; x += DV[dd][0]; y += DV[dd][1]; }
         if (!okk || mir.length !== M) continue; var bm = beam(S, src, mir, o), end = [x, y]; if (JSON.stringify(bm.end) !== JSON.stringify(end)) continue; if (end[0] === src[0] - DV[src[2]][0] && end[1] === src[1] - DV[src[2]][1]) continue;
         var cr = []; shuffle(r, bm.p.filter(function (c, i) { return mir.indexOf(c) < 0 && bm.p.indexOf(c) === i; })).forEach(function (c) { cr.push(c); }); if (cr.length < 2 || msolve(S, mir, src, end, cr).length !== 1) continue;
-        cr = minimal(cr, function (l) { return msolve(S, mir, src, end, l).length; }, 0); if (cr.length < Math.max(1, need - 2 - (need > 4 ? 1 : 0)) && g < 3000) continue;
-        var ord2 = shuffle(r, seq(M)), F = [{ src: src, tx: 'Le rayon entre ici', for: null }, { end: end, tx: 'Le verrou est ici', for: null }].concat(cr.map(function (c) { return { cr: c, tx: 'Un cristal à traverser', for: null }; })), m2 = ord2.map(function (i) { return mir[i]; }), sol = ord2.map(function (i) { return o[i]; }), s0; do { s0 = sol.map(function () { return ri(r, 0, 1); }); } while (eq(s0, sol));
+        cr = minimal(cr, function (l) { return msolve(S, mir, src, end, l).length; }); if (!cr.length && g < 600) continue;
+        var ord2 = shuffle(r, seq(M)), es = end[1] < 0 ? 0 : end[0] >= S ? 1 : end[1] >= S ? 2 : 3, ek = es % 2 ? end[1] : end[0], F = [{ w: 's', sd: side, tx: 'Le rayon entre par le mur ' + D.MURS[side] + '.', for: null }, { w: 's', rk: k, tx: 'Le rayon entre à la ' + rang(k) + ' case de ce mur.', for: null }, { w: 'e', sd: es, tx: 'Le verrou est sur le mur ' + D.MURS[es] + '.', for: null }, { w: 'e', rk: ek, tx: 'Le verrou est à la ' + rang(ek) + ' case de son mur.', for: null }].concat(cr.map(function (c) { return { cr: c, tx: 'Un cristal à traverser', for: null }; })), m2 = ord2.map(function (i) { return mir[i]; }), sol = ord2.map(function (i) { return o[i]; }), s0; do { s0 = sol.map(function () { return ri(r, 0, 1); }); } while (eq(s0, sol));
         return { pub: { S: S, m: m2 }, F: F, C: seq(M), cv: {}, sol: sol, src: src, s: { o: s0, f: 0 } };
       }
       return null;
     },
     act: function (z, m, has) { if (m.go) { z.s.f++; var b = beam(z.pub.S, z.src, z.pub.m, z.s.o); z.s.b = [z.src].concat([b.p, b.end]); if (eq(z.s.o, z.sol)) { z.s.ok = 1; return 'ok'; } return 'bad'; } if (!int(m.c, 0, z.C.length - 1) || !has(m.c)) return null; z.s.o[m.c] ^= 1; return 'ok'; },
-    solve: function (z, F) { var s = null, e = null, c = []; F.forEach(function (f) { if (f.src) s = f.src; else if (f.end) e = f.end; else c.push(f.cr); }); if (!s || !e) return ['?', '??']; return msolve(z.pub.S, z.pub.m, s, e, c); },
+    solve: function (z, F) { var q = {}, c = [], S = z.pub.S; F.forEach(function (f) { if (f.cr !== undefined) c.push(f.cr); else q[f.w + (f.sd !== undefined ? 'd' : 'k')] = f.sd !== undefined ? f.sd : f.rk; }); if (q.sd === undefined || q.sk === undefined || q.ed === undefined || q.ek === undefined) return ['?', '??']; return msolve(S, z.pub.m, edge(S, q.sd, q.sk), [[q.ek, -1], [S, q.ek], [q.ek, S], [-1, q.ek]][q.ed], c); },
     bot: function (z, cs, S) { for (var i = 0; i < cs.length; i++) if (z.s.o[cs[i]] !== S[cs[i]]) return { c: cs[i] }; return eq(z.s.o, S) ? { go: 1 } : null; }
   };
   /* ---- statues vues par des caméras accrochées à des murs différents ---- */
@@ -325,7 +328,7 @@
     st.total = Math.round(M.rooms.length * L.s + (players.length > 5 ? M.rooms.length * 6 : 0)); st.left = st.total; return st;
   }
   function emit(st, type, a) { st.ev.push([++st.evn, type, a === undefined ? 0 : a]); if (st.ev.length > 5) st.ev.shift(); }
-  function make(r, k, d, n) { var need = Math.max(3, n - (n <= 3 ? 1 : n <= 5 ? 2 : n <= 7 ? 3 : 4)); if (k === 'coffre' && n > 5) need = n - 2; for (var g = 0; g < 12; g++) { var z = P[k].gen(r, d, need, n); if (z) { z.k = k; z.F.forEach(function (f, i) { f.id = i; }); return z; } } throw new Error('énigme impossible : ' + k); }
+  function make(r, k, d, n) { var need = Math.max(3, n - (n <= 3 ? 1 : n <= 5 ? 2 : n <= 7 ? 3 : 4)); if (k === 'coffre' && n > 5) need = n - 2; for (var g = 0; g < 60; g++) { var z = P[k].gen(r, d, need, n); if (z) { z.k = k; z.F.forEach(function (f, i) { f.id = i; }); return z; } } throw new Error('énigme impossible : ' + k); }
   function startRoom(st) {
     var on = active(st); if (!on.length) on = st.pids.filter(function (p) { return !st.gone[p]; });
     var k = st.M.rooms[st.i][0], d = clamp(st.L.d + (st.M.tier >= 3 ? 1 : 0) - (st.i === 0 && st.L.d < 2 ? 1 : 0), 0, 3); if (st.L.d === 0) d = Math.min(d, 1);
@@ -343,7 +346,8 @@
     else if (o === 'bump') { st.bumps = (st.bumps || 0) + 1; st.left = Math.max(0.05, st.left - 3); emit(st, 'bump', 3); }
     if (st.z.s.ok && st.ph === 'salle') { st.log.push(Math.round(st.rt)); st.ph = 'porte'; st.t = 0; emit(st, 'porte', st.i); }
   }
-  function stars(st) { var s = 3; if (st.left < st.total * 0.3) s--; if (st.err > 3) s--; if (st.hints) s--; if (st.left < st.total * 0.08) s--; return clamp(s, 1, 3); }
+  // 3 étoiles : vite, presque sans erreur et sans indice ; 2 : du temps de reste ; 1 : sortis quand même
+  function stars(st) { var k = st.left / st.total; return k >= 0.5 && st.err <= Math.max(1, Math.floor(st.N / 3)) && !st.hints ? 3 : k >= 0.2 && st.err <= st.N && st.hints <= 1 ? 2 : 1; }
   function mmss(x) { x = Math.max(0, Math.round(x)); return N(x / 60) + ' min ' + (x % 60 < 10 ? '0' : '') + x % 60; }
   function finish(st, win) { st.ph = 'fin'; st.t = 0; st.win = win; st.stars = win ? stars(st) : 0; }
   function hostTick(st, dt) {
@@ -366,7 +370,7 @@
     if (st.ph !== 'salle' || m.i !== st.i) return;
     if (m.t === 'ind') { if (canHint(st) || Object.keys(st.hv).length) { if (!canHint(st)) return; if (st.hv[pid]) delete st.hv[pid]; else st.hv[pid] = 1; if (Object.keys(st.hv).filter(function (p) { return !st.gone[p] && !st.away[p]; }).length >= hintNeed(st)) giveHint(st); } return; }
     if (m.t !== 'a') return; var h = holds(st)[pid]; if (!h || !h.c.length) return;
-    if (m.go || m.z || m.c !== undefined) { var now = st.T, l = st.acts[pid] || -1; if (m.go && now - (st.goT || -9) < 1) return; if (now - l < 0.04 && m.go) return; st.acts[pid] = now; if (m.go) st.goT = now; }
+    if (m.go || m.z || m.c !== undefined) { var now = st.T, l = st.acts[pid] === undefined ? -1 : st.acts[pid]; if (m.go && st.goT !== undefined && now - st.goT < 1) return; if (now - l < 0.04 && m.go) return; st.acts[pid] = now; if (m.go) st.goT = now; }
     var o = P[st.z.k].act(st.z, m, function (c) { return h.c.indexOf(c) >= 0; }, pid); if (o) outcome(st, o);
   }
   function hostLeave(st, pid) { st.gone[pid] = 1; delete st.hv[pid]; delete st.rdy[pid]; }
@@ -391,7 +395,7 @@
 
   /* ======================= robots ======================= */
   // TALK = temps pour se dire les informations de la salle ; STEP = secondes entre deux gestes ; ERR = erreur par salle environ
-  var TALK = { facile: 34, normal: 24, fort: 13 }, STEP = { facile: 3, normal: 1.9, fort: 1.1 }, ERR = { facile: 0.05, normal: 0.022, fort: 0.006 };
+  var TALK = { facile: 55, normal: 46, fort: 25 }, STEP = { facile: 3.5, normal: 2.8, fort: 1.6 }, ERR = { facile: 0.1, normal: 0.07, fort: 0.02 };
   function bot(s, pid, level) {
     var L = TALK[level] ? level : 'normal', R = Math.random; if (s.ph === 'brief') return R() < 0.02 ? { t: 'ok' } : null; if (s.ph !== 'salle') return null;
     var b = s._radio; if (!b) return null; // téléphone absent : ses morceaux sont déjà passés aux autres
