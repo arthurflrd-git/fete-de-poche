@@ -745,20 +745,19 @@
     var playing = m.inGame.indexOf(Net.me) >= 0, isReady = (m.ready || []).indexOf(Net.me) >= 0;
     ov.innerHTML = '<div class="intro-card">' +
       (m.rounds > 1 ? '<p class="intro-round">' + (m.mode === 'plateau' ? 'Mini-jeu du tour ' : 'Jeu ') + m.round + ' sur ' + m.rounds + '</p>' : '') +
-      (fiche.nouveau ? '<div class="intro-art">' + CatalogueUI.art(m.gid) + '</div>' : '<div class="intro-ico">' + (g.icon || '') + '</div>') + '<h2>' + esc(g.n || fiche.n || m.gname) + '</h2>' +
+      (fiche.id && !fiche.hidden ? '<div class="intro-art">' + CatalogueUI.art(m.gid) + '</div>' : '<div class="intro-ico">' + (g.icon || '') + '</div>') + '<h2>' + esc(g.n || fiche.n || m.gname) + '</h2>' +
       (fiche.mode ? '<p class="intro-tag">' + esc(Catalogue.modeLabel(fiche)) + '</p>' : '') +
       (g.steps && g.steps.length ? CatalogueUI.stepsHTML(g) : '<p class="intro-desc">' + esc(g.desc || m.gdesc) + '</p>' + ((g.how || HOW[g.id]) ? '<p class="intro-how">' + esc(g.how || HOW[g.id]) + '</p>' : '')) +
       (th ? '<p class="intro-theme">' + th.emoji + ' Décor : ' + esc(th.n) + '</p>' : '') +
       teamChips(m) +
       '<div class="ready-row" id="ready-row">' + readyRow(m) + '</div>' +
-      '<div class="intro-cd" id="intro-cd"></div>' +
+      '<div class="intro-foot"><div class="intro-cd" id="intro-cd"></div>' +
       (playing ? '<button class="btn big ' + (isReady ? 'mint done' : 'pink') + ' btn-ready" id="btn-ready"' + (isReady ? ' disabled' : '') + '>' + (isReady ? 'Prêt·e ✓' : 'Prêt ! 👍') + '</button>' : '<p class="next">Tu regardes cette manche.</p>') +
-      (Net.isHost ? '<button class="btn small ghost" id="btn-skip-intro" style="margin-top:8px">Passer</button>' : '') + '</div>';
+      (Net.isHost ? '<button class="btn small ghost" id="btn-skip-intro">Commencer sans attendre</button>' : '') + '</div></div>';
     ov.classList.remove('hidden');
     countdown($('#intro-cd'), m.left, function (l) { if (l > 0 && l <= 3) Sfx.play('tick'); if (l === 0) Sfx.play('go'); });
     var sk = $('#btn-skip-intro'); if (sk) sk.onclick = function () { if (session) session.next(); };
     var rb = $('#btn-ready'); if (rb) rb.onclick = function () { Net.sendInput({ _core: 'ready' }); rb.disabled = true; rb.className = 'btn big mint done btn-ready'; rb.textContent = 'Prêt·e ✓'; Sfx.play('play'); vibrate(20); };
-    if (sk) sk.textContent = 'Commencer sans attendre';
     Sfx.play('whoosh');
   }
   function updateIntro(m) {
