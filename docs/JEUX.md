@@ -36,6 +36,9 @@ Un parcours absurde en descente : marteaux géants, sols glissants et gamelles.
 Videz la maison à plusieurs. Le piano ne passe pas la porte, évidemment.
 
 - **Joueurs** : 2 à 8 · **Durée** : 4–7 min · **Mode** : Coopération · **Identifiant** : `demenageurs`
+- **Règles** : Les gros meubles se portent à plusieurs → Pivotez pour passer les portes → Chargez tout dans le camion → Chaque choc fait perdre de l’argent
+- **Commandes** : Joystick : bouger · Bouton vert : porter, lâcher, ouvrir · Bouton rose : lancer, forcer, prendre de l’élan
+- **Options** : maison, difficulte
 
 ### Pingouins en Furie
 
@@ -77,7 +80,7 @@ Pose tes bombes dans le labyrinthe et cours. Dernier entier, gagné !
 
 Mini-golf avec canons, portails et trous baladeurs. Tout le monde joue en même temps.
 
-- **Joueurs** : 2 à 8 · **Durée** : 4–7 min · **Mode** : Chacun pour soi · **Identifiant** : `golf`
+- **Joueurs** : 2 à 8 · **Durée** : 3–7 min · **Mode** : Chacun pour soi · **Identifiant** : `golf`
 - **Règles** : Tire en arrière, puis relâche → Rentre ta balle en peu de coups → À l’eau : un coup de plus → Pas de tour : joue quand tu veux
 - **Commandes** : Pose le doigt n’importe où, tire en arrière pour viser et doser, relâche pour frapper · Reviens au départ pour annuler
 - **Options** : parcours, longueur, chocs, surprises
@@ -149,7 +152,7 @@ Survivez à la nuit dos à dos : montez de niveau, combinez vos pouvoirs, releve
 
 Une évasion à plusieurs : chacun n’a qu’un morceau de la solution. Parlez-vous !
 
-- **Joueurs** : 2 à 8 · **Durée** : 5–10 min · **Mode** : Coopération · **Identifiant** : `minuit`
+- **Joueurs** : 2 à 8 · **Durée** : 4–10 min · **Mode** : Coopération · **Identifiant** : `minuit`
 - **Règles** : Chacun a des indices différents : parlez ! → Les commandes en couleur sont à toi → Ouvrez chaque salle jusqu’à la sortie → Une erreur coûte du temps, minuit approche
 - **Commandes** : Lis tes indices à voix haute · les commandes grises sont aux autres · bloqués ? Votez pour un indice
 - **Options** : mission, niveau

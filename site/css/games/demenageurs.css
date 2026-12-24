@@ -1,0 +1,85 @@
+/* Déménageurs du Chaos : interface en carton et ruban adhésif */
+.g-demenageurs .dm { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.g-demenageurs .dm-ui { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: var(--ink); }
+.g-demenageurs .dm-bar { position: absolute; top: 6px; left: calc(8px + var(--sl, 0px)); right: calc(8px + var(--sr, 0px)); display: flex; align-items: center; gap: 8px; }
+.g-demenageurs .dm-clock, .g-demenageurs .dm-left, .g-demenageurs .dm-cash { background: #E7B06B; border: 3px solid var(--ink); border-radius: 7px; box-shadow: 0 3px 0 var(--ink); height: 36px; display: flex; align-items: center; }
+.g-demenageurs .dm-clock { flex: none; min-width: 66px; justify-content: center; font-family: var(--display); font-size: 1.3rem; background: linear-gradient(90deg, #E7B06B 0 38%, #F6E2B8 38% 62%, #E7B06B 62%); }
+.g-demenageurs .dm-clock.hot { background: #F0423C; color: #fff; animation: dmPulse .6s infinite; }
+.g-demenageurs .dm-cash { flex: 1; min-width: 0; max-width: 320px; gap: 9px; padding: 0 15px 0 8px; background: #FFFDF2; }
+.g-demenageurs .dm-cash.bump { animation: dmBump .4s cubic-bezier(.3, 1.8, .5, 1); }
+.g-demenageurs .dm-cash b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; white-space: nowrap; min-width: 3.2ch; }
+.g-demenageurs .dm-left { flex: none; gap: 4px; padding: 0 8px 0 5px; }
+.g-demenageurs .dm-left svg { width: 24px; height: 24px; }
+.g-demenageurs .dm-left b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+.g-demenageurs .dm-stars { position: relative; flex: 1; height: 10px; border: 2.5px solid var(--ink); border-radius: 3px; background: #E4DCCB; }
+.g-demenageurs .dm-stars u { position: absolute; inset: 0; background: repeating-linear-gradient(-55deg, #FF7A2F 0 8px, #FFA25F 8px 16px); transform-origin: left; transition: transform .4s; }
+.g-demenageurs .dm-ann { position: absolute; left: 50%; top: 52px; transform: translate(-50%, -14px) scale(.8); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); width: max-content; background: var(--ac, #FFD23F); border: 3px solid var(--ink); border-radius: 6px; padding: 5px 14px 6px 8px; box-shadow: 0 4px 0 var(--ink); opacity: 0; transition: opacity .18s, transform .18s; }
+.g-demenageurs .dm-ann.on { opacity: 1; transform: translate(-50%, 0) rotate(-1deg); }
+.g-demenageurs .dm-ann::before { content: ''; position: absolute; left: 50%; top: -11px; width: 54px; height: 16px; margin-left: -27px; background: rgba(255, 246, 214, .85); border: 2px solid rgba(30, 26, 58, .35); transform: rotate(2deg); }
+.g-demenageurs .dm-ann span { font-size: 1.6rem; line-height: 1; }
+.g-demenageurs .dm-ann b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; line-height: 1.1; }
+.g-demenageurs .dm-help { position: absolute; left: 50%; bottom: calc(196px + var(--sb, 0px)); transform: translate(-50%, 8px); background: #2EE6A8; border: 3px solid var(--ink); border-radius: 6px; padding: 4px 13px; font-weight: 800; box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; white-space: nowrap; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; }
+.g-demenageurs .dm-help.on { opacity: 1; transform: translate(-50%, 0); }
+.g-demenageurs .p3-note { top: 54px; }
+.g-demenageurs .p3-btns { width: 196px; height: 176px; }
+.g-demenageurs .p3-b1 { width: 100px; height: 100px; background: #2EE6A8; }
+.g-demenageurs .p3-b2 { width: 88px; height: 88px; left: 0; bottom: 78px; background: #FF5D8F; }
+.g-demenageurs .p3-b1 span { font-size: 1.14rem; }
+.g-demenageurs .p3-b2 span { font-size: 1.02rem; -webkit-text-stroke: 3px var(--ink); paint-order: stroke; }
+.g-demenageurs .p3-b1.dim { background: #B8DDCF; }
+.g-demenageurs .p3-b1.dim span { opacity: .5; }
+.g-demenageurs .p3-b2.hot { animation: dmHot .5s infinite alternate; }
+.g-demenageurs .p3-big.go { font-size: clamp(2.2rem, 11vmin, 5rem); }
+.g-demenageurs .dm-end { position: absolute; inset: 0; display: none; place-items: center; padding: 8px; }
+.g-demenageurs .dm-end.on { display: grid; }
+.g-demenageurs .dm-card { position: relative; width: min(100%, 430px); max-height: 100%; overflow: hidden; background: #E7B06B; border: 3px solid var(--ink); border-radius: 9px; box-shadow: 0 7px 0 var(--ink); padding: 26px 11px 12px; text-align: center; animation: dmIn .45s cubic-bezier(.3, 1.5, .5, 1);
+  background-image: linear-gradient(#F6E2B8, #F6E2B8), repeating-linear-gradient(0deg, transparent 0 7px, rgba(139, 79, 41, .1) 7px 9px); background-size: 100% 16px, auto; background-repeat: no-repeat, repeat; }
+.g-demenageurs .dm-card h3 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; margin: 0; line-height: 1.1; }
+.g-demenageurs .dm-card .em { margin: 0 0 7px; font-weight: 700; }
+.g-demenageurs .dm-card .em b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; }
+.g-demenageurs .ex { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+.g-demenageurs .ex span { background: #FFFDF2; border: 2.5px solid var(--ink); border-radius: 6px; font-weight: 700; font-size: .875rem; line-height: 1.1; padding: 2px 0 4px; }
+.g-demenageurs .ex b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.2rem; }
+.g-demenageurs .dm-stars s { position: absolute; top: 50%; width: 22px; height: 22px; margin: -12px 0 0 -11px; background: var(--ink); clip-path: polygon(50% 0, 64% 32%, 100% 36%, 73% 60%, 82% 96%, 50% 76%, 18% 96%, 27% 60%, 0 36%, 36% 32%); }
+.g-demenageurs .dm-stars s::after { content: ''; position: absolute; inset: 3.5px; background: #B9B1A2; clip-path: inherit; }
+.g-demenageurs .dm-stars s.on { transform: scale(1.2); }
+.g-demenageurs .dm-stars s.on::after { background: #FFD23F; }
+.g-demenageurs .es { display: flex; justify-content: center; gap: 4px; margin: 4px 0; }
+.g-demenageurs .es svg { width: 58px; height: 58px; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; fill: #D9D2C3; }
+.g-demenageurs .es svg.on { fill: #FFD23F; animation: dmStar .5s backwards cubic-bezier(.3, 1.8, .5, 1); }
+.g-demenageurs .es svg:nth-child(2) { width: 70px; height: 70px; margin-top: -8px; }
+.g-demenageurs .et { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; text-align: left; }
+.g-demenageurs .et > div { display: flex; align-items: center; gap: 6px; background: #fff; border: 2.5px solid var(--ink); border-radius: 12px; padding: 2px 6px 2px 3px; min-width: 0; }
+.g-demenageurs .et > div.me { background: var(--sun); }
+.g-demenageurs .et span { min-width: 0; line-height: 1.1; }
+.g-demenageurs .et span b, .g-demenageurs .et span em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.g-demenageurs .et span em { font-style: normal; font-size: .875rem; color: #C2305F; font-weight: 700; }
+
+@keyframes dmPulse { 50% { transform: scale(1.07) } }
+@keyframes dmBump { 0% { transform: scale(1.1) } }
+@keyframes dmIn { from { transform: translateY(-50px) scale(.8) rotate(-3deg); opacity: 0 } }
+@keyframes dmHot { to { filter: brightness(1.18); box-shadow: 0 5px 0 var(--ink), 0 0 0 6px rgba(255, 225, 74, .55); } }
+@keyframes dmStar { from { transform: scale(0) rotate(-90deg) } }
+
+@media (orientation: landscape) {
+  .g-demenageurs .dm-bar { right: auto; width: calc(17% - 6px); min-width: 120px; flex-wrap: wrap; gap: 6px; }
+  .g-demenageurs .dm-clock { min-width: 62px; }
+  .g-demenageurs .dm-cash { order: 3; flex: 1 0 100%; box-sizing: border-box; flex-wrap: wrap; height: auto; padding: 1px 8px 8px 7px; row-gap: 5px; max-width: none; }
+  .g-demenageurs .dm-stars { flex: 1 0 100%; margin-right: 5px; box-sizing: border-box; }
+  .g-demenageurs .dm-ann { top: 12px; } .g-demenageurs .p3-note { top: 12px; }
+  .g-demenageurs .dm-help { bottom: calc(8px + var(--sb, 0px)); }
+  .g-demenageurs .dm-card { width: min(100%, 620px); padding-top: 22px; }
+  .g-demenageurs .et { grid-template-columns: repeat(4, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .g-demenageurs .p3-btns { transform: scale(.86); transform-origin: right bottom; width: 106px; height: 206px; }
+  .g-demenageurs .p3-b2 { left: auto; right: 6px; bottom: 112px; }
+  .g-demenageurs .es svg { width: 40px; height: 40px; } .g-demenageurs .es svg:nth-child(2) { width: 48px; height: 48px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .g-demenageurs .p3-btns { height: 100px; }
+  .g-demenageurs .p3-b1 { width: 92px; height: 92px; }
+  .g-demenageurs .p3-b2 { width: 80px; height: 80px; left: auto; right: 98px; bottom: 0; }
+  .g-demenageurs .dm-help { bottom: auto; top: 50px; font-size: .95rem; padding: 2px 11px; }
+  .g-demenageurs .dm-ann.on ~ .dm-help { opacity: 0; }
+}
