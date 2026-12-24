@@ -1,5 +1,11 @@
 # Historique
 
+## 24 décembre 2026 : Cache-Cache Objets
+
+- **Nouveau jeu** : les cachés se déguisent en objets du décor, les chercheurs les cherchent au marteau. Frapper un vrai objet le casse et coûte 1 point.
+- Trois décors (salon, supérette, jardin), 24 objets, étoiles, « Pouet », éternuements et radar. Un caché trouvé devient chercheur : personne n'attend.
+- Le téléphone d'un chercheur ou d'un spectateur ne reçoit jamais qui est caché où.
+
 ## 24 décembre 2026 : Motos Fluo remplace Traînées lumineuses
 
 - L'ancien jeu en 2D était difficile à prendre en main (gauche et droite inversées une fois sur deux) et faisait attendre les éliminés.

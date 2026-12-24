@@ -2,7 +2,7 @@
 
 > Fichier produit par `node tools/liste.js` à partir de `site/js/catalogue.js`. Ne pas le modifier à la main.
 
-## Nouveautés (18)
+## Nouveautés (19)
 
 ### Cuisine Panique
 
@@ -75,6 +75,15 @@ Ta moto laisse un ruban de lumière : piège les autres, saute par-dessus les le
 - **Règles** : La moto va où tu pousses → Piège les autres : +5 → Saute par-dessus les traînées → Frôle un ruban : saut rechargé
 - **Commandes** : Joystick : va où tu pousses · « Saut » : passe par-dessus une traînée · la tienne est sans danger
 - **Options** : piste, manches
+
+### Cache-Cache Objets
+
+Déguise-toi en chaise ou en pastèque et ne bouge plus : un marteau te cherche.
+
+- **Joueurs** : 2 à 8 · **Durée** : 4–6 min · **Mode** : Chacun pour soi · **Identifiant** : `cachette`
+- **Règles** : Copie un objet et cache-toi → Étoiles et « Pouet » : des points → Chercheur : frappe les faux objets → Vrai objet cassé : −1
+- **Commandes** : Caché : « Copier » prend l’apparence de l’objet voisin, « Pouet » rapporte 2 points · Chercheur : « Frapper » l’objet visé, « Radar » dit si tu chauffes
+- **Options** : carte, duree
 
 ### Bombe Minute
 
