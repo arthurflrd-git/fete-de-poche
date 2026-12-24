@@ -23,13 +23,13 @@
     { id: 'petard', n: 'Pétard en plus', w: 16 }, { id: 'portee', n: 'Portée +1', w: 16 }, { id: 'turbo', n: 'Semelles turbo', w: 12 }, { id: 'bouclier', n: 'Bouclier', w: 7 },
     { id: 'vrille', n: 'Vrille', w: 7, ch: 2, k: K.vrille, d: 'traverse les caisses' },
     { id: 'toupie', n: 'Toupie', w: 8, ch: 3, k: K.toupie, d: 'roule tout droit, et se pousse' },
-    { id: 'tele', n: 'Télécommande', w: 6, ch: 2, k: K.tele, d: 'explose quand tu rappuies' },
+    { id: 'tele', n: 'Télécommande', c: 'Télé', w: 6, ch: 2, k: K.tele, d: 'explose quand tu rappuies' },
     { id: 'givre', n: 'Givre', w: 7, ch: 2, k: K.givre, d: 'gèle au lieu d’éliminer' },
     { id: 'bouquet', n: 'Bouquet', w: 7, ch: 2, k: K.bouquet, d: 'éclate en étoile' },
     { id: 'mine', n: 'Mine', w: 6, ch: 2, k: K.mine, d: 'invisible, saute sous les pieds' },
-    { id: 'caisse', n: 'Barricade', w: 5, ch: 3, d: 'bouche le passage devant toi' },
-    { id: 'passe', n: 'Passe-caisse', w: 5, ch: 1, d: 'traverse les caisses 5 s' },
-    { id: 'saut', n: 'Saut éclair', w: 7, ch: 2, d: 'téléporte 3 cases devant toi' }
+    { id: 'caisse', n: 'Barricade', c: 'Mur', w: 5, ch: 3, d: 'bouche le passage devant toi' },
+    { id: 'passe', n: 'Passe-caisse', c: 'Passe', w: 5, ch: 1, d: 'traverse les caisses 5 s' },
+    { id: 'saut', n: 'Saut éclair', c: 'Saut', w: 7, ch: 2, d: 'téléporte 3 cases devant toi' }
   ];
   var IT = {}; ITEMS.forEach(function (o, i) { IT[o.id] = i; });
   var ARENES = [
@@ -65,7 +65,8 @@
     } else if (ar === 'froid') {
       for (r = 2; r <= H - 3; r++) for (c = 2; c <= W - 3; c++) if (s[at(c, r)] === SOL) s[at(c, r)] = GLACE;
     } else if (ar === 'tuyaux') {
-      pair(TUYAU, at(2, 4), at(W - 3, H - 5)); pair(TUYAU, at(W - 3, 4), at(2, H - 5));
+      var tr = H < 13 ? 2 : 4; // sinon la case entre deux tuyaux serait murée
+      pair(TUYAU, at(2, tr), at(W - 3, H - 1 - tr)); pair(TUYAU, at(W - 3, tr), at(2, H - 1 - tr));
     }
     var P = { ar: ar, W: W, H: H, N: N, s: s, dir: dir, twin: twin, grp: grp,
       starts: [at(0, 0), at(W - 1, H - 1), at(W - 1, 0), at(0, H - 1), at(0, mr), at(W - 1, mr), at(mc, 0), at(mc, H - 1)] };
@@ -89,7 +90,7 @@
     var i = r * M.W + c;
     if (fixed(M, i)) return false;
     var d = M.dyn[i]; if (d && !(p.pass > 0)) return false;
-    if (M.bomb[i] && i !== cellOf(M, p.x, p.z)) return false;
+    if (M.bomb[i] && i !== cellOf(M, p.x, p.z) && !(p.on === i && p.onT > 0)) return false; // on = bombe que je viens de poser, un peu en avance
     return true;
   }
 
@@ -265,7 +266,7 @@
     who.forEach(function (pid, j) {
       var p = st.pl[pid], s = place[j], c2 = s % W, r2_ = (s - c2) / W;
       p.x = c2; p.z = r2_; p.d = r2_ < (H - 1) / 2 ? 2 : 0; p.al = true; p.cap = 2; p.range = 2; p.turbo = 0; p.sh = 0; p.pass = 0; p.fz = 0; p.sl = -1; p.inv = 0;
-      p.pw = pw; p.ch = Math.min(2, ITEMS[pw].ch); p.tp = -1; p.wantB = -1; p.wantP = false; p.ed = 0; p.ecd = 0; p.ghost = 0; p.mv = false; p.rk = 0; p.ko0 = p.ko; p.gain = 0; p.push = 0;
+      p.pw = pw; p.ch = Math.min(2, ITEMS[pw].ch); p.tp = -1; p.wantB = -1; p.wantP = false; p.on = -1; p.onT = 0; p.ed = 0; p.ecd = 0; p.ghost = 0; p.mv = false; p.rk = 0; p.ko0 = p.ko; p.gain = 0; p.push = 0;
     });
     st.who = who; st.n0 = who.length;
   }
@@ -285,6 +286,7 @@
     if (want >= 0 && want < M.P.N && want !== i) { var c = want % M.W, r = (want - c) / M.W; if (Math.abs(c - p.x) + Math.abs(r - p.z) <= 1.05 && bombFree(st, M, want)) i = want; }
     if (liveCount(st, p.pid) >= p.cap || !bombFree(st, M, i)) { event(st, ['non', p.i]); return false; }
     addBomb(st, K.petard, i, p.range, p.pid); event(st, ['pose', p.i]);
+    if (i !== cellOf(M, p.x, p.z)) { p.on = i; p.onT = 0.45; }
     return true;
   }
   function usePower(st, p) {
@@ -393,7 +395,7 @@
       if (st.gone[pid]) return;
       var p = st.pl[pid];
       if (!p.al) { stepEdge(st, p, dt); return; }
-      p.inv = Math.max(0, p.inv - dt); var wasFz = p.fz; p.fz = Math.max(0, p.fz - dt); if (wasFz > 0 && p.fz <= 0) p.inv = 0.35;
+      p.onT = Math.max(0, (p.onT || 0) - dt); p.inv = Math.max(0, p.inv - dt); var wasFz = p.fz; p.fz = Math.max(0, p.fz - dt); if (wasFz > 0 && p.fz <= 0) p.inv = 0.35;
       if (p.pass > 0) {
         p.pass = Math.max(0, p.pass - dt);
         if (!p.pass) { j = cellOf(M, p.x, p.z); if (st.dyn[j] === 1 || st.dyn[j] === 4) { st.dyn[j] = 0; event(st, ['caisse', j]); } else if (st.dyn[j] === 2) nudge(st, p); }
@@ -593,6 +595,7 @@
     var s = { T: r2(st.T), ph: st.ph, rd: st.rd, nr: st.nr, ar: st.ar, w: st.P.W, h: st.P.H, t: r2(st.ph === 'res' ? st.t0 : st.t), cd: st.ph === 'cd' ? r2(CD_S - st.t) : 0,
       left: run ? Math.ceil(Math.max(0, st.tEnd - st.t)) : null, dyn: st.dyn.join(''), I: Object.keys(st.items).map(function (k) { return [+k, st.items[k]]; }),
       B: B, F: st.flames.map(function (f) { return [f.id, f.k, f.o ? st.pl[f.o].i : -1, f.cells]; }), W: st.warn.map(function (w) { return [w.i, r2(w.t)]; }), P: P, ev: st.ev, pw0: st.startPw };
+    if (run && me && !st.gone[pid] && !me.al && !(me.gd > 0)) s.tg = edgeTarget(st, world(st), me.ed); // où tombera mon lancer
     if (st.ph === 'res' || st.ph === 'end') { s.res = st.res; if (st.ph === 'end' || st.rd >= st.nr - 1) s.fin = 1; }
     return s;
   }

@@ -11,7 +11,7 @@
 (function (global) {
   'use strict';
   var DT = 1 / 60, G = 24, R = 0.34, H = 0.95, RUN = 7.2, JUMP = 8.7, STEPUP = 0.42, BK = 4, TAU = Math.PI * 2;
-  var CD = 4.2, LIMIT = 100, AFTER = 20, BOARD = 5.5, PTS = [10, 8, 6, 5, 4, 3, 2, 1], DEAD = 0.55;
+  var CD = 4.2, LIMIT = 100, AFTER = 20, BOARD = 5.5, PTS = [10, 8, 6, 5, 4, 3, 2, 1], DEAD = 0.45;
 
   function rng(seed) {
     var a = (seed >>> 0) || 1;
@@ -118,9 +118,8 @@
       var L = 30, y1 = y - 8.5;
       strip(c, { d0: d, d1: d + L, y0: y, y1: y1, w: 10, s: 's' });
       for (var i = 0; i < 5; i++) {
-        var row = d + 4.5 + i * 5, off = i % 2 ? 0 : 2, xs = i % 2 ? [-3.6, 0, 3.6] : [-1.9, 1.9];
+        var row = d + 4.5 + i * 5, xs = i % 2 ? [-3.6, 0, 3.6] : [-1.9, 1.9];
         xs.forEach(function (x) { haz(c, { t: 'bp', x: x + (Q() - 0.5) * 1.1, y: y + (y1 - y) * (row - d) / L, d: row + (Q() - 0.5) * 1.2, r: 0.62, d0: row - 2, d1: row + 2 }); });
-        void off;
       }
       wp(c, 0, d + L * 0.35); wp(c, 0, d + L * 0.7); wp(c, 0, d + L - 0.6);
       return { d: d + L + 0.9, y: y1 - 1.1 };
@@ -163,7 +162,7 @@
       return { d: g + 9, y: y1 - 1.5 };
     },
     coussins: function (c, d, y, Q) {
-      var x = 0, d0 = d;
+      var x = 0;
       d += 1.6;
       for (var i = 0; i < 4; i++) {
         y -= i ? 2.1 : 2.4;
@@ -173,7 +172,6 @@
         if (i === 1) box(c, { x: x > 0 ? x - 4.4 : x + 4.4, y: y + 0.5, d: d + 2.3, w: 2.2, l: 2.2, h: 1.6, k: 'bb', bo: 16.5 }); // super ressort : saute une étape si on vise bien
         d += 5 + 1.7;
       }
-      void d0;
       return { d: d - 0.6, y: y - 1.9 };
     },
     boulets: function (c, d, y, Q) {
@@ -310,7 +308,7 @@
     c.discs.forEach(function (q) { put('c', q, q.d - q.r, q.d + q.r, q.y); });
     c.hz.forEach(function (h) { put('h', h, h.d0, h.d1); });
   }
-  function killY(c, d) { var k = Math.floor(d / 2), v = c.lo[k]; return (v === undefined ? c.yEnd : v) - 5; }
+  function killY(c, d) { var k = Math.floor(d / 2), v = c.lo[k]; return (v === undefined ? c.yEnd : v) - 4.6; }
 
   /* =============================== requêtes =============================== */
   var A = { x: 0, y: 0, d: 0 }, S1 = { x: 0, y: 0, w: 0, m: 0, mx: 0 };
@@ -364,7 +362,7 @@
   /* =============================== physique =============================== */
   function newPlayer(c, slot) {
     var p = { slot: slot || 0, x: 0, y: 0, d: 0, vx: 0, vy: 0, vd: 0, yaw: 0, gr: true, gs: 'n', gm: 0, go: null, gk: '', co: 0, jb: 0, dq: false, dcd: 0, bel: 0, bg: 0, rag: 0, inv: 0, dead: 0, turbo: 0, wob: 0, roll: 0,
-      cp: 0, rs: 0, fc: 0, hk: 0, jn: 0, bn: 0, dn: 0, rn: 0, gam: 0, falls: 0, aid: 0, atFin: false, door: -1, slide: 0, hitBy: '', air: 0 };
+      wx: 0, wy: 0, cp: 0, rs: 0, fc: 0, hk: 0, jn: 0, bn: 0, dn: 0, rn: 0, gam: 0, falls: 0, aid: 0, atFin: false, door: -1, slide: 0, hitBy: '', air: 0 };
     place(c, p);
     return p;
   }
@@ -478,7 +476,7 @@
   function step(c, p, ix, fw, T, st, dt) {
     dt = dt || DT;
     if (p.dead > 0) {
-      p.dead -= dt; p.vy = Math.max(-22, p.vy - G * dt); p.y += p.vy * dt; p.x += p.vx * dt * 0.5; p.d += p.vd * dt * 0.5;
+      p.dead -= dt; p.vy = Math.max(-9, p.vy - G * dt); p.y += p.vy * dt; p.x += p.vx * dt * 0.4; p.d += p.vd * dt * 0.4;
       if (p.dead <= 0) respawn(c, p);
       return;
     }
@@ -489,7 +487,7 @@
     }
     var il = Math.sqrt(ix * ix + fw * fw); if (il > 1) { ix /= il; fw /= il; il = 1; }
     var rag = p.rag > 0, spd = RUN * (1 + p.aid), gs = p.gr ? p.gs : '', m = p.gr ? p.gm : 0;
-    p.wx = 0; p.wy = 0;
+    var wl = p.wx || 0; p.wx = 0; p.wy = 0; // vent du pas précédent : il décale aussi ceux qui courent
     if (p.dcd > 0) p.dcd -= dt;
     if (p.turbo > 0) p.turbo -= dt;
     if (p.wob > 0) p.wob -= dt;
@@ -518,7 +516,7 @@
       } else if (acc && !bel) { var dr = Math.exp(-1.2 * dt); p.vx *= dr; p.vd *= dr; }
     } else if (gs === 'g') { // toboggan : assis, ça file tout seul
       var cx = p.gmx || 0;
-      p.vd += (-m * G * 0.8 / (1 + m * m) + fw * 4) * dt; p.vd -= p.vd * (p.turbo > 0 ? 0.3 : 0.52) * dt;
+      p.vd += (-m * G * 0.95 / (1 + m * m) + fw * 4) * dt; p.vd -= p.vd * (p.turbo > 0 ? 0.3 : 0.52) * dt;
       if (p.vd < 5) p.vd += 14 * dt;
       p.vx += ix * 27 * dt; p.vx -= p.vx * 3.1 * dt;
       p.x += cx * p.vd * dt * 0.9;
@@ -530,7 +528,7 @@
       if (bel) { p.vx += ix * 9 * dt; p.bg += dt; p.slide += sp * dt; if (p.bg > 0.32 && (ns2 < 7.4 || p.bg > 0.95)) { p.bel = 0; } }
     } else {
       var boost = fw > 0 ? 1 - clamp(m, -0.5, 0) * 0.85 : 1, k2 = p.wob > 0 ? 0.35 : 1;
-      tx = ix * spd; td = fw * spd * boost;
+      tx = ix * spd + wl * 0.21; td = fw * spd * boost;
       if (gs === 'p') { tx *= 0.55; td *= 0.55; }
       if (gs === 's') { p.vd += -m * G * 0.42 * dt; acc = 12; if (p.vd > 11.5) p.vd -= (p.vd - 11.5) * 2 * dt; if (il < 0.05) acc = 1.5; else if (fw > 0 && p.vd > td) td = p.vd; }
       else { acc = 52; if (p.vd * p.vd + p.vx * p.vx > (spd * boost + 0.6) * (spd * boost + 0.6)) acc = 19; }
@@ -814,7 +812,7 @@
       var an = base + C[0], ix = C[0] === 9 ? 0 : Math.sin(an), fw = C[0] === 9 ? 0 : Math.cos(an), score = 0, Ts = s.T + 0.03, bad = 0;
       if (C[1]) jump(SIM); if (C[2]) dive(SIM);
       for (var k = 0; k < hor && !bad; k++) { step(c, SIM, ix, fw, Ts, st, 1 / 30); Ts += 1 / 30; if (SIM.hk) { bad = 9 - k * 0.1; if (SIM.hitBy === 'boulet') bad *= 0.5; } if (SIM.falls) bad = 16 - k * 0.15; }
-      if (!bad && !SIM.gr && !SIM.atFin) { ground(c, SIM.x + SIM.vx * 0.15, SIM.d + SIM.vd * 0.15, SIM.y + 0.2, Ts, st); if (GR.y < SIM.y - 9) bad = 7; }
+      if (!bad && !SIM.gr && !SIM.atFin && !overUp(c, SIM)) { ground(c, SIM.x + SIM.vx * 0.15, SIM.d + SIM.vd * 0.15, SIM.y + 0.2, Ts, st); if (GR.y < SIM.y - 9) bad = 7; }
       aimAt(c, SIM.d, 0.01, br, Ts, AIM);
       score = (SIM.d - me.d) - bad * (blind ? 0.2 : 1) - Math.abs(SIM.x - AIM.x) * 0.55 + SIM.rn * 1.5 - (C[1] ? 0.35 : 0) - (C[2] ? LV(lv, 3, 1.3, 0.7) : 0) - Math.abs(C[0] === 9 ? 0 : C[0]) * 0.1;
       if (score > bestS) { bestS = score; bi = i; }
@@ -823,6 +821,7 @@
     if (W2[0] === 9) return msg(s, 0, 0, false, false);
     return msg(s, Math.sin(an2) * sp, Math.cos(an2) * sp, !!W2[1], !!W2[2]);
   }
+  function overUp(c, p) { return c.hz.some(function (h) { return h.t === 'up' && p.d > h.d0 && p.d < h.d1 && p.y > h.y0; }); }
   function doorBox(c, k) { if (!c.dbox) { c.dbox = []; c.boxes.forEach(function (b) { if (b.dr !== undefined) c.dbox[b.dr] = b; }); } return c.dbox[k]; }
   function msg(s, x, z, j, p) { return { t: 'i', r: s.r, x: r2(x), z: r2(z), j: (s.me.js + (j ? 1 : 0)) | 0, p: (s.me.ps + (p ? 1 : 0)) | 0 }; }
 

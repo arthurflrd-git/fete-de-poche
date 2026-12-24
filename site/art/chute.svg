@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+<defs>
+<linearGradient id="chs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8F7A"/><stop offset=".55" stop-color="#FFC79E"/><stop offset="1" stop-color="#FFEFD8"/></linearGradient>
+<linearGradient id="chw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38BDF0"/><stop offset="1" stop-color="#1E93CF"/></linearGradient>
+</defs>
+<rect width="320" height="200" fill="url(#chs)"/>
+<g fill="#FFF7EA" opacity=".9"><ellipse cx="52" cy="64" rx="26" ry="8"/><ellipse cx="66" cy="57" rx="16" ry="9"/><ellipse cx="282" cy="120" rx="30" ry="9"/><ellipse cx="268" cy="112" rx="17" ry="9"/><ellipse cx="150" cy="22" rx="24" ry="6"/></g>
+<!-- grande roue au loin -->
+<g opacity=".75"><g fill="none" stroke="#D9A94E" stroke-width="4"><circle cx="38" cy="112" r="25"/><path d="M38 87V137M13 112H63M20 94L56 130M56 94L20 130" stroke-width="2"/></g><path d="M38 112L26 146M38 112L50 146" stroke="#7B5BE0" stroke-width="4"/><g fill="#FF3D6E"><circle cx="38" cy="87" r="5"/><circle cx="63" cy="112" r="5"/><circle cx="38" cy="137" r="5"/><circle cx="13" cy="112" r="5"/></g><path d="M12 146H64L38 170Z" fill="#8EDB6A"/></g>
+<!-- toboggan : arrive du fond, passe devant -->
+<g stroke="#1E1A3A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M214 60V130M150 92V170" stroke="#C96A5A" stroke-width="6"/>
+<path d="M236 30H282V44C250 46 226 56 222 72C216 98 128 92 108 126C94 150 120 176 150 200H20C-10 150 10 108 62 88C110 70 176 76 184 56C190 38 212 30 236 30Z" fill="url(#chw)"/>
+<path d="M236 30C212 30 190 38 184 56C176 76 110 70 62 88C10 108-10 150 20 200" fill="none" stroke-width="13"/>
+<path d="M236 30C212 30 190 38 184 56C176 76 110 70 62 88C10 108-10 150 20 200" fill="none" stroke="#FFC93C" stroke-width="7"/>
+<path d="M282 44C250 46 226 56 222 72C216 98 128 92 108 126C94 150 120 176 150 200" fill="none" stroke-width="13"/>
+<path d="M282 44C250 46 226 56 222 72C216 98 128 92 108 126C94 150 120 176 150 200" fill="none" stroke="#FFC93C" stroke-width="7"/>
+</g>
+<g fill="none" stroke="#FFF" stroke-width="4" stroke-linecap="round" opacity=".85"><path d="M206 58C198 72 182 76 164 80M140 86C120 91 100 98 84 110M64 128C54 144 56 160 66 178"/></g>
+<!-- départ : chapiteau et fanions -->
+<g stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"><path d="M250 30L258 6L292 6L304 30Z" fill="#FF3D6E"/><path d="M262 30L268 6H278L282 30Z" fill="#FFF1D6"/><rect x="252" y="30" width="50" height="16" fill="#FFF1D6"/></g>
+<g stroke="#1E1A3A" stroke-width="2" stroke-linejoin="round"><path d="M100 8C130 20 180 20 214 6" fill="none"/><path d="M112 12L122 15L114 25Z" fill="#FFC93C"/><path d="M134 17L145 18L138 29Z" fill="#2EC4B6"/><path d="M160 18L171 17L167 29Z" fill="#7B5BE0"/><path d="M186 15L197 12L195 24Z" fill="#FF3D6E"/></g>
+<!-- maillet géant -->
+<g stroke="#1E1A3A" stroke-width="3.5" stroke-linejoin="round" transform="rotate(24 262 40)"><rect x="257" y="-20" width="10" height="112" fill="#FFF1D6"/><rect x="226" y="88" width="72" height="40" rx="9" fill="#FF3D6E"/><path d="M236 88V128M288 88V128" stroke-width="15"/><path d="M236 90V126M288 90V126" stroke="#FFC93C" stroke-width="9"/></g>
+<!-- étoile de choc et personnage dégommé -->
+<path d="M196 96L205 108L219 101L214 116L230 122L214 128L219 143L205 137L198 150L191 137L177 142L182 127L167 121L182 115L178 100L191 108Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/>
+<g transform="translate(6 8) rotate(-38 176 138)" stroke="#1E1A3A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M158 128C146 122 142 112 146 102M194 128C206 122 212 126 216 116M166 160L156 172M186 160L198 170" fill="none" stroke="#1E1A3A" stroke-width="10"/><path d="M158 128C146 122 142 112 146 102M194 128C206 122 212 126 216 116M166 160L156 172M186 160L198 170" fill="none" stroke="#5FD08A" stroke-width="4.5"/><path d="M155 160Q152 112 176 112Q200 112 197 160Q176 168 155 160Z" fill="#5FD08A"/><circle cx="168" cy="132" r="7" fill="#FFF" stroke-width="2.5"/><circle cx="185" cy="132" r="7" fill="#FFF" stroke-width="2.5"/><path d="M165 129L171 135M171 129L165 135M182 129L188 135M188 129L182 135" stroke-width="2.4"/><ellipse cx="177" cy="148" rx="6" ry="7" fill="#7A2036" stroke-width="2.5"/></g>
+<!-- glisseuse au premier plan, bras en l'air -->
+<g stroke="#1E1A3A" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"><path d="M42 146C30 134 28 122 32 112M90 146C102 134 106 124 100 112" fill="none" stroke-width="12"/><path d="M42 146C30 134 28 122 32 112M90 146C102 134 106 124 100 112" fill="none" stroke="#7B5BE0" stroke-width="5.5"/><path d="M46 124L43 104L58 116ZM86 124L89 104L74 116Z" fill="#7B5BE0"/><path d="M38 182Q34 116 66 114Q98 116 94 182Q66 194 38 182Z" fill="#7B5BE0"/><ellipse cx="55" cy="140" rx="9" ry="11" fill="#FFF"/><ellipse cx="77" cy="140" rx="9" ry="11" fill="#FFF"/><circle cx="58" cy="144" r="4.5" fill="#1E1A3A" stroke="none"/><circle cx="80" cy="144" r="4.5" fill="#1E1A3A" stroke="none"/><path d="M53 158H80Q78 176 66 176Q55 176 53 158Z" fill="#7A2036"/><path d="M58 170Q66 164 75 170Q71 176 66 176Q61 176 58 170Z" fill="#FF7F9C" stroke="none"/><ellipse cx="46" cy="188" rx="13" ry="9" fill="#5E41BF"/><ellipse cx="86" cy="188" rx="13" ry="9" fill="#5E41BF"/></g>
+<!-- boulet de foire qui dévale -->
+<g stroke="#1E1A3A" stroke-width="3.5"><circle cx="136" cy="74" r="17" fill="#FFF1D6"/><path d="M121 66Q136 58 151 66M120 80Q136 90 152 80" fill="none" stroke="#2EC4B6" stroke-width="6"/><circle cx="136" cy="74" r="17" fill="none"/></g>
+<path d="M112 52L104 44M124 47L119 36M108 64L97 61" stroke="#1E1A3A" stroke-width="3" stroke-linecap="round"/>
+<!-- mare d'arrivée -->
+<g stroke="#1E1A3A" stroke-width="3"><path d="M206 200Q210 172 262 172Q314 172 320 192V200Z" fill="#FFC93C"/><circle cx="228" cy="186" r="9" fill="#FF3D6E"/><circle cx="248" cy="179" r="9" fill="#2EC4B6"/><circle cx="268" cy="188" r="10" fill="#7B5BE0"/><circle cx="289" cy="180" r="9" fill="#FF3D6E"/><circle cx="308" cy="190" r="9" fill="#2EC4B6"/><circle cx="246" cy="196" r="9" fill="#FFF1D6"/></g>
+</svg>

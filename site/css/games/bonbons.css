@@ -1,0 +1,64 @@
+/* Braquage de Bonbons : interface façon étiquettes de confiserie au-dessus de la scène 3D */
+.g-bonbons .bb-ui { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); user-select: none; -webkit-user-select: none; }
+.g-bonbons .bb-ui .hide { display: none; }
+.g-bonbons .p3-time { background: #FFE3EF; }
+.g-bonbons .bb-pills { position: absolute; top: 56px; left: calc(10px + var(--sl, 0px)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.g-bonbons .bb-pills.hide { display: none; }
+.g-bonbons .bb-sac, .g-bonbons .bb-ev { display: inline-flex; align-items: center; gap: 6px; background: #FFFDF7; border: 3px solid var(--ink); border-radius: 99px; padding: 1px 12px 1px 5px; box-shadow: 0 3px 0 var(--ink); white-space: nowrap; }
+.g-bonbons .bb-sac i svg, .g-bonbons .bb-ev svg { width: 28px; height: 28px; display: block; }
+.g-bonbons .bb-sac b { font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1; min-width: 14px; text-align: center; }
+.g-bonbons .bb-sac em { font-style: normal; font-weight: 800; font-size: .875rem; }
+.g-bonbons .bb-sac.bel { background: #7FE3C4; }
+.g-bonbons .bb-sac.full { background: #FF4F6D; color: #fff; animation: bbPuls .7s infinite; }
+.g-bonbons .bb-ev { background: #FFD23F; font-family: var(--display); font-size: 1rem; animation: bbIn .4s cubic-bezier(.3, 1.6, .5, 1); }
+.g-bonbons .bb-map { width: 84px; height: 84px; filter: drop-shadow(0 3px 0 rgba(30, 26, 58, .9)); opacity: .95; }
+@keyframes bbIn { from { transform: translateX(-60px) scale(.7) } }
+@keyframes bbPuls { 50% { transform: scale(1.07) } }
+/* alarme : bandeau de rubalise */
+.g-bonbons .bb-al { position: absolute; left: 50%; top: 24%; transform: translateX(-50%) rotate(-2deg); font-family: var(--display); font-size: 1.15rem; line-height: 1.15; text-align: center; color: #fff; background: #FF3B4E; border: 3.5px solid var(--ink); border-radius: 12px; padding: 5px 16px 7px; box-shadow: 0 5px 0 var(--ink); max-width: 88%; animation: bbAl .5s infinite; }
+.g-bonbons .bb-al::before, .g-bonbons .bb-al::after { content: ''; position: absolute; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(-45deg, #FFD23F 0 9px, var(--ink) 9px 18px); }
+.g-bonbons .bb-al::before { top: 0; border-radius: 8px 8px 0 0; }
+.g-bonbons .bb-al::after { bottom: 0; border-radius: 0 0 8px 8px; }
+.g-bonbons .bb-al { padding-top: 11px; padding-bottom: 12px; }
+@keyframes bbAl { 50% { background: #C9152B } }
+/* annonce de l'arène : étiquette de boîte de bonbons */
+.g-bonbons .bb-card { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%) rotate(-1.5deg); width: min(86%, 390px); text-align: center; background: repeating-linear-gradient(115deg, #FFFDF7 0 26px, #FFEAF2 26px 52px); border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 var(--ink); padding: 16px 18px 16px; animation: bbPop .55s cubic-bezier(.3, 1.7, .5, 1); }
+.g-bonbons .bb-card::before, .g-bonbons .bb-card::after { content: ''; position: absolute; top: 50%; width: 30px; height: 74px; margin-top: -37px; background: #FF8FC2; border: 4px solid var(--ink); z-index: -1; }
+.g-bonbons .bb-card::before { left: -24px; clip-path: polygon(0 0, 100% 30%, 100% 70%, 0 100%); }
+.g-bonbons .bb-card::after { right: -24px; clip-path: polygon(100% 0, 0 30%, 0 70%, 100% 100%); }
+.g-bonbons .bb-card small { font-weight: 800; font-size: .95rem; color: #C2336B; }
+.g-bonbons .bb-card h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 7.6vmin, 2.6rem); line-height: 1.05; }
+.g-bonbons .bb-card p { margin: 4px 0 12px; font-weight: 700; font-size: 1.05rem; line-height: 1.25; }
+.g-bonbons .bb-card div { display: flex; align-items: center; gap: 10px; text-align: left; background: #FFD23F; border: 3px solid var(--ink); border-radius: 16px; padding: 6px 12px; font-weight: 800; font-size: .95rem; line-height: 1.25; }
+.g-bonbons .bb-card div i svg { width: 40px; height: 40px; display: block; }
+@keyframes bbPop { from { transform: translate(-50%, -50%) scale(.2) rotate(14deg) } }
+/* 30 dernières secondes */
+.g-bonbons .bb-rush { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; box-shadow: inset 0 0 0 6px #FFD23F, inset 0 0 70px 10px rgba(255, 79, 109, .75); }
+.g-bonbons.bb-hot .bb-rush { opacity: 1; animation: bbRush 1s infinite; }
+@keyframes bbRush { 50% { opacity: .45 } }
+/* boutons */
+.g-bonbons .p3-b1 { background: #FF8FC2; width: 104px; height: 104px; }
+.g-bonbons .p3-b2 { background: #FFFDF7; color: var(--ink); width: 80px; height: 80px; border-style: dashed; }
+.g-bonbons .p3-b2.bb-full { background: #7FE3C4; border-style: solid; animation: bbBtn 1.1s infinite; }
+@keyframes bbBtn { 50% { box-shadow: 0 5px 0 var(--ink), 0 0 0 7px rgba(127, 227, 196, .5) } }
+.g-bonbons .p3-b2 span { -webkit-text-stroke: 0; display: flex; align-items: center; justify-content: center; }
+.g-bonbons .bb-ico { text-decoration: none; display: block; }
+.g-bonbons .bb-ico svg { width: 50px; height: 50px; display: block; }
+@media (orientation: portrait) {
+  .g-bonbons.bb-many .bb-pills { top: 88px; }
+  .g-bonbons .p3-note { margin-top: 0; top: 100px; left: calc(50% + 46px); max-width: calc(100% - 116px); width: max-content; white-space: normal; text-align: center; line-height: 1.2; }
+  .g-bonbons.bb-many .p3-note { top: 132px; }
+  .g-bonbons .bb-pills { gap: 5px; }
+  .g-bonbons .bb-al { top: 27%; }
+  .g-bonbons .p3-big { top: 39%; }
+}
+@media (max-height: 460px) {
+  .g-bonbons .bb-pills { top: 44px; gap: 4px; }
+  .g-bonbons .bb-map { width: 74px; height: 74px; }
+  .g-bonbons .bb-al { top: auto; bottom: calc(12px + var(--sb, 0px)); max-width: 46%; font-size: 1rem; }
+  .g-bonbons .bb-card { width: min(70%, 460px); padding: 10px 16px 12px; }
+  .g-bonbons .bb-card p { margin-bottom: 6px; }
+  .g-bonbons .p3-end { width: min(94%, 660px); display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; padding: 8px 12px; }
+  .g-bonbons .p3-end.hide { display: none; }
+  .g-bonbons .p3-end h4 { grid-column: 1 / -1; margin-bottom: 4px; }
+}

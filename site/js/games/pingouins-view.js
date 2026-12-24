@@ -104,7 +104,8 @@
     // rayures de patin et plaques de neige : la glace n'est jamais un aplat
     var nb = Math.max(1, Math.round(pc.area * 0.4));
     for (i = 0; i < nb; i++) {
-      var a = rnd() * 6.283, d = Math.sqrt(rnd()) * pc.r * 0.55, x = pc.cx + Math.sin(a) * d, z = pc.cz + Math.cos(a) * d, an = rnd() * 3.14, L = 0.25 + rnd() * 0.4, w = 0.035, ux = Math.sin(an), uz = Math.cos(an);
+      var a = rnd() * 6.283, d = Math.sqrt(rnd()) * pc.r * 0.55, x = pc.cx + Math.sin(a) * d, z = pc.cz + Math.cos(a) * d, an = rnd() * 3.14, L = 0.2 + rnd() * 0.4, w = 0.04, ux = Math.sin(an), uz = Math.cos(an);
+      if (!C().inPoly(pc.p, x - ux * (L + 0.2), z - uz * (L + 0.2)) || !C().inPoly(pc.p, x + ux * (L + 0.2), z + uz * (L + 0.2))) continue;
       Q.quad([x - ux * L - uz * w, 0.012, z - uz * L + ux * w], [x + ux * L - uz * w, 0.012, z + uz * L + ux * w], [x + ux * L + uz * w, 0.012, z + uz * L - ux * w], [x - ux * L + uz * w, 0.012, z - uz * L - ux * w], i % 2 ? cols.scr : cols.spk);
     }
     return Q.geo();
@@ -130,7 +131,7 @@
     S.world = new T.Group(); v.scene.add(S.world);
     var sea = new T.Mesh(new T.CircleGeometry(260, 40), new T.MeshLambertMaterial({ color: new T.Color(a.sea) })); sea.rotation.x = -Math.PI / 2; sea.position.y = C().SEA_Y; v.scene.add(sea);
     // géométries partagées
-    var s16 = new T.SphereGeometry(0.5, 18, 13), s8 = new T.SphereGeometry(0.5, 9, 7), G = S.G = { s16: s16, s8: s8, cone: new T.ConeGeometry(0.5, 1, 10), cyl: new T.CylinderGeometry(0.5, 0.5, 1, 12), box: v.geo.box, tor: new T.TorusGeometry(0.5, 0.13, 8, 20) };
+    var s16 = new T.SphereGeometry(0.5, 14, 10), s8 = new T.SphereGeometry(0.5, 9, 7), G = S.G = { s16: s16, s8: s8, cone: new T.ConeGeometry(0.5, 1, 10), cyl: new T.CylinderGeometry(0.5, 0.5, 1, 12), box: v.geo.box, tor: new T.TorusGeometry(0.5, 0.13, 8, 20) };
     S.vm = new T.MeshLambertMaterial({ vertexColors: true });
     S.iceMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); S.crackMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); S.lineMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
     S.inkMat = new T.MeshBasicMaterial({ color: new T.Color(INK), side: T.BackSide });
@@ -152,7 +153,7 @@
     // lueur des lanternes (nuit polaire)
     var gt = v.canvasTex(128, 128, function (g) { var gr = g.createRadialGradient(64, 64, 4, 64, 64, 63); gr.addColorStop(0, 'rgba(255,220,140,0.95)'); gr.addColorStop(0.45, 'rgba(255,190,100,0.45)'); gr.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
     S.glowMat = new T.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false }); S.glowGeo = flat(new T.PlaneGeometry(1, 1));
-    S.lights = []; v.scene.traverse(function (o) { if (o.isLight) S.lights.push([o, o.intensity]); });
+    S.lights = []; v.scene.traverse(function (o) { if (o.isLight) { o.intensity *= 0.8; S.lights.push([o, o.intensity]); } });
     buildModels(T, v, G); buildFar(v, a, r);
   }
   function buildFar(v, a, r) { // icebergs, bateau, igloo, supporters
@@ -204,7 +205,7 @@
     Q = mk(); Q.add(G.s16, m(0, 0.75, -0.3, 1.9, 1.5, 2.6), '#A86B45'); Q.add(G.s16, m(0, 1.15, 0.75, 1.35, 1.25, 1.2), '#B87A52'); [-1, 1].forEach(function (d) { Q.add(G.s8, m(d * 0.26, 0.95, 1.28, 0.6, 0.46, 0.4), '#F1D0B0'); Q.add(G.cone, m(d * 0.26, 0.5, 1.36, 0.18, 0.85, 0.18, Math.PI, 0, 0), '#FFFFFF'); Q.add(G.s8, m(d * 0.36, 1.42, 1.18, 0.16), INK); Q.add(G.s8, m(d * 1.0, 0.3, 0.3, 0.9, 0.2, 0.6, 0, d * 0.4, 0), '#8A5636'); Q.add(G.s8, m(d * 0.45, 0.3, -1.6, 0.6, 0.2, 0.8, 0, d * 0.4, 0), '#8A5636'); });
     Q.add(G.s8, m(0, 1.12, 1.42, 0.3, 0.2, 0.2), INK); S.walrusGeo = Q.geo();
     // poisson-bombe
-    Q = mk(); Q.add(G.s16, m(0, 0, 0, 0.8, 0.8, 1.05), '#35304F'); Q.add(G.cone, m(0, 0, -0.68, 0.7, 0.5, 0.18, Math.PI / 2, 0, 0), '#35304F'); [-1, 1].forEach(function (d) { Q.add(G.s8, m(d * 0.26, 0.14, 0.32, 0.24), '#FFFFFF'); Q.add(G.s8, m(d * 0.32, 0.15, 0.4, 0.12), INK); }); Q.add(G.cyl, m(0, 0.45, 0, 0.2, 0.25, 0.2), '#8D99AE'); Q.add(G.cyl, m(0.06, 0.65, 0, 0.06, 0.3, 0.06, 0, 0, -0.3), '#F1D0B0'); S.bombGeo = Q.geo(); S.bombMat = new T.MeshLambertMaterial({ vertexColors: true });
+    Q = mk(); Q.add(G.s16, m(0, 0, 0, 0.8, 0.8, 1.05), '#E63946'); Q.add(G.cone, m(0, 0, -0.68, 0.7, 0.5, 0.18, Math.PI / 2, 0, 0), '#35304F'); Q.add(G.cone, m(0, 0.42, -0.1, 0.12, 0.4, 0.5), '#35304F'); Q.add(G.s16, m(0, -0.12, 0.06, 0.66, 0.66, 0.9), '#FFF4E0'); [-1, 1].forEach(function (d) { Q.add(G.s8, m(d * 0.26, 0.14, 0.32, 0.24), '#FFFFFF'); Q.add(G.s8, m(d * 0.32, 0.15, 0.4, 0.12), INK); }); Q.add(G.cyl, m(0, 0.45, 0, 0.2, 0.25, 0.2), '#8D99AE'); Q.add(G.cyl, m(0.06, 0.65, 0, 0.06, 0.3, 0.06, 0, 0, -0.3), '#F1D0B0'); S.bombGeo = Q.geo(); S.bombMat = new T.MeshLambertMaterial({ vertexColors: true });
     // boule de neige
     S.ballMat = new T.MeshLambertMaterial({ color: 0xFFFFFF, emissive: 0x3A4A66 });
     // rouleau de neige du manège : sucre d'orge
@@ -287,7 +288,7 @@
     S.ice = new T.Group(); v.scene.add(S.ice); S.fr = A.fr.map(function () { var g = new T.Group(); S.ice.add(g); return g; });
     Object.keys(S.haz).forEach(function (k) { killHaz(k); }); S.rings.forEach(function (r) { v.scene.remove(r.m); }); S.rings = [];
     S.pl = A.P.map(function (pc, i) {
-      var h = snap.ar === 'iceberg' ? 2.6 : 1.5, top = i % 3 === 0 ? a.snow : mix(a.snow, a.ice, 0.22 + (i % 3) * 0.12), rim = mix(a.ice, a.deep, 0.35);
+      var h = snap.ar === 'iceberg' ? 2.6 : 1.5, top = mix(a.snow, a.ice, [0.12, 0.42, 0.75, 0.3][i % 4]), rim = mix(a.ice, a.deep, 0.35);
       if (snap.ar === 'manege') { top = pc.k === 'coeur' ? a.acc2 : i % 2 ? a.snow : mix(a.snow, pc.fr ? a.acc : a.deep, pc.fr ? 0.5 : 0.55); rim = mix(top, INK, 0.2); }
       if (snap.ar === 'anneau' && pc.k === 'int') top = mix(a.snow, a.deep, i % 2 ? 0.42 : 0.3);
       if (snap.ar === 'iceberg') top = pc.ring === 0 ? mix(a.snow, a.acc2, 0.3) : pc.ring > 0.9 ? mix(a.snow, a.ice, i % 2 ? 0.5 : 0.3) : a.snow;
@@ -312,8 +313,8 @@
   }
   function camTarget() { return S.camT || { x: 0, z: 0 }; }
   function fitCam(v) { // en portrait l'arène est serrée : on zoome et on suit un peu son pingouin
-    var p = v.portrait, me = S.by[S.ctx.me], out = !me || (me[5] & 16) || !S.snap || S.snap.ph !== 'run', small = v.w < 480 || v.h < 480, r = S.camR + 0.7, z = p ? 0.86 : small ? 0.98 : 1;
-    v.cam.r = out ? r : r * z; v.cam.followAmt = out ? 0 : p ? 0.42 : 0.12; v.cam.top = p ? 0.16 : 0.1; v.cam.bottom = p ? 0.16 : 0.05;
+    var p = v.portrait, me = S.by[S.ctx.me], out = !me || (me[5] & 16) || !S.snap || S.snap.ph !== 'run', small = v.w < 480 || v.h < 480, r = S.camR + 0.7, z = p ? 0.82 : small ? 0.98 : 1;
+    v.cam.r = out ? r : r * z; v.cam.followAmt = out ? 0 : p ? 0.5 : 0.12; v.cam.top = p ? 0.16 : 0.1; v.cam.bottom = p ? 0.16 : 0.05;
   }
   function hgt(x, z) { return S.tl ? -(S.tl.x * x + S.tl.z * z) * 0.36 : 0; }
   function updIce(dt, t) {
@@ -395,8 +396,8 @@
     pool(S.balls, sn.B || [], function (e) { var m = new T.Mesh(S.G.s8, S.ballMat); m.scale.setScalar(e[3] ? 0.5 : 0.62); m.userData.sh = v.blob(0.7); v.scene.add(m); return m; }, function (m, e) { var o = S.ip.get('b' + e[0]) || { x: e[1], z: e[2] }; m.position.set(o.x, 0.9 + (e[3] ? 0.1 : 0), o.z); m.userData.sh.position.set(o.x, 0.06, o.z); });
     pool(S.morses, sn.M || [], function () { var m = new T.Mesh(S.walrusGeo, S.vm); m.userData.sh = v.blob(3); v.scene.add(m); return m; }, function (m, e) { var o = S.ip.get('m' + e[0]) || { x: e[1], z: e[2] }; m.position.set(o.x, Math.abs(Math.sin(t * 11)) * 0.3 + hgt(o.x, o.z), o.z); m.rotation.set(Math.sin(t * 11) * 0.12, e[3], 0); m.scale.setScalar(1.15); m.userData.sh.position.set(o.x, 0.06, o.z); if (Math.random() < 0.5) v.dust(o.x, 0, o.z, { count: 1, color: '#FFFFFF' }); });
     // poisson-bombe
-    if (sn.bo && S.pg[sn.bo[0]]) { if (!S.bomb) { S.bomb = new T.Mesh(S.bombGeo, S.bombMat); v.scene.add(S.bomb); } var q = S.pg[sn.bo[0]].root.position, hot = Math.max(0, 1 - sn.bo[1] / 7.5), bl = Math.sin(t * (8 + hot * 30)) > 0 ? hot : 0; S.bomb.visible = true; S.bomb.position.set(q.x, q.y + 2.5 + Math.sin(t * 7) * 0.08, q.z); S.bomb.rotation.y = t * 2; S.bomb.scale.setScalar(1.25 + bl * 0.3); S.bombMat.emissive.setRGB(bl * 0.9, bl * 0.12, 0); if (Math.random() < 0.6) v.burst(q.x + 0.15, q.y + 3.4, q.z, { color: ['#FFD23F', '#FF7A1A'], count: 1, speed: 2, size: 0.12, life: 0.3 }); }
-    else if (S.bomb) S.bomb.visible = false;
+    if (sn.bo && S.pg[sn.bo[0]]) { if (!S.bomb) { S.bomb = new T.Mesh(S.bombGeo, S.bombMat); var bh = new T.Mesh(S.G.s16, S.inkMat); bh.scale.set(0.94, 0.94, 1.18); S.bomb.add(bh); v.scene.add(S.bomb); S.bombR = new T.Mesh(S.ringGeo, S.warnMat); S.bombR.renderOrder = 3; v.scene.add(S.bombR); } var q = S.pg[sn.bo[0]].root.position, hot = Math.max(0, 1 - sn.bo[1] / 7.5), bl = Math.sin(t * (8 + hot * 30)) > 0 ? hot : 0; S.bomb.visible = true; S.bomb.position.set(q.x, q.y + 3.1 + Math.sin(t * 7) * 0.08, q.z); S.bombR.visible = true; S.bombR.position.set(q.x, hgt(q.x, q.z) + 0.1, q.z); S.bombR.scale.setScalar(1.25 + Math.abs(Math.sin(t * (4 + hot * 12))) * 0.35); S.bomb.rotation.y = t * 2; S.bomb.scale.setScalar(1.55 + bl * 0.35); S.bombMat.emissive.setRGB(bl * 0.9, bl * 0.12, 0); if (Math.random() < 0.6) v.burst(q.x + 0.15, q.y + 4.3, q.z, { color: ['#FFD23F', '#FF7A1A'], count: 1, speed: 2, size: 0.12, life: 0.3 }); }
+    else if (S.bomb) S.bomb.visible = S.bombR.visible = false;
     // chaînes
     var n = 0; (sn.ch || []).forEach(function (c) { var a = S.pg[c[0]], b = S.pg[c[1]]; if (!a || !b) return; var A = a.root.position, B = b.root.position; for (var k = 1; k < 10 && n < 48; k++) { var f = k / 10, sag = Math.sin(f * Math.PI) * 0.35; D.position.set(A.x + (B.x - A.x) * f, Math.max(0.1, 0.62 + A.y + (B.y - A.y) * f - sag), A.z + (B.z - A.z) * f); D.rotation.set(k % 2 ? 0 : Math.PI / 2, Math.atan2(B.x - A.x, B.z - A.z) + Math.PI / 2, 0); D.scale.set(1.5, 1, 1); D.updateMatrix(); S.links.setMatrixAt(n++, D.matrix); } }); S.links.count = n; if (n) S.links.instanceMatrix.needsUpdate = true;
     // vent
@@ -411,7 +412,7 @@
     var v = S.view, f = e[5], air = f & 1, bel = f & 514, stun = f & 4, fall = f & 8, swim = f & 16, tee = f & 32, big = f & 64, dead = fall || swim, y = o.y + (dead ? 0 : hgt(o.x, o.z)), win = (S.snap.ph === 'inter' && S.snap.win === p.pid) || (S.snap.ph === 'end' && S.snap.fin && S.snap.fin[0] && S.snap.fin[0][0] === p.pid);
     var sz = (S.snap.rg === 'geants' ? 1.38 : 1) * (big ? 1.45 : 1); p.sc += (sz - p.sc) * Math.min(1, dt * 8);
     var sp = Math.sqrt(e[7] * e[7] + e[8] * e[8]); p.sp += (sp - p.sp) * Math.min(1, dt * 8); p.ph += dt * (3 + p.sp * 2.6);
-    p.root.position.set(o.x, y, o.z); p.root.rotation.y = o.a; p.root.scale.setScalar(p.sc * 1.06);
+    p.root.position.set(o.x, y, o.z); p.root.rotation.y = o.a; p.root.scale.setScalar(p.sc * 1.12);
     p.lay += ((bel ? 1 : 0) - p.lay) * Math.min(1, dt * 14); p.spin = stun || (f & 1024) ? p.spin + dt * (stun ? 11 : 13) : p.spin % 6.283 * Math.max(0, 1 - dt * 12);
     if (p.wasAir && !air) p.sq = 1; p.wasAir = air; p.sq = Math.max(0, p.sq - dt * 5);
     var run = Math.min(1, p.sp / 3.5) * (1 - p.lay), ch = e[6], s = Math.sin(p.ph), wob = tee ? Math.sin(t * 24) * 0.3 : 0, qz = p.sq * 0.2 + ch * 0.24;
@@ -429,7 +430,7 @@
     if (bel && !air && Math.random() < 0.6) v.dust(o.x - Math.sin(o.a) * 0.8, hgt(o.x, o.z), o.z - Math.cos(o.a) * 0.8, { count: 1, color: f & 512 ? '#FF9F1C' : '#FFFFFF' });
     p.glow.visible = S.dark > 0.05 && !fall; if (p.glow.visible) p.glow.position.set(o.x, 0.14 + hgt(o.x, o.z), o.z);
     if (p.tag) { p.tag.scale.set(1.75 * tagK / p.sc, 0.44 * tagK / p.sc, 1); p.tag.position.y = 2.0 + 0.22 * tagK; }
-    if (p.mark) { var ms = 0.36 * tagK / p.sc; p.mark.scale.set(ms, ms * 1.1, ms); p.mark.position.y = 2.25 + 0.2 * tagK + Math.sin(t * 5) * 0.12; p.halo.visible = !dead; p.halo.position.set(o.x, hgt(o.x, o.z) + 0.07, o.z); p.halo.scale.setScalar(0.98 * p.sc); }
+    if (p.mark) { var ms = 0.36 * tagK / p.sc; p.mark.scale.set(ms, ms * 1.1, ms); p.mark.position.y = 2.25 + 0.2 * tagK + Math.sin(t * 5) * 0.12; p.mark.visible = !(S.snap.bo && S.snap.bo[0] === p.pid); p.halo.visible = !dead; p.halo.position.set(o.x, hgt(o.x, o.z) + 0.07, o.z); p.halo.scale.setScalar(0.98 * p.sc); }
   }
 
   /* ------------------------------ instantanés, événements, interface ------------------------------ */
@@ -448,6 +449,7 @@
     var rows = sn.P.map(function (e) { return { pid: e[0], v: e[9], out: sn.ph === 'run' && !!(e[5] & 16) }; }).sort(function (a, b) { return b.v - a.v; }); S.hud.scores(rows);
     var A = C().ARENES[sn.ar], R = C().REGLES[sn.rg], ico = RI[sn.rg];
     set(q('.pg-m'), 'txt', sn.m === sn.MM ? 'Finale ×2' : 'Manche ' + sn.m + '/' + sn.MM); set(q('.pg-r'), 'html', sn.rg === 'aucune' || sn.ph === 'ann' ? '' : ico[1] + esc(R.n)); q('.pg-r').style.setProperty('--rc', ico[0]);
+    S.x.classList.toggle('many', sn.P.length > 4); S.el.classList.toggle('pg-many', sn.P.length > 4); q('.pg-pills').style.display = sn.ph === 'end' ? 'none' : '';
     var card = q('.pg-card'), showC = sn.ph === 'ann'; card.classList.toggle('hide', !showC);
     if (showC && S.cardK !== sn.m) { S.cardK = sn.m; card.style.setProperty('--rc', ico[0]); set(card.querySelector('small'), 'txt', sn.m === sn.MM ? 'Dernière manche : points doublés !' : 'Manche ' + sn.m + ' sur ' + sn.MM); set(card.querySelector('h3'), 'txt', A.n); set(card.querySelector('.pg-ad'), 'txt', A.d); set(card.querySelector('.pg-rule i'), 'html', ico[1]); set(card.querySelector('.pg-rule b'), 'txt', R.n); set(card.querySelector('.pg-rule span'), 'txt', R.d); ctx.sfx(sn.m === 1 ? 'turn' : 'whoosh'); }
     // boutons
@@ -492,10 +494,10 @@
         case 'alerte': S.hud.note(ALERTE[a] || '', 1700); ctx.sfx('alert'); break;
         case 'orque': splash(e[2], e[3], true); v.shake(0.5); ctx.tone(70, 0.4, 'sawtooth'); break;
         case 'stal': v.burst(e[2], 0.4, e[3], { color: ['#BFE9FF', '#FFFFFF'], count: 14 }); ctx.tone(900, 0.06, 'triangle'); ctx.tone(620, 0.1, 'triangle'); v.shake(0.12); break;
-        case 'patte': case 'morse': case 'roul': v.burst(e[3], 0.8, e[4], { color: ['#FFFFFF', '#FFD23F'], count: 16, speed: 7 }); flash(a); v.popText(e[3], 2, e[4], k === 'patte' ? 'Balayé !' : k === 'morse' ? 'Mooorse !' : 'Roulé !', '#FF8A3D'); if (mine) { v.shake(0.6); ctx.sfx('bad'); ctx.vibrate(60); } break;
+        case 'patte': case 'morse': case 'roul': v.burst(e[3], 0.8, e[4], { color: ['#FFFFFF', '#FFD23F'], count: 16, speed: 7 }); flash(a); if (mine || !(S.popT > sn.T)) { S.popT = sn.T + 0.8; } else break; v.popText(e[3], 2, e[4], k === 'patte' ? 'Balayé' : k === 'morse' ? 'Morse !' : 'Roulé', '#FF8A3D'); if (mine) { v.shake(0.6); ctx.sfx('bad'); ctx.vibrate(60); } break;
         case 'vol': case 'aie': flash(a); if (mine) { ctx.sfx('bad'); ctx.vibrate(60); v.shake(0.5); } break;
         case 'pris': v.burst(e[4], 0.6, e[5], { color: ['#FFD23F', '#FFFFFF'], count: 12 }); if (mine) { ctx.sfx('ding'); ctx.vibrate(15); S.hud.note({ poisson: 'Poisson géant : deviens énorme', crampons: 'Crampons : tu ne glisses plus', boule: '3 boules de neige à lancer', igloo: 'Igloo : personne ne te bouge', morse: 'Morse allié : il fonce devant toi', piment: 'Piment : fusée sur le ventre', cri: 'Cri polaire : repousse tout le monde' }[e[3]], 1700); } break;
-        case 'util': w = pos(a); if (e[3] === 'cri') { for (var i = 0; i < 3; i++) (function (n) { setTimeout(function () { if (S && S.view) shock(w.x, w.z, 2 + n * 1.3); }, n * 90); })(i); v.popText(w.x, 2.4, w.z, 'Couââââ !', '#C9A6FF', { size: 1.3 }); v.shake(0.4); ctx.tone(380, 0.35, 'sawtooth'); ctx.tone(290, 0.4, 'sawtooth'); } else { v.burst(w.x, 1, w.z, { color: ['#FFD23F', '#FFFFFF', '#FF4F9A'], count: 14 }); ctx.tone(mine ? 660 : 440, 0.12); if (e[3] === 'morse') v.popText(w.x, 2.4, w.z, 'Chargez !', '#FFD23F'); } if (mine) ctx.sfx('go'); break;
+        case 'util': w = pos(a); if (e[3] === 'cri') { for (var i = 0; i < 3; i++) (function (n) { setTimeout(function () { if (S && S.view) shock(w.x, w.z, 2 + n * 1.3); }, n * 90); })(i); v.popText(w.x, 2.4, w.z, 'Couâ !', '#C9A6FF', { size: 1.3 }); v.shake(0.4); ctx.tone(380, 0.35, 'sawtooth'); ctx.tone(290, 0.4, 'sawtooth'); } else { v.burst(w.x, 1, w.z, { color: ['#FFD23F', '#FFFFFF', '#FF4F9A'], count: 14 }); ctx.tone(mine ? 660 : 440, 0.12); if (e[3] === 'morse') v.popText(w.x, 2.4, w.z, 'Zou !', '#FFD23F'); } if (mine) ctx.sfx('go'); break;
         case 'jet': if (mine) { ctx.sfx('play'); ctx.vibrate(12); } break;
         case 'paf': v.burst(e[4], 1, e[5], { color: ['#FFFFFF', '#DDF3FF'], count: 14, speed: 4 }); flash(a); if (mine) { ctx.sfx('tap'); ctx.vibrate(30); } else if (e[3] === me) ctx.sfx('ding'); break;
         case 'bombe': if (mine) { S.hud.note('Tu as le poisson-bombe ! Refile-le', 1700); ctx.sfx('alert'); ctx.vibrate([40, 40, 40]); } else S.hud.note(nm(a) + ' a le poisson-bombe !', 1500); break;
@@ -509,7 +511,7 @@
   function shock(x, z, r) { var m = new S.T.Mesh(S.ringGeo, S.foamMat); m.position.set(x, 0.3, z); S.view.scene.add(m); S.rings.push({ m: m, t: 0.2, r: r * 0.5 }); }
 
   function unmount() {
-    if (!S) return; S.el.classList.remove('pg-root'); if (S.view) { S.vm.dispose(); [S.iceMat, S.crackMat, S.lineMat, S.inkMat].forEach(function (m) { m.dispose(); }); for (var k in S.itGeo) S.itGeo[k].dispose(); [S.orcaGeo, S.bearGeo, S.pawGeo, S.stalGeo, S.walrusGeo, S.bombGeo, S.buoyGeo, S.cramGeo, S.iglooGeo, S.flameGeo, S.arrowGeo, S.discGeo, S.ringGeo, S.glowGeo].forEach(function (g) { g.dispose(); }); for (k in S.G) S.G[k].dispose(); }
+    if (!S) return; S.el.classList.remove('pg-root', 'pg-many'); if (S.view) { S.vm.dispose(); [S.iceMat, S.crackMat, S.lineMat, S.inkMat].forEach(function (m) { m.dispose(); }); for (var k in S.itGeo) S.itGeo[k].dispose(); [S.orcaGeo, S.bearGeo, S.pawGeo, S.stalGeo, S.walrusGeo, S.bombGeo, S.buoyGeo, S.cramGeo, S.iglooGeo, S.flameGeo, S.arrowGeo, S.discGeo, S.ringGeo, S.glowGeo].forEach(function (g) { g.dispose(); }); for (k in S.G) S.G[k].dispose(); }
     S.h.dispose(); S.ctl.dispose(); S.hud.dispose(); if (S.x.parentNode) S.x.parentNode.removeChild(S.x); S = null;
   }
   global.PingouinsView = { mount: mount, render: render, unmount: unmount, _dbg: function () { return S; } };

@@ -19,7 +19,7 @@
     // valeur d'une livraison = CYC[n] × usure / n : réglé par simulation (tests/jeux/saboteur.test.js)
     CYC: { 2: 9.2, 3: 9.2, 4: 9.2, 5: 9.2, 6: 9.2, 7: 9.2, 8: 9.2 },
     // points perdus quand une pièce bâclée lâche (ne dépend pas du nombre de bras : un saboteur pèse autant à 8 qu'à 3)
-    DMG: { 2: 31, 3: 27, 4: 32, 5: 38, 6: 34, 7: 18, 8: 17 },
+    DMG: { 2: 31, 3: 37, 4: 41, 5: 53, 6: 50, 7: 19.3, 8: 20.3 },
     PACE: 4.7, BLOW: 2, BLOW2: 1
   };
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
@@ -233,7 +233,7 @@
     var unit = 14;
     if (sab) {
       rec = sabLog(st, pid, key, w, 0);
-      if (key === 'vanne') st.due.push({ t: 4 + st.r() * 4, leak: 10, w: w, v: unit * 1.7, rec: rec, tool: 1 });
+      if (key === 'vanne') st.due.push({ t: 4 + st.r() * 4, leak: 10, w: w, v: C.DMG[Math.min(8, st.n0)] * 0.9, rec: rec, tool: 1 });
       else if (key === 'etiquettes') st.fx.push({ w: w, n: 2, bad: true, by: pid, rec: rec });
       else if (key === 'frein') { st.slow = 12; st.boost = 0; }
       else if (key === 'carnet') { L.blur++; }
@@ -285,7 +285,7 @@
     journal(st); st.evt = null; st.seg++;
     // l'usure suit l'allure réelle du groupe : une équipe tranquille n'est pas condamnée d'avance
     var tot = 0, nb = 0; Object.keys(st.seglog.liv).forEach(function (p) { if (!st.gone[p]) { tot += st.seglog.liv[p]; nb++; } });
-    st.pace = clamp(0.35 + 0.65 * (tot / Math.max(1, nb)) / C.PACE, 0.62, 1.2);
+    st.pace = clamp(0.35 + 0.65 * (tot / Math.max(1, nb)) / C.PACE, 0.62, 1.55);
     set(st, 'gare');
   }
   function last(st) { return st.seg >= st.N; }
@@ -417,7 +417,7 @@
       if (m.t === 'insp') {
         if (me.insp <= 0 || !st.seglog) return; var L = st.seglog;
         if (int(m.w, 0, 2)) { me.insp--; me.notes.push({ s: st.seg, w: m.w, l: Object.keys(L.by[m.w]).filter(function (p) { return !st.gone[p]; }), d: L.fails.filter(function (f) { return f.w === m.w; }).length }); }
-        else if (typeof m.p === 'string' && st.mem[m.p] && !st.gone[m.p] && m.p !== pid && !me.notes.some(function (x) { return x.s === st.seg && x.p === m.p; })) { me.insp--; me.notes.push({ s: st.seg, p: m.p, l: L.liv[m.p] || 0, d: L.def[m.p] || 0, o: L.tby[m.p] || 0 }); }
+        else if (typeof m.p === 'string' && st.mem[m.p] && !st.gone[m.p] && m.p !== pid && !me.notes.some(function (x) { return x.s === st.seg && x.p === m.p; })) { me.insp--; me.notes.push({ s: st.seg, p: m.p, l: L.liv[m.p] || 0, d: Math.min(2, L.def[m.p] || 0), o: L.tby[m.p] || 0 }); }
         return;
       }
       if (m.t === 'dire') { if (typeof m.p === 'string' && st.mem[m.p] && !st.gone[m.p] && m.p !== pid) { var v = m.v === 1 ? 1 : 0, old = st.claims[pid]; if (old && old[0] === m.p && old[1] === v) delete st.claims[pid]; else st.claims[pid] = [m.p, v]; } return; }
@@ -480,7 +480,7 @@
         else if (l.k === 'loupe' && sc[l.p] !== undefined) sc[l.p] += l.d ? 0.7 * l.d : -0.4;
       });
     });
-    s.me.notes.forEach(function (n) { if (n.p && sc[n.p] !== undefined) sc[n.p] += n.d >= 3 ? 1.5 : n.d === 2 ? 0.8 : n.d === 1 ? 0.2 : -0.5; });
+    s.me.notes.forEach(function (n) { if (n.p && sc[n.p] !== undefined) sc[n.p] += n.d >= 2 ? 1.1 : n.d === 1 ? 0.2 : -0.5; });
     if (s.cl) for (var k in s.cl) if (k !== pid && sc[s.cl[k][0]] !== undefined) sc[s.cl[k][0]] += s.cl[k][1] ? 0.22 : -0.1;
     return sc;
   }

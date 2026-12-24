@@ -10,7 +10,7 @@
   global.Core.registerGame({
     id: 'pingouins', n: 'Pingouins en Furie',
     desc: 'Glisse sur le ventre, pousse les autres à l’eau et reste au sec. Le dernier pingouin sur la glace gagne la manche !',
-    how: 'Joystick : marcher · « Glisser » : maintiens pour charger, lâche pour foncer (appui court : pirouette) · « Bonus » : utiliser l’objet',
+    how: 'Joystick : marcher · « Glisser » : maintiens puis lâche (appui court : pirouette) · « Bonus » : ton objet',
     min: 2, max: 8, orient: 'any',
     options: [
       { id: 'arene', n: 'Arène', choices: list(C.ARENES, [['random', 'Au hasard']]) },

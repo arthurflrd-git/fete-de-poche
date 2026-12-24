@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+<defs>
+<linearGradient id="c" x2="0" y2="1"><stop stop-color="#5B4BB8"/><stop offset=".55" stop-color="#F28A8A"/><stop offset="1" stop-color="#FFD59A"/></linearGradient>
+<linearGradient id="h" x2="0" y2="1"><stop stop-color="#93CF63"/><stop offset="1" stop-color="#4F9A4E"/></linearGradient>
+</defs>
+<rect width="320" height="200" fill="url(#c)"/>
+<circle cx="236" cy="74" r="34" fill="#FFF0C2" opacity=".9"/>
+<g fill="#FFE3D0" opacity=".75"><path d="M18 42q8-14 22-8q12-12 24 2q16-2 16 12H12q-2-6 6-6Z"/><path d="M262 30q8-10 18-5q10-8 18 3q12 0 12 9h-52q-2-6 4-7Z"/></g>
+<path d="M0 116Q50 84 104 110T214 100T320 112V200H0Z" fill="#7B66B0"/>
+<path d="M0 136Q70 104 150 126T320 124V200H0Z" fill="url(#h)" stroke="#1E1A3A" stroke-width="3"/>
+<path d="M322 138Q262 128 236 146T176 160Q132 164 96 152L74 178Q130 192 190 186T272 164T322 164Z" fill="#F3D7A2" stroke="#1E1A3A" stroke-width="3"/>
+<g stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<!-- bastion -->
+<g>
+<path d="M6 100L22 80L38 100Z" fill="#F26B5E"/><path d="M9 100H35V160H9Z" fill="#F2CFA0"/>
+<path d="M104 100L120 78L136 100Z" fill="#F26B5E"/><path d="M107 100H133V160H107Z" fill="#F2CFA0"/>
+<path d="M46 74H96V112H46Z" fill="#FFF3DC"/><path d="M38 76L71 36L104 76Z" fill="#F26B5E"/>
+<path d="M71 36V14" fill="none"/><path d="M71 14Q84 8 96 16Q86 20 96 28Q82 24 71 28Z" fill="#F5B82E"/>
+<path d="M28 108H38V100H50V108H62V100H80V108H92V100H104V108H114V170H28Z" fill="#FFE9C9"/>
+<path d="M55 170V142Q71 122 87 142V170Z" fill="#A0683E"/><path d="M71 133V170" fill="none"/>
+<circle cx="60" cy="88" r="6" fill="#FFF"/><circle cx="82" cy="88" r="6" fill="#FFF"/><circle cx="62" cy="89" r="1.600" fill="#1E1A3A"/><circle cx="84" cy="89" r="1.600" fill="#1E1A3A"/><path d="M63 101Q71 107 79 101" fill="none"/>
+<path d="M14 134H-8" fill="none" stroke-width="7"/><path d="M14 134H-8" stroke="#F5B82E"/><circle cx="2" cy="122" r="9" fill="#F5B82E"/><circle cx="2" cy="146" r="9" fill="#F5B82E"/>
+</g>
+<!-- tour carotte -->
+<path d="M150 142L156 116H172L178 142Z" fill="#B97A48"/><ellipse cx="164" cy="115" rx="16" ry="6" fill="#5DAE5A"/>
+<path d="M148 106L190 92L193 101L152 116Z" fill="#C98B56"/><path d="M168 98Q186 84 210 86Q196 102 176 106Z" fill="#FF8A2E"/><path d="M168 101Q158 98 156 90M168 101Q156 104 150 100" fill="none" stroke="#3E8E3A" stroke-width="5"/>
+<!-- carotte en vol -->
+<path d="M222 98Q236 92 250 100Q236 108 224 107Z" fill="#FF8A2E"/><path d="M216 101H206M216 107H200M218 95H208" fill="none" stroke="#FFF"/>
+<!-- ballon -->
+<path d="M196 58V70" fill="none"/><ellipse cx="196" cy="40" rx="16" ry="19" fill="#E85D5D"/><path d="M188 32Q190 26 196 26" stroke="#FFF" fill="none"/><path d="M185 80L182 71L190 73L194 67L199 72L206 68L206 76L211 80Q208 91 198 91Q187 91 185 80Z" fill="#A8794F"/><circle cx="193" cy="80" r="1.500" fill="#1E1A3A"/><circle cx="202" cy="80" r="1.500" fill="#1E1A3A"/>
+<!-- glouton -->
+<path d="M246 148Q236 88 282 82Q326 84 326 148Q312 164 284 162Q254 162 246 148Z" fill="#7A4FBF"/>
+<path d="M254 122Q284 98 316 120Q314 154 286 154Q258 154 254 122Z" fill="#D9365E"/><path d="M270 150Q286 134 302 149Q286 156 270 150Z" fill="#FF7EA8" stroke-width="2"/>
+<path d="M255 121L262 132L270 115L278 127L286 111L295 126L302 114L309 130L316 119" fill="#FFF"/>
+<circle cx="270" cy="94" r="11" fill="#FFF"/><circle cx="296" cy="93" r="11" fill="#FFF"/><circle cx="266" cy="96" r="3" fill="#1E1A3A"/><circle cx="292" cy="95" r="3" fill="#1E1A3A"/>
+<path d="M268 78L266 62L276 70L284 58L291 70L302 62L299 78Z" fill="#FFD23F"/>
+<!-- grignous -->
+<g id="g"><path d="M206 150L202 138L212 145M232 150L236 138L226 145" fill="#FFE08A"/><circle cx="219" cy="159" r="15" fill="#A06BE0"/><circle cx="213" cy="155" r="4.500" fill="#FFF" stroke-width="2"/><circle cx="224" cy="155" r="4.500" fill="#FFF" stroke-width="2"/><circle cx="212" cy="156" r="1" fill="#1E1A3A"/><circle cx="223" cy="156" r="1" fill="#1E1A3A"/><path d="M211 164H226L222 169L218 165L215 169Z" fill="#FFF" stroke-width="2"/></g>
+<!-- défenseurs -->
+<g transform="translate(0 -28)">
+<path d="M128 192Q124 162 144 160Q164 162 160 192Z" fill="#35C4B5"/><circle cx="138" cy="174" r="4" fill="#FFF" stroke-width="2"/><circle cx="150" cy="174" r="4" fill="#FFF" stroke-width="2"/><circle cx="139" cy="174" r="1" fill="#1E1A3A"/><circle cx="151" cy="174" r="1" fill="#1E1A3A"/><path d="M139 183Q144 188 150 183" fill="none"/><path d="M128 162Q130 148 144 148Q158 148 160 162Z" fill="#F5B82E"/>
+<path d="M160 182L178 166" stroke-width="8"/><path d="M160 182L177 167" stroke="#C98B56" stroke-width="3"/><path d="M168 160L180 150L192 164L181 173Z" fill="#DCE3F0"/>
+<path d="M86 196Q82 168 100 166Q119 168 116 196Z" fill="#FF6FA5"/><path d="M90 170L88 158L98 166M112 170L114 158L104 166" fill="#FF6FA5"/><circle cx="95" cy="179" r="4" fill="#FFF" stroke-width="2"/><circle cx="106" cy="179" r="4" fill="#FFF" stroke-width="2"/><circle cx="96" cy="179" r="1" fill="#1E1A3A"/><circle cx="107" cy="179" r="1" fill="#1E1A3A"/><path d="M96 187Q101 194 106 187Z" fill="#7A2E55"/>
+<path d="M30 196Q26 172 42 170Q60 172 57 196Z" fill="#A77BF3"/><path d="M26 174L46 140L58 172Q42 180 26 174Z" fill="#4B2F78"/><circle cx="39" cy="182" r="4" fill="#FFF" stroke-width="2"/><circle cx="49" cy="182" r="4" fill="#FFF" stroke-width="2"/><circle cx="40" cy="182" r="1" fill="#1E1A3A"/><circle cx="50" cy="182" r="1" fill="#1E1A3A"/><path d="M58 188L72 176" stroke-width="5"/><path d="M76 162L79 169L87 170L81 175L83 183L76 179L69 183L71 175L65 170L73 169Z" fill="#FFD23F"/>
+</g></g>
+<g fill="#FFF"><circle cx="150" cy="30" r="2"/><circle cx="126" cy="52" r="1.500"/><circle cx="246" cy="22" r="2"/><circle cx="20" cy="18" r="1.500"/></g>
+<path d="M0 200V186Q14 178 24 200ZM320 200V180Q300 172 286 200Z" fill="#2F6B3A" stroke="#1E1A3A" stroke-width="3"/>
+</svg>

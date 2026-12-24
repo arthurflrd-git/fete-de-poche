@@ -61,8 +61,12 @@
   };
   var ORDER_EVERY = [0, 24, 15, 11.5, 9.2, 7.8, 6.6, 5.8, 5.2];
   // pièces attendues pour 1, 2 et 3 étoiles (partie normale, par nombre de joueurs présents au départ)
-  var GOAL = { mamie: 1, cloison: 1, usine: 1, bateau: 1, route: 1 };
-  var GOAL_N = [0, 60, 130, 180, 225, 270, 310, 345, 375];
+  // = recette moyenne d'une brigade de robots « normaux », mesurée cuisine par cuisine pour 1 à 8 joueurs
+  var GOAL = {
+    mamie: [0, 100, 240, 410, 540, 605, 730, 860, 975], cloison: [0, 80, 185, 305, 440, 505, 525, 690, 705], usine: [0, 60, 130, 345, 350, 470, 480, 645, 660],
+    bateau: [0, 75, 165, 320, 450, 540, 655, 755, 870], route: [0, 70, 160, 315, 435, 490, 605, 710, 835]
+  }, STARS = [0.4, 0.95, 1.3];
+  var EASE = { usine: 1.3, cloison: 1.12, route: 1.08 }; // cuisines coupées en deux : clients plus patients en petit comité
   var UNLOCK = [0, 0, 40, 85, 130];
   var BELT_S = 0.6, COOK_S = 7, MIX_S = 4.5, CHOP_S = 1.9, WASH_S = 1.7, FIX_S = 2, FIRE_LIFE = 22;
   var EVENTS = {
@@ -184,12 +188,12 @@
     });
     nav(st);
     st.nextE = rnd(18, 24);
-    var g = GOAL_N[Math.min(8, n)] * GOAL[id] * st.D.th;
-    st.goal = [0.45, 0.85, 1.35].map(function (f) { return Math.round(g * f / 5) * 5; });
+    var g = GOAL[id][Math.min(8, n)] * st.D.th;
+    st.goal = STARS.map(function (f) { return Math.round(g * f / 5) * 5; });
     // places de départ : un joueur par zone à tour de rôle, le plus loin possible des autres
     var used = [];
     ids.forEach(function (pid, i) {
-      var reg = i % st.nav.nr, b = 0, bs = -1e9;
+      var reg = (i + (id === 'usine' ? n % 2 : 0)) % st.nav.nr, b = 0, bs = -1e9;
       st.nav.fl.forEach(function (f, k) {
         if (st.nav.reg[k] !== reg || L.road.indexOf(f[1]) >= 0) return;
         var s = -Math.abs(f[0] - L.ox) * 0.15 - Math.abs(f[1] - L.oz) * 0.1;
@@ -344,7 +348,7 @@
     var l = p.lb;
     if (l === 'Couper' || l === 'Laver' || l === 'Réparer') {
       p.act = { l: l, i: p.tg.i };
-      if (l === 'Couper') work(st, pid, 0.11 * CHOP_S); // marteler le bouton va plus vite
+      if (l === 'Couper' && st.T - (p.ham || 0) > 0.11) { p.ham = st.T; work(st, pid, 0.11 * CHOP_S); } // marteler le bouton va plus vite
       return;
     }
     if (l === 'Éteindre') { p.act = { l: l, i: -1 }; return; }
@@ -401,9 +405,9 @@
     });
     st.L.sta.forEach(function (S, i) {
       var s = st.sta[i], dx = S.x - p.x, dz = S.z - p.z, d = hyp(dx, dz); if (d < 1.4 || d > 7.5 || s.fire > 0 || (S.t === 'g' && st.gate)) return;
-      var c = (dx * sx + dz * sz) / d; if (c < 0.9) return;
-      var fine = it && landOK(st, i, it); if (!fine) return;
-      var sc = d * 0.1 + (1 - c) * 14 + (S.t === '=' || isBelt(S.t) ? 1.1 : S.t === 'P' ? (it.s === 'B' ? 0 : 9) : 0.15); if (sc < bs) { bs = sc; best = { i: i, x: S.x, z: S.z, d: d }; }
+      var c = (dx * sx + dz * sz) / d; if (c < (isTop(S.t) ? 0.96 : 0.9) || (d > 5.5 && isTop(S.t))) return;
+      if (!it || !landOK(st, i, it) || (S.t === 'P' && it.s !== 'B')) return; // on ne vise la poubelle qu'avec du brûlé
+      var sc = d * 0.1 + (1 - c) * 14 + (S.t === '=' || isBelt(S.t) ? 1.1 : S.t === 'P' ? 0 : 0.15); if (sc < bs) { bs = sc; best = { i: i, x: S.x, z: S.z, d: d }; }
     });
     return best;
   }
@@ -548,7 +552,7 @@
     st.orders.forEach(function (o) { cnt[o.r] = (cnt[o.r] || 0) + 1; });
     op.forEach(function (r, i) { if ((cnt[r] || 0) >= 2 && op.length > 2) return; var w = i === op.length - 1 && st.lastR.indexOf(r) < 0 ? 4 : st.lastR[st.lastR.length - 1] === r ? 1 : 2; if (st.n > 4 && REC[r].c.length > 2) w += 2; while (w--) pool.push(r); });
     var r = pick(pool.length ? pool : op); st.lastR.push(r); if (st.lastR.length > 3) st.lastR.shift();
-    var T = pat || st.D.pat * (0.88 + REC[r].w * 0.035);
+    var T = pat || st.D.pat * (0.88 + REC[r].w * 0.035) * (EASE[st.L.id] || 1);
     st.orders.push({ id: ++st.oid, r: r, t: T, T: T });
     event(st, ['order', st.oid]);
   }
@@ -563,7 +567,7 @@
     if (st.orders.length < 2) st.nextO = Math.min(st.nextO, 1.5);
     var np = Math.max(1, st.ids.filter(function (q) { return st.pl[q]; }).length);
     if (st.nextO <= 0) {
-      if (st.orders.length < (np > 5 ? 6 : 5) && left > 14) { addOrder(st); st.nextO = ORDER_EVERY[Math.min(8, np)] / st.D.rate * rnd(0.85, 1.15); }
+      if (st.orders.length < (np > 5 ? 6 : 5) && left > 14) { addOrder(st); st.nextO = ORDER_EVERY[Math.min(8, np)] * (st.n < 4 ? EASE[st.L.id] || 1 : 1) / st.D.rate * rnd(0.85, 1.15); }
       else st.nextO = 1;
     }
   }
@@ -764,7 +768,7 @@
       if (nx === 'X') { route(q, byT.P); return; }
       if (nx) {
         var all = (byT[typeOf(nx)] || []), fr = all.filter(free);
-        if (!g.o && st.L.sta.length && tops.filter(free).length < 4) { route(q, byT.P); return; }
+        if (!g.o && (belt.length || tops.filter(free).length < 4)) { route(q, byT.P); return; }
         if (fr.length && route(q, fr)) { if (dist(st, p, p.h.i) > 5) far(q, fr); return; }
         if (!regHas(r, all) && fr.length) return;
         park(q); return;
@@ -788,7 +792,7 @@
       if (g.o && g.o.pl && g.o.pl.j !== undefined) return [g.o.pl.j];
       return byT.S;
     }
-    var waiting = { B: 0, F: 0, M: 0 };
+    var waiting = { B: 0, F: 0, M: 0 }, crowd = belt.filter(function (j) { return st.sta[j].it; }).length;
     ings.forEach(function (g) {
       var nx = next(g.it), oi = g.o ? ords.indexOf(g.o) : 9, t = g.j !== undefined ? L.sta[g.j].t : '';
       if (g.q || g.y) { if (nx && nx !== 'X') waiting[typeOf(nx)]++; return; }
@@ -801,7 +805,7 @@
         return;
       }
       if (nx === 'X') { job('t' + g.j, 40, g.j, 'A', byT.P); return; }
-      if (!g.o) { if (t === 'B') job('t' + g.j, 34, g.j, 'A', null); return; }
+      if (!g.o) { if (t === 'B') job('t' + g.j, 34, g.j, 'A', null); else if (isBelt(t) && crowd > belt.length * 0.4) job('t' + g.j, 65, g.j, 'A', byT.P); return; }
       if (nx) { waiting[typeOf(nx)]++; if ((byT[typeOf(nx)] || []).some(free)) job('t' + g.j, 71 - oi, g.j, 'A', byT[typeOf(nx)]); else if (Object.keys(N.regs[g.j]).length < N.nr) job('t' + g.j, 50 - oi, g.j, 'A', byT[typeOf(nx)], null); return; }
       if (g.o.pl && g.o.pl.j !== undefined) job('t' + g.j, 79 - oi, g.j, 'A', [g.o.pl.j]);
       else if (t === 'B' || belt.indexOf(g.j) >= 0 || !Object.keys(N.regs[g.j]).some(function (r) { return regHas(r, byT.S); })) job('t' + g.j, 60 - oi, g.j, 'A', byT.S);
@@ -811,7 +815,7 @@
       if (o.pl && !o.miss.length && o.pl.j !== undefined) job('s' + o.pl.j, 97 - oi, o.pl.j, 'A', byT.S);
       else if (o.pl && o.pl.j !== undefined && (belt.indexOf(o.pl.j) >= 0 || !Object.keys(N.regs[o.pl.j]).some(function (r) { return regHas(r, byT.S); }))) job('s' + o.pl.j, 75 - oi, o.pl.j, 'A', byT.S);
       if (oi > ids.length) return;
-      if (!o.pl) byT.A.concat(byT.E).forEach(function (j) { if (st.sta[j].n > 0) job('p' + oi, 68 - oi * 3, j, 'A', byT.S); });
+      if (!o.pl) byT.A.concat(byT.E).forEach(function (j) { if (st.sta[j].n > 0) job('p' + oi, (o.c.some(function (x) { return o.has[x] && ready(o.has[x].it); }) ? 81 : 68) - oi * 3, j, 'A', byT.S); });
       o.miss.forEach(function (x) {
         if (o.has[x]) return;
         var k = x.slice(0, 2), nx = ING[k].r[0], ty = nx ? typeOf(nx) : null;
@@ -846,6 +850,11 @@
         if (d < bd) { bd = d; b = q; bm = m; }
       });
       if (!b) return;
+      if (bm && !bm.ok) jobs.some(function (K) { // un autre objet utile du tapis est déjà devant lui : le prendre
+        if (K === J || taken[K.id] || K.a !== 'A' || belt.indexOf(K.j) < 0 || !can(b, K)) return false;
+        var m = meet(st.pl[b], regOf[b], K.j); if (!m || !m.ok) return false;
+        J = K; bm = m; return true;
+      });
       taken[J.id] = 1; if (J.j >= 0) usedJ[J.j] = 1; freeP.splice(freeP.indexOf(b), 1); st.pl[b].job = J.id;
       st.pl[b].h = J.f ? { i: -1, f: J.f.id, a: 'A', ok: true, x: J.f.x, z: J.f.z } : { i: bm ? bm.j : J.j, a: J.a, ok: bm ? bm.ok : true };
     });
@@ -908,13 +917,13 @@
     return { win: s >= 1, stars: s, label: st.served + (st.served > 1 ? ' plats servis' : ' plat servi'), lines: l };
   }
   // un titre rigolo différent pour chacun (jamais de classement)
-  var TITLES = [['chop', 'Couteau d’or'], ['srv', 'Meilleur service'], ['ext', 'Pompier de service'], ['thr', 'Bras de catapulte'], ['cat', 'Gants magiques'], ['wash', 'Roi de la mousse'], ['fix', 'Clé à molette'], ['plate', 'Artiste du dressage'], ['fall', 'Aime le carrelage']];
+  var TITLES = [['chop', 'Couteau d’or'], ['srv', 'Grand service'], ['ext', 'Pompier'], ['thr', 'Catapulte'], ['cat', 'Gants magiques'], ['wash', 'Plongeur chic'], ['fix', 'Clé à molette'], ['plate', 'Artiste'], ['fall', 'Cascadeur']];
   function titles(st) {
     var o = {}, used = {}, ids = st.ids.filter(function (q) { return st.pl[q]; }), pairs = [];
     ids.forEach(function (q) { TITLES.forEach(function (t, k) { var v = st.pl[q].s[t[0]], tot = 0; if (!v) return; ids.forEach(function (z) { tot += st.pl[z].s[t[0]]; }); pairs.push([v / tot + v * 0.02, q, k]); }); });
     pairs.sort(function (a, b) { return b[0] - a[0]; });
     pairs.forEach(function (x) { if (o[x[1]] || used[x[2]]) return; used[x[2]] = 1; o[x[1]] = TITLES[x[2]][1]; });
-    ids.forEach(function (q) { if (!o[q]) o[q] = 'Goûteur officiel'; });
+    ids.forEach(function (q) { if (!o[q]) o[q] = 'Fin gourmet'; });
     return o;
   }
 
@@ -1017,7 +1026,7 @@
     return { t: 'mv', x: r2((ux * ca - uz * sa) * v), z: r2((ux * sa + uz * ca) * v) };
   }
 
-  global.CuisineCore = { ING: ING, REC: REC, MAPS: MAPS, MAP_IDS: MAP_IDS, DIFF: DIFF, EVENTS: EVENTS, TITLES: TITLES, GAME_S: GAME_S, CD_S: CD_S, FIRE_LIFE: FIRE_LIFE, GOAL_N: GOAL_N, build: build, nav: nav, next: next, code: code, parts: parts, solid: solid,
+  global.CuisineCore = { ING: ING, REC: REC, MAPS: MAPS, MAP_IDS: MAP_IDS, DIFF: DIFF, EVENTS: EVENTS, TITLES: TITLES, GAME_S: GAME_S, CD_S: CD_S, FIRE_LIFE: FIRE_LIFE, GOAL: GOAL, build: build, nav: nav, next: next, code: code, parts: parts, solid: solid,
     isBin: isBin, isBelt: isBelt, isTop: isTop, landOK: landOK, canAdd: canAdd, resolve: resolve, plan: plan, announce: announce, crateCell: crateCell, ignite: ignite, addOrder: addOrder, checkGate: checkGate, titles: titles, starsOf: starsOf, knock: knock,
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave, hostConn: hostConn, snapshot: snapshot, bot: bot };
 })(typeof window !== 'undefined' ? window : globalThis);

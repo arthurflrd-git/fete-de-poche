@@ -13,8 +13,8 @@
   function stars(n) { return '<span class="ds-lv l' + n + '" aria-label="niveau ' + n + '">' + '★★★'.slice(0, n) + '<i>' + '★★★'.slice(n) + '</i></span>'; }
 
   /* ---------- dessin d'un trait sur un canvas ---------- */
-  function stroke(g, s, k, upto, alpha) {
-    var p = s.p, n = Math.min(p.length, upto === undefined ? p.length : upto), i;
+  function stroke(g, s, k, upto, alpha) { // upto : nombre de points à montrer
+    var p = s.p, n = Math.min(p.length, upto === undefined ? p.length : Math.ceil(upto)), i;
     if (!n) return;
     var w = C().WIDTHS[s.w] * (s.c === C().ERASER ? 1.7 : 1) * k;
     g.globalAlpha = alpha === undefined ? 1 : alpha;
@@ -228,9 +228,9 @@
   function sz(t) { return t.length > 30 ? 's3' : t.length > 17 ? 's2' : t.length > 11 ? 's1' : ''; }
   function ranking(s) { return Object.keys(s.sc).sort(function (a, b) { return s.sc[b] - s.sc[a]; }); }
   function rows(s) {
-    var ids = ranking(s), me = V.ctx.me; return '<ol class="ds-rank">' + ids.map(function (p, i) {
+    var ids = ranking(s), me = V.ctx.me; return '<ol class="ds-rank' + (ids.length > 6 ? ' many' : '') + '">' + ids.map(function (p, i) {
       var k = ids.findIndex(function (q) { return s.sc[q] === s.sc[p]; });
-      return '<li class="' + (p === me ? 'me' : '') + '" style="--i:' + i + '"><em>' + (k + 1) + '</em>' + V.ctx.avatar(p, 34) + '<span>' + esc(name(p)) + '</span><b>' + s.sc[p] + '</b></li>';
+      return '<li class="' + (p === me ? 'me' : '') + '" style="--i:' + i + '"><em>' + (k + 1) + '</em>' + V.ctx.avatar(p, ids.length > 6 ? 26 : 34) + '<span>' + esc(name(p)) + '</span><b>' + s.sc[p] + '</b></li>';
     }).join('') + '</ol>';
   }
   function screenBilan(s) { return '<div class="ds-mid"><h2 class="ds-chalk">Tableau de chasse</h2>' + rows(s) + (s.next ? '<p class="ds-note">Prochain défi</p>' + defiCard(s.next) : '<p class="ds-note">On retaille les crayons…</p>') + '</div>'; }
@@ -276,7 +276,7 @@
       var gh = guessSide(s); if ($('.ds-side')._h !== gh) { var had = $('.ds-say input'), val = had && had.value; set($('.ds-side'), gh); var i2 = $('.ds-say input'); if (i2 && val) i2.value = val; }
       if (s.near && $('.ds-near') && V.nearN !== s.id + s.near[0]) { V.nearN = s.id + s.near[0]; var nn = $('.ds-near'); nn.textContent = s.near[1] ? '« ' + s.near[2] + ' » : tu brûles !' : '« ' + s.near[2] + ' » : non !'; nn.className = 'ds-near ' + (s.near[1] ? 'hot' : 'no'); ctx.sfx(s.near[1] ? 'alert' : 'error'); }
       set($('.ds-found'), s.ph === 'devine' ? s.F.map(function (f) { return '<span>' + ctx.avatar(f[0], 28) + '</span>'; }).join('') : '');
-      set($('.ds-by'), ctx.avatar(s.a, 34) + '<span>' + (s.a === ctx.me ? 'Ton dessin' : 'Un dessin de <b>' + esc(name(s.a)) + '</b>') + '</span>' + (s.ph === 'devine' ? '<em>' + D().CATS[s.cat].e + ' ' + D().CATS[s.cat].n + '</em>' : stars(s.w[1])));
+      set($('.ds-by'), ctx.avatar(s.a, 34) + '<span>' + (s.a === ctx.me && !ctx.spectating ? 'Ton dessin' : 'Un dessin de <b>' + esc(name(s.a)) + '</b>') + '</span>' + (s.ph === 'devine' ? '<em>' + D().CATS[s.cat].e + ' ' + D().CATS[s.cat].n + '</em>' : stars(s.w[1])));
     }
     if (s.ph === 'galerie') { V.el.querySelectorAll('[data-v]').forEach(function (b) { b.classList.toggle('sel', +b.dataset.v === s.v); }); }
   }
@@ -316,7 +316,7 @@
     }
     tools();
     var b = $('.ds-fini'), o = $('.ds-over'); if (!b) return;
-    set(b, s.fini ? 'Reprendre' : 'Fini !'); b.classList.toggle('on', !!s.fini);
+    set(b, s.fini ? 'Encore !' : 'Fini !'); b.classList.toggle('on', !!s.fini);
     if (s.ph === 'dessin') { set(o, s.fini ? '<b>Bravo l’artiste !</b><small>On attend encore ' + (Object.keys(s.sc).length - s.ok.length) + ' dessin' + (Object.keys(s.sc).length - s.ok.length > 1 ? 's' : '') + '.</small>' + okRow(s) : ''); o.classList.toggle('hidden', !s.fini); }
   }
   global.DessinView = { mount: mount, render: render, unmount: unmount };

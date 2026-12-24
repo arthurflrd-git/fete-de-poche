@@ -12,7 +12,8 @@
  */
 (function (global) {
   'use strict';
-  var STEP = 0.05, WAVES = 9, G_HP = 1.235, G_PL = 1.2, NSLOT = 13;
+  var STEP = 0.05, WAVES = 9, G_PL = 1.2, NSLOT = 13;
+  var TUNE = { hp: 5.9, g: 1.26, boss: 1.5, n: 1.4, inc: 0.27 };
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -68,9 +69,9 @@
     { id: 'taupe', n: 'Taupinou', hp: 60, v: 1.45, a: 0, b: 3, e: 2, sz: 1, t: 'Creuse sous les barricades.' },
     { id: 'chapard', n: 'Chapardeur', hp: 78, v: 1.85, a: 0, b: 1, e: 6, sz: 1.05, t: 'Vole les réserves.' },
     { id: 'petard', n: 'Pétardin', hp: 44, v: 1.7, a: 0, b: 5, e: 2, sz: 0.95, t: 'Explose, même sur ses amis.' },
-    { id: 'glouton', n: 'Le Grand Glouton', hp: 1000, v: 0.62, a: 9, b: 7, e: 22, boss: 1, sz: 2.4, t: 'Vise sa bouche quand il l’ouvre.' },
-    { id: 'baronne', n: 'La Baronne Bourrasque', hp: 1050, v: 0.6, a: 0, b: 7, e: 26, boss: 1, air: 1, sz: 2.2, t: 'Elle vole : le filet la cloue au sol.' },
-    { id: 'colosse', n: 'Le Colosse Bric-à-brac', hp: 1700, v: 0.56, a: 14, b: 9, e: 30, boss: 1, sz: 2.8, t: 'Son armure tombe morceau par morceau.' }
+    { id: 'glouton', n: 'Le Grand Glouton', hp: 1000, v: 0.62, a: 9, b: 5, e: 22, boss: 1, sz: 2.4, t: 'Vise sa bouche quand il l’ouvre.' },
+    { id: 'baronne', n: 'La Baronne Bourrasque', hp: 1050, v: 0.6, a: 0, b: 5, e: 26, boss: 1, air: 1, sz: 2.2, t: 'Elle vole : le filet la cloue au sol.' },
+    { id: 'colosse', n: 'Le Colosse Bric-à-brac', hp: 1700, v: 0.56, a: 14, b: 6, e: 30, boss: 1, sz: 2.8, t: 'Son armure tombe morceau par morceau.' }
   ];
   var MK = {}; MOBS.forEach(function (m, i) { MK[m.id] = i; });
   var POWERS = [
@@ -80,19 +81,19 @@
     { id: 'rosee', n: 'Rosée', s: 'Rosée', r: 3.3, cd: 19, t: 'Répare et décoince les tours.' }
   ];
   var UPS = [
-    { id: 'pointes', n: 'Pointes neuves', t: 'Tours : +14 % de dégâts' },
-    { id: 'ressorts', n: 'Ressorts huilés', t: 'Tours : +12 % de cadence' },
-    { id: 'vue', n: 'Longue-vue', t: 'Tours : +10 % de portée' },
+    { id: 'pointes', n: 'Pointes neuves', t: 'Tours : +14 % de dégâts' },
+    { id: 'ressorts', n: 'Ressorts huilés', t: 'Tours : +12 % de cadence' },
+    { id: 'vue', n: 'Longue-vue', t: 'Tours : +10 % de portée' },
     { id: 'murs', n: 'Murs épais', t: 'Bastion : +20 PV tout de suite' },
-    { id: 'scierie', n: 'Belle scierie', t: 'Bois : +35 %' },
-    { id: 'carriere', n: 'Belle carrière', t: 'Pierre : +35 %' },
-    { id: 'soldes', n: 'Prix d’amis', t: 'Tout coûte 12 % de moins' },
+    { id: 'scierie', n: 'Belle scierie', t: 'Bois : +35 %' },
+    { id: 'carriere', n: 'Belle carrière', t: 'Pierre : +35 %' },
+    { id: 'soldes', n: 'Prix d’amis', t: 'Tout coûte 12 % de moins' },
     { id: 'casques', n: 'Casques de chantier', t: 'Tours deux fois plus solides' },
     { id: 'petards', n: 'Monstres farcis', t: '1 monstre sur 6 explose' },
-    { id: 'colle', n: 'Colle forte', t: 'Ralentir et geler dure +40 %' },
-    { id: 'muscles', n: 'Gros bras', t: 'Défenseur : +45 % de dégâts' },
+    { id: 'colle', n: 'Colle forte', t: 'Ralentir et geler dure +40 %' },
+    { id: 'muscles', n: 'Gros bras', t: 'Défenseur : +45 % de dégâts' },
     { id: 'aimant', n: 'Aimant à éclats', t: 'Éclats ramassés tout seuls' },
-    { id: 'rune', n: 'Runes vives', t: 'Pouvoirs : recharge −22 %' },
+    { id: 'rune', n: 'Runes vives', t: 'Pouvoirs : recharge −22 %' },
     { id: 'clous', n: 'Barricades cloutées', t: 'Barricades : solides et piquantes' },
     { id: 'surch', n: 'Bonne soupape', t: 'Surcharge plus longue, sans panne' },
     { id: 'poules', n: 'Poules de garde', t: 'Deux poules défendent la porte' }
@@ -101,7 +102,7 @@
   var EVENTS = [
     null,
     { id: 'pluie', n: 'Pluie d’éclats', t: 'Ramassez vite, ça ne dure pas !' },
-    { id: 'marchand', n: 'Marchand ambulant', t: 'Tout est à −30 % jusqu’à la fin de la vague.' },
+    { id: 'marchand', n: 'Marchand ambulant', t: 'Tout est à −30 % jusqu’à la fin de la vague.' },
     { id: 'brouillard', n: 'Purée de pois', t: 'Les tours voient moins loin. Défenseurs, à vous !' },
     { id: 'lune', n: 'Lune gourmande', t: 'Monstres plus rapides, mais deux fois plus d’éclats.' },
     { id: 'greve', n: 'Pause des lutins', t: 'Production arrêtée. La récolte à la main rapporte double.' },
@@ -140,28 +141,28 @@
       paths: [[[-6.8, -9.8], [-6.6, -6.4], [-2.6, -5.2], [-2.6, -1.6], [-7, 0], [-6.6, 4], [-2.6, 4.6], [0, 6.4]],
         [[6.8, -9.8], [6.8, -5.6], [2.8, -3.6], [3, 0.2], [7.2, 1.8], [6.2, 5], [2.6, 4.8], [0, 6.4]]],
       spots: [[0, 0.3], [0, 0.56], [0, 0.8], [1, 0.32], [1, 0.58], [1, 0.8]],
-      nodes: [[0, -9, 2.6], [1, 9.2, -2.4], [0, 9, 7], [1, -8.8, 7.4]], gate: [0.44, 0.46],
+      nodes: [[0, -8.6, 2.6], [1, 8.7, -2.4], [0, 8.6, 7], [1, -8.8, 7.4]], gate: [0.44, 0.46],
       y: function (x, z) { var d = hyp(x, z); return d > 8.6 ? (d - 8.6) * 0.16 : 0; } },
-    pont: { n: 'Le pont-levis', i: 1, spd: 1.12, hk: 1,
+    pont: { n: 'Le pont-levis', i: 1, spd: 1.12, hk: 1.18,
       base: [5.4, 7.2], ent: [[-8.4, -8]],
       paths: [[[-9.6, -8.2], [-5.4, -8], [-2.4, -5.6], [2, -8], [6.8, -7.2], [6.2, -4.2], [0.6, -3.8], [0, -1.4], [0, 1.6], [-1.4, 3.6], [-6.6, 2.8], [-7.4, 6.2], [-3.6, 7.8], [0, 6.2], [4, 7.2]]],
       spots: [[0, 0.18], [0, 0.36], [0, 0.49], [0, 0.65], [0, 0.78], [0, 0.92]],
-      nodes: [[0, -9, -3.4], [1, 9.2, -4.4], [0, 9, 3], [1, 0.8, 9.3]], river: [-1.35, 1.35], bridge: [-1.2, 1.2],
+      nodes: [[0, -8.6, -3.4], [1, 8.7, -4.4], [0, 8.6, 3], [1, 0.8, 9.3]], river: [-1.35, 1.35], bridge: [-1.2, 1.2],
       ok: function (x, z) { return z < -1.9 || z > 1.9; },
       y: function (x, z) { return Math.abs(z) < 1.35 && Math.abs(x) > 1.05 ? -0.75 : 0; } },
-    ile: { n: 'L’île aux marées', i: 2, spd: 1.12, hk: 1,
+    ile: { n: 'L’île aux marées', i: 2, spd: 1.12, hk: 0.95,
       base: [0.3, 0.2], ent: [[8.2, -7.2], [-8.6, 6.4]],
       paths: [[[9.6, -7.6], [6.4, -7.4], [1, -8], [-5.4, -6.4], [-8, -1], [-5.6, 3.6], [-1.6, 4.8], [2.6, 4.4], [4.6, 1], [3.2, -2.6], [0.4, -2.4]],
         [[-9.6, 7.2], [-6.6, 7.6], [-1, 8], [4.8, 6.9], [7.9, 2.6], [6.6, -2.6], [2.8, -5], [-1.8, -4.4], [-4.4, -1.4], [-3, 1.2], [-1.6, 0.8]]],
       spots: [[0, 0.32], [0, 0.6], [0, 0.82], [1, 0.32], [1, 0.6], [1, 0.82]],
-      nodes: [[0, 9.2, 0.8], [1, -9.3, -4.4], [0, -9.2, 2.6], [1, 5.6, 9]], tide: 6.6,
+      nodes: [[0, 8.7, 0.8], [1, -8.8, -4.4], [0, -8.7, 2.6], [1, 0.8, 9.4]], tide: 6.6,
       y: function (x, z) { var d = hyp(x, z); return d > 6.6 ? -Math.min(0.5, (d - 6.6) * 0.14) : Math.min(0.5, (6.6 - d) * 0.09); } },
-    tortue: { n: 'Le dos de la tortue', i: 3, spd: 1.1, hk: 1,
+    tortue: { n: 'Le dos de la tortue', i: 3, spd: 1.1, hk: 1.14,
       base: [0, -7.2], ent: [[-6.8, 9], [6.8, 9]],
       paths: [[[-7.6, 9.8], [-6.4, 7], [-2.4, 6.6], [-1.4, 3.8], [-5.6, 2.8], [-6.8, -0.8], [-3, -2], [0, -1.4], [3.4, -1.6], [4.6, -4.6], [1.4, -5]],
         [[7.6, 9.8], [6.4, 7], [2.4, 6.6], [1.4, 3.8], [5.6, 2.8], [6.4, 0], [3, 0.4], [0, -1.4], [-3.4, -3], [-3.6, -5.6], [-1.4, -6]]],
       spots: [[0, 0.24], [0, 0.47], [0, 0.8], [1, 0.24], [1, 0.47], [1, 0.8]],
-      nodes: [[0, -9, 4.6], [1, 9, 4.8], [0, 8.4, -4.6], [1, -8.2, -5]],
+      nodes: [[0, -8.6, 4.6], [1, 8.6, 4.8], [0, 8.4, -4.6], [1, -8.2, -5]],
       y: function (x, z) { var d = x * x + z * z; return Math.max(-0.7, 1.7 * (1 - d / 96)); } }
   };
   var MAP_IDS = ['clairiere', 'pont', 'ile', 'tortue'];
@@ -271,7 +272,7 @@
     var st = { ids: players.map(function (p) { return p.pid; }), pl: {}, map: mid, M: map(mid), dk: dk, D: D, T: 0, acc: 0, ph: 'roles', t: 0, play: 0, wave: 0,
       hp: 100, mhp: 100, res: [110 * D.res, 85 * D.res, 14], work: [2, 2], hires: 0, slots: [], spots: [], nodes: [], en: [], eid: 0, pend: [], zones: [], loot: [], lid: 0,
       q: [], qT: 0, up: UPS.map(function () { return 0; }), evt: 0, usedEv: [], ult: 0, ultOn: null, vote: null, reqs: [], rqn: 0, ev: [], evn: 0, mech: 0, mechT: 0, pas: 0, pasT: 20, mot: 0,
-      crate: null, hens: 0, bosses: 0, bossOrder: Math.random() < 0.5 ? [12, 13, 14] : [13, 12, 14], saved: false, kills: 0, leaks: 0, combos: 0, helped: 0, done: false, win: false, wk: null, next: null, stars: 0, fin: 0, para: [] };
+      crate: null, hens: 0, bosses: 0, bossOrder: Math.random() < 0.5 ? [12, 13, 14] : [13, 12, 14], saved: false, kills: 0, leaks: 0, combos: 0, helped: 0, done: false, win: false, wk: null, next: null, stars: 0, fin: 0, para: [], src: {} };
     var i;
     for (i = 0; i < st.M.slots.length; i++) st.slots.push(null);
     for (i = 0; i < st.M.spots.length; i++) st.spots.push(null);
@@ -363,7 +364,7 @@
   ];
   function plan(st) {   // prépare la prochaine vague (affichée d'avance)
     var w = st.wave + 1; if (w > WAVES) { st.next = null; return; }
-    var f = NCNT[nP(st)], L = pick(PLAN[w]).map(function (g) { return [MK[g[0]], Math.max(1, Math.round(g[1] * f))]; });
+    var f = NCNT[nP(st)], L = pick(PLAN[w]).map(function (g) { return [MK[g[0]], Math.max(1, Math.round(g[1] * f * TUNE.n))]; });
     var boss = w % 3 === 0 ? st.bossOrder[w / 3 - 1] : -1, np = st.M.np, side = np < 2 ? 0 : w === 1 ? 0 : w === 2 ? 1 : 2;
     st.next = { w: w, L: L, boss: boss, side: side };   // side : 0 / 1 = un seul chemin, 2 = les deux
   }
@@ -384,10 +385,10 @@
     alive(st).forEach(function (id) { st.pl[id].rdy = false; });
     ev(st, ['wave', st.wave, N.boss]);
   }
-  function hpScale(st) { return NHP[nP(st)] * st.D.hp * st.M.hk * Math.pow(G_HP, Math.max(0, st.wave - 1)); }
+  function hpScale(st) { return TUNE.hp * NHP[nP(st)] * st.D.hp * st.M.hk * Math.pow(TUNE.g, Math.max(0, st.wave - 1)); }
   function spawn(st, k, p, s, frac) {
     var m = MOBS[k], bossF = m.boss ? 0.55 + 0.45 * NCNT[nP(st)] : 1;
-    var hp = m.hp * hpScale(st) * (frac || 1) * bossF;
+    var hp = m.hp * hpScale(st) * (frac || 1) * bossF * (m.boss ? TUNE.boss / TUNE.hp : 1);
     var e = { id: ++st.eid, k: k, p: m.fly ? st.M.np + Math.min(p, st.M.paths.length - st.M.np - 1) : p, s: s || 0, hp: hp, mhp: hp, x: 0, z: 0, slow: 0, sf: 0, frz: 0, stun: 0, bt: 0, bd: 0, pt: 0, pd: 0, mark: 0, wet: 0, tar: 0, ug: 0, net: 0,
       tm: rnd(2, 4), sab: -1, sabT: 0, job: k === MK.devis, fl: 0, eat: 0, st: 0, act: 0, arm: m.a, inv: 0, by: null, hit: {} };
     if (st.evt === 7) e.wet = 30;
@@ -400,6 +401,8 @@
   /* ---- coups ---- */
   function flying(e) { var m = MOBS[e.k]; return (m.fly || m.air) && e.net <= 0; }
   function under(e) { return e.k === 9 && e.ug === 1; }
+  // un duel qui s'éternise se tranche : passé 80 s de vague, tout fait de plus en plus mal, dans les deux sens
+  function tired(st) { return st.ph === 'wave' && st.t > 80 ? (st.t - 80) / 40 : 0; }
   function touch(st, e, dmg, o) {   // o : {src, pid, pierce, heavy, elec, fire, zone}
     if (e.hp <= 0) return 0;
     var m = MOBS[e.k];
@@ -409,9 +412,11 @@
     if (e.mark > 0) dmg *= 1.35;
     if (e.cold > 0) dmg *= 1.25;
     if (e.net > 0) dmg *= 1.25;
+    dmg *= 1 + tired(st);
     if (e.k === 12 && e.act === 1) { dmg *= o.src === 'def' ? 2.6 : 1.8; if (o.src === 'def' && Math.random() < 0.25) combo(st, e, 'miam', o.pid); }
     else if (e.arm > 0 && !o.pierce) dmg = Math.max(dmg * 0.3, dmg - e.arm * (0.6 + 0.4 * hpScale(st)));
     if (!o.zone && st.para.length && !(e.k === 8)) for (var i = 0; i < st.para.length; i++) { var u = st.para[i]; if (u.hp > 0 && u.frz <= 0 && u.stun <= 0 && Math.abs(u.x - e.x) + Math.abs(u.z - e.z) < 2.2) { dmg *= 0.5; break; } }
+    st.src[o.src || '?'] = (st.src[o.src || '?'] || 0) + Math.min(dmg, Math.max(0, e.hp));
     e.hp -= dmg;
     if (o.pid) e.by = o.pid;
     if (e.hp <= 0) die(st, e, o);
@@ -588,6 +593,7 @@
       if (M.id === 'tortue' && st.pas) v *= 0.72;
       if (M.tide && st.pas && ground && hyp(e.x, e.z) > M.tide) { v *= 0.7; e.wet = Math.max(e.wet, 2); }
       if (e.rage) v *= 1.4;
+      v *= 1 + Math.min(1, tired(st));
       if (e.k === 9) { e.tm -= dt; if (e.tm <= 0) { e.ug = e.ug ? 0 : 1; e.tm = e.ug ? 2.6 : 2.3; } }
       if (e.k === 6) { e.tm -= dt; if (e.tm <= 0) { e.tm = 2.4; var healed = 0; for (j = 0; j < L.length; j++) { var f = L[j]; if (f !== e && f.hp > 0 && f.hp < f.mhp && f.pt <= 0 && hyp(f.x - e.x, f.z - e.z) < 2.3) { f.hp = Math.min(f.mhp, f.hp + (MOBS[f.k].boss ? 0.02 : 0.2) * f.mhp); healed++; } } if (healed) ev(st, ['hl', sq(e.x), sq(e.z)]); } }
       if (e.k === 7 && e.job && e.s > 3) {
@@ -627,7 +633,7 @@
     st.en = keep.filter(function (x) { return x.hp > 0; });
     end.forEach(function (e) {
       var m = MOBS[e.k];
-      if (m.boss) { e.bash = (e.bash || 0) - dt; if (e.bash <= 0 && e.frz <= 0 && e.stun <= 0) { e.bash = 2.4; ev(st, ['bs', e.k]); bite(st, m.b * st.D.b * Math.min(3, 1 + st.t / 90)); } return; }
+      if (m.boss) { e.bash = (e.bash || 0) - dt; if (e.bash <= 0 && e.frz <= 0 && e.stun <= 0) { e.bash = 3; ev(st, ['bs', e.k]); bite(st, m.b * st.D.b * clamp(st.t / 100, 0.8, 1.2) * (1 + tired(st))); } return; }
       e.hp = 0; st.leaks++;
       if (e.k === 10) { var a = Math.round(st.res[0] * 0.2), c = Math.round(st.res[1] * 0.2); st.res[0] -= a; st.res[1] -= c; ev(st, ['vol', a + c]); }
       ev(st, ['bi', e.k]); bite(st, m.b * st.D.b);
@@ -652,7 +658,7 @@
       if (e.tm <= 0 && e.net <= 0 && e.stun <= 0) {
         e.tm = 7.5; e.n = (e.n || 0) + 1;
         st.slots.forEach(function (t, k) { if (t && t.b >= 1 && hyp(M.slots[k].x - e.x, M.slots[k].z - e.z) < 3.4) { t.cold = 5; t.tune = 0; } });
-        if (e.n % 2 === 0 && st.en.length < 50) for (i = 0; i < Math.round(3 * NCNT[nP(st)]); i++) spawn(st, 3, e.p, i * 0.8);
+        if (e.n % 2 === 0 && st.en.length < 50 && !tired(st)) for (i = 0; i < Math.round(3 * NCNT[nP(st)]); i++) spawn(st, 3, e.p, i * 0.8);
         ev(st, ['so', sq(e.x), sq(e.z)]);
       }
       if (e.net > 0) return true;
@@ -710,7 +716,7 @@
   }
   function income(st) {
     if (st.evt === 5) return [0, 0];
-    var f = 0.52 * NRES[nP(st)] * st.D.res * (st.mot > 0 ? 2.2 : 1) * (st.ph === 'wave' || st.ph === 'prep' || st.ph === 'vote' ? 1 : 0);
+    var f = TUNE.inc * NRES[nP(st)] * st.D.res * (st.mot > 0 ? 2.2 : 1) * (st.ph === 'wave' || st.ph === 'prep' || st.ph === 'vote' ? 1 : 0);
     return [st.work[0] * f * (1 + 0.35 * U(st, 'scierie')), st.work[1] * f * (1 + 0.35 * U(st, 'carriere'))];
   }
   function ultFire(st) {
@@ -759,7 +765,7 @@
       if (st.evt === 6) { var n = present(st).length || 1; st.crate = { hp: 9 * n, m: 9 * n, t: 11, who: {} }; }
     }
   }
-  function prepLen(st) { return st.first ? 24 : st.evt === 6 ? 13 : 11; }
+  function prepLen(st) { return st.first ? 20 : st.evt === 6 ? 13 : 11; }
   function step(st, dt) {
     st.t += dt;
     if (st.ph === 'roles') {
@@ -777,13 +783,13 @@
     } else if (st.ph === 'wave') {
       while (st.q.length && st.q[0].at <= st.t && st.en.length < 56) { var s = st.q.shift(); spawn(st, s.k, s.p, 0); }
       var b = st.en.some(function (e) { return MOBS[e.k].boss; });
-      if (!st.q.length && !b && (!st.en.length || st.t > 48)) {
+      if (!st.q.length && !b && (!st.en.length || st.t > 34)) {
         if (st.wave >= WAVES) { if (!st.en.length) { finish(st, true); return; } }
         else { st.res[0] += 14 + 2 * st.wave; st.res[1] += 14 + 2 * st.wave; startVote(st); }
       }
     } else if (st.ph === 'vote') {
       var V = st.vote;
-      if (V.res < 0) { var all = present(st); if (st.t >= 11 || (st.t > 1.5 && all.length && all.every(function (id) { return V.v[id] !== undefined; }))) endVote(st); }
+      if (V.res < 0) { var all = present(st); if (st.t >= 10 || (st.t > 1.5 && all.length && all.every(function (id) { return V.v[id] !== undefined; }))) endVote(st); }
       else if (st.t >= 2.8) startPrep(st, false);
     }
     towers(st, dt); pending(st, dt); mobs(st, dt); if (st.ph === 'fin') return;
@@ -1022,7 +1028,7 @@
   }
   function snapshot(st, pid) {
     var me = st.pl[pid], s = { T: Math.round(st.T * 100) / 100, ph: st.ph, m: st.map, d: st.D.i, w: st.wave, hp: Math.ceil(st.hp), mh: st.mhp, up: st.up, evt: st.evt, i: st.ids };
-    var left = st.ph === 'roles' ? 14 - st.t : st.ph === 'prep' ? prepLen(st) - st.t : st.ph === 'vote' ? (st.vote.res < 0 ? 11 : 2.8) - st.t : 0;
+    var left = st.ph === 'roles' ? 14 - st.t : st.ph === 'prep' ? prepLen(st) - st.t : st.ph === 'vote' ? (st.vote.res < 0 ? 10 : 2.8) - st.t : 0;
     s.lf = Math.max(0, Math.ceil(left));
     s.P = st.ids.map(function (id) { var p = st.pl[id]; return p ? [(p.r.length ? p.r : p.pick ? [p.pick] : []).reduce(function (a, r) { return a | (1 << ROLES.indexOf(r)); }, 0), p.at, p.off ? 1 : 0, p.rdy ? 1 : 0] : 0; });
     if (st.ph === 'roles') return s;
@@ -1079,7 +1085,7 @@
       if (best && bv > 0.8) return { t: 'fix', s: best[0], why: best[5] & 1 ? 'coince' : best[5] & 2 ? 'panne' : 'abime' };
       bv = -1; best = null;
       for (i = 0; i < s.S.length; i++) { t = s.S[i]; if (t[7] < 100 || t[2] > 2) continue; c = cost(s, 'up', t[1], t[2]); if (lack(s.R, c)) continue; b = M.slots[t[0]].c / t[2]; if (b > bv) { bv = b; best = t; } }
-      if (best) return { t: 'up', s: best[0], k: best[2] === 2 ? 1 + (best[0] % 2) : 0, why: 'mieux' };
+      if (best) return { t: 'up', s: best[0], k: best[2] === 2 ? 1 + (best[0] % 2) : 0, why: 'mieux' };
       bv = 200; for (i = 0; i < s.S.length; i++) { t = s.S[i]; if (t[7] >= 100 && t[1] !== 6 && t[6] < bv) { bv = t[6]; best = t; } }
       return best ? { t: 'fix', s: best[0], why: 'regle' } : { t: '', why: 'attends' };
     }
@@ -1097,7 +1103,7 @@
     if (role === 'def') { return s.E.length ? { t: 'shot', why: 'tire' } : { t: '', why: 'calme' }; }
     return s.E.length > 3 ? { t: 'pow', why: 'zone' } : { t: 'chan', why: 'canalise' };
   }
-  var LV = { facile: { a: 0.034, q: 0.35 }, normal: { a: 0.066, q: 0.75 }, fort: { a: 0.115, q: 1 } };
+  var LV = { facile: { a: 0.047, q: 0.5 }, normal: { a: 0.066, q: 0.75 }, fort: { a: 0.115, q: 1 } };
   function bot(s, pid, level) {
     var L = LV[level] || LV.normal, i, r = Math.random;
     if (s.ph === 'roles') { i = s.i.indexOf(pid); if (r() < 0.03 && s.P[i] && !s.P[i][0]) return { t: 'role', r: pick(ROLES) }; return null; }
@@ -1211,6 +1217,6 @@
     init: init, input: input, tick: tick, leave: leave, conn: conn, snapshot: snapshot, bot: bot, suggest: suggest, map: map, place: place, mobPos: mobPos, along: along,
     cost: cost, hireCost: hireCost, patchCost: patchCost, lack: lack, pickable: pickable, income: income,
     ROLES: ROLES, ROLE: ROLE, TOWERS: TOWERS, TRAPS: TRAPS, MOBS: MOBS, MK: MK, POWERS: POWERS, UPS: UPS, EVENTS: EVENTS, REQS: REQS, ERR: ERR, MECHS: MECHS, MAP_IDS: MAP_IDS, MAPS: MAPDEF, DIFFS: DIFFS, DIFF_IDS: DIFF_IDS, MEDALS: MEDALS, CDS: CDS, WAVES: WAVES, LVR: LVR,
-    _t: { spawn: spawn, touch: touch, bite: bite, launch: launch, startVote: startVote, startPrep: startPrep, endVote: endVote, finish: finish, assign: assign, step: step, NCNT: NCNT, NHP: NHP, psc: psc, hpScale: hpScale, income: income, area: area }
+    _t: { TUNE: TUNE, spawn: spawn, touch: touch, bite: bite, launch: launch, startVote: startVote, startPrep: startPrep, endVote: endVote, finish: finish, assign: assign, step: step, NCNT: NCNT, NHP: NHP, psc: psc, hpScale: hpScale, income: income, area: area }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

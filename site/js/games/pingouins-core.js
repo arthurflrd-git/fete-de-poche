@@ -190,7 +190,7 @@
   function hostInit(players, opts) {
     opts = opts || {};
     var seed = (opts.seed >>> 0) || ((Math.random() * 4294967296) >>> 0) || 1;
-    var st = { ids: players.map(function (p) { return p.pid; }), n: players.length, seed: seed, rnd: P3().rng(seed), T: 0, t: 0, acc: 0, ph: 'ann', m: 1, MM: +opts.manches || (players.length <= 2 ? 6 : MANCHES),
+    var st = { ids: players.map(function (p) { return p.pid; }), n: players.length, seed: seed, rnd: P3().rng(seed), T: 0, t: 0, acc: 0, ph: 'ann', m: 1, MM: +opts.manches || (players.length <= 3 ? 6 : MANCHES),
       pts: {}, wins: {}, ko: {}, surv: {}, gone: {}, ev: [], evn: 0, done: false, gain: null, pl: {} };
     st.ids.forEach(function (p) { st.pts[p] = 0; st.wins[p] = 0; st.ko[p] = 0; st.surv[p] = 0; });
     // programme : arènes toutes différentes (5 manches = 5 arènes), 1re manche classique puis une règle par manche
@@ -214,24 +214,25 @@
     st.pl = {}; st.out = []; st.U = []; st.uid = st.uid || 0; st.nextU = 3; st.H = []; st.hid = st.hid || 0; st.nextH = 6.5; st.lastH = '';
     st.B = []; st.bid = st.bid || 0; st.W = []; st.wind = null; st.tilt = { x: 0, z: 0, vx: 0, vz: 0 };
     st.bar = { a: st.rnd() * 6, w: 0 }; st.bomb = null; st.nextB = 1.5; st.pairs = []; st.gain = null; st.sudden = false; st.acc = 0; st.endT = 0;
-    var off = st.rnd() * Math.PI * 2;
-    shuffle(L.slice(), st.rnd).forEach(function (pid, i) {
-      var a, d = A.spawn;
-      if (A.isl) { // archipel : sur les îlots, bien répartis
-        var k = A.isl.length - 1, is = A.isl[1 + Math.round(i * k / Math.max(1, Math.min(n, k))) % k], row = Math.floor(i / k);
-        a = Math.atan2(is[0], is[1]); var sh = row ? 1 : n > k ? -1 : 0;
-        spawnP(st, pid, is[0] + Math.cos(a) * sh * 0.95, is[1] - Math.sin(a) * sh * 0.95); return;
-      }
-      a = off + i / n * Math.PI * 2; spawnP(st, pid, Math.sin(a) * d, Math.cos(a) * d);
+    // départs : seul, ou côte à côte quand on est enchaînés
+    var o = shuffle(L.slice(), st.rnd), ch = st.rule === 'chaines', G0 = [], off = st.rnd() * Math.PI * 2, i;
+    if (ch) {
+      for (i = 0; i + 1 < o.length; i += 2) { st.pairs.push([o[i], o[i + 1], 0]); G0.push([o[i], o[i + 1]]); }
+      if (o.length > 2 && o.length % 2) { st.pairs.push([o[o.length - 2], o[o.length - 1], 0]); G0[G0.length - 1].push(o[o.length - 1]); }
+    } else G0 = o.map(function (p) { return [p]; });
+    var isl = A.isl ? A.isl.length - 1 : 0, ng = G0.length, extra = {};
+    G0.forEach(function (gr, gi) {
+      var a, d = A.spawn, k = 0;
+      if (isl) { k = Math.floor(gi * isl / Math.min(ng, isl)) % isl; a = Math.atan2(A.isl[1 + k][0], A.isl[1 + k][1]); } else a = off + gi / ng * Math.PI * 2;
+      gr.forEach(function (pid, j) {
+        var sh = gr.length > 1 ? (j - (gr.length - 1) / 2) * 1.7 : 0;
+        if (isl && !ch && ng > isl) { extra[k] = (extra[k] || 0) + 1; sh = extra[k] > 1 ? 0.85 : -0.85; } // deux sur le même îlot
+        spawnP(st, pid, Math.sin(a) * d + Math.cos(a) * sh, Math.cos(a) * d - Math.sin(a) * sh);
+      });
     });
     Object.keys(st.pl).forEach(function (pid) { // jamais au bord d'un trou au départ
       var p = st.pl[pid]; for (var k = 0; k < 40 && (pieceAt(st.ice, p.x, p.z) < 0 || nearHole(st, p.x, p.z) < 1.2); k++) { p.x *= 0.95; p.z *= 0.95; }
     });
-    if (st.rule === 'chaines') {
-      var o = shuffle(L.slice(), st.rnd);
-      for (var q = 0; q + 1 < o.length; q += 2) st.pairs.push([o[q], o[q + 1], 0]);
-      if (o.length > 2 && o.length % 2) st.pairs.push([o[o.length - 2], o[o.length - 1], 0]);
-    }
   }
   function spawnP(st, pid, x, z) {
     st.pl[pid] = { x: x, z: z, y: 0, vx: 0, vz: 0, vy: 0, gr: true, a: Math.atan2(-x, -z), ix: 0, iz: 0, st: 0, armed: false, tap: 0, chg: -1, bel: 0, pow: 0, cd: 0, stun: 0, tee: 0, fz: 0,
@@ -242,7 +243,7 @@
   function alive(st) { return Object.keys(st.pl).filter(function (p) { return !st.gone[p] && st.pl[p].st === 0; }); }
   function inGame(st) { return Object.keys(st.pl).filter(function (p) { return !st.gone[p] && (st.pl[p].st === 0 || st.pl[p].back); }); } // au sec, ou ramené par sa bouée
   function size(st, p) { return (st.rule === 'geants' ? 1.38 : 1) * (p.big > 0 ? 1.45 : 1); }
-  function mass(st, p) { return (p.big > 0 ? 2.6 : 1) * (p.bel > 0 || p.pim > 0 ? 1.6 : 1) * (p.cram > 0 ? 1.9 : 1) * (p.igl > 0 ? 7 : 1); }
+  function mass(st, p) { return (p.big > 0 ? 2.6 : 1) * (p.bel > 0 || p.pim > 0 ? 1.6 : 1) * (p.cram > 0 ? 1.9 : 1) * (p.igl > 0 ? 60 : 1); }
   function grav(st) { return st.rule === 'lune' ? G_LUNE : G; }
 
   function crack(st, i, t) { if (i >= 0 && st.ice.s[i] === 0) { st.ice.s[i] = 1; st.ct[i] = t || CRACK_S; } }
@@ -447,7 +448,7 @@
       if (pr[2] < 0) return;
       var a = st.pl[pr[0]], b = st.pl[pr[1]]; if (!a || !b || st.gone[pr[0]] || st.gone[pr[1]]) { pr[2] = -1; return; }
       if (a.st || b.st) { pr[2] += dt; if (pr[2] > 0.8 || (a.st && b.st)) { pr[2] = -1; return; } }
-      var dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz), L = 3.1; if (d <= L) return;
+      var dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz), L = 3.4; if (d <= L) return;
       var ux = dx / d, uz = dz / d, f = Math.min(55, (d - L) * 34) * dt;
       if (!a.st) { a.vx += ux * f; a.vz += uz * f; } if (!b.st) { b.vx -= ux * f; b.vz -= uz * f; }
     });
@@ -709,15 +710,15 @@
       if (rnd() < 0.05) { var s = rnd() < 0.5 ? 1 : -1, wa = Math.atan2(x, z); return mv(Math.cos(wa) * s, -Math.sin(wa) * s); }
       return rnd() < 0.15 ? { t: 'bt', id: 'gliss', d: 0 } : null;
     }
-    if (rnd() < LV(lv, 0.55, 0.2, 0)) return null; // réagit lentement
-    var ice = iceOf(snap), sp = hyp(vx, vz), look = LV(lv, 0.25, 0.45, 0.55), chg = me[6];
+    if (rnd() < LV(lv, 0.5, 0.32, 0)) return null; // réagit lentement
+    var ice = iceOf(snap), sp = hyp(vx, vz), look = LV(lv, 0.28, 0.38, 0.55), chg = me[6];
     var here = danger(snap, ice, x, z, lv), soon = danger(snap, ice, x + vx * look, z + vz * look, lv);
     // menace : un pingouin sur le ventre (ou le rouleau) arrive
     var threat = false;
     foes.forEach(function (o) { if (!(o[5] & 514)) return; var dx = x - o[1], dz = z - o[2], d = hyp(dx, dz), v = hyp(o[7], o[8]); if (d < 3.2 && v > 5 && (dx * o[7] + dz * o[8]) / (d * v || 1) > 0.86 && (d - 1.2) / v < 0.28) threat = true; });
     if (snap.ba !== undefined && snap.t > 2) for (var k = 0; k < ice.A.bar; k++) { var an = snap.ba + k * Math.PI, ux = Math.sin(an), uz = Math.cos(an), al = x * ux + z * uz, e = x * uz - z * ux; if (al > 0 && e > 0 && e < 0.95 + al * 0.16) threat = true; }
     if ((snap.M || []).some(function (m) { return m[4] !== pid && hyp(m[1] - x, m[2] - z) < 2.6; })) threat = true;
-    if (threat && !(me[5] & 1) && rnd() < LV(lv, 0.1, 0.45, 0.85)) {
+    if (threat && !(me[5] & 1) && rnd() < LV(lv, 0.12, 0.3, 0.85)) {
       if (chg > 0) return { t: 'bt', id: 'gliss', d: 0 };
       if (me[12] <= 0 && soon < 3) return { t: 'bt', id: 'gliss', d: 1 };
     }
@@ -726,7 +727,7 @@
     foes.forEach(function (o) { var d = hyp(o[1] - x, o[2] - z); if (d < nd) { nd = d; near = o; } });
     if (bomb && near) goal = [near[1], near[2], 1.6];
     else if (!me[10]) { var bd = LV(lv, 3.5, 6, 8); (snap.U || []).forEach(function (u) { var d = hyp(u[1] - x, u[2] - z); if (d < bd) { bd = d; goal = [u[1], u[2], 0.9]; } }); }
-    var B = null, bs = -1e9, nD = LV(lv, 8, 12, 16), noise = LV(lv, 1.6, 0.5, 0.12);
+    var B = null, bs = -1e9, nD = LV(lv, 8, 12, 16), noise = LV(lv, 1.4, 0.85, 0.1);
     for (var i = 0; i <= nD; i++) {
       var a = i / nD * Math.PI * 2, dx = i === nD ? 0 : Math.sin(a), dz = i === nD ? 0 : Math.cos(a), sc = 0;
       [[0.35, 0.5], [0.8, 1.8]].forEach(function (h, q) {
@@ -768,7 +769,7 @@
       }
       return mv(B[0], B[1]);
     }
-    if (tgt && me[12] <= 0 && !(me[5] & 3) && here < 1 && soon < 1.5 && sp < 5 && rnd() < LV(lv, 0.06, 0.14, 0.4)) return { t: 'bt', id: 'gliss', d: 1 };
+    if (tgt && me[12] <= 0 && !(me[5] & 3) && here < 1 && soon < 1.5 && sp < 5 && rnd() < LV(lv, 0.05, 0.1, 0.4)) return { t: 'bt', id: 'gliss', d: 1 };
     // plaque qui coule, isolée : bond
     if (here >= 1.5 && lv !== 'facile' && me[12] <= 0 && bs < -3.2 && rnd() < 0.25) return { t: 'bt', id: 'gliss', d: 1 };
     return mv(B[0], B[1]);
@@ -776,7 +777,7 @@
 
   global.PingouinsCore = {
     ARENES: ARENES, REGLES: REGLES, ARENE_IDS: ARENE_IDS, REGLE_IDS: REGLE_IDS, ITEMS: ITEMS, DUR: DUR, PR: PR, SEA_Y: SEA_Y, SUDDEN_AT: SUDDEN_AT, RUN_MAX: RUN_MAX, MANCHES: MANCHES,
-    arena: arena, pieceAt: pieceAt, nearIce: nearIce, toWorld: toWorld, toLocal: toLocal, keepFrac: keepFrac, launchHazard: launchHazard, alive: alive, crack: crack, addHole: addHole, finalRanks: finalRanks, inGame: inGame,
+    arena: arena, inPoly: inPoly, pieceAt: pieceAt, nearIce: nearIce, toWorld: toWorld, toLocal: toLocal, keepFrac: keepFrac, launchHazard: launchHazard, alive: alive, crack: crack, addHole: addHole, finalRanks: finalRanks, inGame: inGame,
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave, hostConn: hostConn, snapshot: snapshot, bot: bot
   };
 })(typeof window !== 'undefined' ? window : globalThis);

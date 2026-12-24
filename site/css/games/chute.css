@@ -31,7 +31,7 @@
 .g-chute .ch-dot .av { display: grid; place-items: center; }
 
 /* nom de l'épreuve : une étiquette qui glisse */
-.g-chute .ch-seg { position: absolute; left: 50%; top: 66px; transform: translate(-50%, 0) rotate(-2deg); background: #FFFDF7; border: 3px solid #1E1A3A; border-radius: 12px; padding: 4px 16px 5px; font-family: var(--display); font-size: 1.15rem; box-shadow: 0 4px 0 #1E1A3A; white-space: nowrap; opacity: 0; }
+.g-chute .ch-seg { position: absolute; left: 50%; top: 80px; transform: translate(-50%, 0) rotate(-2deg); background: #FFFDF7; border: 3px solid #1E1A3A; border-radius: 12px; padding: 4px 16px 5px; font-family: var(--display); font-size: 1.15rem; box-shadow: 0 4px 0 #1E1A3A; white-space: nowrap; opacity: 0; }
 .g-chute .ch-seg.on { animation: chSlide 2.3s cubic-bezier(.3, 1.3, .5, 1) forwards; }
 @keyframes chSlide { 0% { opacity: 0; transform: translate(-50%, -46px) rotate(10deg) } 14% { opacity: 1; transform: translate(-50%, 0) rotate(-2deg) } 82% { opacity: 1; transform: translate(-50%, 0) rotate(-2deg) } 100% { opacity: 0; transform: translate(-50%, 60px) rotate(-9deg) } }
 .g-chute .p3-note { top: 108px; }
@@ -71,7 +71,7 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .g-chute .ch-rail { top: 74px; height: 38%; }
   .g-chute .ch-place b { font-size: 2.1rem; }
-  .g-chute .ch-seg { top: 58px; }
+  .g-chute .ch-seg { top: 72px; }
   .g-chute .ch-card { bottom: 8%; padding: 8px 14px 10px; }
   .g-chute .p3-big { top: 20%; }
   .g-chute .ch-board { width: min(94%, 760px); max-height: 94%; padding: 8px 12px; }
@@ -81,3 +81,8 @@
   .g-chute .ch-aw { grid-template-columns: repeat(4, 1fr); margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .g-chute .ch-speed { display: none; } }
+
+.g-chute .p3-b2 { width: 84px; height: 84px; background: #FFB020; }
+.g-chute .p3-b2 span { -webkit-text-stroke: 0; color: #1E1A3A; font-size: 1.02rem; }
+.g-chute .p3-b1 span { font-size: 1.2rem; }
+.g-chute .ch-ui.fini .ch-rail, .g-chute .ch-ui.fini .ch-place, .g-chute .ch-ui.fini .ch-gam { display: none; }

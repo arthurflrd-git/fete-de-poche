@@ -7,8 +7,8 @@
   'use strict';
   var C = global.CaddieCore = {};
   var SUB = 1 / 60, G = 23, R = 0.95, LAPS = 3, CLOSE_S = 18, MAX_RUN = 140;
-  var PRES_S = 4.6, CD_S = 3.2, RES_S = 6.5, RESF_S = 4;
-  var MAXS = 17.5, BOOST = 26, CHARGE = [0.5, 1.15, 1.95], CHARGE_T = [0, 0.7, 1.25, 1.9];
+  var PRES_S = 4.6, CD_S = 3.2, RES_S = 7, RESF_S = 4.5;
+  var MAXS = 16.8, BOOST = 25.5, CHARGE = [0.5, 1.15, 1.95], CHARGE_T = [0, 0.7, 1.25, 1.9];
   var PTS = [10, 8, 6, 5, 4, 3, 2, 1], BASKET = 2, MAXART = 20;
   C.K = { LAPS: LAPS, CLOSE_S: CLOSE_S, PTS: PTS, BASKET: BASKET, R: R, CHARGE: CHARGE, MAXS: MAXS, BOOST: BOOST, PRES_S: PRES_S, CD_S: CD_S, RES_S: RES_S, RESF_S: RESF_S, MAX_RUN: MAX_RUN, MAXART: MAXART };
 
@@ -327,7 +327,7 @@
       var n = Math.max(2, Math.round((o.lat1 - o.lat0) / 0.9)); for (i = 0; i <= n; i++) { q = C.pos(P, o.s, o.lat0 + (o.lat1 - o.lat0) * i / n); out.push([q.x, q.z, o.r, q.h, q.y]); }
       return out;
     }
-    if (o.balaye) { for (i = 0; i < o.n; i++) { var u = ((t + o.ph) / o.per) % 1, la = -o.balaye + 2 * o.balaye * u - i * 2.3; q = C.pos(P, o.s, 0); var A = P.p[q.i]; out.push([q.x + A.nx * la, q.z + A.nz * la, o.r, Math.atan2(A.nx, A.nz), q.y]); } return out; }
+    if (o.balaye) { for (i = 0; i < o.n; i++) { var u = ((t + o.ph) / o.per) % 1, la = -o.balaye + 2 * o.balaye * u - i * 2.3, lm = P.hw + 2.2, hid = Math.abs(la) > lm; la = clamp(la, -lm, lm); /* hors de l'allée : caché dans les rayons (rayon nul) */ q = C.pos(P, o.s, 0); var A = P.p[q.i]; out.push([q.x + A.nx * la, q.z + A.nz * la, hid ? 0 : o.r, Math.atan2(A.nx, A.nz), q.y]); } return out; }
     if (o.long) { var a = (t + o.ph) / o.per * Math.PI * 2; q = C.pos(P, o.s + Math.sin(a) * o.long, o.lat); out.push([q.x, q.z, o.r, q.h + (Math.cos(a) > 0 ? 0 : Math.PI), q.y]); return out; }
     if (o.amp) {
       var b = (t + o.ph) / o.per * Math.PI * 2, lat = o.bias ? o.bias - (o.bias > 0 ? 1 : -1) * Math.max(0, Math.sin(b)) * o.amp + (o.bias > 0 ? 1 : -1) * 1.6 : Math.sin(b) * o.amp;
@@ -358,7 +358,7 @@
   /* ------------------------------ hôte ------------------------------ */
   C.hostInit = function (players, opts) {
     opts = opts || {};
-    var nm = opts.manches === '3' ? 3 : opts.manches === '1' ? 1 : 2, list = [], bag = C.IDS.slice(), i;
+    var nm = opts.manches === '2' ? 2 : opts.manches === '1' ? 1 : 3, list = [], bag = C.IDS.slice(), i;
     if (C.IDS.indexOf(opts.circuit) >= 0) for (i = 0; i < nm; i++) list.push([opts.circuit, i % 2]);
     else for (i = 0; i < nm; i++) list.push([bag.splice(Math.floor(rand() * bag.length), 1)[0], 0]);
     var st = { T: 0, ph: 'pres', t: 0, acc: 0, man: 0, list: list, fou: opts.micro === 'fou', carts: [], ev: [], evN: 0, nid: 1, tick: 0, over: false, res: null };
@@ -374,7 +374,7 @@
     var g = st.carts.slice(); if (st.man) g.sort(function (a, b) { return a.tot - b.tot; }); else for (var i = g.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)), x = g[i]; g[i] = g[j]; g[j] = x; }
     g.forEach(function (c, idx) {
       var k = newKart(T, idx), q; for (q in k) c[q] = k[q];
-      c.prog = c.s - T.L; c.lap = 1; c.rank = idx; c.fin = 0; c.item = ''; c.rl = 0; c.shd = 0; c.bag = 0; c.far = 0; c.savon = 0; c.arts = 5; c.canon = 0; c.is = 0; c.id = 0; c.bangN = 0; c.safe = 0;
+      c.prog = c.s - T.L; c.lap = 1; c.rank = idx; c.fin = 0; c.item = ''; c.rl = 0; c.shd = 0; c.bag = 0; c.far = -5; c.savon = 0; c.arts = 5; c.canon = 0; c.is = 0; c.id = 0; c.bangN = 0; c.safe = 0;
     });
     for (var a = 0; a < 14; a++) addArt(st);
   }
@@ -483,7 +483,7 @@
         var hi = c.y - e.y > 0.35;
         if (e.k === 'flaque' || e.k === 'savon') { if (hi || c.air) continue; if (hurt(st, c, e.k) && e.k === 'savon') return false; }
         else if (e.k === 'pasteque') { hurt(st, c, 'pasteque', 1.15); ev(st, 'splash', '', [r1(e.x), r1(e.z), r1(e.y)]); return false; }
-        else if (e.k === 'farine') { if (e.own !== c.pid && c.far <= 0 && c.inv <= 0) { if (c.shd > 0) { c.shd = 0; c.inv = 1; ev(st, 'bloque', c.pid, 'farine'); } else { c.far = 3.4; ev(st, 'farine', c.pid); } } }
+        else if (e.k === 'farine') { if (e.own !== c.pid && c.far <= -5 && c.inv <= 0) { if (c.shd > 0) { c.shd = 0; c.inv = 1; ev(st, 'bloque', c.pid, 'farine'); } else { c.far = 2.8; ev(st, 'farine', c.pid); } } }
         else if (e.k === 'or') { if (c.bo < 0.8 && !c.air) { c.bo = 1.1; c.pop = 9; } }
         else if (e.k === 'palette') { bounce(st, c, e.x, e.z, r, 0.6, 'palette', true); }
         else if (e.k === 'ballon') { bounce(st, c, e.x, e.z, r, 0.5, 'ballon', false); e.vx = c.vx * 0.9 - dx * 3; e.vz = c.vz * 0.9 - dz * 3; e.vy = 7; }
@@ -518,7 +518,7 @@
       c.prog += dS(T, s0, c.s);
       if (c.bang > 0) { var b = c.bang; c.bang = 0; if (!c.fin && c.inv <= 0) { if (b > 9.5) { spill(st, c, 2); c.stats.choc++; ev(st, 'boum', c.pid, Math.round(b)); } else if (b > 5.5) { if (rand() < 0.5) spill(st, c, 1); ev(st, 'boum', c.pid, Math.round(b)); } } }
       if (c.pop) { ev(st, 'boost', c.pid, c.pop); c.pop = 0; }
-      if (c.shd > 0) c.shd -= dt; if (c.bag > 0) c.bag -= dt; if (c.far > 0) c.far -= dt;
+      if (c.shd > 0) c.shd -= dt; if (c.bag > 0) c.bag -= dt; if (c.far > -5) c.far -= dt;
       if (c.savon > 0) { var b4 = Math.ceil(c.savon * 4); c.savon -= dt; if (Math.ceil(c.savon * 4) !== b4 && !c.air) ent(st, 'savon', c.x - Math.sin(c.h) * 2.4, c.z - Math.cos(c.h) * 2.4, c.y, 16, { own: c.pid, arm: 0.6 }); }
       if (c.rl > 0) { c.rl -= dt; if (c.rl <= 0) { c.rl = 0; c.item = c.next; ev(st, 'recu', c.pid, c.item); } }
       var lap = clamp(Math.floor(c.prog / T.L) + 1, 1, LAPS);

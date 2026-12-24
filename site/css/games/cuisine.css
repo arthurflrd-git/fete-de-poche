@@ -1,0 +1,141 @@
+/* Cuisine Panique : tickets de commande, ardoise de recette, annonces */
+.g-cuisine .cu { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.g-cuisine .cu-ui { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: var(--ink); }
+
+/* ---------- barre : chrono, caisse et étoiles ---------- */
+.g-cuisine .cu-bar { position: absolute; top: 6px; left: calc(8px + var(--sl, 0px)); right: calc(8px + var(--sr, 0px)); display: flex; align-items: center; gap: 8px; }
+.g-cuisine .cu-clock { flex: none; background: #2B2740; color: #FFE98A; border: 3px solid var(--ink); border-radius: 12px; padding: 1px 10px 2px; box-shadow: 0 3px 0 var(--ink), inset 0 0 0 2px rgba(255, 255, 255, .14);
+  font-family: var(--display); font-size: 1.3rem; line-height: 1.25; min-width: 62px; text-align: center; }
+.g-cuisine .cu-clock.hot { background: #F0423C; color: #fff; animation: cuPulse .6s infinite; }
+.g-cuisine .cu-cash { flex: 1; min-width: 0; max-width: 300px; display: flex; align-items: center; gap: 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 0 14px 0 6px; height: 34px; box-shadow: 0 3px 0 var(--ink); }
+.g-cuisine .cu-cash.bump { animation: cuBump .4s cubic-bezier(.3, 1.8, .5, 1); }
+.g-cuisine .cu-coin { flex: none; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 38% 35%, #FFF2A8 0 26%, #FFC531 28%); border: 2.5px solid var(--ink); }
+.g-cuisine .cu-cash b { font-family: var(--display); font-weight: 400; font-size: 1.2rem; min-width: 2.1ch; }
+.g-cuisine .cu-stars { position: relative; flex: 1; height: 10px; border: 2.5px solid var(--ink); border-radius: 99px; background: #E4DCCB; }
+.g-cuisine .cu-stars u { position: absolute; inset: 0; border-radius: 99px; background: #2EC46B; transform-origin: left; transition: transform .4s; }
+.g-cuisine .cu-stars s { position: absolute; top: 50%; width: 22px; height: 22px; margin: -12px 0 0 -11px; background: var(--ink); clip-path: polygon(50% 0, 64% 32%, 100% 36%, 73% 60%, 82% 96%, 50% 76%, 18% 96%, 27% 60%, 0 36%, 36% 32%); }
+.g-cuisine .cu-stars s::after { content: ''; position: absolute; inset: 3.5px; background: #B9B1A2; clip-path: inherit; }
+.g-cuisine .cu-stars s.on { transform: scale(1.2); }
+.g-cuisine .cu-stars s.on::after { background: #FFD23F; }
+.g-cuisine .cu-combo { flex: none; font-family: var(--display); font-size: 1rem; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke; opacity: 0; width: 0; white-space: nowrap; }
+.g-cuisine .cu-combo.on { opacity: 1; width: auto; }
+
+/* ---------- tickets ---------- */
+.g-cuisine .cu-tix { position: absolute; top: 46px; left: calc(6px + var(--sl, 0px)); right: calc(6px + var(--sr, 0px)); display: flex; gap: 5px; align-items: flex-start; }
+.g-cuisine .cu-tix::before { content: ''; position: absolute; left: -10px; right: -10px; top: 2px; height: 7px; background: #C3CAD8; border: 2.5px solid var(--ink); border-left: 0; border-right: 0; }
+.g-cuisine .cu-t { position: relative; flex: 0 1 calc((100% - 25px) / var(--n, 5)); max-width: 92px; min-width: 0; background: #FFFDF2; border: 2.5px solid var(--ink); border-radius: 4px 4px 10px 10px; padding: 9px 2px 4px; box-shadow: 0 3px 0 var(--ink);
+  display: flex; flex-direction: column; align-items: center; animation: cuIn .35s cubic-bezier(.3, 1.5, .5, 1); transform-origin: top; }
+.g-cuisine .cu-t .tb { position: absolute; left: 4px; right: 4px; top: 3px; height: 6px; background: #E0D8C6; border-radius: 9px; overflow: hidden; }
+.g-cuisine .cu-t .tb i { display: block; height: 100%; background: #2EC46B; transform-origin: left; }
+.g-cuisine .cu-t.mid .tb i { background: #FFB01F; }
+.g-cuisine .cu-t.bad { background: #FFD9D3; animation: cuShake .4s infinite; }
+.g-cuisine .cu-t.bad .tb i { background: #F0423C; }
+.g-cuisine .cu-t .td { height: 42px; }
+.g-cuisine .cu-t .td svg { width: 44px; height: 44px; display: block; }
+.g-cuisine .cu-t .ti { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; margin-top: 2px; border-top: 2px dashed #CBBFA8; padding-top: 2px; }
+.g-cuisine .cu-t .ti svg { display: block; width: 27px; height: 27px; }
+.g-cuisine .cu-t.done { animation: cuDone .42s forwards; background: #C9F7DC; }
+.g-cuisine .cu-t.lost { animation: cuLost .42s forwards; background: #FF8A8A; }
+
+/* ---------- annonces, nouvelle recette, coup de main ---------- */
+.g-cuisine .cu-ann { position: absolute; left: 50%; top: 178px; transform: translate(-50%, -14px) scale(.8); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); width: max-content; background: var(--ac, #FFD23F); border: 3px solid var(--ink); border-radius: 14px;
+  padding: 5px 14px 6px 8px; box-shadow: 0 4px 0 var(--ink); opacity: 0; transition: opacity .18s, transform .18s; }
+.g-cuisine .cu-ann.on { opacity: 1; transform: translate(-50%, 0) rotate(-1deg); }
+.g-cuisine .cu-ann span { font-size: 1.6rem; line-height: 1; }
+.g-cuisine .cu-ann b { font-family: var(--display); font-weight: 400; font-size: 1.08rem; line-height: 1.1; }
+.g-cuisine .cu-new { position: absolute; left: 50%; top: 176px; transform: translate(-50%, -20px) scale(.5) rotate(-6deg); opacity: 0; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), opacity .2s; background: #2F4A3E; color: #fff; border: 4px solid #B9763A; outline: 3px solid var(--ink); border-radius: 12px;
+  padding: 5px 12px 6px 8px; box-shadow: 0 5px 0 3px var(--ink); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); }
+.g-cuisine .cu-new.on { transform: translate(-50%, 0) rotate(-1deg); opacity: 1; }
+.g-cuisine .cu-new svg { flex: none; }
+.g-cuisine .cu-new small { display: block; font-size: .875rem; font-weight: 800; color: #FFE98A; line-height: 1.1; }
+.g-cuisine .cu-new b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.2rem; line-height: 1.1; }
+.g-cuisine .cu-new p { display: inline-flex; align-items: center; gap: 3px; margin: 4px 0 0; background: #FFFDF2; color: var(--ink); border-radius: 9px; padding: 1px 6px; }
+.g-cuisine .cu-new p svg { width: 28px; height: 28px; }
+.g-cuisine .cu-new p i { font-style: normal; font-family: var(--display); }
+.g-cuisine .cu-help { position: absolute; left: 50%; bottom: calc(192px + var(--sb, 0px)); transform: translate(-50%, 8px); background: #2EE6A8; border: 3px solid var(--ink); border-radius: 99px; padding: 4px 14px; font-weight: 800; box-shadow: 0 3px 0 var(--ink); opacity: 0; transition: opacity .2s, transform .2s; white-space: nowrap; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; }
+.g-cuisine .cu-help.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- commandes du kit ---------- */
+.g-cuisine .p3-btns { width: 196px; height: 176px; }
+.g-cuisine .p3-b1 { width: 100px; height: 100px; background: #2EE6A8; }
+.g-cuisine .p3-b2 { width: 88px; height: 88px; left: 0; bottom: 78px; background: #FF5D8F; }
+.g-cuisine .p3-b1 span { font-size: 1.1rem; }
+.g-cuisine .p3-b2 span { font-size: 1.02rem; -webkit-text-stroke: 3px var(--ink); paint-order: stroke; }
+.g-cuisine .p3-b1.dim { background: #B8DDCF; }
+.g-cuisine .p3-b1.dim span { opacity: .5; }
+.g-cuisine .p3-b2.hot { animation: cuHot .5s infinite alternate; }
+.g-cuisine .p3-note { top: 180px; }
+.g-cuisine .p3-big.go { font-size: clamp(2.2rem, 11vmin, 5rem); }
+
+/* ---------- fin ---------- */
+.g-cuisine .cu-end { position: absolute; inset: 0; display: none; place-items: center; padding: 8px; }
+.g-cuisine .cu-end.on { display: grid; }
+.g-cuisine .cu-card { width: min(100%, 430px); max-height: 100%; overflow: hidden; background: #FFFDF2; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 7px 0 var(--ink); padding: 12px 12px 14px; text-align: center; animation: cuIn .45s cubic-bezier(.3, 1.5, .5, 1);
+  background-image: repeating-conic-gradient(#F0423C 0 25%, #fff 0 50%); background-size: 24px 24px; background-position: 0 0; background-repeat: repeat-x; padding-top: 34px; }
+.g-cuisine .cu-card h3 { font-family: var(--display); font-weight: 400; font-size: 1.7rem; margin: 0; line-height: 1.1; }
+.g-cuisine .es { display: flex; justify-content: center; gap: 4px; margin: 4px 0; }
+.g-cuisine .es svg { width: 58px; height: 58px; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; fill: #D9D2C3; }
+.g-cuisine .es svg.on { fill: #FFD23F; animation: cuStar .5s backwards cubic-bezier(.3, 1.8, .5, 1); }
+.g-cuisine .es svg:nth-child(2) { width: 70px; height: 70px; margin-top: -8px; }
+.g-cuisine .ec { margin: 0 0 8px; font-weight: 700; }
+.g-cuisine .ec b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
+.g-cuisine .et { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; text-align: left; }
+.g-cuisine .et > div { display: flex; align-items: center; gap: 6px; background: #fff; border: 2.5px solid var(--ink); border-radius: 12px; padding: 2px 6px 2px 3px; min-width: 0; }
+.g-cuisine .et > div.me { background: var(--sun); }
+.g-cuisine .et span { min-width: 0; line-height: 1.1; }
+.g-cuisine .et span b, .g-cuisine .et span em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.g-cuisine .et span em { font-style: normal; font-size: .875rem; color: #C2305F; font-weight: 700; }
+
+@keyframes cuPulse { 50% { transform: scale(1.07) } }
+@keyframes cuBump { 0% { transform: scale(1.1) } }
+@keyframes cuIn { from { transform: translateY(-50px) scale(.8); opacity: 0 } }
+@keyframes cuShake { 0%, 100% { transform: rotate(-1.6deg) } 50% { transform: rotate(1.6deg) } }
+@keyframes cuDone { 40% { transform: scale(1.15) } to { transform: translateY(-120px) scale(.7); opacity: 0 } }
+@keyframes cuLost { 30% { transform: rotate(8deg) } to { transform: translateY(140px) rotate(30deg); opacity: 0 } }
+@keyframes cuHot { to { filter: brightness(1.18); box-shadow: 0 5px 0 var(--ink), 0 0 0 6px rgba(255, 225, 74, .55); } }
+@keyframes cuStar { from { transform: scale(0) rotate(-90deg) } }
+
+/* ---------- paysage : tout tient dans les marges, la cuisine au milieu ---------- */
+@media (orientation: landscape) {
+  .g-cuisine .cu-bar { right: auto; width: calc(17% - 4px); min-width: 116px; flex-direction: column; align-items: stretch; gap: 6px; }
+  .g-cuisine .cu-clock { align-self: flex-start; }
+  .g-cuisine .cu-cash { flex: none; flex-wrap: wrap; height: auto; padding: 1px 8px 8px 6px; column-gap: 6px; row-gap: 5px; max-width: none; }
+  .g-cuisine .cu-stars { flex: 1 0 100%; margin-right: 5px; }
+  .g-cuisine .cu-tix { left: auto; right: calc(6px + var(--sr, 0px)); top: 6px; width: 168px; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .g-cuisine .cu-tix::before { display: none; }
+  .g-cuisine .cu-t { flex: 0 0 53px; padding-top: 9px; }
+  .g-cuisine .cu-t .td { height: 30px; }
+  .g-cuisine .cu-t .td svg { width: 32px; height: 32px; }
+  .g-cuisine .cu-t .ti svg { width: 22px; height: 22px; }
+  .g-cuisine .cu-ann { top: 10px; }
+  .g-cuisine .cu-new { left: calc(8px + var(--sl, 0px)); top: 128px; width: max(150px, 17%); flex-direction: column; gap: 2px; text-align: center; padding: 5px 6px 7px; transform: translate(-60px, 0) scale(.5); }
+  .g-cuisine .cu-new.on { transform: rotate(-1deg); }
+  .g-cuisine .cu-new b { font-size: 1.05rem; }
+  .g-cuisine .cu-new > svg { width: 44px; height: 44px; }
+  .g-cuisine .cu-help { bottom: calc(10px + var(--sb, 0px)); }
+  .g-cuisine .p3-note { top: 12px; }
+  .g-cuisine .cu-combo { font-size: 1.05rem; }
+  .g-cuisine .cu-card { width: min(100%, 620px); padding-top: 30px; }
+  .g-cuisine .et { grid-template-columns: repeat(4, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .g-cuisine .p3-btns { transform: scale(.88); transform-origin: right bottom; }
+  .g-cuisine .p3-b2 { left: auto; right: 104px; bottom: 0; }
+  .g-cuisine .p3-btns { height: 104px; }
+  .g-cuisine .es svg { width: 46px; height: 46px; } .g-cuisine .es svg:nth-child(2) { width: 54px; height: 54px; }
+}
+.g-cuisine .cu-tix.many { gap: 3px; }
+.g-cuisine .cu-tix.many .ti svg { width: 23px; height: 23px; margin: 0 -1px; }
+@media (orientation: portrait) and (max-height: 720px) {
+  .g-cuisine .p3-btns { height: 104px; }
+  .g-cuisine .p3-b1 { width: 96px; height: 96px; }
+  .g-cuisine .p3-b2 { width: 84px; height: 84px; left: auto; right: 101px; bottom: 0; }
+  .g-cuisine .cu-help { bottom: calc(122px + var(--sb, 0px)); }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  .g-cuisine .cu-t { max-width: 116px; }
+  .g-cuisine .cu-t .ti svg { width: 34px; height: 34px; }
+  .g-cuisine .cu-t .td { height: 54px; } .g-cuisine .cu-t .td svg { width: 56px; height: 56px; }
+}
+/* téléphone haut : la nouvelle recette s'affiche sous la cuisine, jamais dessus */
+@media (orientation: portrait) and (min-height: 721px) and (max-width: 699px) { .g-cuisine .cu-new { top: auto; bottom: calc(190px + var(--sb, 0px)); } }

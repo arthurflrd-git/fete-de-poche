@@ -116,7 +116,7 @@
   }
   function tol(n) { return n <= 3 ? 0 : n <= 6 ? 1 : 2; }
   var KNOWN = null;
-  function known(k) { if (!KNOWN) { KNOWN = {}; data().WORDS.forEach(function (w) { KNOWN[bare(w.t).join('')] = w.i; }); } return KNOWN[k]; }
+  function known(k) { if (!KNOWN) { KNOWN = {}; data().WORDS.forEach(function (w) { KNOWN[bare(w.t).join('')] = w.i; }); data().WORDS.forEach(function (w) { (data().ALIAS[w.t] || []).forEach(function (a) { var x = bare(a).join(''); if (KNOWN[x] === undefined) KNOWN[x] = w.i; }); }); } return KNOWN[k]; }
   // → 2 trouvé, 1 « tu brûles », 0 non
   function match(w, guess) {
     var g = bare(guess), gs = g.join(''), best = 0; if (!gs) return 0;
@@ -131,7 +131,7 @@
       }
       if (a.length > 1) {
         var hit = a.filter(function (x) { return g.some(function (y) { return lev(x, y) <= tol(x.length); }); }).length;
-        if (a.length > 2 && hit / a.length >= 0.6) { best = 2; return; }
+        if (a.length > 2 && hit / a.length >= 0.6 && (other === undefined || other === w.i)) { best = 2; return; }
         if (hit) best = Math.max(best, 1);
       }
       if (d <= tol(as.length) + 1 && as.length > 3) best = Math.max(best, 1);
@@ -140,7 +140,7 @@
   }
 
   /* ---------------- partie ---------------- */
-  function roundsFor(n) { return n <= 3 ? 3 : 2; }
+  function roundsFor(n) { return n <= 4 ? 3 : 2; }
   function hostInit(players, opts) {
     opts = opts || {};
     var W = data().WORDS, n = players.length;
