@@ -138,3 +138,4 @@
 .recap .st { color: #b77b00; } .recap .st s { text-decoration: none; opacity: .3; }
 .mode-row.three .tile-ico { display: grid; place-items: center; width: 100%; }
 .mode-row.three .mode-tile b { width: 100%; }
+.final-btns { position: sticky; bottom: -1px; z-index: 3; background: linear-gradient(transparent, var(--paper) 14px); padding: 16px 0 6px; margin: 0 -4px; }
