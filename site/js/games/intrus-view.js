@@ -116,8 +116,8 @@
     else if (s.ph === 'indice') {
       if (s.sp === me && !spec) h = '<p class="in-t hot">À toi : dis un indice à voix haute !</p><button class="in-btn go" data-act="dit">C’est dit !</button><form class="in-say"><input type="text" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="ou écris-le ici" aria-label="Ton indice écrit"><button type="submit">Afficher</button></form><p class="in-no"></p>' + e;
       else h = '<p class="in-t">' + esc(name(s.sp)) + ' donne un indice…</p><p class="in-n">' + (s.duo ? 'Même mot que toi ? Bluff ?' : next(s)) + '</p>' + e;
-    } else if (s.ph === 'debat') { var on = s.go.indexOf(me) >= 0; h = '<p class="in-t">Débattez ! Qui fait semblant ?</p><p class="in-n">Touche un suspect pour le montrer du doigt.</p>' + (spec ? '' : '<button class="in-btn ' + (on ? 'on' : '') + '" data-act="go">' + (on ? 'Prêt à voter ✓' : 'Passer au vote') + ' <small>' + s.go.length + '/' + (Math.floor(s.act.length / 2) + 1) + '</small></button>') + e; }
-    else if (s.ph === 'vote') h = '<p class="in-t hot">' + (s.v && !spec ? 'Tu accuses ' + esc(name(s.v)) + '.' : 'Vote secret : touche l’intrus !') + '</p><p class="in-n">' + (s.v && !spec ? 'Tu peux encore changer d’avis.' : 'Personne ne saura qui tu accuses.') + '</p>' + e;
+    } else if (s.ph === 'debat') { var on = s.go.indexOf(me) >= 0; h = '<p class="in-t">Débattez ! Qui fait semblant ?</p><p class="in-n">' + (spec ? 'Les soupçons volent…' : 'Touche un suspect pour le montrer du doigt.') + '</p>' + (spec ? '' : '<button class="in-btn ' + (on ? 'on' : '') + '" data-act="go">' + (on ? 'Prêt à voter ✓' : 'Passer au vote') + ' <small>' + s.go.length + '/' + (Math.floor(s.act.length / 2) + 1) + '</small></button>') + e; }
+    else if (s.ph === 'vote') h = '<p class="in-t hot">' + (s.v && !spec ? 'Tu accuses ' + esc(name(s.v)) + '.' : spec ? 'Vote secret en cours' : 'Vote secret : touche l’intrus !') + '</p><p class="in-n">' + (s.v && !spec ? 'Tu peux encore changer d’avis.' : 'Personne ne saura qui tu accuses.') + '</p>' + e;
     else if (s.ph === 'suspense') h = '<p class="in-t">' + (s.acc.length === 1 ? 'La brigade accuse…' : s.acc.length ? 'La brigade hésite…' : 'Personne n’a voté !') + '</p><p class="in-drum"><i></i><i></i><i></i></p>';
     else if (s.ph === 'sauve') {
       if (s.opts && !spec) h = '<p class="in-t hot">Démasqué ! Trouve le mot pour te sauver.</p><div class="in-opts">' + s.opts.map(function (o, i) { return '<button data-sauve="' + i + '" class="' + wsz(o) + '">' + esc(cap(o)) + '</button>'; }).join('') + '</div>';
@@ -154,6 +154,7 @@
     if (fresh || Math.abs(clock() - s.left) > 1.3) V.end = now() + (fresh && s.left >= s.dur - 0.01 ? s.dur : Math.max(0, s.left - (fresh ? 0 : 0.4))) * 1000;
     set($('.in-r'), '<span>' + (s.duo ? 'Manche ' : 'Enquête ') + '</span>' + s.r + '/' + s.R); set($('.in-cat'), cat(s)); set($('.in-dif'), s.duo ? '' : '<em class="' + s.dif + '">' + DIF[s.dif] + '</em>');
     if (fresh) { V.shown = -1; V.root.className = 'in p-' + s.ph + (s.duo ? ' duo' : ''); if (s.ph === 'mot' || s.ph === 'choix') V.sure = false; V.saved = false; sounds(s, prev); }
+    V.root.classList.toggle('spec', !!ctx.spectating);
     pols(s); if (fresh) { later(string, 230); later(string, 450); }
     var ph = panel(s), P = $('.in-panel'), inp = $('.in-say input'), val = inp && document.activeElement === inp ? inp.value : null;
     // l'enveloppe ouverte ne doit pas se refermer toute seule pendant la lecture, sauf changement d'étape

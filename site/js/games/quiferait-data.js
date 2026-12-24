@@ -25,7 +25,7 @@
       'réparer une fuite avec du ruban adhésif et de l’espoir|Brevet de Plomberie Optimiste', 'accrocher un cadre de travers et dire que c’est voulu|Grand Prix de l’Art Penché', 'mettre un pull rouge avec le linge blanc|Créateur Officiel du Rose',
       'faire le ménage uniquement quand il y a autre chose à faire|Champion du Monde du Détour', 'avoir une chaise réservée aux habits « pas sales, pas propres »|Gardien de la Chaise Sacrée', 'faire tomber le savon sept fois de suite|Record du Savon Volant',
       'sonner chez les voisins pour demander un œuf, puis la farine, puis le four|Voisinage de l’Année', 'coller une assiette en morceaux et la remettre au placard sans rien dire|Restauration Très Discrète', 'chasser un moustique à trois heures du matin avec une pantoufle|Légende de la Chasse Nocturne',
-      'mettre trois réveils et n’en entendre aucun|Académie du Gros Dodo', 'crier « c’est prêt ! » quand rien n’est prêt|Cloche d’Or du Faux Départ', 'plier un drap-housse en boule et déclarer victoire|Origami de l’Extrême',
+      'mettre trois réveils et n’en entendre aucun|Académie du Grand Dodo', 'crier « c’est prêt ! » quand rien n’est prêt|Cloche d’Or du Faux Départ', 'plier un drap-housse en boule et déclarer victoire|Origami de l’Extrême',
       'garder la même éponge jusqu’à ce qu’elle ait un prénom|Prix de la Fidélité Ménagère', 'décorer toute la maison pour l’anniversaire d’une plante|Direction Générale des Guirlandes', 'éteindre la lumière en sautant dans le lit pour échapper aux monstres|Médaille du Saut Sécurisé'
     ],
     lune: [

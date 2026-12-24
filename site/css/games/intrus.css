@@ -68,3 +68,4 @@
 
 .p-fin .in-over { padding-top: 54px; } @media (max-width: 430px) { .in-r span { display: none; } }
 @media (max-height: 700px) and (orientation: portrait) { .in-pols.n7, .in-pols.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 5px; } .in-pols.n7 .in-pol, .in-pols.n8 .in-pol { padding: 4px 4px 3px !important; } .in-pols.n7 .in-ph svg, .in-pols.n8 .in-ph svg { transform: scale(.82); margin: -9px 0; } .in-pols.n7 .in-pol > b, .in-pols.n8 .in-pol > b { font-size: .875rem; } .in-pols.n7 .in-pol small, .in-pols.n8 .in-pol small { display: none; } .in-pols.n7 .in-mk:not(:empty), .in-pols.n8 .in-mk:not(:empty) { font-size: .8rem; letter-spacing: -1px; right: 0; padding: 0 3px; } }
+@media (orientation: portrait) { .in.spec { padding-bottom: calc(72px + var(--sb)); } .in.spec .in-shut { padding: 3px; } }

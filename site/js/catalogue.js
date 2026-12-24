@@ -11,6 +11,7 @@
  *
  * Une fiche : { id, n, desc, cats:[1re = principale], mode, min, max, dur:[minMin, minMax], js:[noms sans .js], css:[noms],
  *               deps:['party3d'|'party-kit'], nouveau, calm, retired, hidden }
+ *   mode2 : mode affiché quand on joue à deux, s'il change
  *   mode : 'solo' (chacun pour soi) | 'coop' | 'equipes' | 'bluff' | 'mixte'
  *   steps   = règles illustrées des anciens jeux [[emoji, texte]] (les nouveaux les déclarent dans leur code)
  *   humains = se joue entre vraies personnes : pas proposé contre des robots
@@ -58,13 +59,13 @@
       desc: 'Mini-golf avec canons, portails et trous baladeurs. Tout le monde joue en même temps.' }),
     neuf({ id: 'dessin', n: 'Dessine-moi ça !', cats: ['ensemble', 'chaos'], mode: 'solo', min: 2, max: 8, dur: [5, 8], data: true, humains: true,
       desc: 'Dessine ton mot au doigt, fais deviner les autres, ris du résultat.' }),
-    neuf({ id: 'intrus', n: 'L’Intrus', cats: ['ensemble'], mode: 'bluff', min: 2, max: 8, dur: [4, 6], data: true, humains: true,
+    neuf({ id: 'intrus', n: 'L’Intrus', cats: ['ensemble'], mode: 'bluff', min: 2, max: 8, dur: [5, 7], data: true, humains: true,
       desc: 'Tout le monde a le mot secret, sauf un. Trouvez qui fait semblant.' }),
     neuf({ id: 'quiferait', n: 'Qui ferait ça ?', cats: ['ensemble', 'chaos'], mode: 'solo', min: 2, max: 8, dur: [3, 5], data: true, humains: true,
       desc: 'Situation absurde, vote secret : qui, parmi vous, en serait capable ?' }),
     neuf({ id: 'saboteur', n: 'Saboteur Express', cats: ['ensemble'], mode: 'bluff', min: 2, max: 8, dur: [5, 8], data: true,
       desc: 'Réparez le train ensemble. L’un de vous fait tout pour qu’il n’arrive jamais.' }),
-    neuf({ id: 'mime', n: 'Mime en Folie', cats: ['ensemble', 'chaos'], mode: 'solo', min: 2, max: 8, dur: [3, 7], data: true, humains: true,
+    neuf({ id: 'mime', n: 'Mime en Folie', cats: ['ensemble', 'chaos'], mode: 'solo', mode2: 'coop', min: 2, max: 8, dur: [3, 7], data: true, humains: true,
       desc: 'Lève-toi et mime ! Les autres choisissent la bonne réponse sur leur téléphone.' }),
     neuf({ id: 'bastion', n: 'Bastion de Poche', cats: ['ensemble', 'defi'], mode: 'coop', min: 2, max: 8, dur: [6, 10], deps: ['party3d'],
       desc: 'Un bastion, des vagues de monstres, un rôle pour chacun. Tenez bon.' }),
@@ -136,7 +137,7 @@
     GAMES: GAMES,
     get: function (id) { return byId[id] || null; },
     visible: function () { return GAMES.filter(function (g) { return !g.hidden; }); },
-    modeLabel: function (g) { return MODES[g.mode] || MODES.solo; },
+    modeLabel: function (g, n) { return MODES[n === 2 && g.mode2 || g.mode] || MODES.solo; },
     durLabel: function (g) { return g.dur[0] === g.dur[1] ? g.dur[0] + ' min' : g.dur[0] + '–' + g.dur[1] + ' min'; },
     playersLabel: function (g) { return g.min === g.max ? g.min + ' joueurs' : g.min + '–' + g.max + ' joueurs'; },
     files: function (id) {

@@ -746,7 +746,7 @@
     ov.innerHTML = '<div class="intro-card">' +
       (m.rounds > 1 ? '<p class="intro-round">' + (m.mode === 'plateau' ? 'Mini-jeu du tour ' : 'Jeu ') + m.round + ' sur ' + m.rounds + '</p>' : '') +
       (fiche.id && !fiche.hidden ? '<div class="intro-art">' + CatalogueUI.art(m.gid) + '</div>' : '<div class="intro-ico">' + (g.icon || '') + '</div>') + '<h2>' + esc(g.n || fiche.n || m.gname) + '</h2>' +
-      (fiche.mode ? '<p class="intro-tag">' + esc(Catalogue.modeLabel(fiche)) + '</p>' : '') +
+      (fiche.mode ? '<p class="intro-tag">' + esc(Catalogue.modeLabel(fiche, m.inGame.length)) + '</p>' : '') +
       (g.steps && g.steps.length ? CatalogueUI.stepsHTML(g) : '<p class="intro-desc">' + esc(g.desc || m.gdesc) + '</p>' + ((g.how || HOW[g.id]) ? '<p class="intro-how">' + esc(g.how || HOW[g.id]) + '</p>' : '')) +
       (th ? '<p class="intro-theme">' + th.emoji + ' Décor : ' + esc(th.n) + '</p>' : '') +
       teamChips(m) +

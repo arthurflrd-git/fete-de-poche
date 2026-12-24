@@ -153,3 +153,5 @@
   .intro-card h2 { font-size: 1.4rem; margin: 0; }
   .st-ico, .st-ico svg { height: 34px; }
 }
+/* petits téléphones : l'illustration laisse la place aux règles */
+@media (max-height: 700px) and (orientation: portrait) { .intro-art .art { max-height: 12vh; } .intro-card h2 { font-size: 1.6rem; } .intro-card .steps-row li { padding: 5px 6px; } .intro-card .st-ico, .intro-card .st-ico svg { height: 34px; } .intro-theme { display: none; } }

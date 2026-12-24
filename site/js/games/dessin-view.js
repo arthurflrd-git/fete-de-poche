@@ -252,7 +252,7 @@
   /* ---------- rendu ---------- */
   function fly(ev) {
     var n = document.createElement('span'); n.className = 'ds-emo'; n.style.left = 12 + (ev[0] * 37 % 76) + '%'; n.innerHTML = '<b>' + C().EMOS[ev[2]] + '</b>' + V.ctx.avatar(ev[1], 26);
-    $('.ds-fly').appendChild(n); later(function () { n.remove(); }, 1900);
+    var fly = $('.ds-fly'); if (fly.childNodes.length > 13) fly.removeChild(fly.firstChild); fly.appendChild(n); later(function () { n.remove(); }, 1900);
   }
   function resetInk(s) { V.items = []; V.out = []; V.seq = 0; V.sent = 0; V.cur = null; V.wait = false; V.re = null; V.lastCol = 0; V.col = s.defi === 'mono' ? s.mono : 0; V.wid = s.defi === 'gros' ? 3 : 1; V.round = s.r; }
   function render(s, ctx) {
