@@ -799,10 +799,10 @@ function unitEclair(Core) {
 
 async function main() {
   const [gameArg, nArg, repArg] = process.argv.slice(2);
-  const { Core, errors, ctx, Catalogue } = makeContext(gameArg && gameArg !== 'all' && gameArg !== 'socle' ? gameArg.split(',') : null);
+  const { Core, errors, ctx, Catalogue } = makeContext(gameArg && gameArg !== 'all' && !/^(socle|soiree)$/.test(gameArg) ? gameArg.split(',') : null);
   let fail = 0;
   const run = (label, fn) => { try { const r = fn(); if (r && r.then) return r.then((x) => console.log('  ✓ ' + label + ' — ' + x), (e) => { fail++; console.log('  ✗ ' + label + ' : ' + e.message); }); console.log('  ✓ ' + label + (r ? ' — ' + r : '')); } catch (e) { fail++; console.log('  ✗ ' + label + ' : ' + e.message); errors.length = 0; } };
-  const ids = gameArg === 'socle' ? [] : gameArg && gameArg !== 'all' ? gameArg.split(',') : Core.order;
+  const ids = /^(socle|soiree)$/.test(gameArg) ? [] : gameArg && gameArg !== 'all' ? gameArg.split(',') : Core.order;
   console.log('Jeux chargés : ' + Core.order.join(', '));
   if (!gameArg || gameArg === 'all' || gameArg === 'socle') {
     run('site statique : chemins relatifs, manifeste', () => unitStaticSite(Catalogue));
@@ -842,11 +842,13 @@ async function main() {
     run(id + ' — coupure réseau de 10 s puis retour', () => { const r = simulate(Core, errors, { n: 3, start: { mode: 'single', gid: id }, offAt: 6, backAt: 10 }); return 'fini en ' + r.simSeconds + ' s'; });
     run(id + ' — déconnexion définitive à 2 joueurs', () => { const r = simulate(Core, errors, { n: 2, start: { mode: 'single', gid: id }, offAt: 5 }); return 'fini en ' + r.simSeconds + ' s'; });
   });
-  if (!gameArg || gameArg === 'all' || gameArg === 'socle') {
+  if (!gameArg || gameArg === 'all' || gameArg === 'soiree') {
     run('soirée complète (tous les jeux, 5 joueurs)', () => {
-      const r = simulate(Core, errors, { n: 5, start: { mode: 'party', count: 0 } });
-      return r.rounds.map((x) => x.gid).join(' → ') + ' ; scores ' + JSON.stringify(r.scores);
+      const r = simulate(Core, errors, { n: 5, start: { mode: 'party', count: 0 }, maxSim: 3600 * 5 });
+      return r.rounds.map((x) => x.gid).join(' → ') + ' ; scores ' + JSON.stringify(r.scores) + ' ; ' + Math.round(r.simSeconds / 60) + ' min de jeu';
     });
+  }
+  if (!gameArg || gameArg === 'all' || gameArg === 'socle') {
     run('plateau complet (5 joueurs, 5 tours, plateau au hasard)', () => {
       const r = simulate(Core, errors, { n: 5, start: { mode: 'plateau', count: 5, map: 'random' } });
       if (r.rounds.length !== 5) throw new Error(r.rounds.length + ' mini-jeux');

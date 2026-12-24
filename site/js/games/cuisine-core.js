@@ -63,7 +63,7 @@
   // pièces attendues pour 1, 2 et 3 étoiles (partie normale, par nombre de joueurs présents au départ)
   // = recette moyenne d'une brigade de robots « normaux », mesurée cuisine par cuisine pour 1 à 8 joueurs
   var GOAL = {
-    mamie: [0, 100, 240, 410, 540, 605, 730, 860, 975], cloison: [0, 80, 185, 305, 440, 505, 525, 690, 705], usine: [0, 60, 130, 345, 350, 470, 480, 645, 660],
+    mamie: [0, 100, 240, 410, 540, 605, 730, 860, 975], cloison: [0, 80, 185, 305, 440, 505, 525, 690, 705], usine: [0, 55, 100, 345, 350, 470, 480, 645, 660],
     bateau: [0, 75, 165, 320, 450, 540, 655, 755, 870], route: [0, 70, 160, 315, 435, 490, 605, 710, 835]
   }, STARS = [0.4, 0.95, 1.3];
   var EASE = { usine: 1.3, cloison: 1.12, route: 1.08 }; // cuisines coupées en deux : clients plus patients en petit comité

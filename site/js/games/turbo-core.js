@@ -15,9 +15,9 @@
 
   /* ------------------------------ châssis ------------------------------ */
   C.CH = {
-    puce: { n: 'La Puce', d: 'vive et légère', v: 15.9, acc: 1.15, turn: 1.12, hp: 88, m: 0.85, atk: 0.97 },
-    buggy: { n: 'Le Buggy', d: 'bon partout', v: 15.2, acc: 1, turn: 1, hp: 100, m: 1, atk: 1 },
-    pickup: { n: 'Le Pick-up', d: 'lourd et costaud', v: 14.6, acc: 0.9, turn: 0.9, hp: 114, m: 1.22, atk: 1.02 }
+    puce: { n: 'La Puce', d: 'vive et légère', v: 15.6, acc: 1.12, turn: 1.1, hp: 95, m: 0.88, atk: 1 },
+    buggy: { n: 'Le Buggy', d: 'bon partout', v: 15.35, acc: 1, turn: 1, hp: 100, m: 1, atk: 1 },
+    pickup: { n: 'Le Pick-up', d: 'lourd et costaud', v: 14.9, acc: 0.95, turn: 0.95, hp: 106, m: 1.14, atk: 1 }
   };
   C.CHS = ['puce', 'buggy', 'pickup'];
 
@@ -66,7 +66,7 @@
     A.box.forEach(function (b) { b.c = Math.cos(b[4]); b.s = Math.sin(b[4]); });
     A.rampe.forEach(function (b) { b.c = Math.cos(b[4]); b.s = Math.sin(b[4]); });
     A.len = 0; for (i = 0; i < A.portes.length; i++) { var a = A.portes[i], b = A.portes[(i + 1) % A.portes.length]; A.len += Math.hypot(a[0] - b[0], a[1] - b[1]); }
-    A.tours = clamp(Math.round(620 / A.len), 3, 7);
+    A.tours = clamp(Math.round(({ atelier: 860, flipper: 680, chambre: 480 }[id] || 600) / A.len), 3, 7);
     // grille de circulation des robots
     A.gx = Math.ceil(A.hx * 2 / CELL) + 1; A.gz = Math.ceil(A.hz * 2 / CELL) + 1; A.free = new Uint8Array(A.gx * A.gz);
     for (var gz = 0; gz < A.gz; gz++) for (var gx = 0; gx < A.gx; gx++) A.free[gz * A.gx + gx] = isFree(A, gx * CELL - A.hx, gz * CELL - A.hz) ? 1 : 0;
@@ -82,9 +82,11 @@
   function loc(b, x, z) { var dx = x - b[0], dz = z - b[1]; return [dx * b.c - dz * b.s, dx * b.s + dz * b.c]; }
   C.loc = loc; C.isFree = isFree;
   function cell(A, x, z) { return clamp(Math.round((z + A.hz) / CELL), 0, A.gz - 1) * A.gx + clamp(Math.round((x + A.hx) / CELL), 0, A.gx - 1); }
-  function freeCell(A, x, z) { var c = cell(A, x, z); if (A.free[c]) return c; var b = 1e9, bi = c; for (var i = 0; i < A.free.length; i++) if (A.free[i]) { var p = cpos(A, i), d = Math.hypot(p[0] - x, p[1] - z); if (d < b) { b = d; bi = i; } } return bi; }
+  function freeCell(A, x, z) { var c = cell(A, x, z); if (A.free[c]) return c; if (!A.near) A.near = {}; if (A.near[c] !== undefined) return A.near[c]; var p0 = cpos(A, c); x = p0[0]; z = p0[1]; var b = 1e9, bi = c; for (var i = 0; i < A.free.length; i++) if (A.free[i]) { var p = cpos(A, i), d = Math.hypot(p[0] - x, p[1] - z); if (d < b) { b = d; bi = i; } } return (A.near[c] = bi); }
   function cpos(A, i) { return [(i % A.gx) * CELL - A.hx, Math.floor(i / A.gx) * CELL - A.hz]; }
   C.snapFree = function (A, x, z) { return A.free[cell(A, x, z)] ? [x, z] : cpos(A, freeCell(A, x, z)); };
+  // pour poser une voiture : le point exact doit être libre, pas seulement sa case
+  C.snapSafe = function (A, x, z) { return isFree(A, x, z) ? [x, z] : cpos(A, freeCell(A, x, z)); };
   var N8 = [[1, 0, 10], [-1, 0, 10], [0, 1, 10], [0, -1, 10], [1, 1, 14], [1, -1, 14], [-1, 1, 14], [-1, -1, 14]];
   C.field = function (A, x, z) { // distances vers une cible (mises en cache)
     var t = freeCell(A, x, z); if (A.fields[t]) return A.fields[t];
@@ -120,22 +122,22 @@
   C.step = function (A, c, ix, iz, on, t, dt) {
     var H = C.CH[c.ch] || C.CH.buggy, mg = Math.min(1, Math.hypot(ix, iz)), i, q, l; hit.vn = 0; hit.k = '';
     if (c.stun > 0) { c.stun -= dt; mg = 0; on = 0; }
-    var sh = Math.sin(c.h), ch = Math.cos(c.h), f = c.vx * sh + c.vz * ch, s = c.vx * ch - c.vz * sh, grip = 3.6, slow = c.glue > 0 ? 0.5 : 1;
+    var sh = Math.sin(c.h), ch = Math.cos(c.h), f = c.vx * sh + c.vz * ch, s = c.vx * ch - c.vz * sh, grip = 6, slow = c.glue > 0 ? 0.5 : 1;
     if (!c.air) for (i = 0; i < A.glisse.length; i++) { q = A.glisse[i]; if (Math.hypot(c.x - q[0], c.z - q[1]) < q[2]) { grip = 1; } }
     if (!on) c.tl = 0; var tu = on && c.tb > 0 && !c.tl && mg > 0.1; if (tu) { c.tb -= dt * 0.55; if (c.tb <= 0) { c.tb = 0; c.tl = 1; } }
     c.tu = tu ? 1 : 0;
     if (mg > 0.12) {
       var d = wrapA(Math.atan2(ix, iz) - c.h), rate = 5.4 * H.turn * (0.6 + 0.4 * Math.min(1, Math.abs(f) / 7)) * (c.air ? 0.4 : 1);
-      c.w += (clamp(d * 7, -rate, rate) - c.w) * Math.min(1, dt * 14); c.h = wrapA(c.h + c.w * dt);
+      c.w += (clamp(d * 7, -rate, rate) - c.w) * Math.min(1, dt * 14); c.h = wrapA(c.h + c.w * dt); sh = Math.sin(c.h); ch = Math.cos(c.h); f = c.vx * sh + c.vz * ch; s = c.vx * ch - c.vz * sh; // la vitesse garde sa direction : c'est ça, la glisse
       var al = Math.max(0.15, Math.cos(d)), top = (tu || c.bst > 0 ? K.TURBO_V : H.v) * slow * Math.max(0.35, mg) * (0.45 + 0.55 * al);
       if (!c.air) { if (f < top) f += Math.min(top - f, (tu || c.bst > 0 ? 46 : 25) * H.acc * al * dt); else f += (top - f) * Math.min(1, dt * 2.2); }
       if (tu) grip *= 0.8;
-    } else { c.w *= Math.exp(-6 * dt); if (c.stun > 0) c.h = wrapA(c.h + 9 * dt * (c.sg || 1)); if (!c.air) f *= Math.exp(-(c.stun > 0 ? 1.6 : 1.9) * dt); }
+    } else { c.w *= Math.exp(-6 * dt); if (c.stun > 0) { c.h = wrapA(c.h + 9 * dt * (c.sg || 1)); sh = Math.sin(c.h); ch = Math.cos(c.h); f = c.vx * sh + c.vz * ch; s = c.vx * ch - c.vz * sh; } if (!c.air) f *= Math.exp(-(c.stun > 0 ? 1.6 : 1.9) * dt); }
     if (c.air) grip = 0.2; if (c.stun > 0) grip = 1.6;
     if (c.bst > 0) c.bst -= dt;
-    var s0 = s; s *= Math.exp(-grip * dt); if (mg > 0.12 && !c.air) f += Math.abs(s0 - s) * 0.5;
-    c.dr = !c.air && Math.abs(s) > 3 && mg > 0.3 && c.stun <= 0 ? 1 : 0;
-    if (!tu) c.tb = Math.min(1, c.tb + dt * (0.075 + (c.dr ? 0.5 : 0)));
+    var s0 = s; s *= Math.exp(-grip * dt); if (mg > 0.12 && !c.air) f += Math.abs(s0 - s) * 0.9;
+    c.dr = !c.air && Math.abs(s) > 3.5 && mg > 0.3 && c.stun <= 0 ? 1 : 0;
+    if (!tu) c.tb = Math.min(1, c.tb + dt * (0.075 + (c.dr ? 0.42 : 0)));
     sh = Math.sin(c.h); ch = Math.cos(c.h); c.vx = sh * f + ch * s; c.vz = ch * f - sh * s;
     var mx = c.vx, mz = c.vz;
     if (!c.air) { for (i = 0; i < A.tapis.length; i++) { q = A.tapis[i]; if (Math.abs(c.x - q[0]) < q[2] && Math.abs(c.z - q[1]) < q[3]) { mx += q[4]; mz += q[5]; } }
@@ -151,8 +153,8 @@
     for (i = 0; i < A.canard.length; i++) { q = C.canard(A.canard[i], t); if (c.y < 2 && ronde(c, q[0], q[1], 1.5, 0.7)) { hit.k = 'canard'; hit.i = i; } }
     // plaques et ressorts
     if (!c.air) {
-      for (i = 0; i < A.boost.length; i++) { q = A.boost[i]; if (c.bst < 0.3 && Math.hypot(c.x - q[0], c.z - q[1]) < 1.9) { c.bst = 0.8; c.vx = c.vx * 0.3 + Math.sin(q[2]) * 23; c.vz = c.vz * 0.3 + Math.cos(q[2]) * 23; c.pop = 1; } }
-      for (i = 0; i < A.ressort.length; i++) { q = A.ressort[i]; if (Math.hypot(c.x - q[0], c.z - q[1]) < 1.7) { c.vy = 11; c.air = 1; c.y += 0.05; c.pop = 2; } }
+      for (i = 0; i < A.boost.length; i++) { q = A.boost[i]; if (c.bst < 0.3 && c.vx * Math.sin(q[2]) + c.vz * Math.cos(q[2]) > -0.5 && Math.hypot(c.x - q[0], c.z - q[1]) < 1.9) { c.bst = 0.8; c.vx = c.vx * 0.3 + Math.sin(q[2]) * 23; c.vz = c.vz * 0.3 + Math.cos(q[2]) * 23; c.pop = 1; } }
+      for (i = 0; i < A.ressort.length; i++) { q = A.ressort[i]; if (Math.hypot(c.x - q[0], c.z - q[1]) < 1.7) { c.vy = 11; c.air = 1; c.y += 0.05; c.pop = 2; var rv = Math.hypot(c.vx, c.vz); if (rv < 8) { var ra = mg > 0.12 ? Math.atan2(ix, iz) : c.h; c.vx = Math.sin(ra) * 8; c.vz = Math.cos(ra) * 8; } } }
     }
     // hauteur
     var gy = hauteur(A, c.x, c.z, t);
@@ -176,8 +178,8 @@
   /* ------------------------------ hôte ------------------------------ */
   C.hostInit = function (players, opts) {
     opts = opts || {};
-    var plan = [], ms = shuffle(C.MODES), as = shuffle(C.IDS), i;
-    for (i = 0; i < MANCHES; i++) plan.push([C.MODES.indexOf(opts.mode) >= 0 ? opts.mode : ms[i], C.IDS.indexOf(opts.arene) >= 0 ? opts.arene : as[i]]);
+    var plan = [], ms = shuffle(C.MODES), as = shuffle(C.IDS), i, nb = opts.mode === 'survie' ? MANCHES + 1 : MANCHES; // les manches de survie sont plus courtes
+    for (i = 0; i < nb; i++) plan.push([C.MODES.indexOf(opts.mode) >= 0 ? opts.mode : ms[i], C.IDS.indexOf(opts.arene) >= 0 ? opts.arene : as[i]]);
     var st = { T: 0, ph: 'pres', t: 0, acc: 0, man: 0, plan: plan, n0: players.length, cars: [], ev: [], evN: 0, nid: 1, over: false };
     players.forEach(function (p, i) { st.cars.push({ pid: p.pid, human: !p.bot, ch: C.CHS[Math.floor(rand() * 3)], tot: 0, last: 9, ix: 0, iz: 0, on: 0 }); });
     startManche(st); return st;
@@ -191,7 +193,7 @@
     var order = st.cars.slice(); if (st.man) order.sort(function (a, b) { return a.tot - b.tot; }); else order = shuffle(order);
     var spots = [], g0 = A.portes[0], gl = A.portes[A.portes.length - 1], dx = g0[0] - gl[0], dz = g0[1] - gl[1], dl = Math.hypot(dx, dz);
     if (st.mode === 'course') { var L = []; for (i = 0; i < A.free.length; i++) if (A.free[i]) { var p = cpos(A, i), al = ((g0[0] - p[0]) * dx + (g0[1] - p[1]) * dz) / dl, la = Math.abs((g0[0] - p[0]) * dz - (g0[1] - p[1]) * dx) / dl; if (al > 4.6) L.push([al + la * 1.1 + (al > dl + 6 ? 50 : 0), p]); } L.sort(function (a, b) { return a[0] - b[0]; }); L.forEach(function (q) { if (spots.length < n && spots.every(function (s) { return Math.hypot(s[0] - q[1][0], s[1] - q[1][1]) > 2.7; })) spots.push(q[1]); }); }
-    else for (i = 0; i < n; i++) { var a = (i + 0.5) / n * Math.PI * 2, sp = C.snapFree(A, Math.sin(a) * A.hx * 0.74, Math.cos(a) * A.hz * 0.74); for (var tr = 0; tr < 12 && spots.some(function (s) { return Math.hypot(s[0] - sp[0], s[1] - sp[1]) < 3; }); tr++) sp = C.snapFree(A, Math.sin(a + tr * 0.2) * A.hx * (0.74 - tr * 0.02), Math.cos(a + tr * 0.2) * A.hz * 0.7); spots.push(sp); }
+    else for (i = 0; i < n; i++) { var a = (i + 0.5) / n * Math.PI * 2, sp = C.snapSafe(A, Math.sin(a) * A.hx * 0.74, Math.cos(a) * A.hz * 0.74); for (var tr = 0; tr < 12 && spots.some(function (s) { return Math.hypot(s[0] - sp[0], s[1] - sp[1]) < 3; }); tr++) sp = C.snapSafe(A, Math.sin(a + tr * 0.2) * A.hx * (0.74 - tr * 0.02), Math.cos(a + tr * 0.2) * A.hz * 0.7); spots.push(sp); }
     order.forEach(function (c, k) {
       var s = spots[k] || [0, 0], nx = C.route(A, s[0], s[1], st.mode === 'course' ? g0[0] : 0, st.mode === 'course' ? g0[1] : 0);
       reset(c, s[0], s[1], Math.atan2(nx[0] - s[0], nx[1] - s[1])); c.inv = 0; c.item = ''; c.rl = 0; c.sc = 0; c.bag = 0; c.kos = 0; c.dmg = 0; c.drone = 0; c.place = 0; c.gate = 0; c.lap = 0; c.fin = 0; c.dead = 0; c.cd = 0; c.on = 0; c.by = ''; c.byT = 0;
@@ -203,15 +205,15 @@
   function car(st, pid) { for (var i = 0; i < st.cars.length; i++) if (st.cars[i].pid === pid) return st.cars[i]; return null; }
   function live(c) { return !c.drone && !(c.dead > 0) && !c.fin; }
   function ent(st, k, x, z, o) { var e = { id: st.nid++, k: k, x: x, z: z, own: '', arm: 0, life: 99 }; for (var q in (o || {})) e[q] = o[q]; st.ents.push(e); if (st.ents.length > 46) st.ents.shift(); return e; }
-  function spot(st, r) { var A = st.A, x, z, t = 0; do { x = (rand() * 2 - 1) * A.hx; z = (rand() * 2 - 1) * A.hz; } while ((!A.free[cell(A, x, z)] || (r && Math.hypot(x, z) > r)) && ++t < 80); return C.snapFree(A, x, z); }
-  function boulon(st, x, z) { var p = x === undefined ? spot(st) : C.snapFree(st.A, x, z), or = x === undefined && rand() < 0.1; ent(st, or ? 'or' : 'boulon', p[0], p[1], { arm: x === undefined ? 0 : 0.6 }); }
+  function spot(st, r) { var A = st.A, x, z, t = 0; do { x = (rand() * 2 - 1) * A.hx; z = (rand() * 2 - 1) * A.hz; } while ((!A.free[cell(A, x, z)] || (r && Math.hypot(x, z) > r)) && ++t < 80); return C.snapSafe(A, x, z); }
+  function boulon(st, x, z) { var p = x === undefined ? spot(st) : C.snapSafe(st.A, x, z), or = x === undefined && rand() < 0.1; ent(st, or ? 'or' : 'boulon', p[0], p[1], { arm: x === undefined ? 0 : 0.6 }); }
   function spill(st, c, n) { n = Math.min(n, c.bag); if (n <= 0) return; c.bag -= n; for (var i = 0; i < n && i < 10; i++) { var a = rand() * 6.28, d = 1.8 + rand() * 2.6; boulon(st, c.x + Math.sin(a) * d, c.z + Math.cos(a) * d); } ev(st, 'perd', c.pid, n); }
 
   /* dégâts : la bulle bloque tout ; le dernier à avoir touché gagne le K.-O. */
   function hurt(st, c, d, by, kind, soft) {
     if (!live(c) || c.inv > 0 || d <= 0 || st.ph !== 'run') return 0;
     if (c.bul > 0) { ev(st, 'pare', c.pid); return 0; }
-    if (st.mode === 'survie' && kind !== 'bain') d *= 0.58; // manches plus longues
+    if (st.mode === 'survie' && kind !== 'bain') d *= 0.42; // manches plus longues
     d = Math.min(d, soft ? c.hp - 1 : c.hp); if (d <= 0) return 0; c.hp -= d;
     var o = by && by !== c.pid ? car(st, by) : null; if (o) { c.by = by; c.byT = 5; o.dmg += d; if (st.mode === 'elim' && !o.drone) o.sc += d; }
     if (d >= 3) ev(st, 'aie', c.pid, [kind, Math.round(d), o ? o.pid : '']);
@@ -228,7 +230,7 @@
   }
   function toDrone(st, c, place) { c.place = place; c.drone = 1; c.dead = 0; c.y = 4.5; c.vx = c.vz = 0; c.cd = 1.5; c.stun = 0; c.item = ''; c.inv = 0; c.bul = c.mag = 0; ev(st, 'sort', c.pid, place); }
   function respawn(st, c) {
-    var A = st.A, p, h; if (st.mode === 'course') { var g = A.portes[(c.gate + A.portes.length - 1) % A.portes.length], n = A.portes[c.gate]; p = c.gate || c.lap ? C.snapFree(A, g[0], g[1]) : C.snapFree(A, c.sx, c.sz); var r = C.route(A, p[0], p[1], n[0], n[1]); h = Math.atan2(r[0] - p[0], r[1] - p[1]); }
+    var A = st.A, p, h; if (st.mode === 'course') { var g = A.portes[(c.gate + A.portes.length - 1) % A.portes.length], n = A.portes[c.gate]; p = c.gate || c.lap ? C.snapSafe(A, g[0], g[1]) : C.snapSafe(A, c.sx, c.sz); var r = C.route(A, p[0], p[1], n[0], n[1]); h = Math.atan2(r[0] - p[0], r[1] - p[1]); }
     else { var b = -1; for (var i = 0; i < 8; i++) { var q = spot(st, st.foam || 0), m = 99; st.cars.forEach(function (o) { if (o !== c && live(o)) m = Math.min(m, Math.hypot(o.x - q[0], o.z - q[1])); }); if (m > b) { b = m; p = q; } } h = Math.atan2(-p[0], -p[1]); }
     var hp = c.hp; reset(c, p[0], p[1], h); if (hp > 0) c.hp = hp; c.dead = 0; ev(st, 'retour', c.pid);
   }
@@ -250,7 +252,7 @@
     st.ents = st.ents.filter(function (e) { return e.k !== 'canard' || Math.hypot(e.x - c.x, e.z - c.z) > rad; });
   }
 
-  C.hostInput = function (st, pid, m) {
+  C.hostInput = function (st, pid, m) { if (m && m.t !== 'mv' && (m.t !== 'in' || m.g)) st.snk = '';
     var c = car(st, pid); if (!c || !m || typeof m !== 'object' || st.over) return;
     function mv() { var x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z)) x = z = 0; var l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } c.ix = x; c.iz = z; }
     if (m.t === 'mv') mv();
@@ -264,8 +266,8 @@
     if (c.drone) { if (c.cd > 0) return; c.cd = 3; st.shots.push({ id: st.nid++, k: 'eau', x: c.x, z: c.z, y: 4, vx: c.vx * 0.35, vz: c.vz * 0.35, vy: 0, own: c.pid, life: 3 }); ev(st, 'util', c.pid, 'eau'); return; }
     if (c.item && c.rl <= 0 && c.stun <= 0) use(st, c);
   }
-  C.hostLeave = function (st, pid) { st.cars = st.cars.filter(function (c) { return c.pid !== pid; }); st.links = st.links.filter(function (l) { return l.a !== pid && l.b !== pid; }); st.left = 1; };
-  C.hostConn = function (st, pid, on) { var c = car(st, pid); if (c && !on) { c.ix = c.iz = 0; c.on = 0; } };
+  C.hostLeave = function (st, pid) { st.snk = ''; st.cars = st.cars.filter(function (c) { return c.pid !== pid; }); st.links = st.links.filter(function (l) { return l.a !== pid && l.b !== pid; }); st.left = 1; };
+  C.hostConn = function (st, pid, on) { st.snk = ''; var c = car(st, pid); if (c && !on) { c.ix = c.iz = 0; c.on = 0; } };
 
   /* classement en direct selon le mode (valeur affichée incluse) */
   C.score = function (st, c) { var A = st.A; if (st.mode === 'survie') return c.drone ? -c.place : c.hp; if (st.mode === 'elim') return c.drone ? -c.place : c.sc; if (st.mode === 'collecte') return c.sc; if (c.fin) return 1e4 - c.fin; var g = A.portes[c.gate], p = A.portes[(c.gate + A.portes.length - 1) % A.portes.length]; return c.lap * A.portes.length + c.gate + clamp(1 - Math.hypot(g[0] - c.x, g[1] - c.z) / (Math.hypot(g[0] - p[0], g[1] - p[1]) + 4), 0, 0.99); };
@@ -390,7 +392,12 @@
 
   C.I = { pid: 0, x: 1, z: 2, y: 3, h: 4, vx: 5, vz: 6, hp: 7, tb: 8, fl: 9, item: 10, ch: 11, val: 12, rank: 13, gate: 14, lap: 15, bag: 16, tot: 17, w: 18, vy: 19, fin: 20, cd: 21, kos: 22 };
   C.F = { air: 1, turbo: 2, stun: 4, bulle: 8, aimant: 16, colle: 32, inv: 64, drift: 128, drone: 256, mort: 512, rl: 1024, plat: 2048, lock: 4096, bst: 8192 };
-  C.snapshot = function (st, pid) {
+  // l'instantané est le même pour tous (rien de secret) : calculé une fois par pas, pas une fois par joueur
+  C.snapshot = function (st) {
+    var k = st.ph + '|' + st.man + '|' + st.T + '|' + st.t + '|' + st.cars.length; if (st.snk !== k || !st.sn) { st.snk = k; st.sn = snap(st); }
+    var o = {}; for (var i in st.sn) o[i] = st.sn[i]; return o;
+  };
+  function snap(st) {
     var rk = ranked(st), F = C.F, A = st.A, s = { p: st.ph, T: r2(st.T), t: r2(st.rt), a: [A.id, st.n0], mo: st.mode, m: [st.man, st.plan.length], cd: st.ph === 'cd' ? r1(CD_S - st.t) : 0, pt: st.ph === 'pres' ? r1((st.man ? PRES_S : PRES1_S) - st.t) : 0 };
     s.C = st.cars.map(function (c) {
       var fl = (c.air ? F.air : 0) | (c.tu ? F.turbo : 0) | (c.stun > 0 ? F.stun : 0) | (c.bul > 0 ? F.bulle : 0) | (c.mag > 0 ? F.aimant : 0) | (c.glue > 0 ? F.colle : 0) | (c.inv > 0 ? F.inv : 0) | (c.dr ? F.drift : 0) | (c.drone ? F.drone : 0) | (c.dead > 0 ? F.mort : 0) | (c.rl > 0 ? F.rl : 0) | (c.tl ? F.lock : 0) | (c.bst > 0 ? F.bst : 0);
@@ -401,23 +408,26 @@
     if (st.links.length) s.l = st.links.map(function (l) { return [l.a, l.b]; });
     if (st.mode === 'survie') s.f = r1(st.foam); else if (st.mode === 'elim') s.g = [r1(st.gongT), r1(st.gong)]; else if (st.mode === 'collecte') { s.k = [st.cof, r1(st.cofT)]; s.r = Math.max(0, Math.ceil(K.COL_S - st.rt)); } else s.fe = st.first ? Math.max(0, Math.ceil(st.close)) : -1;
     s.ev = st.ev; if (st.res && (st.ph === 'res' || st.ph === 'fin')) s.R = st.res; return s;
-  };
+  }
 
   /* ------------------------------ robots ------------------------------ */
   function hash(s) { var h = 7; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973; return h; }
+  var memo = {}; // par robot : [dernier temps, durée à pousser sans avancer, fin de la manœuvre, côté]
   C.bot = function (s, pid, lv) {
     if (!s || s.p !== 'run') return null; var I = C.I, F = C.F, me = null, i; for (i = 0; i < s.C.length; i++) if (s.C[i][0] === pid) me = s.C[i]; if (!me || me[I.fin]) return null;
     var A = C.arena(s.a[0], s.a[1]), x = me[1], z = me[2], fl = me[I.fl], hs = hash(pid), fort = lv === 'fort', fac = lv === 'facile'; if (fl & F.mort) return null;
     var foes = s.C.filter(function (c) { return c !== me && !(c[I.fl] & (F.drone | F.mort)) && !c[I.fin]; }), tx = 0, tz = 0, fight = null, b = 0, g = 0, sp = Math.hypot(me[5], me[6]);
     function dist(q) { return Math.hypot(q[1] - x, q[2] - z); }
     if (fl & F.drone) { foes.sort(function (a, c) { return dist(a) - dist(c); }); var t = foes[0]; if (!t) return { t: 'in', x: 0, z: 0, b: 0, g: 0 }; var lx = t[1] + t[5] * 0.45 - x, lz = t[2] + t[6] * 0.45 - z, ld = Math.hypot(lx, lz) || 1; return { t: 'in', x: r2(lx / Math.max(3, ld)), z: r2(lz / Math.max(3, ld)), b: 0, g: ld < 2.4 && me[I.cd] <= 0 && rand() < (fac ? 0.1 : 0.5) ? 1 : 0 }; }
-    var hpm = C.CH[C.CHS[me[I.ch]]].hp, low = me[I.hp] < hpm * (fort ? 0.55 : 0.38), blind = fac && (hs + Math.floor(s.t / 2.5)) % 4 < 2, goal = null, gd = 1e9;
+    // coincé contre un obstacle : on recule en braquant, une fois à gauche, une fois à droite, puis on suit la route
+    var mm = memo[pid]; if (!mm || s.t < mm[0] || s.t > mm[0] + 2) mm = memo[pid] = [s.t, 0, -9, hs % 2 ? 1 : -1]; var dm = s.t - mm[0]; mm[0] = s.t; if (sp < 2.2 && !(fl & (F.stun | F.air))) mm[1] += dm; else mm[1] = Math.max(0, mm[1] - dm); if (mm[1] > 0.4 && s.t > mm[2]) { mm[2] = s.t + 0.95; mm[3] = -mm[3]; mm[1] = 0; }
+    var hpm = C.CH[C.CHS[me[I.ch]]].hp, low = me[I.hp] < hpm * (fort ? 0.55 : 0.38), blind = fac && s.t > mm[2] + 3 && (hs + Math.floor(s.t / 2.5)) % 4 < 2, goal = null, gd = 1e9;
     function want(px, pz, w) { var d = Math.hypot(px - x, pz - z) * (w || 1); if (d < gd) { gd = d; goal = [px, pz]; } }
     var need = !me[I.item] && !(fl & F.rl);
-    if (s.mo === 'course') { var P = A.portes[me[I.gate]], N = A.portes[(me[I.gate] + 1) % A.portes.length], pd = Math.hypot(P[0] - x, P[1] - z), cut = fort ? 2.4 : fac ? 0 : 1.6, nl = Math.hypot(N[0] - P[0], N[1] - P[1]) || 1; goal = [P[0] + (N[0] - P[0]) / nl * cut, P[1] + (N[1] - P[1]) / nl * cut]; void pd; if (need && !fac) A.caisses.forEach(function (B, k) { if (s.b.charAt(k) !== '1') return; var d1 = Math.hypot(B[0] - x, B[1] - z), d2 = Math.hypot(B[0] - P[0], B[1] - P[1]); if (d1 + d2 < pd + 1.6 && d1 > 1.5) goal = [B[0], B[1]]; }); }
+    if (s.mo === 'course') { var P = A.portes[me[I.gate]], N = A.portes[(me[I.gate] + 1) % A.portes.length], pd = Math.hypot(P[0] - x, P[1] - z), cut = fort ? (A.id === 'chambre' ? 1.2 : 2.2) : fac ? 0 : 1.6, nl = Math.hypot(N[0] - P[0], N[1] - P[1]) || 1; goal = [P[0] + (N[0] - P[0]) / nl * cut, P[1] + (N[1] - P[1]) / nl * cut]; void pd; if (need && !fac) A.caisses.forEach(function (B, k) { if (s.b.charAt(k) !== '1') return; var d1 = Math.hypot(B[0] - x, B[1] - z), d2 = Math.hypot(B[0] - P[0], B[1] - P[1]); if (d1 + d2 < pd + 1.6 && d1 > 1.5) goal = [B[0], B[1]]; }); }
     else {
       if (s.mo === 'collecte') {
-        var bag = me[I.bag], full = fort ? (bag >= 5 || (s.r < 14 && bag > 0)) : fac ? bag >= 9 : bag >= 6 || (s.r < 10 && bag > 0), kf = A.coffre[s.k[0]]; if (bag >= 2 && Math.hypot(kf[0] - x, kf[1] - z) < 7) full = true; if (full) { goal = [kf[0], kf[1]]; gd = -1; }
+        var bag = me[I.bag], kd = Math.hypot(A.coffre[s.k[0]][0] - x, A.coffre[s.k[0]][1] - z), full = fort ? (bag >= 10 || (bag >= 5 && kd < 13) || (s.r < 12 && bag > 0)) : fac ? bag >= 3 : bag >= 6 || (s.r < 10 && bag > 0), kf = A.coffre[s.k[0]]; if (bag >= 2 && Math.hypot(kf[0] - x, kf[1] - z) < 7) full = true; if (full) { goal = [kf[0], kf[1]]; gd = -1; }
         else s.e.forEach(function (e) { if (e[1] === EK.boulon || e[1] === EK.or) { var w = e[1] === EK.or ? 0.5 : 1; if (fort) { var clos = foes.some(function (o) { return Math.hypot(o[1] - e[2], o[2] - e[3]) + 2 < Math.hypot(e[2] - x, e[3] - z); }); if (clos) w *= 1.6; } want(e[2], e[3], w); } });
         if (!full && !fac) foes.forEach(function (o) { if (o[I.bag] >= 5 && dist(o) < 9) { fight = o; } });
       } else {
@@ -434,15 +444,19 @@
       // après un choc, on reprend de l'élan au lieu de pousser
       if (fd < 4.5 && sp < 8 && !fac && (hs + Math.floor(s.t * 1.1)) % 2) { var ba = Math.atan2(x - fight[1], z - fight[2]) + 0.7; aim = [x + Math.sin(ba) * 8, z + Math.cos(ba) * 8]; } var sf = C.snapFree(A, aim[0], aim[1]); aim = sf; }
     if (fort && s.mo !== 'course' && low && !fight) { foes.forEach(function (o) { if (dist(o) < 5) { b = 1; } }); }
+    if (blind) { var ab = Math.atan2(aim[0] - x, aim[1] - z), lb = Math.min(6, Math.hypot(aim[0] - x, aim[1] - z)); if (!C.sees(A, x, z, x + Math.sin(ab) * lb, z + Math.cos(ab) * lb)) blind = false; } // même distrait, il ne vise pas à travers un obstacle
     var w = blind ? aim : C.route(A, x, z, aim[0], aim[1]), a = Math.atan2(w[0] - x, w[1] - z), dl = Math.hypot(w[0] - x, w[1] - z), da = Math.abs(wrapA(a - me[4]));
     // canards et slime sur la route : on contourne
     if (!blind) { var dodge = 0; s.e.forEach(function (e) { if (e[1] > 1) return; var ex = e[2] - x, ez = e[3] - z, ed = Math.hypot(ex, ez), ea = wrapA(Math.atan2(ex, ez) - a); if (ed < 7 && Math.abs(ea) < 0.45) dodge = (ea > 0 ? -1 : 1) * 0.65; }); a += dodge;
       A.canard.forEach(function (q) { var c = C.canard(q, s.t + 0.5), ex = c[0] - x, ez = c[1] - z, ed = Math.hypot(ex, ez), ea = wrapA(Math.atan2(ex, ez) - a); if (ed < 6 && Math.abs(ea) < 0.5) a += (ea > 0 ? -1 : 1) * 0.6; }); }
+    // contre-braquage : on vise un peu à l'opposé de la dérive
+    if (sp > 5 && !fac) { var der = wrapA(Math.atan2(me[5], me[6]) - a); if (Math.abs(der) < 1.7) a -= clamp(der * (fort ? 0.6 : 0.4), -0.6, 0.6) * Math.min(1, sp / 13); }
     a += Math.sin(s.t * 3.1 + hs) * (fort ? 0.02 : fac ? 0.38 : 0.12);
+    if (s.t < mm[2]) a += mm[3] * 1.9;
     // siphon : on s'éloigne à fond
     var suck = false; A.trappe.forEach(function (q) { if (q[6] === 'siphon' && !blind && C.trouSoon(q, s.t, 0.5)) { var d = Math.hypot(x - q[0], z - q[1]); if (d < 5.5) { suck = true; a = Math.atan2(x - q[0], z - q[1]) + 0.4; } } });
-    var m = 1; if (s.mo === 'course' && da > 1 && dl < 7) m = 0.62; if (fac) m *= 0.86;
-    if (suck) b = 1; else if (!(fl & F.lock)) { if (fight && da < 0.3 && fd < 13 && fd > 2.5 && (me[I.tb] > 0.2 || fl & F.turbo)) b = fac ? 0 : fort ? 1 : (hs + Math.floor(s.t)) % 3 ? 1 : 0; else if (!fight && da < 0.22 && dl > 8 && me[I.tb] > (fl & F.turbo ? 0.05 : 0.55)) b = fac ? 0 : fort || s.mo === 'course' ? (fort || (hs + Math.floor(s.t)) % 2 ? 1 : 0) : 0; }
+    var m = 1; if (s.mo === 'course' && da > 1 && dl < 7) m = 0.62; if (fac) m *= s.mo === 'collecte' ? 0.72 : 0.86;
+    if (suck) b = 1; else if (!(fl & F.lock)) { if (fight && da < 0.3 && fd < 13 && fd > 2.5 && (me[I.tb] > 0.2 || fl & F.turbo)) b = fac ? 0 : fort ? 1 : (hs + Math.floor(s.t)) % 3 ? 1 : 0; else if (!fight && da < 0.22 && dl > (s.mo === 'course' && Math.hypot(aim[0] - x, aim[1] - z) < 14 && A.id === 'chambre' ? 99 : 8) && me[I.tb] > (fl & F.turbo ? 0.05 : 0.55)) b = fac ? 0 : fort || s.mo === 'course' ? (fort || (hs + Math.floor(s.t)) % 2 ? 1 : 0) : 0; }
     // gadgets
     var it = me[I.item]; if (it && rand() < (fort ? 0.3 : fac ? 0.03 : 0.12)) {
       var nd = 99, front = 99, back = 99; foes.forEach(function (o) { if (o[I.fl] & (F.inv | F.bulle)) return; var d = dist(o), e = Math.abs(wrapA(Math.atan2(o[1] - x, o[2] - z) - me[4])); nd = Math.min(nd, d); if (e < 0.35) front = Math.min(front, d); if (e > 2.2) back = Math.min(back, d); });

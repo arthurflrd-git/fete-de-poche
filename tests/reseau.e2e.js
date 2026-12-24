@@ -5,6 +5,7 @@
  *   --fin [vitesse]                               avec --jeux : joue chaque partie jusqu'aux résultats, en accéléré (×8 par défaut)
  *   --spect                                       avec --jeux : un 5e téléphone arrive pendant le premier jeu et regarde
  *   --url https://…/fete-de-poche/                teste le site publié au lieu du dossier local
+ *   --muet                                        seulement : première mise en relation sans réponse, reprise automatique
  *   --photos dossier                              enregistre l'écran de chaque téléphone
  * Demande Internet (serveur de mise en relation PeerJS), donc hors de la CI. Pseudos fictifs uniquement. */
 'use strict';
@@ -35,6 +36,14 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); console.log('  ✓ '
     await click(C, '#btn-join'); await C.type('#in-code', room.toLowerCase()); await click(C, '#btn-do-join');
     await all([H, B, C], () => document.body.dataset.screen === 'lobby' && document.querySelectorAll('#player-list li').length === 3, 'tout le monde au salon', 30000);
     ok(true, 'un invité par lien (QR), un invité par code : 3 joueurs visibles partout');
+    if (A.includes('--muet')) {
+      const M = await open('Muet', '?r=' + room);
+      await M.evaluate(() => { const V = window.Peer; let n = 0; window.Peer = function (a, b) { const p = new V(a, b); if (!n++) { const on = p.on.bind(p); p.on = (e, f) => (e === 'open' ? p : on(e, f)); } return p; }; });
+      await click(M, '#btn-join-invite');
+      await until(M, () => /nouvel essai/.test(document.querySelector('#banner').textContent), 'nouvel essai annoncé', 12000);
+      await until(M, () => document.body.dataset.screen === 'lobby' && Net.me, 'connexion au 2e essai', 12000);
+      ok(true, 'mise en relation muette : nouvel essai automatique, puis connecté'); await br.close(); srv.close(); process.exit(0);
+    }
     ok(await H.evaluate(() => new Set(FDP.ctx.players.map((p) => p.color)).size === 3), 'même couleur choisie par tous : l’hôte en donne une différente à chacun');
     let D;
     const jeux = arg('jeux') ? arg('jeux').split(',') : null;
@@ -45,7 +54,7 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); console.log('  ✓ '
     await click(C, '#btn-lobby-ready'); if (D) await click(D, '#btn-lobby-ready');
     await until(H, () => /Tout le monde est prêt/.test(document.querySelector('#start-hint').textContent), 'tous prêts');
     const lancer = async (gid) => {
-      await click(H, '#tile-single'); await H.evaluate((g) => { document.querySelector('[data-filter="tous"]').click(); if (!document.querySelector('[data-card="' + g + '"]')) document.querySelector('[data-filter="classiques"]').click(); document.querySelector('#lobby-catalogue [data-card="' + g + '"]').click(); }, gid);
+      await click(H, '#tile-single'); await H.evaluate((g) => { const L = document.querySelector('#lobby-catalogue'); L.querySelector('[data-filter="tous"]').click(); if (!L.querySelector('[data-card="' + g + '"]')) L.querySelector('[data-filter="classiques"]').click(); L.querySelector('[data-card="' + g + '"]').click(); }, gid);
       const miss = await H.evaluate(() => /On attend|Personne/.test(document.querySelector('#start-hint').textContent));
       await click(H, '#btn-start'); if (miss) await H.evaluate(() => [...document.querySelectorAll('#modal-btns .btn')].pop().click());
     };

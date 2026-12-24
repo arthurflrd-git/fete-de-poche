@@ -249,9 +249,24 @@
     code = Net.normalizeCode(code);
     Net.mode = 'client'; Net.isHost = false; Net.code = code; Net.me = null;
     joinInfo = { code: code, name: name, color: color, skin: skin, hat: hat || '' };
-    reconnectTries = 0; maxTries = 4; clockOff = 0; clockRtt = Infinity; clockAt = 0;
+    reconnectTries = 0; maxTries = 4; clockOff = 0; clockRtt = Infinity; clockAt = 0; joinTries = 0;
+    openClient();
+  };
+  // Première connexion : si rien n'aboutit en 9 s (mise en relation muette, message perdu), on repart de zéro, deux fois au plus.
+  var JOIN_MS = 9000, JOIN_TRIES = 3, joinTries = 0, joinTimer = null;
+  function openClient() {
     var p = new global.Peer(PEER_OPTS);
-    peer = p;
+    peer = p; joinTries++;
+    clearTimeout(joinTimer);
+    joinTimer = setTimeout(function () {
+      if (peer !== p || closing || Net.me) return;
+      if (joinTries < JOIN_TRIES) {
+        status('reconnecting', 'Connexion difficile… nouvel essai (' + (joinTries + 1) + '/' + JOIN_TRIES + ')');
+        hostConn = null; peer = null; try { p.destroy(); } catch (e) {}
+        openClient(); return;
+      }
+      status('error', 'Impossible de se connecter à l\u2019hôte. Essayez le même Wi\u2011Fi pour tous (les réseaux 4G/5G ou publics bloquent parfois la connexion directe), puis réessayez.'); Net.leave(true);
+    }, JOIN_MS);
     p.on('open', function () { if (peer === p) clientConnect(); });
     p.on('disconnected', function () { if (!closing && peer === p && !p.destroyed) setTimeout(function () { try { if (!p.destroyed) p.reconnect(); } catch (e) {} }, 1500); });
     p.on('error', function (err) {
@@ -265,11 +280,11 @@
         else { status('error', peerErrorText(err)); Net.leave(true); }
         return;
       }
-      if (err.type === 'network' && Net.me) return; // les tentatives de reconnexion s'en chargent
+      if (err.type === 'network' && (Net.me || joinTries < JOIN_TRIES)) return; // les nouvelles tentatives s'en chargent
       status('error', peerErrorText(err));
       if (!Net.me) Net.leave(true);
     });
-  };
+  }
   function clientConnect() {
     var conn = peer.connect(PREFIX + joinInfo.code, { reliable: true, serialization: 'json' });
     hostConn = conn;
@@ -277,8 +292,7 @@
     var to = setTimeout(function () {
       if (!opened && hostConn === conn && !closing) {
         try { conn.close(); } catch (e) {}
-        if (Net.me) retryReconnect();
-        else { status('error', 'Impossible de se connecter à l\u2019hôte. Essayez le même Wi\u2011Fi pour tous (les réseaux 4G/5G ou publics bloquent parfois la connexion directe), puis réessayez.'); Net.leave(true); }
+        if (Net.me) retryReconnect(); // première connexion : voir openClient
       }
     }, 12000);
     conn.on('open', function () {

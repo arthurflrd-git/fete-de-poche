@@ -258,7 +258,7 @@ body.screen-host #scr-game .game-bar #bar-title { font-size: 1.4rem; }
 .badge .prog i { display: block; height: 100%; background: var(--pink); }
 .badge.locked { background: #F3F0EA; }
 .badge.locked .bico { background: #ddd; filter: grayscale(1); opacity: .6; }
-.unlock-pop { position: fixed; z-index: 80; left: 50%; top: calc(70px + var(--st)); transform: translateX(-50%); background: var(--sun); border: var(--b) solid var(--ink); border-radius: 20px; padding: 10px 16px; box-shadow: 0 6px 0 var(--ink); display: flex; gap: 10px; align-items: center; font-weight: 800; animation: zoom .45s cubic-bezier(.3, 1.6, .5, 1); max-width: 92vw; }
+.unlock-pop { position: fixed; z-index: 80; left: 50%; top: calc(10px + var(--st)); width: max-content; max-width: 92vw; transform: translateX(-50%); background: var(--sun); border: var(--b) solid var(--ink); border-radius: 20px; padding: 10px 16px; box-shadow: 0 6px 0 var(--ink); display: flex; gap: 10px; align-items: center; font-weight: 800; animation: zoom .45s cubic-bezier(.3, 1.6, .5, 1); max-width: 92vw; }
 .unlock-pop .ui { width: 54px; height: 54px; flex: none; }
 .unlock-pop small { display: block; font-weight: 600; }
 

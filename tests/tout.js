@@ -12,7 +12,7 @@ const jobs = [];
 const { Core } = makeContext(only.length ? only : null);
 const J = path.join(T, 'jeux'), specs = fs.existsSync(J) ? fs.readdirSync(J).filter((f) => f.endsWith('.test.js')) : [];
 if (!only.length) {
-  jobs.push(['socle', ['run.js', 'socle']]);
+  jobs.push(['soirée entière', ['run.js', 'soiree']], ['socle', ['run.js', 'socle']]);
   ['carre', 'portes', 'beton'].forEach((n) => jobs.push([n, [n + '.test.js']]));
 }
 specs.filter((f) => !only.length || only.indexOf(f.replace('.test.js', '')) >= 0).forEach((f) => jobs.push(['jeux/' + f, [path.join('jeux', f)]]));
