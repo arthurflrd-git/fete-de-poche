@@ -477,14 +477,6 @@ function unitArcade(Core, ctx) {
   if (st.sc.p0 !== 0 || st.sc.p1 !== 1 || st.sc.p2 !== 1 || st.sc.p3 !== 4 || st.win !== 'p3' || st.wins.p3 !== 1) throw new Error('Elim points ' + JSON.stringify(st.sc));
   if (E.ranking(st)[0] !== 'p3') throw new Error('Elim classement');
   st.gone.p3 = true; if (E.ranking(st)[3] !== 'p3') throw new Error('Elim : un joueur parti doit être dernier');
-  // traînées : foncer dans le mur élimine ; entrées invalides ignorées
-  const tr = Core.games.trainees, a = tr.hostInit(P(2), {});
-  a.ph = 'play'; a.pt = 0;
-  [null, {}, { t: 'turn', d: 7 }, { t: 'dir', d: 'x' }, { t: 'boost', d: NaN }].forEach((m) => tr.hostInput(a, 'p0', m));
-  let r = null; for (let i = 0; i < 4000 && !r; i++) r = tr.hostTick(a, 0.05);
-  if (!r || r.ranking.length !== 2) throw new Error('traînées : la partie doit finir (murs)');
-  const b = tr.hostInit(P(2), {}); b.ph = 'play'; const bk = b.b.p0; bk.x = 3; bk.y = 3; bk.d = 3; bk.pr = 0.99; b.grid[3 * 30 + 2] = 9;
-  tr.hostTick(b, 0.05); if (!bk.dead) throw new Error('traînées : traînée percutée sans crash');
   // météores : le bouclier encaisse un impact, sans bouclier on est éliminé
   const mt = Core.games.meteores, c = mt.hostInit(P(3), {}); c.ph = 'play'; c.spawn = 99; c.ispawn = 99;
   const m0 = c.p.p0, m1 = c.p.p1; m0.sh = 1;
@@ -496,7 +488,7 @@ function unitArcade(Core, ctx) {
   const t0 = d.p.p0, t1 = d.p.p1; d.ob = [];
   for (let k = 0; k < 3; k++) { t0.inv = 0; d.b.push({ id: 800 + k, o: 'p1', x: t0.x - 0.4, y: t0.y, vx: 11, vy: 0, t: 0 }); bo.hostTick(d, 0.05); }
   if (!t0.dead || d.ko.p1 !== 1 || t1.dead) throw new Error('boules : 3 touches ' + JSON.stringify([t0.hp, d.ko]));
-  return 'Elim, traînées, météores, boules OK';
+  return 'Elim, météores, boules OK';
 }
 
 function unitMonstre(Core) {
@@ -821,7 +813,7 @@ async function main() {
     if (Core.games.monstre) run('unitaires monstre', () => unitMonstre(Core));
     if (Core.games.kart) run('unitaires kart', () => unitKart(Core));
     if (Core.games.parcours) run('unitaires parcours', () => unitParcours(Core, ctx));
-    if (Core.games.trainees && Core.games.meteores && Core.games.boules) run('unitaires arcade (trainees, meteores, boules)', () => unitArcade(Core, ctx));
+    if (Core.games.meteores && Core.games.boules) run('unitaires arcade (meteores, boules)', () => unitArcade(Core, ctx));
     if (Core.games.patate && Core.games.ballons && Core.games.fragile && Core.games.tresor) run('unitaires mini-jeux de fête', () => unitParty(Core));
     if (Core.games.eclair) run('unitaires éclair', () => unitEclair(Core));
     run('mode plateau (logique + session)', () => unitPlateau(Core, ctx, errors));

@@ -53,6 +53,8 @@
       desc: 'Remplis ton sac, rentre à la base… ou vole celui du voisin.' }),
     neuf({ id: 'turbo', n: 'Turbo Baston', cats: ['defi', 'chaos'], mode: 'solo', min: 2, max: 8, dur: [3, 5], deps: ['party3d'],
       desc: 'Des bolides, une arène, des gadgets : quatre façons de tout casser.' }),
+    neuf({ id: 'motos', n: 'Motos Fluo', cats: ['chaos', 'defi'], mode: 'solo', min: 2, max: 8, dur: [2, 4], deps: ['party3d'],
+      desc: 'Ta moto laisse un ruban de lumière : piège les autres, saute par-dessus les leurs.' }),
     neuf({ id: 'bombe', n: 'Bombe Minute', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [3, 3], deps: ['party3d'],
       desc: 'Pose tes bombes dans le labyrinthe et cours. Dernier entier, gagné !' }),
     neuf({ id: 'golf', n: 'Golf de l’Impossible', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [3, 7], deps: ['party3d'],
@@ -119,7 +121,6 @@
     vieux({ id: 'peche', n: 'Pêche aux pièces', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [1, 1], retired: true, deps: ['party-kit'], desc: 'Attrape les pièces, évite les bombes.' }),
     vieux({ id: 'memoire', n: 'Mémoire des couleurs', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [1, 3], retired: true, deps: ['party-kit'], desc: 'Refais la séquence, elle s’allonge à chaque manche.' }),
     vieux({ id: 'pouces', n: 'Course de pouces', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [1, 1], retired: true, deps: ['party-kit'], desc: 'Tape vite pour courir, glisse pour sauter les haies.' }),
-    vieux({ id: 'trainees', n: 'Traînées lumineuses', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [1, 3], retired: true, deps: ['party-kit'], desc: 'Ta moto laisse un mur de lumière derrière elle.' }),
     vieux({ id: 'meteores', n: 'Pluie de météores', cats: ['chaos'], mode: 'solo', min: 2, max: 8, dur: [1, 3], retired: true, deps: ['party-kit'], desc: 'Esquive ce qui tombe là où l’ombre grandit.' }),
     vieux({ id: 'fragile', n: 'Plateformes fragiles', cats: ['chaos'], mode: 'solo', min: 2, max: 8, dur: [1, 2], hidden: true, deps: ['party-kit'], desc: '' }),
     vieux({ id: 'boules', n: 'Bataille de boules', cats: ['chaos'], mode: 'solo', min: 2, max: 8, dur: [2, 3], hidden: true, deps: ['party-kit'], desc: '' }),
@@ -128,7 +129,7 @@
   var byId = {}; GAMES.forEach(function (g) { byId[g.id] = g; });
   var MODES = { solo: 'Chacun pour soi', coop: 'Coopération', equipes: 'Deux équipes', bluff: 'Rôles secrets', mixte: 'Un contre tous' };
   var Catalogue = {
-    VERSION: '202612241412',
+    VERSION: '202612241510',
     CATS: {
       chaos: { id: 'chaos', n: 'Chaos', ico: '🌪️', c: '#FF8A3D', desc: 'Courses, arènes et gamelles' },
       defi: { id: 'defi', n: 'Défi', ico: '🎯', c: '#3A86FF', desc: 'Adresse, vitesse et rivalité' },

@@ -1,5 +1,13 @@
 # Historique
 
+## 24 décembre 2026 : Motos Fluo remplace Traînées lumineuses
+
+- L'ancien jeu en 2D était difficile à prendre en main (gauche et droite inversées une fois sur deux) et faisait attendre les éliminés.
+- **Motos Fluo** le remplace, en 3D : la moto va où on pousse le joystick, un seul bouton « Saut », retour en piste 2 secondes après une chute.
+- Quatre pistes (vélodrome, portails, flipper, cratère), trois bonus (traînée géante, fantôme, gomme), points doublés et piste qui rétrécit dans les 20 dernières secondes.
+- Réglages issus de mesures : sa propre traînée est sans danger, et une traînée ne fait tomber que 0,35 seconde après le passage de la moto.
+- Le jeu est de retour dans les soirées.
+
 ## 24 décembre 2026 : le grand catalogue
 
 - **17 nouveaux jeux** : Cuisine Panique, Caddie Derby, Chute Libre, Déménageurs du Chaos, Pingouins en Furie, Braquage de Bonbons, Turbo Baston,

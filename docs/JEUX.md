@@ -2,7 +2,7 @@
 
 > Fichier produit par `node tools/liste.js` à partir de `site/js/catalogue.js`. Ne pas le modifier à la main.
 
-## Nouveautés (17)
+## Nouveautés (18)
 
 ### Cuisine Panique
 
@@ -66,6 +66,15 @@ Des bolides, une arène, des gadgets : quatre façons de tout casser.
 - **Règles** : Pointe avec le pouce, elle fonce → Dérape pour recharger le turbo → Tape sur le côté : plus de dégâts → Capsules : gadgets à déclencher
 - **Commandes** : Pouce gauche : la voiture va où tu pointes · « Turbo » : foncer (dérape pour recharger) · « Gadget » : utiliser ta trouvaille
 - **Options** : mode, arene
+
+### Motos Fluo
+
+Ta moto laisse un ruban de lumière : piège les autres, saute par-dessus les leurs.
+
+- **Joueurs** : 2 à 8 · **Durée** : 2–4 min · **Mode** : Chacun pour soi · **Identifiant** : `motos`
+- **Règles** : La moto va où tu pousses → Piège les autres : +5 → Saute par-dessus les traînées → Frôle un ruban : saut rechargé
+- **Commandes** : Joystick : va où tu pousses · « Saut » : passe par-dessus une traînée · la tienne est sans danger
+- **Options** : piste, manches
 
 ### Bombe Minute
 
@@ -251,7 +260,7 @@ Le grand classique des dés, avec un escalier au bout.
 - **Règles** : Un 6 pour sortir → Touche le cheval à avancer → Nombre exact dans l’escalier
 - **Options** : partie
 
-## Petits jeux rapides (8)
+## Petits jeux rapides (7)
 
 Ils restent jouables depuis le catalogue, mais ne sortent pas au hasard dans une soirée.
 
@@ -261,5 +270,4 @@ Ils restent jouables depuis le catalogue, mais ne sortent pas au hasard dans une
 - **Pêche aux pièces** (`peche`) : Attrape les pièces, évite les bombes.
 - **Mémoire des couleurs** (`memoire`) : Refais la séquence, elle s’allonge à chaque manche.
 - **Course de pouces** (`pouces`) : Tape vite pour courir, glisse pour sauter les haies.
-- **Traînées lumineuses** (`trainees`) : Ta moto laisse un mur de lumière derrière elle.
 - **Pluie de météores** (`meteores`) : Esquive ce qui tombe là où l’ombre grandit.

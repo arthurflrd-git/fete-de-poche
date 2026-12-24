@@ -772,7 +772,7 @@
     memoire: '👆 Regarde, puis touche les couleurs dans l’ordre', meteores: '👆 Glisse pour esquiver · « Choc » pour bousculer',
     monstre: '👆 Glisse pour bouger · boutons de pouvoir en bas', parcours: '👆 Joystick à gauche · « Sauter » et « Pousser » à droite',
     patate: '👆 Touche un joueur pour lui lancer la patate', peche: '👆 Glisse le doigt pour déplacer ton panier', pouces: '👆 Tape vite pour courir · glisse vers le haut pour sauter',
-    reflex: '👆 Tape dès que « TAPE ! » apparaît', trainees: '👆 Boutons ou glisse pour tourner', tresor: '👆 Glisse n’importe où pour te déplacer'
+    reflex: '👆 Tape dès que « TAPE ! » apparaît', tresor: '👆 Glisse n’importe où pour te déplacer'
   };
   var MEDALS = ['🥇', '🥈', '🥉'];
   function nameOf(pid) { var p = player(pid); return p ? p.name : '(parti)'; }
