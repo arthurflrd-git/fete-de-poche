@@ -14,6 +14,12 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const SITE = path.join(__dirname, '..', 'site');
 
 // only : ids des jeux à charger (sinon tout le catalogue)
+// Hasard reproductible : mêmes tirages à chaque lancement, ici comme sur GitHub, pour qu'un échec puisse être rejoué.
+// GRAINE=7 node tests/run.js … choisit une autre série ; GRAINE=hasard rend de vrais tirages (à lancer de temps en temps).
+if (process.env.GRAINE !== 'hasard') {
+  let a = (+process.env.GRAINE || 20261224) >>> 0;
+  Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 function makeContext(only) {
   const errors = [];
   const noop = () => {};

@@ -7,6 +7,7 @@
  * --check : échoue si un jeu n'ordonne pas fort < normal < facile (avec une marge).
  */
 'use strict';
+process.env.GRAINE = process.env.GRAINE || 'hasard';
 const { makeContext } = require('./run.js');
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const CHECK = process.argv.includes('--check');

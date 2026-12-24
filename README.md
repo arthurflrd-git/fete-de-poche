@@ -58,6 +58,8 @@ node tests/endurance.e2e.js        # tous les jeux à la suite sur un téléphon
 node tools/photo.js golf --moi --at 8,30   # photos d'un téléphone ; --paysage --petit --intro --bots 7
 ```
 
+Le hasard des tests est reproductible ; `GRAINE=hasard node tests/tout.js` essaie de vrais tirages.
+
 `tout.js` joue chaque jeu à 2, 3, 4 et 8 joueurs, avec des déconnexions, puis lance les tests propres à chaque jeu (`tests/jeux/`).
 
 ## Publier
