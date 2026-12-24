@@ -63,6 +63,7 @@
   var peer = null, roster = [], conns = {}, hostConn = null, nextPid = 1;
   var timers = [], closing = false, joinInfo = null, lastHostMsg = 0, reconnectTries = 0;
 
+  function version() { return (global.Catalogue && global.Catalogue.VERSION) || ''; }
   function randCode() { var s = ''; for (var i = 0; i < 4; i++) s += LETTERS[Math.floor(Math.random() * LETTERS.length)]; return s; }
   // chapeau (cosmétique débloqué localement) : simple identifiant court, les inconnus sont ignorés au dessin
   function cleanHat(h) { return typeof h === 'string' && /^[a-z-]{1,16}$/.test(h) ? h : ''; }
@@ -191,7 +192,8 @@
     }
     p.color = m.color; p.skin = m.skin; p.hat = cleanHat(m.hat); p.token = m.token; p.connected = true; p.lastSeen = Date.now();
     conns[p.pid] = conn;
-    rawSend(conn, { t: 'welcome', pid: p.pid, code: Net.code });
+    rawSend(conn, { t: 'welcome', pid: p.pid, code: Net.code, v: version() });
+    if ((m.v || '') !== version()) status('version');
     rosterChanged();
     return { pid: p.pid };
   }
@@ -276,7 +278,7 @@
     conn.on('open', function () {
       opened = true; clearTimeout(to);
       lastHostMsg = Date.now();
-      rawSend(conn, { t: 'hello', name: joinInfo.name, color: joinInfo.color, skin: joinInfo.skin, hat: joinInfo.hat, token: token() });
+      rawSend(conn, { t: 'hello', name: joinInfo.name, color: joinInfo.color, skin: joinInfo.skin, hat: joinInfo.hat, token: token(), v: version() });
     });
     conn.on('data', function (m) {
       if (hostConn !== conn || !m) return;
@@ -287,6 +289,7 @@
           Net.me = m.pid; reconnectTries = 0; maxTries = 4;
           try { sessionStorage.setItem('fdp-room', JSON.stringify({ code: joinInfo.code, name: joinInfo.name })); } catch (e) {}
           status('joined', first ? '' : 'Reconnecté !', { code: joinInfo.code, pid: m.pid, rejoin: !first });
+          if ((m.v || '') !== version()) status('version');
           if (first) { clearTimers(); every(1500, clientPing); clientPing(); }
           break;
         case 'roster': roster = m.list; emit('players', m.list.slice()); break;

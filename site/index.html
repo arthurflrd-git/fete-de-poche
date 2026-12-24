@@ -16,33 +16,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/board.css">
-<!-- CSS des jeux : une ligne par jeu -->
-<link rel="stylesheet" href="css/games/cards.css">
-<link rel="stylesheet" href="css/games/reflex.css">
-<link rel="stylesheet" href="css/games/chevaux.css">
-<!-- mini-jeux de fête (PartyKit) -->
-<link rel="stylesheet" href="css/games/arene.css">
-<link rel="stylesheet" href="css/games/tresor.css">
-<link rel="stylesheet" href="css/games/monstre.css">
-<link rel="stylesheet" href="css/games/patate.css">
-<link rel="stylesheet" href="css/games/peche.css">
-<link rel="stylesheet" href="css/games/fragile.css">
-<link rel="stylesheet" href="css/games/memoire.css">
-<link rel="stylesheet" href="css/games/ballons.css">
-<link rel="stylesheet" href="css/games/pouces.css">
-<link rel="stylesheet" href="css/games/trainees.css">
-<link rel="stylesheet" href="css/games/meteores.css">
-<link rel="stylesheet" href="css/games/boules.css">
-<link rel="stylesheet" href="css/games/neige.css">
-<link rel="stylesheet" href="css/games/kart.css">
-<link rel="stylesheet" href="css/games/parcours.css">
-<link rel="stylesheet" href="css/games/eclair.css">
-<link rel="stylesheet" href="css/games/party3d.css">
-<link rel="stylesheet" href="css/games/peinture.css">
-<link rel="stylesheet" href="css/games/fonte.css">
-<link rel="stylesheet" href="css/games/foot.css">
+<link rel="stylesheet" href="css/style.css?v=socle1">
+<link rel="stylesheet" href="css/board.css?v=socle1">
+<link rel="stylesheet" href="css/catalogue.css?v=socle1">
+<!-- Le code et le CSS de chaque jeu sont chargés par js/loader.js, d’après js/catalogue.js -->
 </head>
 <body>
 <div id="app">
@@ -51,37 +28,46 @@
   <section id="scr-home" class="screen">
     <header class="hero">
       <div class="logo" id="logo"></div>
-      <p class="tagline">Des mini-jeux à plusieurs,<br>chacun sur son téléphone.</p>
+      <p class="tagline">À plusieurs, chacun sur son téléphone.</p>
     </header>
-    <div class="panel profile" id="profile-box">
-      <div class="profile-top">
-        <div class="me-avatar" id="me-avatar"></div>
-        <label class="field">
-          <span>Ton pseudo</span>
-          <input id="in-name" maxlength="14" autocomplete="nickname" placeholder="Ex. : Kiki" enterkeyhint="done">
-        </label>
+    <div class="home-top">
+      <div class="panel profile" id="profile-box">
+        <div class="profile-top">
+          <div class="me-avatar" id="me-avatar"></div>
+          <label class="field">
+            <span>Ton pseudo</span>
+            <input id="in-name" maxlength="14" autocomplete="nickname" placeholder="Ex. : Kiki" enterkeyhint="done">
+          </label>
+          <button class="btn small" id="btn-look" aria-expanded="false" aria-controls="look-box">Look</button>
+        </div>
+        <div id="look-box" class="hidden">
+          <p class="mini-label">Ton personnage <em id="skin-name"></em></p>
+          <div class="pick-row skins" id="pick-skin" role="radiogroup" aria-label="Personnage"></div>
+          <p class="mini-label">Ta couleur</p>
+          <div class="pick-row colors" id="pick-color" role="radiogroup" aria-label="Couleur"></div>
+          <p class="mini-label">Ton chapeau <em id="hat-name"></em></p>
+          <div class="pick-row hats" id="pick-hat" role="radiogroup" aria-label="Chapeau"></div>
+        </div>
       </div>
-      <p class="mini-label">Ton personnage <em id="skin-name"></em></p>
-      <div class="pick-row skins" id="pick-skin" role="radiogroup" aria-label="Personnage"></div>
-      <p class="mini-label">Ta couleur</p>
-      <div class="pick-row colors" id="pick-color" role="radiogroup" aria-label="Couleur"></div>
-      <p class="mini-label">Ton chapeau <em id="hat-name"></em></p>
-      <div class="pick-row hats" id="pick-hat" role="radiogroup" aria-label="Chapeau"></div>
-    </div>
-    <div class="invite panel hidden" id="invite-box">
-      <p>Tu es invité·e à la partie</p>
-      <strong id="invite-code">----</strong>
-      <button class="btn big sun" id="btn-join-invite">Rejoindre</button>
-      <button class="btn ghost small" id="btn-cancel-invite">Non merci</button>
-    </div>
-    <div class="home-actions" id="home-actions">
-      <button class="btn big pink" id="btn-create">Créer une partie</button>
-      <button class="btn big sun" id="btn-join">Rejoindre</button>
-      <button class="btn big mint btn-solo" id="btn-solo">🤖 Jouer seul <small>contre des robots</small></button>
-      <div class="home-row">
-        <button class="btn mint" id="btn-troph">🏆 Trophées <span class="badge-n" id="troph-n">0</span></button>
-        <button class="btn" id="btn-how">❓ Règles</button>
+      <div class="invite panel hidden" id="invite-box">
+        <p>Tu es invité·e à la partie</p>
+        <strong id="invite-code">----</strong>
+        <button class="btn big sun" id="btn-join-invite">Rejoindre</button>
+        <button class="btn ghost small" id="btn-cancel-invite">Non merci</button>
       </div>
+      <div class="home-actions" id="home-actions">
+        <button class="btn big pink" id="btn-create">Créer une partie</button>
+        <div class="home-row">
+          <button class="btn sun" id="btn-join">Rejoindre</button>
+          <button class="btn mint btn-solo" id="btn-solo">Jouer seul</button>
+        </div>
+      </div>
+    </div>
+    <div class="cat-head"><h2>Les jeux</h2><span id="cat-count"></span></div>
+    <div id="home-catalogue" class="catalogue"></div>
+    <div class="home-row">
+      <button class="btn mint" id="btn-troph">🏆 Trophées <span class="badge-n" id="troph-n">0</span></button>
+      <button class="btn" id="btn-how">❓ Comment ça marche</button>
     </div>
     <div data-hub></div>
     <p class="foot">Pas de compte, pas d’appli : ouvrez le lien, jouez.</p>
@@ -126,8 +112,9 @@
       <ul class="players" id="player-list"></ul>
     </div>
     <div class="panel guest-only wait-host">
-      <div class="dots"><i></i><i></i><i></i></div>
+      <button class="btn big pink" id="btn-lobby-ready">Je suis prêt·e</button>
       <p id="wait-txt">L’hôte choisit le jeu…</p>
+      <div id="wait-prev"></div>
     </div>
     </div>
     <div class="lobby-col host-only">
@@ -141,33 +128,38 @@
     </div>
     <div class="panel host-only" id="mode-panel">
       <h3 class="ph">Que joue-t-on ?</h3>
-      <div class="mode-row">
-        <button class="mode-tile party sel" id="tile-party" data-mode="party">
-          <span class="tile-ico" id="party-ico"></span><span class="tile-txt"><b>Soirée</b><small>Des jeux d’affilée, classement général</small></span>
-        </button>
-        <button class="mode-tile board" id="tile-board" data-mode="plateau">
-          <span class="tile-ico" id="board-ico"></span><span class="tile-txt"><b>Plateau</b><small>Dés, pièces et étoiles entre les jeux</small></span>
-        </button>
+      <div class="mode-row three" role="radiogroup" aria-label="Type de partie">
+        <button class="mode-tile" id="tile-single" data-mode="single"><span class="tile-ico" id="single-ico"></span><b>Un jeu</b></button>
+        <button class="mode-tile party" id="tile-party" data-mode="party"><span class="tile-ico" id="party-ico"></span><b>Soirée</b></button>
+        <button class="mode-tile board" id="tile-board" data-mode="plateau"><span class="tile-ico" id="board-ico"></span><b>Plateau</b></button>
       </div>
+      <p class="mode-tip" id="mode-tip"></p>
       <div class="sub-opts" id="party-opts">
-        <div class="seg" id="party-count">
-          <button data-count="3" class="sel">3 jeux</button><button data-count="5">5 jeux</button><button data-count="0">Tous</button>
+        <span class="gopt-n">Programme</span>
+        <div class="seg" id="party-how"><button data-how="hasard">Au hasard</button><button data-how="choix">Je choisis</button></div>
+        <div id="party-random">
+          <span class="gopt-n">Nombre de manches</span>
+          <div class="seg" id="party-count"><button data-count="3">3</button><button data-count="5">5</button><button data-count="8">8</button><button data-count="12">12</button><button data-count="0">Tous</button></div>
+          <span class="gopt-n">Ambiance</span>
+          <div class="cat-row" id="party-cats"></div>
         </div>
+        <div id="party-picks">
+          <p class="mode-tip" id="picks-tip"></p>
+          <ol class="picks" id="picks-list"></ol>
+          <div class="picks-btns"><button class="btn small" id="picks-dice">🎲 Ajouter au hasard</button><button class="btn small" id="picks-clear">Tout enlever</button></div>
+        </div>
+        <button class="toggle" id="tg-teams" role="switch" aria-checked="false"><span class="sw"></span><span class="tt">Deux équipes<small>Soleil contre Menthe. Touche un badge pour changer d’équipe.</small></span></button>
       </div>
-      <div class="sub-opts dim" id="board-opts">
+      <div class="sub-opts" id="board-opts">
         <span class="gopt-n">Nombre de tours</span>
         <div class="seg" id="board-turns" style="margin-top:0"><button data-turns="5" class="sel">5 tours</button><button data-turns="8">8 tours</button><button data-turns="12">12 tours</button></div>
         <span class="gopt-n">Plateau</span>
         <div class="map-row" id="map-row"></div>
       </div>
-      <div class="toggles">
-        <button class="toggle" id="tg-teams" role="switch" aria-checked="false"><span class="sw"></span><span class="tt">Deux équipes<small>Soirée : Soleil contre Menthe, touche un badge pour changer d’équipe</small></span></button>
-        <button class="toggle" id="tg-screen" role="switch" aria-checked="false"><span class="sw"></span><span class="tt">Cet appareil sert de grand écran<small>Télé ou PC : il affiche la partie mais ne joue pas</small></span></button>
-      </div>
-      <p class="or"><span>ou un seul jeu</span></p>
-      <div class="game-tiles" id="game-tiles"></div>
       <div class="game-opts hidden" id="game-opts"></div>
+      <button class="toggle" id="tg-screen" role="switch" aria-checked="false"><span class="sw"></span><span class="tt">Cet appareil sert de grand écran<small>Télé ou PC : il affiche la partie mais ne joue pas</small></span></button>
     </div>
+    <div class="host-only" id="cat-panel"><div id="lobby-catalogue" class="catalogue"></div></div>
     <div class="panel host-only" id="theme-panel">
       <h3 class="ph">Décor</h3>
       <div class="theme-row" id="theme-row"></div>
@@ -182,7 +174,7 @@
   <!-- JEU -->
   <section id="scr-game" class="screen hidden">
     <div class="game-bar">
-      <button class="btn ghost tiny" id="btn-leave-game" aria-label="Quitter">✕</button>
+      <button class="btn ghost tiny" id="btn-leave-game" aria-label="Menu de la partie">✕</button>
       <span id="bar-title"></span>
       <span class="ping" id="bar-ping"></span>
       <button class="btn ghost tiny mute-btn" id="btn-mute-game" aria-label="Son"></button>
@@ -206,48 +198,20 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="hub/hub.js"></script>
-<script src="js/net.js"></script>
-<script src="js/themes.js"></script>
-<script src="js/skins.js"></script>
-<script src="js/plateau.js"></script>
-<script src="js/core.js"></script>
-<script src="js/trophees.js"></script>
-<script src="js/board-ui.js"></script>
-<script src="js/board3d.js"></script>
-<!-- Jeux : une ligne par jeu (voir js/GAMES.md) -->
-<script src="js/games/cards.js"></script>
-<script src="js/games/reflex.js"></script>
-<script src="js/games/chevaux.js"></script>
-<!-- mini-jeux de fête (PartyKit) -->
-<script src="js/games/party-kit.js"></script>
-<!-- kit 3D commun (Party3D) : avant les jeux 3D qui l'utilisent -->
-<script src="js/games/party3d.js"></script>
-<script src="js/games/peinture.js"></script>
-<script src="js/games/fonte.js"></script>
-<script src="js/games/demo3d.js"></script>
-<script src="js/games/foot.js"></script>
-<script src="js/games/neige.js"></script>
-<script src="js/games/arene.js"></script>
-<script src="js/games/tresor.js"></script>
-<script src="js/games/monstre.js"></script>
-<script src="js/games/patate.js"></script>
-<script src="js/games/peche.js"></script>
-<script src="js/games/fragile.js"></script>
-<script src="js/games/memoire.js"></script>
-<script src="js/games/ballons.js"></script>
-<script src="js/games/pouces.js"></script>
-<script src="js/games/trainees.js"></script>
-<script src="js/games/meteores.js"></script>
-<script src="js/games/boules.js"></script>
-<script src="js/games/kart-core.js"></script>
-<script src="js/games/kart-view.js"></script>
-<script src="js/games/kart.js"></script>
-<script src="js/games/parcours-world.js"></script>
-<script src="js/games/parcours-view.js"></script>
-<script src="js/games/parcours.js"></script>
-<script src="js/games/eclair.js"></script>
+<script src="hub/hub.js?v=socle1"></script>
+<script src="js/catalogue.js?v=socle1"></script>
+<script src="js/net.js?v=socle1"></script>
+<script src="js/themes.js?v=socle1"></script>
+<script src="js/skins.js?v=socle1"></script>
+<script src="js/plateau.js?v=socle1"></script>
+<script src="js/core.js?v=socle1"></script>
+<script src="js/trophees.js?v=socle1"></script>
+<script src="js/board-ui.js?v=socle1"></script>
+<script src="js/board3d.js?v=socle1"></script>
+<!-- Jeux : déclarés dans js/catalogue.js, chargés par js/loader.js -->
+<script src="js/loader.js?v=socle1"></script>
+<script src="js/catalogue-ui.js?v=socle1"></script>
 <!-- Interface (toujours en dernier) -->
-<script src="js/ui.js"></script>
+<script src="js/ui.js?v=socle1"></script>
 </body>
 </html>

@@ -227,13 +227,16 @@
     return false;
   };
 
-  Plateau.award = function (b, ranking) {
+  // coins : même somme pour tous (jeu coopératif) ; ranks : ex æquo
+  Plateau.award = function (b, ranking, coins, ranks) {
+    var shared = typeof coins === 'number';
     var out = {};
     ranking.forEach(function (pid, i) {
       var p = b.pl[pid]; if (!p) return;
-      var c = Plateau.coinsFor(i);
+      var rk = ranks && ranks[pid] !== undefined ? ranks[pid] : i;
+      var c = shared ? coins : Plateau.coinsFor(rk);
       p.c += c; p.gained += c; out[pid] = c;
-      if (i === 0) p.wins++;
+      if (rk === 0 && !shared) p.wins++;
     });
     return out;
   };

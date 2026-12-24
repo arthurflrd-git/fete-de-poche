@@ -3,6 +3,8 @@
  *   node tests/run.js                 → tous les jeux (4 robots) + une soirée complète
  *   node tests/run.js cards 6         → un jeu, N joueurs robots
  *   node tests/run.js cards 3 20      → 20 parties
+ *   node tests/run.js golf 4 3        → ne charge QUE les fichiers de ce jeu (catalogue.js)
+ *   Tests propres à un jeu : tests/jeux/<id>.test.js ; tout lancer en parallèle : node tests/tout.js
  * Charge core.js + les jeux (site/js/games/*.js) dans un contexte vm avec un DOM factice,
  * simule des parties entières avec les fonctions bot() des jeux, vérifie qu'un classement
  * complet est rendu, que les points sont attribués et qu'aucune exception n'est levée.
@@ -11,7 +13,8 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SITE = path.join(__dirname, '..', 'site');
 
-function makeContext() {
+// only : ids des jeux à charger (sinon tout le catalogue)
+function makeContext(only) {
   const errors = [];
   const noop = () => {};
   const fakeEl = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : fakeEl()), apply: () => fakeEl(), set: () => true });
@@ -25,12 +28,17 @@ function makeContext() {
   const load = (f) => vm.runInContext(fs.readFileSync(path.join(SITE, f), 'utf8'), ctx, { filename: f });
   load('js/themes.js');
   load('js/skins.js');
+  load('js/catalogue.js');
   load('js/plateau.js');
   load('js/core.js');
   load('js/trophees.js');
-  const games = fs.readdirSync(path.join(SITE, 'js', 'games')).filter((f) => f.endsWith('.js'));
-  games.forEach((f) => load('js/games/' + f));
-  return { ctx, errors, Core: ctx.Core };
+  // mêmes fichiers et même ordre que js/loader.js dans le navigateur
+  const C = ctx.Catalogue, done = {}, absents = [];
+  C.GAMES.filter((g) => !only || only.indexOf(g.id) >= 0).forEach((g) => C.files(g.id).forEach((x) => {
+    if (!x.js || done[x.js]) return; done[x.js] = 1;
+    if (fs.existsSync(path.join(SITE, x.js))) load(x.js); else absents.push(x.js);
+  }));
+  return { ctx, errors, Core: ctx.Core, Catalogue: C, absents };
 }
 
 function simulate(Core, errors, opts) {
@@ -53,6 +61,9 @@ function simulate(Core, errors, opts) {
     s.tick(DT); t += DT;
     if (s.phase === 'game' && !s.theme) throw new Error('aucun thème transmis au jeu');
     if (s.lastResult && s.lastResult !== lastRes) { lastRes = s.lastResult; rounds.push({ ...lastRes, t: Math.round(t) }); }
+    // coupure réseau d'un joueur (il ne répond plus), puis retour éventuel
+    if (opts.offAt && s.phase === 'game' && !opts._off && (opts._g = (opts._g || 0) + DT) >= opts.offAt) { opts._off = true; s.setPlayers(s.players.map((p) => p.pid === 'b1' ? { ...p, bot: false, connected: false } : p)); }
+    if (opts.backAt && opts._off && !opts._back && (opts._g2 = (opts._g2 || 0) + DT) >= opts.backAt) { opts._back = true; s.setPlayers(s.players.map((p) => p.pid === 'b1' ? { ...p, bot: true, connected: true } : p)); }
     if (opts.kickAt && t >= opts.kickAt && !opts._kicked && s.phase === 'game') {
       opts._kicked = true; s.setPlayers(players.filter((p) => p.pid !== 'b2'));
     }
@@ -64,7 +75,12 @@ function simulate(Core, errors, opts) {
     const set = new Set(r.ranking);
     if (set.size !== r.ranking.length) throw new Error('classement avec doublons ' + r.ranking);
     pids.forEach((p) => { if (!set.has(p)) throw new Error('classement incomplet pour ' + r.gid + ' : ' + p + ' absent'); });
-    if (r.points[r.ranking[0]] !== 10) throw new Error('le 1er devrait avoir 10 points');
+    if (r.skipped) throw new Error(r.gid + ' : manche annulée (plantage du jeu ?)');
+    if (r.coop) {
+      const p = r.ranking.map((x) => r.points[x]);
+      if (new Set(p).size !== 1) throw new Error('jeu coopératif : points différents ' + p);
+      if (!(r.coop.stars >= 0 && r.coop.stars <= 3)) throw new Error('étoiles : ' + r.coop.stars);
+    } else if (r.points[r.ranking[0]] !== 10) throw new Error('le 1er devrait avoir 10 points');
   });
   const total = Object.values(s.scores).reduce((a, b) => a + b, 0);
   if (!total) throw new Error('aucun point attribué');
@@ -347,7 +363,7 @@ function unitNet() {
   }, 400));
 }
 
-function unitStaticSite() {
+function unitStaticSite(Catalogue) {
   // GitHub Pages sert le site sous /<dépôt>/ : aucun chemin absolu, et chaque fichier référencé doit exister
   const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
   const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/^(https?:|data:|#|mailto:)/.test(u));
@@ -355,9 +371,15 @@ function unitStaticSite() {
   if (bad.length) throw new Error('chemins absolus : ' + bad.join(', '));
   const missing = refs.filter((u) => !fs.existsSync(path.join(SITE, u.split('?')[0])));
   if (missing.length) throw new Error('fichiers manquants : ' + missing.join(', '));
+  // chaque fichier de jeu est déclaré au catalogue, et chaque fichier déclaré existe (code, CSS, illustration)
   const games = fs.readdirSync(path.join(SITE, 'js', 'games')).filter((f) => f.endsWith('.js'));
-  const notLinked = games.filter((f) => refs.indexOf('js/games/' + f) < 0);
-  if (notLinked.length) throw new Error('jeux non branchés dans index.html : ' + notLinked.join(', '));
+  const decl = new Set(); Catalogue.GAMES.forEach((g) => Catalogue.files(g.id).forEach((x) => decl.add(x.js || x.css)));
+  const notLinked = games.filter((f) => !decl.has('js/games/' + f));
+  if (notLinked.length) throw new Error('fichiers de jeu absents de catalogue.js : ' + notLinked.join(', '));
+  const lost = [...decl].filter((f) => !fs.existsSync(path.join(SITE, f))).concat(Catalogue.visible().map((g) => 'art/' + g.id + '.svg').filter((f) => !fs.existsSync(path.join(SITE, f))));
+  if (lost.length) throw new Error('fichiers déclarés au catalogue mais absents : ' + lost.join(', '));
+  const vs = new Set([...html.matchAll(/\?v=([\w.-]+)/g)].map((m) => m[1]));
+  if (vs.size !== 1 || !vs.has(Catalogue.VERSION)) throw new Error('version différente entre index.html et catalogue.js : lancer node tools/version.js');
   const man = JSON.parse(fs.readFileSync(path.join(SITE, 'manifest.webmanifest'), 'utf8'));
   man.icons.forEach((i) => { if (i.src.startsWith('/') || !fs.existsSync(path.join(SITE, i.src))) throw new Error('icône du manifeste : ' + i.src); });
   ['js', 'css'].forEach((d) => {
@@ -669,6 +691,56 @@ function unitModes(Core) {
   return 'équipes (choix + équilibrage), grand écran + suivi, Prêt ! OK';
 }
 
+// petit jeu factice pour tester le cœur sans dépendre d'un vrai jeu
+function unitSocle(Core, Catalogue) {
+  const T = (id, extra) => Core.registerGame({ id, n: id, hidden: true, hostInit: (p) => ({ p, t: 0, log: [], inp: [] }), hostInput(st, pid, m) { st.inp.push([pid, m]); }, hostTick(st, dt) { st.t += dt; return st.end || null; }, snapshot: () => ({}), mount() {}, render() {}, ...extra });
+  const del = (id) => { delete Core.games[id]; Core.order.splice(Core.order.indexOf(id), 1); };
+  const mk = (n, bots) => { const s = Core.createSession({ sendTo() {}, broadcast() {} }); s.setPlayers(Array.from({ length: n }, (_, i) => ({ pid: i ? 'p' + i : 'h', name: 'J' + i, connected: true, bot: !!bots }))); return s; };
+  const run = (s, sec) => { for (let t = 0; t < sec; t += 0.05) s.tick(0.05); };
+  const must = (c, m) => { if (!c) throw new Error(m); };
+  T('_a', { bot: () => ({ t: 'x' }), hostConn(st, pid, on) { st.log.push([pid, on]); } });
+  try {
+    // coopération : mêmes points pour tous, selon les étoiles
+    let s = mk(3); s.start({ mode: 'single', gid: '_a' }); run(s, 8); must(s.phase === 'game', 'phase ' + s.phase);
+    s.state.end = { coop: { win: true, stars: 2, label: 'ok', lines: [['a', 1]] } }; run(s, 4);
+    must(s.phase === 'final' && s.lastResult.coop.win && Object.values(s.lastResult.points).join() === '7,7,7', 'coop : ' + JSON.stringify(s.lastResult));
+    must(s.meta.coopTot.stars === 2 && s.meta.history.length === 1, 'bilan coop');
+    // ex æquo
+    s = mk(4); s.start({ mode: 'single', gid: '_a' }); run(s, 8);
+    s.state.end = { ranks: { h: 1, p1: 0, p2: 0, p3: 2 } }; run(s, 4);
+    must(s.lastResult.points.p1 === 10 && s.lastResult.points.p2 === 10 && s.lastResult.points.h === 5 && s.lastResult.points.p3 === 3, 'ex æquo : ' + JSON.stringify(s.lastResult.points));
+    // coupure : prévenue, puis remplacée par le pilote automatique après 4 s, puis rendue
+    s = mk(3); s.start({ mode: 'single', gid: '_a' }); run(s, 8); const st = s.state;
+    const cut = (on) => s.setPlayers(s.players.map((p) => p.pid === 'p1' ? { ...p, connected: on } : p));
+    cut(false); run(s, 3); must(JSON.stringify(st.log) === '[["p1",false]]' && !st.inp.length, 'coupure : ' + JSON.stringify(st.log) + st.inp.length);
+    run(s, 2); must(st.inp.length > 5 && st.inp.every((x) => x[0] === 'p1'), 'pilote automatique absent');
+    cut(true); const k = st.inp.length; run(s, 2); must(st.inp.length === k && st.log.length === 2, 'le pilote continue après le retour');
+    // l'hôte passe un jeu : aucun point
+    s.skip(); must(s.phase === 'final' && s.lastResult.skipped && Object.values(s.lastResult.points).every((x) => x === 0), 'jeu passé');
+    s.toLobby();
+    // salon : prêt / pas prêt, aperçu de l'hôte, oubli à la déconnexion
+    s.input('p1', { _core: 'ready', on: true }); must(s.meta.ready.join() === 'p1', 'prêt au salon');
+    s.input('p1', { _core: 'ready', on: true }); s.input('p2', { _core: 'ready', on: true }); s.input('p2', { _core: 'ready', on: false }); must(s.meta.ready.join() === 'p1', 'double appui');
+    s.setLobby({ mode: 'single', gid: '_a' }); must(s.meta.lobby.gid === '_a', 'aperçu');
+    cut(false); must(!s.ready.p1, 'prêt conservé après une coupure');
+    s.input('p2', { _core: 'skip' }); s.input('p2', { _core: 'start', opts: { mode: 'single', gid: '_a' } }); must(s.phase === 'lobby', 'un invité a pris la main');
+    // retardataire pendant un jeu : il attend la manche suivante, qui l'inclut
+    s = mk(2); s.start({ mode: 'party', picks: ['reflex', 'patate'] }); must(s.playlist.join() === 'reflex,patate', 'programme choisi : ' + s.playlist);
+    run(s, 8); s.setPlayers(s.players.concat([{ pid: 'p9', name: 'Tard', connected: true }])); must(s.gamePids.length === 2, 'retardataire dans la manche en cours');
+    s.skip(); s.next(); must(s.gamePids.indexOf('p9') >= 0 && s.scores.p9 === 0, 'retardataire oublié à la manche suivante');
+    // catégories
+    ['chaos', 'defi', 'ensemble'].forEach((c) => {
+      s = mk(4); if (!s.start({ mode: 'party', count: 0, cats: [c] })) return;
+      must(s.playlist.every((id) => Catalogue.get(id).cats.indexOf(c) >= 0), c + ' : ' + s.playlist);
+    });
+    for (let i = 0; i < 40; i++) { s = mk(3); s.start({ mode: 'party', count: 12 }); must(s.playlist.length === 12 && s.playlist.every((g, j) => g !== s.playlist[j - 1]), 'même jeu deux fois de suite'); }
+    // solo contre des robots : pas de jeu réservé aux humains
+    s = mk(3); s.setPlayers(s.players.map((p, i) => ({ ...p, bot: i > 0 }))); s.start({ mode: 'party', count: 0, botLevel: 'normal' });
+    must(s.playlist.every((g) => !Catalogue.get(g).humains), 'jeu entre humains proposé en solo');
+  } finally { del('_a'); }
+  return 'points d’équipe, ex æquo, coupure + pilote automatique, jeu passé, salon, retardataire, catégories';
+}
+
 function unitTrophees(ctx) {
   const T = ctx.Trophees, mem = {};
   const store = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
@@ -727,13 +799,13 @@ function unitEclair(Core) {
 
 async function main() {
   const [gameArg, nArg, repArg] = process.argv.slice(2);
-  const { Core, errors, ctx } = makeContext();
+  const { Core, errors, ctx, Catalogue } = makeContext(gameArg && gameArg !== 'all' && gameArg !== 'socle' ? gameArg.split(',') : null);
   let fail = 0;
   const run = (label, fn) => { try { const r = fn(); if (r && r.then) return r.then((x) => console.log('  ✓ ' + label + ' — ' + x), (e) => { fail++; console.log('  ✗ ' + label + ' : ' + e.message); }); console.log('  ✓ ' + label + (r ? ' — ' + r : '')); } catch (e) { fail++; console.log('  ✗ ' + label + ' : ' + e.message); errors.length = 0; } };
-  const ids = gameArg && gameArg !== 'all' ? [gameArg] : Core.order;
+  const ids = gameArg === 'socle' ? [] : gameArg && gameArg !== 'all' ? gameArg.split(',') : Core.order;
   console.log('Jeux chargés : ' + Core.order.join(', '));
-  if (!gameArg || gameArg === 'all') {
-    run('site statique : chemins relatifs, manifeste', () => unitStaticSite());
+  if (!gameArg || gameArg === 'all' || gameArg === 'socle') {
+    run('site statique : chemins relatifs, manifeste', () => unitStaticSite(Catalogue));
     run('cœur : options de jeu, orientation', () => unitCoreFeatures(Core));
     await run('réseau : horloge hôte, latence simulée', () => unitNet());
     run('skins et thèmes', () => unitSkinsThemes(ctx));
@@ -748,6 +820,7 @@ async function main() {
     if (Core.games.eclair) run('unitaires éclair', () => unitEclair(Core));
     run('mode plateau (logique + session)', () => unitPlateau(Core, ctx, errors));
     run('modes : équipes, grand écran, prêt', () => unitModes(Core));
+    run('socle : coopération, ex æquo, soirée, salon, absents', () => unitSocle(Core, Catalogue));
     run('trophées et chapeaux (sauvegarde locale)', () => unitTrophees(ctx));
   }
   const counts = nArg ? [+nArg] : [2, 4, 8];
@@ -766,8 +839,10 @@ async function main() {
       const r = simulate(Core, errors, { n: 4, start: { mode: 'single', gid: id }, kickAt: 8 });
       return 'classement ' + r.rounds[0].ranking.join(',');
     });
+    run(id + ' — coupure réseau de 10 s puis retour', () => { const r = simulate(Core, errors, { n: 3, start: { mode: 'single', gid: id }, offAt: 6, backAt: 10 }); return 'fini en ' + r.simSeconds + ' s'; });
+    run(id + ' — déconnexion définitive à 2 joueurs', () => { const r = simulate(Core, errors, { n: 2, start: { mode: 'single', gid: id }, offAt: 5 }); return 'fini en ' + r.simSeconds + ' s'; });
   });
-  if (!gameArg || gameArg === 'all') {
+  if (!gameArg || gameArg === 'all' || gameArg === 'socle') {
     run('soirée complète (tous les jeux, 5 joueurs)', () => {
       const r = simulate(Core, errors, { n: 5, start: { mode: 'party', count: 0 } });
       return r.rounds.map((x) => x.gid).join(' → ') + ' ; scores ' + JSON.stringify(r.scores);

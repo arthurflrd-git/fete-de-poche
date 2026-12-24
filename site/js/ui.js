@@ -122,7 +122,7 @@
   var session = null;         // Core session (hôte seulement)
   var mounted = null;         // { gid, game }
   var lastSnap = null;
-  var lobbySel = { mode: 'party', count: 3, gid: null, theme: localStorage.getItem('fdp-theme') || 'random', gopts: {}, turns: 5, map: 'random', teams: false, teamOf: {}, screen: false };
+  var lobbySel = { mode: 'party', count: 5, how: 'hasard', cats: [], picks: [], gid: null, theme: localStorage.getItem('fdp-theme') || 'random', gopts: {}, turns: 5, map: 'random', teams: false, teamOf: {}, screen: false };
   // mode solo : réglages mémorisés (nombre de robots, niveau)
   var SOLO = false;
   var soloPrefs = (function () {
@@ -131,6 +131,7 @@
     return d;
   })();
   function saveSolo() { try { localStorage.setItem('fdp-solo', JSON.stringify(soloPrefs)); } catch (e) {} }
+  var homeFilter = 'tous', lobbyFilter = 'tous', wantGame = null, lobbyReady = false;
   var specPid = null, boardOn = false, recorded = {}, introKey = '';
   var lastErrSeq = -1, rotateDismissed = false, prevScores = {};
 
@@ -211,7 +212,7 @@
   }
   $('#btn-troph').onclick = function () { renderTroph(); show('troph'); Sfx.play('tap'); };
   $('#btn-how').onclick = function () {
-    modal('Un téléphone crée la partie (l’hôte), les autres scannent le QR code ou tapent le code à 4 lettres. Choisissez une Soirée (des jeux d’affilée) ou le Plateau (dés, pièces et étoiles entre les jeux). Chaque jeu explique ses règles avant de commencer : appuyez sur « Prêt ! ». Une télé ou un PC peut servir de grand écran. Les badges débloquent des chapeaux !');
+    modal('Un téléphone crée la partie (l’hôte), les autres scannent le QR code ou tapent le code à 4 lettres. Chacun touche « Je suis prêt·e », puis l’hôte lance un jeu, une Soirée (des jeux d’affilée) ou le Plateau (dés, pièces et étoiles entre les jeux). Chaque jeu explique ses règles avant de commencer. Une télé ou un PC peut servir de grand écran. Les badges débloquent des chapeaux !');
   };
   var popT = 0;
   function showUnlocks(list) {
@@ -229,6 +230,26 @@
   $('#pick-skin').addEventListener('click', function (e) { var b = e.target.closest('[data-skin]'); if (!b) return; profile.skin = b.dataset.skin; saveProfile(); renderProfile(); Sfx.play('tap'); });
   $('#pick-color').addEventListener('click', function (e) { var b = e.target.closest('[data-color]'); if (!b) return; profile.color = b.dataset.color; saveProfile(); renderProfile(); Sfx.play('tap'); });
   $('#in-name').addEventListener('input', function () { profile.name = this.value.trim().slice(0, 14); saveProfile(); });
+  $('#btn-look').onclick = function () {
+    var open = $('#look-box').classList.toggle('hidden') === false;
+    this.setAttribute('aria-expanded', String(open)); this.textContent = open ? 'Fermer' : 'Look'; Sfx.play('tap');
+  };
+  $('#me-avatar').onclick = function () { $('#btn-look').click(); };
+
+  /* ------------------------------ catalogue de l'accueil ------------------------------ */
+  function renderHomeCat() {
+    $('#cat-count').textContent = Catalogue.visible().filter(function (g) { return !g.retired; }).length + ' jeux';
+    CatalogueUI.grid($('#home-catalogue'), { filter: homeFilter, play: true, onFilter: function (f) { homeFilter = f; Sfx.play('tap'); renderHomeCat(); }, onCard: homeSheet, onInfo: homeSheet, onPlay: playFromHome });
+  }
+  function homeSheet(gid) {
+    Sfx.play('tap');
+    var g = Catalogue.get(gid), acts = [{ label: 'Jouer avec des amis', cls: 'big pink', fn: function () { playFromHome(gid); } }];
+    if (!g.humains) acts.push({ label: 'Essayer contre des robots', cls: 'mint', fn: function () { pickGame(gid); $('#btn-solo').click(); } });
+    CatalogueUI.sheet(gid, { actions: acts });
+  }
+  function pickGame(gid) { lobbySel.mode = 'single'; lobbySel.gid = gid; }
+  function playFromHome(gid) { pickGame(gid); $('#btn-create').click(); }
+
   function needName() {
     profile.name = $('#in-name').value.trim().slice(0, 14);
     if (!profile.name) { toast('Choisis d’abord un pseudo !'); $('#in-name').focus(); $('#profile-box').classList.add('shake'); setTimeout(function () { $('#profile-box').classList.remove('shake'); }, 500); return false; }
@@ -335,7 +356,14 @@
     confirmBox(msg, 'Quitter', function () { Net.leave(); goHome(); });
   }
   $('#btn-leave-lobby').onclick = leave;
-  $('#btn-leave-game').onclick = leave;
+  // en jeu : l'hôte peut passer un jeu ou revenir au salon sans fermer la partie
+  $('#btn-leave-game').onclick = function () {
+    if (!Net.isHost || !session) return leave();
+    var b = [{ label: 'Continuer', cls: 'sun' }];
+    if (session.phase === 'game' || session.phase === 'intro') b.push({ label: 'Passer ce jeu', cls: '', fn: function () { if (session) session.skip(); } });
+    b.push({ label: 'Retour au salon', cls: 'mint', fn: function () { if (session) session.toLobby(); } }, { label: 'Quitter la partie', cls: 'pink', fn: leave });
+    modal('Menu de la partie', b);
+  };
 
   /* ------------------------------ réseau : événements ------------------------------ */
   Net.onPlayers(function (list) {
@@ -359,6 +387,7 @@
       history.replaceState(null, '', location.pathname + '?r=' + st.code + (params.get('lag') ? '&lag=' + encodeURIComponent(params.get('lag')) : ''));
       requestWake();
     } else if (st.type === 'reconnecting' || st.type === 'reclaiming') banner(st.text);
+    else if (st.type === 'version') toast('Les téléphones n’ont pas la même version du jeu : rechargez la page si quelque chose cloche.', 7000);
     else if (st.type === 'hostLost' || st.type === 'kicked') { goHome(); modal(st.text); }
   });
   Net.onMessage(function (m) {
@@ -369,7 +398,32 @@
   });
 
   /* ------------------------------ salon ------------------------------ */
-  var qrFor = null;
+  var qrFor = null, seatedAt = {};
+  function humansReady() {
+    var r = (meta && meta.phase === 'lobby' && meta.ready) || [];
+    var hs = players.filter(function (p) { return !p.bot && !p.host && p.connected !== false; });
+    return { all: hs, missing: hs.filter(function (p) { return r.indexOf(p.pid) < 0; }), ids: r };
+  }
+  function seg(sel, attr, v) { $(sel).querySelectorAll('button').forEach(function (b) { var on = b.dataset[attr] === String(v); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }); }
+  // aperçu des choix de l'hôte, envoyé aux invités
+  function lobbyPreview() {
+    var o = { mode: lobbySel.mode };
+    if (o.mode === 'single') o.gid = lobbySel.gid;
+    else if (o.mode === 'plateau') { o.turns = lobbySel.turns; o.map = lobbySel.map; }
+    else { o.how = lobbySel.how; if (o.how === 'choix') o.picks = lobbySel.picks.slice(); else { o.count = lobbySel.count; o.cats = lobbySel.cats.slice(); } o.teams = !!lobbySel.teams; }
+    return o;
+  }
+  function plural(n, w) { return n + ' ' + w + (n > 1 && !/[sx]$/.test(w) ? 's' : ''); }
+  function previewHTML(o) {
+    if (!o) return '';
+    var ids = o.mode === 'single' ? (o.gid ? [o.gid] : []) : o.picks || [];
+    var t = o.mode === 'single' ? (o.gid && Catalogue.get(o.gid) ? Catalogue.get(o.gid).n : '')
+      : o.mode === 'plateau' ? 'Plateau en ' + plural(o.turns, 'tour')
+        : 'Soirée · ' + (o.picks ? plural(o.picks.length, 'jeu').replace('jeus', 'jeux') : o.count ? plural(o.count, 'manche') : 'tous les jeux') + (o.cats && o.cats.length ? ' · ' + o.cats.map(function (c) { return Catalogue.CATS[c] ? Catalogue.CATS[c].n : ''; }).join(' + ') : '') + (o.teams ? ' · en équipes' : '');
+    return (t ? '<b class="wp-t">' + esc(t) + '</b>' : '') + (ids.length ? '<div class="wp-row">' + ids.slice(0, 12).map(function (g) { return '<button data-info="' + esc(g) + '" aria-label="Règles">' + (Catalogue.get(g) ? CatalogueUI.art(g) : '') + '</button>'; }).join('') + '</div><small>Touche une image pour lire les règles.</small>' : '');
+  }
+  $('#wait-prev').onclick = function (e) { var b = e.target.closest('[data-info]'); if (b) { Sfx.play('tap'); CatalogueUI.sheet(b.dataset.info, {}); } };
+  $('#btn-lobby-ready').onclick = function () { lobbyReady = !lobbyReady; Net.sendInput({ _core: 'ready', on: lobbyReady }); Sfx.play(lobbyReady ? 'play' : 'tap'); vibrate(20); renderLobby(); };
   function renderLobby() {
     var isHost = Net.isHost;
     document.body.classList.toggle('is-host', isHost);
@@ -385,8 +439,11 @@
     }
     $('#share-panel').classList.toggle('hidden', !isHost || Net.mode !== 'host');
     $('#player-count').textContent = players.length + '/8';
-    $('#player-list').innerHTML = players.map(function (p) {
+    var rd = humansReady();
+    var html = players.map(function (p) {
       var tags = (p.host ? '<i class="tag host">hôte</i>' : '') + (p.bot ? '<i class="tag">robot</i>' : '') + (p.pid === Net.me ? '<i class="tag me">toi</i>' : '');
+      if (isHost && lobbySel.screen && p.pid === 'h') tags += '<i class="tag">écran</i>';
+      if (!p.host && !p.bot && p.connected !== false) tags += rd.ids.indexOf(p.pid) >= 0 ? '<i class="tag ok">prêt·e ✓</i>' : '<i class="tag wait">pas prêt·e</i>';
       var ping = p.connected === false ? '<em class="pg off">déconnecté</em>' : (p.host || p.bot ? '' : '<em class="pg ' + (p.ping > 250 ? 'bad' : p.ping > 120 ? 'mid' : '') + '">' + (p.ping || '…') + ' ms</em>');
       var kick = isHost && p.pid !== Net.me ? '<button class="kick" data-kick="' + p.pid + '" aria-label="Exclure ' + esc(p.name) + '">✕</button>' : '';
       var team = '';
@@ -394,51 +451,98 @@
         var T = Core.TEAMS[teamOfLobby(p.pid)];
         team = '<button class="team-badge" style="--tc:' + T.c + '" data-team="' + p.pid + '" aria-label="Changer d’équipe">' + T.ico + ' ' + esc(T.n.replace('Équipe ', '')) + '</button>';
       }
-      if (isHost && lobbySel.screen && p.pid === 'h') tags += '<i class="tag">écran</i>';
-      return '<li class="pl' + (p.connected === false ? ' off' : '') + '" style="--pc:' + esc(p.color) + '">' + avatar(p.pid, 44) + '<span class="pname">' + esc(p.name) + tags + '</span>' + ping + team + kick + '</li>';
+      var fresh = !seatedAt[p.pid]; seatedAt[p.pid] = 1;
+      return '<li class="pl' + (p.connected === false ? ' off' : '') + (fresh ? ' fresh' : '') + '" style="--pc:' + esc(p.color) + '">' + avatar(p.pid, 44) + '<span class="pname">' + esc(p.name) + tags + '</span>' + ping + team + kick + '</li>';
     }).join('');
-    if (!isHost) return;
+    var pl = $('#player-list'); if (pl._h !== html) { pl._h = html; pl.innerHTML = html; }
+    if (!isHost) {
+      var rb = $('#btn-lobby-ready');
+      rb.textContent = lobbyReady ? 'Prêt·e ✓' : 'Je suis prêt·e'; rb.className = 'btn big ' + (lobbyReady ? 'mint' : 'pink'); rb.setAttribute('aria-pressed', String(lobbyReady));
+      var pv = previewHTML(meta && meta.lobby), wp = $('#wait-prev');
+      $('#wait-txt').textContent = pv ? 'L’hôte prépare :' : 'L’hôte choisit le jeu…';
+      if (wp._h !== pv) { wp._h = pv; wp.innerHTML = pv; }
+      return;
+    }
     if (SOLO) renderSolo();
-    // jeux
-    var n = players.length - (lobbySel.screen ? 1 : 0);
-    $('#board-ico').innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#2EE6A8" stroke="#1E1A3A" stroke-width="4"/><circle cx="18" cy="30" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><circle cx="30" cy="18" r="5" fill="#FF5D5D" stroke="#1E1A3A" stroke-width="3"/><circle cx="46" cy="26" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><path d="M34 34 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/></svg>';
-    $('#tile-board').classList.toggle('sel', lobbySel.mode === 'plateau');
-    $('#party-opts').classList.toggle('dim', lobbySel.mode !== 'party');
-    $('#board-opts').classList.toggle('dim', lobbySel.mode !== 'plateau');
-    $('#board-turns').querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', +b.dataset.turns === lobbySel.turns); });
+    if (session) session.setLobby(lobbyPreview());
+    var n = players.length - (lobbySel.screen ? 1 : 0), mode = lobbySel.mode;
+    if (!$('#single-ico').innerHTML) {
+      $('#single-ico').innerHTML = '<svg viewBox="0 0 64 64"><rect x="10" y="14" width="44" height="38" rx="9" fill="#3A86FF" stroke="#1E1A3A" stroke-width="4"/><path d="M26 24v18l16-9z" fill="#FFF4E0" stroke="#1E1A3A" stroke-width="3.4" stroke-linejoin="round"/></svg>';
+      $('#board-ico').innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#2EE6A8" stroke="#1E1A3A" stroke-width="4"/><circle cx="18" cy="30" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><circle cx="30" cy="18" r="5" fill="#FF5D5D" stroke="#1E1A3A" stroke-width="3"/><circle cx="46" cy="26" r="5" fill="#3A86FF" stroke="#1E1A3A" stroke-width="3"/><path d="M34 34l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/></svg>';
+      $('#party-ico').innerHTML = '<svg viewBox="0 0 64 64"><path d="M10 54 L24 14 L50 40 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="4" stroke-linejoin="round"/><circle cx="44" cy="14" r="4" fill="#FF4F9A"/><circle cx="54" cy="26" r="3" fill="#2EE6A8"/><path d="M34 8 l3 6" stroke="#3A86FF" stroke-width="4" stroke-linecap="round"/></svg>';
+    }
+    [['#tile-single', 'single'], ['#tile-party', 'party'], ['#tile-board', 'plateau']].forEach(function (x) { $(x[0]).classList.toggle('sel', mode === x[1]); $(x[0]).setAttribute('aria-pressed', String(mode === x[1])); });
+    $('#mode-tip').textContent = mode === 'single' ? 'Choisis un jeu dans le catalogue ci-dessous.' : mode === 'party' ? 'Des jeux d’affilée, un classement général et un podium.' : 'Dés, pièces et étoiles entre les jeux.';
+    $('#party-opts').classList.toggle('dim', mode !== 'party');
+    $('#board-opts').classList.toggle('dim', mode !== 'plateau');
+    seg('#party-how', 'how', lobbySel.how); seg('#party-count', 'count', lobbySel.count); seg('#board-turns', 'turns', lobbySel.turns);
+    $('#party-random').classList.toggle('hidden', lobbySel.how !== 'hasard');
+    $('#party-picks').classList.toggle('hidden', lobbySel.how !== 'choix');
+    $('#party-cats').innerHTML = '<button class="cat-chip' + (lobbySel.cats.length ? '' : ' sel') + '" data-cat="" aria-pressed="' + !lobbySel.cats.length + '" style="--cc:#FFD23F">🎲 Mélange</button>' + ['chaos', 'defi', 'ensemble'].map(function (c) {
+      var K = Catalogue.CATS[c], on = lobbySel.cats.indexOf(c) >= 0;
+      return '<button class="cat-chip' + (on ? ' sel' : '') + '" data-cat="' + c + '" aria-pressed="' + on + '" style="--cc:' + K.c + '">' + K.ico + ' ' + K.n + '</button>';
+    }).join('');
+    $('#picks-tip').textContent = lobbySel.picks.length ? 'Joués dans cet ordre. Touche un jeu pour l’enlever.' : 'Touche les jeux du catalogue ci-dessous, dans l’ordre où vous voulez les jouer.';
+    $('#picks-list').innerHTML = lobbySel.picks.map(function (gid, i) { var g = Catalogue.get(gid); return '<li><button data-unpick="' + i + '" aria-label="Enlever ' + esc(g ? g.n : gid) + '">' + (i + 1) + '. ' + esc(g ? g.n : gid) + ' <span>✕</span></button></li>'; }).join('');
+    $('#picks-clear').disabled = !lobbySel.picks.length;
     $('#map-row').innerHTML = [{ id: 'random', n: 'Au hasard', emoji: '🎲' }].concat(Plateau.MAPS).map(function (m) {
       return '<button class="map-chip' + (lobbySel.map === m.id ? ' sel' : '') + '" data-map="' + m.id + '"' + (m.desc ? ' title="' + esc(m.desc) + '"' : '') + '><span>' + m.emoji + '</span>' + esc(m.n) + '</button>';
     }).join('');
     $('#tg-teams').setAttribute('aria-checked', String(!!lobbySel.teams));
-    $('#tg-teams').disabled = lobbySel.mode !== 'party';
-    $('#tg-teams').style.opacity = lobbySel.mode === 'party' ? '' : '.5';
     $('#tg-screen').setAttribute('aria-checked', String(!!lobbySel.screen));
     document.body.classList.toggle('screen-host', !!lobbySel.screen);
-    $('#party-ico').innerHTML = '<svg viewBox="0 0 64 64"><path d="M10 54 L24 14 L50 40 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="4" stroke-linejoin="round"/><circle cx="44" cy="14" r="4" fill="#FF4F9A"/><circle cx="54" cy="26" r="3" fill="#2EE6A8"/><path d="M34 8 l3 6" stroke="#3A86FF" stroke-width="4" stroke-linecap="round"/></svg>';
-    $('#tile-party').classList.toggle('sel', lobbySel.mode === 'party');
-    $('#party-count').classList.toggle('dim', lobbySel.mode !== 'party');
-    $('#party-count').querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', +b.dataset.count === lobbySel.count); });
-    $('#game-tiles').innerHTML = Core.list().filter(function (g) { return !g.hidden; }).map(function (g) {
-      var ok = n >= g.min && n <= g.max;
-      return '<button class="game-tile' + (lobbySel.mode === 'single' && lobbySel.gid === g.id ? ' sel' : '') + (ok ? '' : ' na') + '" data-gid="' + g.id + '">' +
-        '<span class="gi">' + (g.icon || '') + '</span><b>' + esc(g.n) + '</b><small>' + g.min + '–' + g.max + ' joueurs' + (g.orient === 'landscape' ? ' · paysage' : '') + (g.calm ? ' · calme, hors soirée' : g.retired ? ' · ancien, hors soirée' : '') + '</small></button>';
-    }).join('');
+    var browse = mode === 'single' || (mode === 'party' && lobbySel.how === 'choix');
+    $('#cat-panel').classList.toggle('hidden', !browse);
+    if (browse) CatalogueUI.grid($('#lobby-catalogue'), { filter: lobbyFilter, players: n, solo: SOLO, selected: mode === 'single' ? lobbySel.gid : null, picks: mode === 'party' ? lobbySel.picks : null,
+      onFilter: function (f) { lobbyFilter = f; Sfx.play('tap'); renderLobby(); }, onCard: lobbyCard, onInfo: lobbySheet });
     renderGameOpts();
     $('#theme-row').innerHTML = [{ id: 'random', n: 'Aléatoire', emoji: '🎲' }].concat(Themes.THEMES).map(function (t) {
       var style = t.palette ? ' style="--a:' + t.palette.sky + ';--b:' + t.palette.ground + '"' : '';
       return '<button class="theme-chip' + (lobbySel.theme === t.id ? ' sel' : '') + '" data-theme="' + t.id + '"' + style + '><span>' + t.emoji + '</span>' + t.n + '</button>';
     }).join('');
     // bouton lancer
-    var g = lobbySel.mode === 'single' ? Core.games[lobbySel.gid] : null;
-    var hint = '', can = true;
-    if (lobbySel.mode === 'single' && !g) { can = false; hint = 'Choisis un jeu.'; }
+    var g = mode === 'single' ? Catalogue.get(lobbySel.gid) : null, hint = '', can = true;
+    if (mode === 'single' && !g) { can = false; hint = 'Choisis un jeu.'; }
+    else if (n < 2) { can = false; hint = 'Il faut au moins 2 joueurs' + (lobbySel.screen ? ' (sans compter l’écran)' : '') + '. Fais scanner le QR code !'; }
+    else if (g && SOLO && g.humains) { can = false; hint = g.n + ' se joue entre humains.'; }
     else if (g && n < g.min) { can = false; hint = 'Il faut au moins ' + g.min + ' joueurs pour ' + g.n + '.'; }
     else if (g && n > g.max) { can = false; hint = g.n + ' se joue à ' + g.max + ' maximum.'; }
-    else if (!g && n < 2) { can = false; hint = 'Il faut au moins 2 joueurs' + (lobbySel.screen ? ' (sans compter l’écran)' : '') + '. Fais scanner le QR code !'; }
+    else if (mode === 'party' && lobbySel.how === 'choix' && !lobbySel.picks.length) { can = false; hint = 'Ajoute au moins un jeu au programme.'; }
+    else if (rd.missing.length) hint = rd.missing.length === rd.all.length ? 'Personne n’est encore prêt.' : 'On attend ' + rd.missing.map(function (p) { return p.name; }).join(', ') + '.';
+    else if (rd.all.length) hint = 'Tout le monde est prêt !';
     $('#start-hint').textContent = hint;
-    $('#btn-start').disabled = !can;
-    $('#btn-start').textContent = g ? 'Lancer « ' + g.n + ' »' : lobbySel.mode === 'plateau' ? 'Lancer le plateau' : 'Lancer la soirée';
+    var st = $('#btn-start');
+    st.disabled = !can || starting;
+    st.classList.toggle('pulse', can && rd.all.length > 0 && !rd.missing.length);
+    st.textContent = starting ? 'Chargement…' : g ? 'Lancer « ' + g.n + ' »' : mode === 'plateau' ? 'Lancer le plateau' : 'Lancer la soirée';
   }
+  var starting = false;
+  function lobbyChanged() { Sfx.play('tap'); saveHostRoom(); renderLobby(); }
+  function lobbyCard(gid) {
+    if (lobbySel.mode === 'party') { var i = lobbySel.picks.indexOf(gid); if (i >= 0) lobbySel.picks.splice(i, 1); else if (lobbySel.picks.length < 30) lobbySel.picks.push(gid); }
+    else lobbySel.gid = gid;
+    lobbyChanged();
+  }
+  function lobbySheet(gid) {
+    var party = lobbySel.mode === 'party', on = party && lobbySel.picks.indexOf(gid) >= 0;
+    Sfx.play('tap');
+    CatalogueUI.sheet(gid, { actions: [{ label: party ? (on ? 'Enlever du programme' : 'Ajouter au programme') : 'Choisir ce jeu', cls: 'big pink', fn: function () { lobbyCard(gid); } }] });
+  }
+  $('#party-how').onclick = function (e) { var b = e.target.closest('[data-how]'); if (b) { lobbySel.how = b.dataset.how; lobbyChanged(); } };
+  $('#party-cats').onclick = function (e) {
+    var b = e.target.closest('[data-cat]'); if (!b) return;
+    var c = b.dataset.cat, i = lobbySel.cats.indexOf(c);
+    if (!c) lobbySel.cats = []; else if (i >= 0) lobbySel.cats.splice(i, 1); else lobbySel.cats.push(c);
+    if (lobbySel.cats.length === 3) lobbySel.cats = [];
+    lobbyChanged();
+  };
+  $('#picks-list').onclick = function (e) { var b = e.target.closest('[data-unpick]'); if (b) { lobbySel.picks.splice(+b.dataset.unpick, 1); lobbyChanged(); } };
+  $('#picks-clear').onclick = function () { lobbySel.picks = []; lobbyChanged(); };
+  $('#picks-dice').onclick = function () {
+    var n = players.length - (lobbySel.screen ? 1 : 0);
+    var pool = Catalogue.visible().filter(function (g) { return !g.retired && !g.calm && !(SOLO && g.humains) && n <= g.max && lobbySel.picks.indexOf(g.id) < 0; });
+    if (pool.length) { lobbySel.picks.push(pool[Math.floor(Math.random() * pool.length)].id); lobbyChanged(); }
+  };
   // options du jeu choisi (def.options), ex. circuit du kart
   function renderGameOpts() {
     var box = $('#game-opts'); if (!box) return;
@@ -452,6 +556,7 @@
     }).join('');
     box.classList.remove('hidden');
   }
+  $('#tile-single').onclick = function () { lobbySel.mode = 'single'; lobbyChanged(); };
   $('#game-opts').onclick = function (e) {
     var b = e.target.closest('[data-oid]'); if (!b || !lobbySel.gid) return;
     var o = lobbySel.gopts[lobbySel.gid] = lobbySel.gopts[lobbySel.gid] || {};
@@ -469,7 +574,6 @@
     return i < 0 ? 0 : i % 2;
   }
   $('#party-count').onclick = function (e) { var b = e.target.closest('[data-count]'); if (!b) return; lobbySel.mode = 'party'; lobbySel.count = +b.dataset.count; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
-  $('#game-tiles').onclick = function (e) { var b = e.target.closest('[data-gid]'); if (!b) return; lobbySel.mode = 'single'; lobbySel.gid = b.dataset.gid; Sfx.play('tap'); saveHostRoom(); renderLobby(); };
   $('#theme-row').onclick = function (e) { var b = e.target.closest('[data-theme]'); if (!b) return; lobbySel.theme = b.dataset.theme; try { localStorage.setItem('fdp-theme', lobbySel.theme); } catch (x) {} Sfx.play('tap'); renderLobby(); };
   $('#player-list').onclick = function (e) {
     var tb = e.target.closest('[data-team]');
@@ -479,17 +583,32 @@
     confirmBox('Exclure ' + (p ? p.name : 'ce joueur') + ' de la partie ?', 'Exclure', function () { Net.kick(b.dataset.kick); });
   };
   $('#btn-start').onclick = function () {
-    if (!session) return;
+    if (!session || starting || session.phase !== 'lobby') return;
+    var miss = humansReady().missing;
+    if (miss.length) { confirmBox(miss.map(function (p) { return p.name; }).join(', ') + (miss.length > 1 ? ' ne sont pas prêts.' : ' n’est pas prêt·e.') + ' Lancer quand même ?', 'Lancer', launch); return; }
+    launch();
+  };
+  // charge le code des jeux nécessaires avant de lancer
+  function launch() {
+    if (!session || starting || session.phase !== 'lobby') return;
+    starting = true; renderLobby();
+    var want = lobbySel.mode === 'single' ? Loader.need([lobbySel.gid]) : lobbySel.mode === 'party' && lobbySel.how === 'choix' ? Loader.need(lobbySel.picks) : Loader.all();
+    var mine = session;
+    want.then(function () { starting = false; if (session === mine && session && session.phase === 'lobby') { renderLobby(); reallyStart(); } });
+  }
+  function reallyStart() {
     var opts = lobbySel.mode === 'single'
       ? { mode: 'single', gid: lobbySel.gid, theme: lobbySel.theme, gopts: (function () { var o = {}; o[lobbySel.gid] = lobbySel.gopts[lobbySel.gid] || {}; return o; })() }
       : lobbySel.mode === 'plateau' ? { mode: 'plateau', count: lobbySel.turns, map: lobbySel.map, theme: lobbySel.theme }
-        : { mode: 'party', count: lobbySel.count, theme: lobbySel.theme };
+        : lobbySel.how === 'choix' ? { mode: 'party', picks: lobbySel.picks.slice(), theme: lobbySel.theme }
+          : { mode: 'party', count: lobbySel.count, cats: lobbySel.cats.slice(), theme: lobbySel.theme };
+    if (opts.mode !== 'single') opts.gopts = lobbySel.gopts;
     if (lobbySel.screen && !SOLO) opts.screen = true;
     if (SOLO) opts.botLevel = soloPrefs.level;
     if (lobbySel.teams && opts.mode === 'party') { opts.teams = true; opts.teamOf = {}; players.forEach(function (p) { opts.teamOf[p.pid] = teamOfLobby(p.pid); }); }
     saveHostRoom();
     if (!session.start(opts)) toast(session.error || 'Impossible de lancer.');
-  };
+  }
   $('#btn-share').onclick = function () {
     var url = location.origin + location.pathname + '?r=' + Net.code;
     if (navigator.share) navigator.share({ title: 'Fête de poche', text: 'Rejoins ma partie (code ' + Net.code + ') !', url: url }).catch(function () {});
@@ -504,9 +623,11 @@
     if (m.error && m.seq !== lastErrSeq && m.phase === 'lobby') { lastErrSeq = m.seq; toast(m.error, 3500); }
     document.body.classList.toggle('screen-host', !!(m.screen && m.screen === Net.me));
     if (m.phase !== 'board') hideBoard();
-    if (m.phase === 'lobby') { introKey = ''; unmountGame(); hideOverlays(); show('lobby'); renderLobby(); return; }
+    if (m.phase === 'lobby') { introKey = ''; lobbyReady = (m.ready || []).indexOf(Net.me) >= 0; unmountGame(); hideOverlays(); show('lobby'); renderLobby(); return; }
     show('game');
     var th = m.theme ? Themes.get(m.theme) : null;
+    CatalogueUI.close();
+    if (m.gid && !Loader.ready(m.gid)) Loader.need([m.gid]).then(function (r) { if (meta && meta.gid === m.gid) { if (r[0]) { introKey = ''; onMeta(meta); } else toast('Impossible de charger ce jeu : vérifie ta connexion, puis recharge la page.', 6000); } });
     var scr = $('#scr-game');
     if (th && scr.dataset.theme !== th.id) { scr.dataset.theme = th.id; Themes.apply(scr, th); Themes.particles(scr, th, 22); }
     $('#bar-title').textContent = m.phase === 'board' ? 'Plateau · tour ' + m.round + '/' + m.rounds : (m.gname || '') + (m.rounds > 1 ? ' · ' + m.round + '/' + m.rounds : '');
@@ -610,15 +731,16 @@
     return m.inGame.map(function (pid) { var p = player(pid) || {}; var ok = p.bot || m.ready.indexOf(pid) >= 0; return avatar(pid, 34).replace('class="av', 'class="av ' + (ok ? 'yes' : 'no')); }).join('');
   }
   function renderIntro(m) {
-    var g = Core.games[m.gid] || {};
+    var g = Core.games[m.gid] || {}, fiche = Catalogue.get(m.gid) || {};
     var th = m.theme ? Themes.get(m.theme) : null;
     var ov = $('#ov-intro');
     introKey = m.round + ':' + m.gid;
     var playing = m.inGame.indexOf(Net.me) >= 0, isReady = (m.ready || []).indexOf(Net.me) >= 0;
     ov.innerHTML = '<div class="intro-card">' +
       (m.rounds > 1 ? '<p class="intro-round">' + (m.mode === 'plateau' ? 'Mini-jeu du tour ' : 'Jeu ') + m.round + ' sur ' + m.rounds + '</p>' : '') +
-      '<div class="intro-ico">' + (g.icon || '') + '</div><h2>' + esc(g.n) + '</h2><p class="intro-desc">' + esc(g.desc) + '</p>' +
-      ((g.how || HOW[g.id]) ? '<p class="intro-how">' + esc(g.how || HOW[g.id]) + '</p>' : '') +
+      (fiche.nouveau ? '<div class="intro-art">' + CatalogueUI.art(m.gid) + '</div>' : '<div class="intro-ico">' + (g.icon || '') + '</div>') + '<h2>' + esc(g.n || fiche.n || m.gname) + '</h2>' +
+      (fiche.mode ? '<p class="intro-tag">' + esc(Catalogue.modeLabel(fiche)) + '</p>' : '') +
+      (g.steps && g.steps.length ? CatalogueUI.stepsHTML(g) : '<p class="intro-desc">' + esc(g.desc || m.gdesc) + '</p>' + ((g.how || HOW[g.id]) ? '<p class="intro-how">' + esc(g.how || HOW[g.id]) + '</p>' : '')) +
       (th ? '<p class="intro-theme">' + th.emoji + ' Décor : ' + esc(th.n) + '</p>' : '') +
       teamChips(m) +
       '<div class="ready-row" id="ready-row">' + readyRow(m) + '</div>' +
@@ -629,6 +751,7 @@
     countdown($('#intro-cd'), m.left, function (l) { if (l > 0 && l <= 3) Sfx.play('tick'); if (l === 0) Sfx.play('go'); });
     var sk = $('#btn-skip-intro'); if (sk) sk.onclick = function () { if (session) session.next(); };
     var rb = $('#btn-ready'); if (rb) rb.onclick = function () { Net.sendInput({ _core: 'ready' }); rb.disabled = true; rb.className = 'btn big mint done btn-ready'; rb.textContent = 'Prêt·e ✓'; Sfx.play('play'); vibrate(20); };
+    if (sk) sk.textContent = 'Commencer sans attendre';
     Sfx.play('whoosh');
   }
   function updateIntro(m) {
@@ -655,6 +778,16 @@
       return '<div class="tb' + (lead === t ? ' lead' : '') + '" style="--tc:' + T.c + '"><span>' + T.ico + ' ' + esc(T.n) + '</span><b>' + m.teamScores[t] + '</b>' + (plus && plus[t] ? '<em>+' + plus[t] + '</em>' : '') + '</div>';
     }).join('') + '</div>';
   }
+  function starsHTML(n, max) { var h = ''; for (var i = 0; i < (max || 3); i++) h += '<i class="' + (i < n ? 'on' : '') + '" style="--d:' + (0.3 + i * 0.25) + 's">★</i>'; return '<div class="co-stars" role="img" aria-label="' + n + ' étoiles sur ' + (max || 3) + '">' + h + '</div>'; }
+  // résultat d'un jeu coopératif : une réussite commune, pas de classement
+  function coopHTML(r, pids) {
+    var c = r.coop;
+    return '<div class="coop-res ' + (c.win ? 'win' : 'lose') + '"><p class="co-t">' + (c.win ? 'Mission réussie !' : 'Raté… mais ensemble !') + '</p>' + starsHTML(c.stars) +
+      (c.label ? '<p class="co-l">' + esc(c.label) + '</p>' : '') +
+      '<div class="co-team">' + pids.map(function (p) { return avatar(p, 40); }).join('') + '</div>' +
+      (c.lines.length ? '<dl>' + c.lines.map(function (l) { return '<div><dt>' + esc(l[0]) + '</dt><dd>' + esc(l[1]) + '</dd></div>'; }).join('') + '</dl>' : '') + '</div>';
+  }
+  function rankOf(r, pid) { return r.ranks && r.ranks[pid] !== undefined ? r.ranks[pid] : r.ranking.indexOf(pid); }
   function boardOrder(b) { return Object.keys(b.pl).sort(function (x, y) { return (b.pl[y].s - b.pl[x].s) || (b.pl[y].c - b.pl[x].c); }); }
   function renderPodium(m) {
     var r = m.lastResult || { ranking: [], points: {} };
@@ -674,10 +807,10 @@
     }
     ov.innerHTML = '<div class="podium-card">' +
       '<p class="intro-round">' + (b ? 'Tour ' : 'Jeu ') + m.round + ' sur ' + m.rounds + ' terminé</p><h2>' + esc(r.gname) + '</h2>' +
-      '<ol class="res">' + r.ranking.map(function (pid, i) {
+      (r.skipped ? '<p class="next">Jeu passé : aucun point.</p>' : '') + (r.coop ? coopHTML(r, r.ranking) + (b ? '' : '<p class="co-pts">+' + (r.points[r.ranking[0]] || 0) + ' points pour chacun</p>') : '<ol class="res">' + (r.skipped ? [] : r.ranking).map(function (pid, i) {
         var gain = b && r.coins ? '<b class="coin-plus">+' + (r.coins[pid] || 0) + ' 🪙</b>' : '<b class="plus">+' + r.points[pid] + '</b>';
-        return '<li style="--d:' + (i * 0.12) + 's">' + '<span class="rk">' + (MEDALS[i] || (i + 1)) + '</span>' + avatar(pid, 38) + '<span class="nm">' + esc(nameOf(pid)) + '</span>' + gain + '</li>';
-      }).join('') + '</ol>' + general +
+        return '<li style="--d:' + (i * 0.12) + 's">' + '<span class="rk">' + (MEDALS[rankOf(r, pid)] || (rankOf(r, pid) + 1)) + '</span>' + avatar(pid, 38) + '<span class="nm">' + esc(nameOf(pid)) + '</span>' + gain + '</li>';
+      }).join('') + '</ol>') + general +
       '<p class="next">' + (b ? 'Retour au plateau dans ' : 'Jeu suivant dans ') + '<b id="pod-cd"></b> s</p>' +
       (Net.isHost ? '<button class="btn sun" id="btn-next">Suivant →</button>' : '') + '</div>';
     ov.classList.remove('hidden');
@@ -685,15 +818,25 @@
     prevScores = Object.assign({}, m.scores);
     countdown($('#pod-cd'), m.left);
     var nb = $('#btn-next'); if (nb) nb.onclick = function () { if (session) session.next(); };
-    var mine = r.ranking.indexOf(Net.me);
+    var mine = r.coop ? (r.coop.win ? 0 : 1) : r.skipped ? 1 : rankOf(r, Net.me);
     Sfx.play(mine === 0 ? 'win' : 'ding');
     if (mine === 0) confetti(ov);
   }
+  function recapHTML(m) {
+    var h = m.history || []; if (h.length < 2) return '';
+    return '<h3>Le film de la soirée</h3><ol class="recap">' + h.map(function (x) {
+      var g = Catalogue.get(x.gid) || Core.games[x.gid] || { n: x.gid };
+      return '<li>' + CatalogueUI.art(x.gid) + '<span>' + esc(g.n) + '</span>' + (x.skipped ? '<em>passé</em>' : x.coop ? '<em class="st">' + '★★★'.slice(0, x.coop.stars) + '<s>' + '★★★'.slice(x.coop.stars) + '</s></em>' : '<em>' + x.first.slice(0, 3).map(function (p) { return avatar(p, 26); }).join('') + '</em>') + '</li>';
+    }).join('') + '</ol>';
+  }
   function renderFinal(m) {
     prevScores = {};
-    var b = m.board && m.final ? m.board : null;
-    var totals = b ? m.final.ranking.slice() : Object.keys(m.scores).sort(function (a, c) { return m.scores[c] - m.scores[a]; });
-    var steps = [totals[1], totals[0], totals[2]];
+    var b = m.board && m.final ? m.board : null, r = m.lastResult || { ranking: [], points: {} };
+    var single = m.mode === 'single', T = m.coopTot, h = m.history || [];
+    var allCoop = !b && h.length > 0 && h.every(function (x) { return x.coop || x.skipped; }) && !!T;
+    var totals = b ? m.final.ranking.slice() : single ? r.ranking.slice() : Object.keys(m.scores).sort(function (a, c) { return m.scores[c] - m.scores[a]; });
+    var place = {}; // ex æquo : même marche
+    totals.forEach(function (pid, i) { var pv = totals[i - 1]; place[pid] = b || !i ? i : single ? rankOf(r, pid) : m.scores[pid] === m.scores[pv] ? place[pv] : i; });
     var ov = $('#ov-final');
     var label = function (pid) { return b && b.pl[pid] ? '<b class="stars">⭐ ' + b.pl[pid].s + '</b><b>🪙 ' + b.pl[pid].c + '</b>' : '<b>' + m.scores[pid] + ' pts</b>'; };
     var head = '';
@@ -705,19 +848,28 @@
       var w = m.teamScores[0] === m.teamScores[1] ? -1 : (m.teamScores[0] > m.teamScores[1] ? 0 : 1);
       head = '<p class="intro-round">' + (w < 0 ? 'Égalité parfaite !' : Core.TEAMS[w].ico + ' ' + esc(Core.TEAMS[w].n) + ' gagne !') + '</p>' + teamBars(m);
     }
-    ov.innerHTML = '<div class="final-card"><h2>' + (m.mode === 'single' ? esc(m.gname) : b ? 'Fin du plateau !' : 'Fin de la soirée !') + '</h2>' + head +
-      '<div class="steps">' + steps.map(function (pid, i) {
+    var skippedOnly = h.length && h.every(function (x) { return x.skipped; });
+    var body;
+    if (skippedOnly) body = '<p class="next">Jeu passé : aucun résultat.</p>';
+    else if (allCoop && single) body = coopHTML(r, totals);
+    else if (allCoop) body = '<div class="coop-res win"><p class="co-t">' + T.stars + ' étoiles sur ' + T.max + '</p><p class="co-l">' + (T.stars >= T.max * 0.8 ? 'Équipe de légende.' : T.stars >= T.max * 0.5 ? 'Belle équipe !' : 'Vous y étiez presque. On remet ça ?') + '</p><div class="co-team">' + totals.map(function (p) { return avatar(p, 48); }).join('') + '</div></div>';
+    else {
+      body = '<div class="steps fest">' + [totals[1], totals[0], totals[2]].map(function (pid, i) {
         if (!pid) return '<div class="step empty"></div>';
-        var place = [2, 1, 3][i];
-        return '<div class="step s' + place + '" style="--pc:' + esc((player(pid) || {}).color || '#888') + '"><div class="who">' + avatar(pid, place === 1 ? 74 : 58) + '<span>' + esc(nameOf(pid)) + '</span>' + label(pid) + '</div><div class="block">' + place + '</div></div>';
+        var slot = [2, 1, 3][i];
+        return '<div class="step s' + slot + '" style="--pc:' + esc((player(pid) || {}).color || '#888') + '"><div class="who">' + (slot === 1 ? '<span class="crown">👑</span>' : '') + avatar(pid, slot === 1 ? 74 : 58) + '<span>' + esc(nameOf(pid)) + '</span>' + label(pid) + '</div><div class="block">' + (place[pid] + 1) + '</div></div>';
       }).join('') + '</div>' +
-      '<ol class="rest" start="4">' + totals.slice(3).map(function (pid) { return '<li>' + avatar(pid, 28) + '<span>' + esc(nameOf(pid)) + '</span>' + label(pid) + '</li>'; }).join('') + '</ol>' +
-      (Net.isHost ? '<div class="final-btns"><button class="btn big pink" id="btn-replay">Rejouer</button><button class="btn sun" id="btn-lobby">Retour au salon</button></div>'
+      '<ol class="rest">' + totals.slice(3).map(function (pid) { return '<li><i>' + (place[pid] + 1) + '</i>' + avatar(pid, 28) + '<span>' + esc(nameOf(pid)) + '</span>' + label(pid) + '</li>'; }).join('') + '</ol>' +
+      (T && !single ? '<p class="co-sum">🤝 Missions d’équipe : <b>' + T.stars + '/' + T.max + ' étoiles</b>, partagées par tous.</p>' : '');
+    }
+    ov.innerHTML = '<div class="final-card"><h2>' + (single ? esc(m.gname) : b ? 'Fin du plateau !' : 'Fin de la soirée !') + '</h2>' + head + body + recapHTML(m) +
+      (Net.isHost ? '<div class="final-btns"><button class="btn big pink" id="btn-replay">Rejouer</button><button class="btn sun" id="btn-lobby">' + (single ? 'Changer de jeu' : 'Retour au salon') + '</button></div>'
         : '<p class="next">L’hôte va relancer une partie…</p>') + '</div>';
     ov.classList.remove('hidden');
-    confetti(ov);
-    Sfx.play(totals[0] === Net.me ? 'fanfare' : 'win');
-    var rp = $('#btn-replay'); if (rp) rp.onclick = function () { if (session) session.replay(); };
+    var happy = !skippedOnly && !(allCoop && single && !r.coop.win);
+    if (happy) { confetti(ov); if (!single || !allCoop) setTimeout(function () { if (meta && meta.seq === m.seq) confetti(ov); }, 1600); }
+    Sfx.play(skippedOnly ? 'ding' : allCoop ? (happy ? 'fanfare' : 'bad') : place[Net.me] === 0 ? 'fanfare' : 'win');
+    var rp = $('#btn-replay'); if (rp) rp.onclick = function () { rp.disabled = true; if (session && session.phase === 'final') session.replay(); };
     var lb = $('#btn-lobby'); if (lb) lb.onclick = function () { if (session) session.toLobby(); };
   }
   /* trophées : une seule fois par manche / par partie */
@@ -725,12 +877,14 @@
     var r = m.lastResult; if (!r || !window.Trophees || DEV) return; // le mode test (robots) ne compte pas
     var key = 'r' + r.round + ':' + r.gid;
     if (recorded[key]) return; recorded[key] = 1;
-    var rank = r.ranking.indexOf(Net.me); if (rank < 0) return;
+    if (r.skipped || r.ranking.indexOf(Net.me) < 0) return;
+    var rank = r.coop ? (r.coop.win ? 0 : 9) : rankOf(r, Net.me);
     showUnlocks(Trophees.recordRound({ gid: r.gid, rank: rank, n: r.ranking.length, mode: m.mode }));
   }
   function recordFinal(m) {
     if (!window.Trophees || DEV || recorded.final || m.mode === 'single') return;
     recorded.final = 1;
+    if ((m.history || []).every(function (x) { return x.skipped; })) return;
     var rank, extra = {};
     if (m.board && m.final) { rank = m.final.ranking.indexOf(Net.me); extra.stars = m.board.pl[Net.me] ? m.board.pl[Net.me].s : 0; }
     else rank = Object.keys(m.scores).sort(function (a, c) { return m.scores[c] - m.scores[a]; }).indexOf(Net.me);
@@ -801,6 +955,9 @@
   /* ------------------------------ démarrage ------------------------------ */
   renderProfile();
   renderInvite();
+  renderHomeCat();
+  if (!profile.name) $('#profile-box').classList.add('new');
+  var theme, devOpts = {}, devList = function (k) { return (params.get(k) || '').split(',').filter(Boolean); };
   if (DEV) {
     document.body.classList.add('dev');
     var bots = Math.max(1, Math.min(7, parseInt(params.get('bots') || '3', 10) || 3));
@@ -810,25 +967,34 @@
     session = Core.createSession({ sendTo: Net.sendTo, broadcast: Net.broadcast });
     session.setPlayers(players);
     startTicker();
-    var theme = params.get('theme') || 'random';
-    if (DEV === 'party') session.start({ mode: 'party', count: 0, theme: theme, teams: params.get('teams') === '1', screen: params.get('screen') === '1' });
+    theme = params.get('theme') || 'random';
+    // &opt_circuit=huit : option du jeu ; &cats=chaos,ensemble ou &picks=golf,intrus : soirée
+    params.forEach(function (v, k) { if (k.indexOf('opt_') === 0) devOpts[k.slice(4)] = v; });
+    (DEV === 'party' || DEV === 'plateau' || DEV === 'lobby' ? Loader.all() : Loader.need([DEV])).then(devStart);
+  }
+  function devStart() {
+    if (DEV === 'party') session.start({ mode: 'party', count: +params.get('count') || 0, cats: devList('cats'), picks: devList('picks'), theme: theme, teams: params.get('teams') === '1', screen: params.get('screen') === '1' });
     else if (DEV === 'plateau') session.start({ mode: 'plateau', count: +params.get('turns') || 5, map: params.get('map') || 'random', theme: theme, screen: params.get('screen') === '1' });
     else if (DEV !== 'lobby') {
       if (!Core.games[DEV]) { show('lobby'); renderLobby(); toast('Jeu inconnu : ' + DEV); }
-      else session.start({ mode: 'single', gid: DEV, theme: theme, screen: params.get('screen') === '1' });
+      else { var go = {}; go[DEV] = devOpts; session.start({ mode: 'single', gid: DEV, theme: theme, gopts: go, botLevel: params.get('level') || undefined, screen: params.get('screen') === '1' }); }
     }
-  } else {
+  }
+  if (!DEV) {
     // reprise après rechargement de la page
     var room = null;
     try { room = JSON.parse(sessionStorage.getItem('fdp-room') || 'null'); } catch (e) {}
     var hroom = null;
     try { hroom = JSON.parse(sessionStorage.getItem('fdp-host') || 'null'); } catch (e) {}
     if (hroom && profile.name && hroom.name === profile.name && Net.validCode(hroom.code) && Date.now() - hroom.t < 30 * 60 * 1000 && typeof Peer === 'function') {
-      if (hroom.sel) { ['mode', 'count', 'gid', 'theme', 'turns', 'map', 'teams', 'screen'].forEach(function (k) { if (hroom.sel[k] !== undefined) lobbySel[k] = hroom.sel[k]; }); lobbySel.gopts = hroom.sel.gopts || {}; }
+      if (hroom.sel) { ['mode', 'count', 'how', 'cats', 'picks', 'gid', 'theme', 'turns', 'map', 'teams', 'screen'].forEach(function (k) { if (hroom.sel[k] !== undefined) lobbySel[k] = hroom.sel[k]; }); lobbySel.gopts = hroom.sel.gopts || {}; }
       banner('Reprise de la partie ' + hroom.code + '…');
       startHost(hroom.code);
     } else if (room && profile.name && (!inviteCode || inviteCode === room.code) && room.name === profile.name) doJoin(room.code);
     show('home');
+    // le code des jeux arrive en arrière-plan, une fois l'accueil affiché
+    var later = function () { Loader.all().then(function () { if (current === 'lobby') renderLobby(); }); };
+    if (window.requestIdleCallback) requestIdleCallback(later, { timeout: 2500 }); else setTimeout(later, 1200);
   }
   if (typeof Peer !== 'function' && !DEV) toast('Bibliothèque réseau non chargée : vérifie ta connexion.', 5000);
   window.FDP = { tone: Sfx.tone, Sfx: Sfx, session: function () { return session; }, ctx: ctx, meta: function () { return meta; } };

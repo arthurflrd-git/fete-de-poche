@@ -1,14 +1,20 @@
 # Ajouter un jeu à Fête de poche
 
-Chaque jeu est **un fichier** `site/js/games/<id>.js` (+ optionnellement `site/css/games/<id>.css`).
-Pour le brancher, ajouter dans `site/index.html` :
+Un jeu = une fiche dans `site/js/catalogue.js` + ses fichiers :
 
-```html
-<link rel="stylesheet" href="css/games/<id>.css">   <!-- dans le bloc « CSS des jeux » -->
-<script src="js/games/<id>.js"></script>             <!-- dans le bloc « Jeux », avant ui.js -->
-```
+| Fichier | Rôle |
+|---|---|
+| `site/js/games/<id>-core.js` | **règles pures**, sans DOM : état, physique, robots, constantes, cartes. Expose `global.<Id>Core = {…}` |
+| `site/js/games/<id>-view.js` | **affichage** : `mount`, `render`, `unmount`. Expose `global.<Id>View = {…}` (rien n'est exécuté au chargement) |
+| `site/js/games/<id>.js` | `Core.registerGame({…})` : assemble les deux |
+| `site/js/games/<id>-data.js` | facultatif : contenus (mots, questions, missions) |
+| `site/css/games/<id>.css` | styles, tous préfixés par `.g-<id>` (classe posée par le cœur sur `#game-root`) |
+| `site/art/<id>.svg` | illustration de la carte, `viewBox="0 0 320 200"`, moins de 12 Ko |
+| `tests/jeux/<id>.test.js` | tests des règles |
 
-Rien d'autre à toucher : le salon, la soirée, les points et le podium sont gérés par le cœur.
+La fiche du catalogue (nom, description, catégories `chaos` / `defi` / `ensemble`, durée, dépendances) est connue avant que le code soit
+chargé ; `js/loader.js` charge ensuite les fichiers dans l'ordre. **Rien à ajouter dans `index.html`.**
+Le salon, la soirée, les points, le podium et le réseau sont gérés par le cœur.
 Scripts simples, pas de build, pas de modules ES. Toute l'interface est en **français**.
 URL relatives uniquement (le site est servi sous un sous-dossier GitHub Pages).
 
@@ -35,13 +41,18 @@ URL relatives uniquement (le site est servi sous un sous-dossier GitHub Pages).
       { id: 'circuit', n: 'Circuit', choices: [['random', 'Aléatoire'], ['anneau', 'Anneau']] }
     ],                          // → opts.circuit dans hostInit (absent si 'random' ; valeurs inconnues filtrées)
     icon: '<svg viewBox="0 0 64 64">…</svg>',  // icône originale, contour #1E1A3A, 3 px
+    steps: [                    // règles illustrées (3 ou 4) : affichées dans la fiche et à l'intro (15 s, écourtée quand tout le monde est prêt)
+      { ico: '<svg viewBox="0 0 48 48">…</svg>', t: 'Phrase de 3 à 8 mots' }
+    ],
+    coop: true,                 // jeu coopératif (résultat commun)
     how: 'Glisse pour bouger · « Saut » pour sauter',  // facultatif : commandes résumées, affichées à l'intro
 
     // ---- HÔTE (pur, sans DOM) ----
     hostInit: function (players, opts) { return state; },
     hostInput: function (state, pid, msg) { /* applique une entrée */ },
-    hostTick: function (state, dt) { /* dt en secondes (~0,05) */ return null; /* ou { ranking: [pid, …] } */ },
+    hostTick: function (state, dt) { /* dt en secondes (~0,05) */ return null; /* ou un résultat, voir « Fin de partie » */ },
     hostLeave: function (state, pid) { /* optionnel : joueur exclu en cours de partie */ },
+    hostConn: function (state, pid, on) { /* optionnel : téléphone déconnecté (false) puis revenu (true) */ },
     snapshot: function (state, pid) { return {/* données pour CE joueur */}; },
     bot: function (snap, pid, level) { return null; /* ou un msg comme ctx.send */ },  // optionnel mais fortement conseillé
     botLevels: true,            // facultatif : le jeu gère lui-même level = 'facile' | 'normal' | 'fort'
@@ -64,6 +75,30 @@ URL relatives uniquement (le site est servi sous un sous-dossier GitHub Pages).
 | `snapshot(state, pid)` | Peut contenir des infos privées (main de cartes…). Garder petit (< ~4 Ko) : il part 20×/s. Arrondir les nombres (`Math.round(x*100)/100`), éviter les valeurs qui changent pour rien. |
 | `bot(snap, pid, level)` | Appelé à chaque tick pour chaque robot (mode solo, mode dev, tests Node). Rester sans état ; pour « réfléchir lentement », renvoyer une action avec une probabilité (`Math.random() < 0.1`). `level` vient du salon solo (« Niveau des robots »). Sans `botLevels: true`, le cœur règle le niveau lui-même : *facile* saute ~1 tick sur 2, *fort* rappelle `bot` si le 1er appel n'a rien rendu. Avec `botLevels: true`, c'est au jeu de doser (hésitation, bruit, stratégie). Vérifier avec `node tests/botlevels.js monjeu 60` : le rang moyen doit aller fort < normal < facile. |
 | `render(snap, ctx)` | Mettre à jour le DOM sans tout recréer (comparer des chaînes, cf. `cards.js`). Pour une animation fluide (course, arène) : boucle `requestAnimationFrame` lancée dans `mount`, qui **interpole** entre les deux derniers snapshots ; `render` ne fait que stocker. |
+
+### Fin de partie
+
+`hostTick` renvoie **une fois** l'un de ces résultats ; le cœur continue d'afficher les snapshots 3 s, puis passe au podium.
+
+```js
+{ ranking: ['p2', 'h', 'p1'] }                       // chacun pour soi : du 1er au dernier
+{ ranks: { h: 0, p1: 0, p2: 2 } }                    // ex æquo ou équipes : même nombre = mêmes points
+{ coop: { win: true, stars: 2, label: '14 plats servis', lines: [['Plats', '14'], ['Incendies éteints', '3']] } }
+```
+
+Jeu coopératif : `stars` de 0 à 3 donne les **mêmes points à tous** (2, 5, 7, 10) ; jamais de classement entre coéquipiers.
+Pour les statistiques amusantes (« le plus maladroit »), les mettre dans `lines` ou sur l'écran de fin du jeu.
+
+### Joueurs absents
+
+- **Déconnexion** : le cœur prévient avec `hostConn(state, pid, false)`. Après 4 s, il fait jouer `bot()` à la place de l'absent, jusqu'à son
+  retour. Donc `bot` est **obligatoire**. (`autopilot: false` coupe ce comportement si le jeu gère autrement l'absence.)
+- **Exclusion** : `hostLeave(state, pid)` ; le joueur ne reviendra pas. Le jeu doit se terminer proprement, même s'il ne reste qu'une personne.
+- **Téléphone posé sur la table** : aucune étape ne doit attendre un joueur sans limite. Toute décision a un minuteur et un choix par défaut.
+- **Double appui** : un même message peut arriver deux fois, ou trop tard. `hostInput` vérifie toujours la phase en cours (mettre un numéro de
+  manche dans le message et le comparer).
+- **Secrets** : `snapshot(state, pid)` ne contient que ce que `pid` a le droit de savoir. Un rôle ou un mot caché ne doit jamais partir vers un autre téléphone,
+  même sans être affiché.
 
 ### Points
 
@@ -135,10 +170,12 @@ appelé avec le snapshot d'un autre joueur que l'appareil (utiliser `ctx.me`, pa
 1. **Node** : `node tests/run.js monjeu 4` (simule des parties complètes avec `bot`, vérifie le classement, les exceptions). `node tests/run.js` lance tout.
 2. **Mode solo** : bouton « Jouer seul » de l'accueil (toi + 1 à 7 robots, niveau Facile / Normal / Fort, trophées comptés).
    **Niveaux des robots** : `node tests/botlevels.js` (tous les jeux) ou `node tests/botlevels.js monjeu 60`, `--check` pour échouer si l'ordre est faux.
-3. **Navigateur, une seule page** : `index.html?dev=monjeu&bots=3` (toi + 3 robots, sans réseau).
+3. **Photos sur faux téléphone** : `node tools/photo.js monjeu --at 4,12,25 --intro` (options : `--paysage --petit --moi --bots 7 --theme noel --q "opt_x=y" --js "…" --out dossier`).
+   Affiche aussi les erreurs JavaScript. Tests des règles : `node tests/jeux/monjeu.test.js`. Tout d'un coup : `node tests/tout.js monjeu`.
+4. **Navigateur, une seule page** : `index.html?dev=monjeu&bots=3` (toi + 3 robots, sans réseau).
    `&auto=1` : ton joueur est aussi un robot. `&theme=halloween` force un décor. `?dev=party&bots=3` : soirée complète. `?dev=lobby&bots=3` : salon.
-   `?dev=plateau&bots=3&map=lune&turns=5` : plateau. `&screen=1` : l'hôte sert de grand écran (spectateur). `?dev=party&teams=1` : équipes.
-4. **Réseau réel** : servir `site/` (`python -m http.server 8742`), créer une partie dans un onglet, ouvrir `?r=CODE` dans un autre.
+   `?dev=plateau&bots=3&map=lune&turns=5` : plateau. `&opt_circuit=huit` : option du jeu. `&screen=1` : l'hôte sert de grand écran (spectateur). `?dev=party&teams=1` : équipes.
+5. **Réseau réel** : servir `site/` (`python -m http.server 8742`), créer une partie dans un onglet, ouvrir `?r=CODE` dans un autre.
    `&lag=120` sur un onglet retarde ses envois de 120 ms ± 40 (ordre conservé) pour tester prédiction et interpolation.
 
 ## Règles d'originalité
@@ -159,8 +196,7 @@ interpolation pour les jeux d'arène. Exemple complet et court : **`js/games/dem
 **Axes** : sol = plan `y = 0`, droite de l'écran = `+x`, bas de l'écran = `+z` (les deux caméras du kit regardent depuis `+z`).
 Un personnage regarde `+z` quand `a = 0` ; `a = Party3D.yaw(vx, vz)`. Le joystick donne directement `(x, z)` dans ces axes.
 
-**Chargement** : dans Node, les jeux sont chargés par ordre alphabétique, donc n'utilisez `global.Party3D` qu'à l'exécution (dans
-les fonctions), jamais au chargement du fichier. Dans `index.html`, mettre votre `<script>` après `party3d.js`.
+**Chargement** : ajouter `deps: ['party3d']` à la fiche du catalogue. N'utiliser `global.Party3D` que dans les fonctions, jamais au chargement du fichier.
 
 ### Pur (utilisable chez l'hôte / dans Node)
 | | |
