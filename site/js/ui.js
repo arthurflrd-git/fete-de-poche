@@ -688,7 +688,7 @@
     var root = $('#game-root');
     root.innerHTML = ''; root.className = 'g-' + gid + (specPid ? ' spectating' : '');
     ctx.el = root;
-    mounted = { gid: gid, game: g };
+    mounted = { gid: gid, game: g }; Loader.style(gid);
     try { g.mount(root, ctx); } catch (e) { console.error('mount', e); }
     if (lastSnap && meta && meta.gid === gid) { try { g.render(lastSnap, ctx); } catch (e) { console.error(e); } }
   }
@@ -696,7 +696,7 @@
     if (!mounted) { if (!meta || meta.phase !== 'game') specPid = null; return; }
     try { mounted.game.unmount && mounted.game.unmount(); } catch (e) { console.error('unmount', e); }
     mounted = null; lastSnap = null;
-    $('#game-root').innerHTML = '';
+    $('#game-root').innerHTML = ''; Loader.style(null);
     if (!meta || meta.phase !== 'game') specPid = null;
   }
   /* plateau */

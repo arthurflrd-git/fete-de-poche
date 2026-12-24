@@ -51,8 +51,11 @@
     { id: 'marais', n: 'Le marais qui respire', d: 'La marée monte et descend : l’eau ralentit et conduit la foudre.' },
     { id: 'gare', n: 'La gare fantôme', d: 'Quand la cloche sonne, quitte les rails. Les monstres, eux, y restent.' }
   ];
-  var DIFF = { facile: { hp: 0.8, d: 0.62, b: 0.8 }, normal: { hp: 1, d: 0.9, b: 1 }, dur: { hp: 1.18, d: 1.22, b: 1.25 } };
+  var DIFF = { facile: { hp: 0.8, d: 0.62, b: 0.8 }, normal: { hp: 1, d: 0.9, b: 1 }, dur: { hp: 1.25, d: 1.3, b: 1.25 } };
   function arene(id) { for (var i = 0; i < ARENES.length; i++) if (ARENES[i].id === id) return ARENES[i]; return null; }
+  // plus on est nombreux, plus les combos pleuvent : les créatures suivent
+  var ECH = { hp: 0.46, d: 0.27, r: 0.45, late: 1.5, boss: 1.05 };
+  function ech(st, k) { return 1 + ECH[k] * Math.pow(Math.max(0, st.n - 2), 0.7); }
   function rng(s) { return global.Party3D.rng(s); }
 
   /* ------------------------------ carte (déterministe : id + nombre de joueurs) ------------------------------ */
@@ -83,7 +86,8 @@
     for (i = 0; i < M.rel.length; i++) { var q = M.rel[i], ex = p.x - q.x, ez = p.z - q.z, e = hyp(ex, ez), n = r + 0.5; if (e < n) { if (e < 1e-4) { ex = 1; e = 1; } p.x = q.x + ex / e * n; p.z = q.z + ez / e * n; } }
     var D = hyp(p.x, p.z), L = M.R - r; if (D > L) { p.x *= L / D; p.z *= L / D; }
   }
-  function movePlayer(M, p, dt) { // p : x z ix iz vx vz a spd(coef) dashT ddx ddz down
+  function movePlayer(M, p, dt) { for (var n = Math.max(1, Math.round(dt * 60)), i = 0; i < n; i++) moveSub(M, p, dt / n); } // pas de 1/60 s : même trajet que sur le téléphone
+  function moveSub(M, p, dt) { // p : x z ix iz vx vz a spd(coef) dashT ddx ddz down
     var tx, tz;
     if (p.dashT > 0) { p.dashT = Math.max(0, p.dashT - dt); p.vx = p.ddx * 14; p.vz = p.ddz * 14; }
     else { var s = SPEED * (p.down ? 0.28 : p.spd || 1), k = 1 - Math.exp(-dt * 14); tx = p.ix * s; tz = p.iz * s; p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k; }
@@ -106,7 +110,7 @@
     st.lys = st.M.lys.map(function (l) { return { x: l.x, z: l.z, cd: 0 }; });
     ids.forEach(function (pid, k) {
       var a = k / n * 6.283;
-      st.pl[pid] = { pid: pid, i: k, x: r2(Math.sin(a) * 1.8), z: r2(Math.cos(a) * 1.8), a: a, vx: 0, vz: 0, ix: 0, iz: 0, role: -1, hp: 100, mhp: 100, up: {}, atkT: 0, skT: 0, daT: 0, dashT: 0, inv: 0, down: false, rev: 0, downT: 0, star: 0, aura: 0, sh: 0, shT: 0, nAtk: 0, kills: 0, dmg: 0, revs: 0, falls: 0, lu: 0, wantD: false, wantS: false, spd: 1, slow: 0, relit: 0 };
+      st.pl[pid] = { pid: pid, i: k, x: r2(Math.sin(a) * 1.8), z: r2(Math.cos(a) * 1.8), a: a, vx: 0, vz: 0, ix: 0, iz: 0, role: -1, hp: 100, mhp: 100, up: {}, atkT: 0, skT: 0, daT: 0, dashT: 0, inv: 0, down: false, rev: 0, downT: 0, star: 0, aura: 0, sh: 0, shT: 0, nAtk: 0, kills: 0, dmg: 0, revs: 0, falls: 0, lu: 0, wantD: 0, wantS: 0, spd: 1, slow: 0, relit: 0 };
     });
     // à quels instants de la nuit (0 → 1) arrivent mini-boss, boss et événements
     st.plan = [{ at: 0.15, k: 'mini', e: 8 }, { at: 0.29, k: 'boss', e: bosses[0] }, { at: 0.45, k: 'mini', e: 9 }, { at: 0.58, k: 'boss', e: bosses[1] }, { at: 0.75, k: 'mini', e: st.rnd() < 0.5 ? 8 : 9 }, { at: 0.86, k: 'boss', e: bosses[2] }];
@@ -173,7 +177,7 @@
     addXp(st, K.xp);
     if (p && U(p, 'eclat') && !K.boss && st.rnd() < 0.18 * U(p, 'eclat')) { event(st, ['pop', r1(e.x), r1(e.z)]); around(st, e.x, e.z, 1.9, function (q) { if (q !== e) hurtE(st, q, 16 + st.lvl, p, '', { dot: 1 }); }); }
     if (K.boss) {
-      st.bossDone++; event(st, ['bossmort', e.k, r1(e.x), r1(e.z)]); st.calm = 7; st.waveT = 8; st.X = st.X.filter(function (x) { return x.src !== e.id; });
+      st.bossDone++; event(st, ['bossmort', e.k, r1(e.x), r1(e.z)]); st.calm = 7; st.waveT = 8; st.X = st.X.filter(function (x) { if (x.src === e.id) x.out = true; return !x.out; });
       st.E.forEach(function (q) { if (q !== e && !KINDS[q.k].mini) { q.hp = 0; q.gone = true; } }); st.S = st.S.filter(function (s) { if (s.o < 0) s.out = true; return s.o >= 0; });
       active(st).forEach(function (id) { var q = st.pl[id]; if (q.down) revive(st, q, 0.6, null); heal(q, 35); }); st.rel.forEach(function (r) { r.l = Math.min(100, r.l + 45); r.on = r.on || r.l >= 35; });
       for (var i = 0; i < 2 + Math.floor(st.n / 3); i++) drop(st, e.x + (st.rnd() - 0.5) * 4, e.z + (st.rnd() - 0.5) * 4);
@@ -187,7 +191,7 @@
   function heal(p, v) { if (!p.down) p.hp = Math.min(p.mhp, p.hp + v); }
   function hurtP(st, p, dmg, src) {
     if (p.down || p.inv > 0 || p.dashT > 0 || st.gone[p.pid]) return false;
-    dmg *= DIFF[st.dif].d * (1 + 0.35 * st.clock) * Math.pow(0.86, U(p, 'armure'));
+    dmg *= DIFF[st.dif].d * ech(st, 'd') * (0.85 + 0.75 * st.clock) * Math.pow(0.86, U(p, 'armure'));
     if (p.dome) dmg *= p.aura > 0 ? 0 : 0.4;
     p.inv = 0.45;
     if (dmg <= 0) return false;
@@ -207,7 +211,7 @@
   function addXp(st, v) { st.xp += v; if (!st.offer && st.xp >= xpNeed(st) && st.ph === 'run') levelUp(st); }
   function levelUp(st) {
     st.xp -= xpNeed(st); st.lvl++; st.offer = {}; st.offT = UP_S; st.offN++; event(st, ['niveau', st.lvl]);
-    active(st).forEach(function (id) { st.offer[id] = roll(st, st.pl[id]); });
+    active(st).forEach(function (id) { var o = roll(st, st.pl[id]); if (o.length) st.offer[id] = o; else heal(st.pl[id], 30); }); // tout est déjà au maximum : un peu de vie
   }
   function roll(st, p) {
     var L = [], out = [], at = ROLES[p.role].atk.t;
@@ -230,10 +234,11 @@
   function stepZones(st, dt) {
     var i, z, p;
     active(st).forEach(function (id) { p = st.pl[id]; p.dome = false; p.slow = Math.max(0, p.slow - dt); });
-    for (i = st.Z.length - 1; i >= 0; i--) {
-      z = st.Z[i]; z.life -= dt; p = z.o ? st.pl[z.o] : null;
+    var L = st.Z.slice();
+    for (i = L.length - 1; i >= 0; i--) {
+      z = L[i]; if (z.out) continue; z.life -= dt; p = z.o ? st.pl[z.o] : null;
       if (z.follow && p && !p.down && !st.gone[z.o]) { z.x = p.x; z.z = p.z; }
-      if (z.life <= 0) { if (z.t === 'puits' && z.boom) { event(st, ['pop', r1(z.x), r1(z.z), 1]); around(st, z.x, z.z, 2.6, function (e) { hurtE(st, e, 34, p, '', { dot: 1 }); }); } st.Z.splice(i, 1); continue; }
+      if (z.life <= 0) { if (z.t === 'puits' && z.boom) { event(st, ['pop', r1(z.x), r1(z.z), 1]); around(st, z.x, z.z, 2.6, function (e) { hurtE(st, e, 34, p, '', { dot: 1 }); }); } z.out = true; continue; }
       z.tick -= dt; var tk = z.tick <= 0; if (tk) z.tick = 0.4;
       if (z.t === 'feu' || z.t === 'brasier') {
         if (tk) { around(st, z.x, z.z, z.r, function (e) { if (z.t === 'brasier') { e.burn = Math.max(e.burn, 1); hurtE(st, e, 10 + st.lvl * 0.7, p, '', { dot: 1 }); } else hurtE(st, e, 6 + st.lvl * 0.5, p, 'feu', { dot: 1 }); });
@@ -248,6 +253,7 @@
         if (nb >= 4 && st.Z.some(function (q) { return (q.t === 'brasier' || q.t === 'feu' || q.t === 'averse') && q.o !== z.o && hyp(q.x - z.x, q.z - z.z) < q.r + 1; })) combo(st, 'siphon', z.x, z.z); }
       else if (z.t === 'goudron') up(st).forEach(function (q) { if (hyp(q.x - z.x, q.z - z.z) < z.r) { q.slow = 0.25; if (tk) hurtP(st, q, 4, null); } });
     }
+    st.Z = st.Z.filter(function (q) { return !q.out; });
   }
 
   /* ------------------------------ joueurs ------------------------------ */
@@ -261,7 +267,7 @@
       ['atkT', 'skT', 'daT', 'inv', 'star', 'aura'].forEach(function (k) { p[k] = Math.max(0, p[k] - dt * (k === 'atkT' && p.aura > 0 ? 1.25 : 1)); }); if (p.shT > 0) { p.shT -= dt; if (p.shT <= 0) p.sh = 0; }
       var wet = wt > 0.5 && st.M.eau.some(function (w) { return hyp(w.x - p.x, w.z - p.z) < w.r; });
       p.spd = (1 + 0.1 * U(p, 'vite')) * (p.aura > 0 ? 1.25 : 1) * (p.slow > 0 ? 0.6 : 1) * (wet ? 0.68 : 1);
-      if (p.wantD) { p.wantD = false; if (!p.down && p.daT <= 0) dash(st, p); }
+      if (p.wantD > 0) { p.wantD -= dt; if (p.down) p.wantD = 0; else if (p.daT <= 0) { p.wantD = 0; dash(st, p); } }
       movePlayer(st.M, p, dt);
       if (p.down) {
         p.downT += dt; var help = 0, by = null;
@@ -271,14 +277,13 @@
         return;
       }
       heal(p, dt * 1.2 * U(p, 'regen')); if (st.dark) { p.hp -= 2.2 * dt; if (p.hp <= 0) { p.inv = 0; p.dashT = 0; hurtP(st, p, 1, null); } }
-      if (p.aura > 0) { var big = U(p, 'maitre') && ROLES[p.role].id === 'tambour'; void big; }
       // relais : rallumer en restant à côté, petit coup de pouce dans la lumière
       p.lit = false;
       for (i = 0; i < st.rel.length; i++) { var r = st.rel[i], d = hyp(r.x - p.x, r.z - p.z); if (d < 2.3 && r.l < 100) { r.l = Math.min(100, r.l + dt * (r.on ? 5 : 11) * (1 + U(p, 'allume'))); r.fix = 0.3; if (!r.on && r.l >= 45) { r.on = true; p.relit++; event(st, ['rallume', i, p.i]); } } if (r.on && d < HALO) p.lit = true; }
       if (p.lit) heal(p, 1.1 * dt);
       // lucioles de garde
       var nl = U(p, 'luciole'); if (nl) { p.luT = (p.luT || 0) - dt; if (p.luT <= 0) { p.luT = 0.5; around(st, p.x, p.z, 1.9, function (e) { hurtE(st, e, 5 * nl + st.lvl * 0.4, p, '', { dot: 1 }); }); } }
-      if (p.wantS) { p.wantS = false; if (p.skT <= 0) skill(st, p, R); }
+      if (p.wantS > 0) { p.wantS -= dt; if (p.skT <= 0) { p.wantS = 0; skill(st, p, R); } }
       if (p.atkT <= 0 && p.dashT <= 0) attack(st, p, R);
       // bonus au sol
       for (i = st.I.length - 1; i >= 0; i--) { var it = st.I[i], di = hyp(it.x - p.x, it.z - p.z); if (U(p, 'poches') && di < 4 && di > 0.5) { it.x += (p.x - it.x) / di * 5 * dt; it.z += (p.z - it.z) / di * 5 * dt; } if (di < 0.95) { st.I.splice(i, 1); gain(st, p, it.t); } }
@@ -358,20 +363,22 @@
     return d < q.r + m && (d < 0.6 || Math.abs(Math.atan2(dx * cx - dz * sx, f)) < q.w + m * 0.15);
   }
   function stepTele(st, dt) {
-    for (var i = st.X.length - 1; i >= 0; i--) {
-      var q = st.X[i]; q.t -= dt; if (q.t > 0) continue; st.X.splice(i, 1);
+    var L = st.X.slice(); // copie : même raison que pour les tirs
+    for (var i = 0; i < L.length; i++) {
+      var q = L[i]; if (q.out) continue; q.t -= dt; if (q.t > 0) continue; q.out = true;
       event(st, ['boum', q.s, r1(q.x), r1(q.z), r2(q.a), r1(q.r), r1(q.w)]);
       up(st).forEach(function (p) { if (inside(q, p.x, p.z, 0.15)) hurtP(st, p, q.dmg, null); });
       if (q.pop) around(st, q.x, q.z, q.r, function (e) { if (e.id !== q.src) hurtE(st, e, 40, null, 'feu', { dot: 1 }); });
       if (q.tar) zone(st, 'goudron', q.x, q.z, q.r * 0.9, 6, null);
       if (q.relais != null && st.rel[q.relais]) drain(st, st.rel[q.relais], q.relais, 38);
     }
+    st.X = st.X.filter(function (x) { return !x.out; });
   }
   function drain(st, r, i, v) { if (!r.on) { r.l = Math.max(0, r.l - v * 0.5); return; } r.l -= v; r.hurt = 0.4; if (r.l <= 0) { r.l = 0; r.on = false; event(st, ['eteint', i]); } }
 
   /* ------------------------------ créatures ------------------------------ */
   function spawn(st, k, x, z, o) {
-    var K = KINDS[k], g = 1 + 1.15 * st.clock, n = st.n, big = K.boss ? (0.42 + 0.5 * n) * (1 + 1.7 * st.clock) : K.mini ? (0.5 + 0.42 * n) * (1 + 1.5 * st.clock) : g;
+    var K = KINDS[k], g = 1 + 1.15 * st.clock + ECH.late * st.clock * st.clock, n = st.n, big = K.boss ? ECH.boss * (0.12 + 0.42 * Math.pow(n, 1.4)) * (1 + 2 * st.clock) : K.mini ? (0.45 + 0.38 * Math.pow(n, 1.25)) * (1 + 1.5 * st.clock) : g * ech(st, 'hp');
     var e = { id: ++st.uid, k: k, x: x, z: z, vx: 0, vz: 0, born: K.boss ? 1.6 : 0.7, t: 1 + st.rnd() * 2, slow: 0, wet: 0, oil: 0, burn: 0, mark: 0, stun: 0, hot: 0, hide: 0, seq: 0, rel: k === 2 || (k === 0 && st.rnd() < 0.3) || (k === 4 && st.rnd() < 0.5) };
     e.hp = e.mhp = K.hp * DIFF[st.dif].hp * big; if (o) for (var q in o) e[q] = o[q]; st.E.push(e); return e;
   }
@@ -411,7 +418,7 @@
     st.E = st.E.filter(function (e) { return !e.gone; }); grid(st);
   }
   function act(st, e, K, tp, bd, tr, dt) {
-    if (tr >= 0) { var r = st.rel[tr]; if (hyp(r.x - e.x, r.z - e.z) < K.r + 1) { drain(st, r, tr, dt * (e.k === 2 ? 4.2 : e.k === 4 ? 6 : 1.6)); e.eat = st.sc; } }
+    if (tr >= 0) { var r = st.rel[tr]; if (hyp(r.x - e.x, r.z - e.z) < K.r + 1) { drain(st, r, tr, dt * ech(st, 'r') * (e.k === 2 ? 4.2 : e.k === 4 ? 6 : 1.6)); e.eat = st.sc; } }
     if (!tp || e.k === 7) return;
     var reach = K.r + PR + 0.12;
     if (e.k !== 5 && e.k !== 3 && bd < reach && !(e.ct > st.sc)) { if (hurtP(st, tp, K.d, e)) e.ct = st.sc + (K.boss ? 0.9 : 1.1); }
@@ -500,10 +507,10 @@
   }
 
   /* ------------------------------ fin de nuit ------------------------------
-   * Aube : 1 étoile. +1 si la lumière a tenu (relais allumés ≥ 85 % de la nuit). +1 si au plus une chute pour deux joueurs, et les 3 boss battus.
+   * Aube : 1 étoile. +1 si la lumière a tenu (relais allumés ≥ 95 % de la nuit). +1 si au plus une chute pour trois joueurs, et les 3 boss battus.
    * Défaite : 1 étoile seulement si le dernier quart de la nuit est atteint. */
   function result(st) {
-    var win = st.win, lit = st.litT ? st.litSum / st.litT : 0, okL = lit >= 0.85, okF = st.falls <= Math.max(1, Math.floor(st.n / 2)) && st.bossDone >= 3;
+    var win = st.win, lit = st.litT ? st.litSum / st.litT : 0, okL = lit >= 0.95, okF = st.falls <= Math.floor(st.n / 3) && st.bossDone >= 3;
     var h = hour(st.clock), best = active(st).map(function (id) { return st.pl[id]; });
     return { win: win, stars: win ? 1 + (okL ? 1 : 0) + (okF ? 1 : 0) : st.clock > 0.75 ? 1 : 0, label: win ? 'Vous avez vu l’aube !' : 'La nuit a gagné à ' + h, lit: Math.round(lit * 100), okL: okL, okF: okF, best: best,
       lines: [['Relais allumés', Math.round(lit * 100) + ' % de la nuit'], ['Chutes', String(st.falls)], ['Boss chassés', st.bossDone + ' sur 3'], ['Combos', String(st.combos)], ['Monstres repoussés', String(st.kills)]] };
@@ -535,7 +542,7 @@
     if (m.t === 'mv') { var v = global.Party3D.readMove(m); p.ix = v.x; p.iz = v.z; }
     else if (m.t === 'role') { if (st.ph === 'choix' && Math.floor(m.k) === m.k && m.k >= 0 && m.k < ROLES.length) takeRole(st, p, m.k); }
     else if (m.t === 'up') { if (st.offer && m.n === st.offN && Math.floor(m.k) === m.k) pick(st, p, m.k); }
-    else if (m.t === 'bt' && m.d === 1 && st.ph === 'run' && !p.down) { if (m.id === 'esq') p.wantD = true; else if (m.id === 'comp') p.wantS = true; }
+    else if (m.t === 'bt' && m.d === 1 && st.ph === 'run' && !p.down) { if (m.id === 'esq') p.wantD = 0.2; else if (m.id === 'comp') p.wantS = 0.3; /* appui un peu en avance : gardé un instant */ }
   }
   function hostLeave(st, pid) { if (!st.pl[pid] || st.gone[pid]) return; st.gone[pid] = true; if (st.offer) delete st.offer[pid]; st.S = st.S.filter(function (s) { return s.o !== st.pl[pid].i; }); }
   function hostConn(st, pid, on) { var p = st.pl[pid]; if (p && !on) { p.ix = 0; p.iz = 0; } }
@@ -616,7 +623,7 @@
     function mv(a, b) { var l = hyp(a, b); if (l < 0.12) return { t: 'mv', x: 0, z: 0 }; if (l > 1 || l > 0.5) { a /= l; b /= l; } return { t: 'mv', x: r2(a), z: r2(b) }; }
   }
 
-  global.RelaisCore = { ROLES: ROLES, UPS: UPS, UI: UI, KINDS: KINDS, ITEMS: ITEMS, COMBOS: COMBOS, ARENES: ARENES, TRAIN: TRAIN, HALO: HALO, PR: PR, STEP: STEP, UP_S: UP_S, PICK_S: PICK_S, REV_S: REV_S, CD_S: CD_S, SELF_REV: SELF_REV,
+  global.RelaisCore = { DIFF: DIFF, ECH: ECH, ROLES: ROLES, UPS: UPS, UI: UI, KINDS: KINDS, ITEMS: ITEMS, COMBOS: COMBOS, ARENES: ARENES, TRAIN: TRAIN, HALO: HALO, PR: PR, STEP: STEP, UP_S: UP_S, PICK_S: PICK_S, REV_S: REV_S, CD_S: CD_S, SELF_REV: SELF_REV,
     arene: arene, carte: carte, maree: maree, train: train, movePlayer: movePlayer, inside: inside, hour: hour, hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave, hostConn: hostConn, snapshot: snapshot, bot: bot,
     _t: { step: step, spawn: spawn, grid: grid, hurtE: hurtE, hurtP: hurtP, zone: zone, tele: tele, skill: skill, levelUp: levelUp, roll: roll, pick: pick, drop: drop, gain: gain, startNight: startNight, result: result, boss: boss, up: up, drain: drain, cap: cap, wave: wave, U: U } };
 })(typeof window !== 'undefined' ? window : globalThis);

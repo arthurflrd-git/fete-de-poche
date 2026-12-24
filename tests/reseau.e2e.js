@@ -60,6 +60,8 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); console.log('  ✓ '
         await N.wait(5000); await shot(g);
         const r = await Promise.all(P.map((p) => p.evaluate(() => [window._recu, document.querySelector('#game-root').childElementCount])));
         ok(r.every((x) => x[0] >= 1 && x[1] > 0), g + ' : affiché et synchronisé sur 4 téléphones (messages reçus en 5 s : ' + r.map((x) => x[0]).join(', ') + ')');
+        const css = await H.evaluate((x) => { const l = [...document.querySelectorAll('link[href*="/games/"]')], w = Catalogue.files(x).filter((f) => f.css).length; return [l.filter((e) => e.media === 'all').length === w, l.length]; }, g);
+        ok(css[0], g + ' : seuls ses styles sont actifs (' + css[1] + ' feuilles chargées)');
         if (A.includes('--spect') && !pages.Emile) {
           const E = await open('Emile', '?r=' + room); await click(E, '#btn-join-invite');
           await until(E, () => FDP.meta() && FDP.meta().phase === 'game' && FDP.ctx.spectating && document.querySelector('#game-root').childElementCount > 0, 'spectateur');

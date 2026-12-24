@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" stroke-linejoin="round" stroke-linecap="round">
+<defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14144A"/><stop offset=".6" stop-color="#4A3690"/><stop offset="1" stop-color="#D9668A"/></linearGradient><radialGradient id="h"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".4" stop-color="#FFB347" stop-opacity=".65"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient></defs>
+<path fill="url(#c)" d="M0 0h320v200H0z"/>
+<g fill="#FFF3B0"><circle cx="28" cy="24" r="1.800"/><circle cx="70" cy="46" r="1.300"/><circle cx="104" cy="16" r="2"/><circle cx="222" cy="20" r="1.600"/><circle cx="300" cy="66" r="1.500"/><circle cx="246" cy="52" r="1.200"/><circle cx="16" cy="70" r="1.300"/></g>
+<path d="M286 14a21 21 0 1 0 13 32 18 18 0 0 1-13-32z" fill="#FFF3B0" stroke="#1E1A3A" stroke-width="3"/>
+<path d="M0 128c26-26 48-20 70-6 24-26 62-28 90-4 30-24 60-20 84 2 26-22 54-18 76 2v80H0z" fill="#2B2468"/>
+<g fill="#1F1A52"><path d="M22 122l12-34 12 34zM60 118l9-26 9 26zM258 120l12-36 12 36zM292 124l9-28 9 28z"/></g>
+<path d="M0 156c60-20 110-22 160-22s104 4 160 22v44H0z" fill="#4C61B0" stroke="#1E1A3A" stroke-width="3"/>
+<ellipse cx="160" cy="160" rx="104" ry="30" fill="#FFB347" opacity=".45"/>
+<ellipse cx="160" cy="160" rx="94" ry="25" fill="none" stroke="#FFE9A8" stroke-width="2.500" stroke-dasharray="9 7"/>
+<circle cx="160" cy="66" r="76" fill="url(#h)"/>
+<!-- relais -->
+<g stroke="#1E1A3A" stroke-width="3.500"><ellipse cx="160" cy="154" rx="31" ry="10" fill="#8A7FD0"/><path d="M153 92h14l5 58h-24z" fill="#5B3FD1"/><path d="M134 88h52v8h-52z" fill="#FFD23F"/><path d="M140 52h40v36h-40z" fill="#FFF6CC"/><path d="M128 53l32-29 32 29z" fill="#FF4F9A"/><circle cx="160" cy="22" r="5" fill="#FFD23F"/><path d="M160 58c7 8 9 11 9 17a9 9 0 0 1-18 0c0-6 3-9 9-17z" fill="#FF8A3D"/></g>
+<!-- créatures -->
+<g stroke="#C9B6FF" stroke-width="3"><path d="M14 176c-5-26 6-41 24-41s29 15 24 41c-8 6-40 6-48 0z" fill="#5B45A8"/><path d="M28 137l-5-14M46 137l7-13" fill="none"/></g>
+<g><ellipse cx="33" cy="154" rx="7" ry="9" fill="#fff"/><ellipse cx="52" cy="154" rx="7" ry="9" fill="#fff"/><circle cx="36" cy="155" r="3.500" fill="#1E1A3A"/><circle cx="55" cy="155" r="3.500" fill="#1E1A3A"/><path d="M36 169q7 6 14 0" fill="none" stroke="#1E1A3A" stroke-width="3"/></g>
+<g stroke="#C9B6FF" stroke-width="3"><path d="M262 178c-7-34 6-52 28-52s34 18 27 52c-12 7-44 7-55 0z" fill="#2F8F9E"/><path d="M270 134l-9-15 17 8M306 132l9-15-17 8" fill="#2F8F9E"/></g>
+<g><ellipse cx="280" cy="150" rx="8" ry="9" fill="#FFF3B0"/><ellipse cx="301" cy="150" rx="8" ry="9" fill="#FFF3B0"/><circle cx="277" cy="151" r="3.800" fill="#1E1A3A"/><circle cx="298" cy="151" r="3.800" fill="#1E1A3A"/><path d="M276 167l5 6 5-6 5 6 5-6" fill="none" stroke="#1E1A3A" stroke-width="3"/></g>
+<g stroke="#E8C8FF" stroke-width="2.500"><path d="M226 74c-20-15-28 2-9 11zM238 74c20-15 28 2 9 11z" fill="#E07AC0"/><ellipse cx="232" cy="82" rx="11" ry="10" fill="#B0468F"/></g><circle cx="228" cy="81" r="3" fill="#FFE14D"/><circle cx="237" cy="81" r="3" fill="#FFE14D"/>
+<!-- éclair et feu -->
+<path d="M214 138l18-10-4 13 26-9-19 19 4-12z" fill="#FFE14D" stroke="#1E1A3A" stroke-width="3"/>
+<path d="M76 174c-9-13 2-19 1-33 11 6 13 13 12 19 4-2 5-5 5-9 8 9 8 23-3 27-6 2-12 1-15-4z" fill="#FF7A3D" stroke="#1E1A3A" stroke-width="3"/><path d="M82 174c-3-6 2-9 2-14 6 5 8 12 3 15z" fill="#FFD23F"/>
+<!-- renard-braise -->
+<g stroke="#1E1A3A" stroke-width="3.500"><path d="M100 186c-3-32 6-46 22-46s25 14 22 46z" fill="#FF8A3D"/><path d="M101 146l-1-20 14 11M143 146l1-20-14 11" fill="#FF8A3D"/><path d="M104 170l-15-9" fill="none"/><ellipse cx="112" cy="188" rx="9" ry="5" fill="#C9541A"/><ellipse cx="133" cy="188" rx="9" ry="5" fill="#C9541A"/></g>
+<ellipse cx="122" cy="173" rx="12" ry="11" fill="#FFE9D0"/><circle cx="113" cy="154" r="4" fill="#1E1A3A"/><circle cx="131" cy="154" r="4" fill="#1E1A3A"/><path d="M118 161h8l-4 5z" fill="#1E1A3A"/>
+<!-- grenouille-orage -->
+<g stroke="#1E1A3A" stroke-width="3.500"><path d="M178 187c-5-30 5-42 22-42s27 12 22 42z" fill="#2EC4A0"/><circle cx="188" cy="144" r="9" fill="#2EC4A0"/><circle cx="212" cy="144" r="9" fill="#2EC4A0"/><path d="M219 168l13-16" fill="none"/><ellipse cx="189" cy="189" rx="9" ry="5" fill="#1B8F75"/><ellipse cx="211" cy="189" rx="9" ry="5" fill="#1B8F75"/></g>
+<circle cx="190" cy="144" r="4" fill="#fff"/><circle cx="214" cy="144" r="4" fill="#fff"/><circle cx="191" cy="144" r="2.200" fill="#1E1A3A"/><circle cx="215" cy="144" r="2.200" fill="#1E1A3A"/><path d="M190 163q10 9 20 0" fill="#fff" stroke="#1E1A3A" stroke-width="3"/>
+</svg>

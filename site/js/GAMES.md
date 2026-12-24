@@ -8,7 +8,7 @@ Un jeu = une fiche dans `site/js/catalogue.js` + ses fichiers :
 | `site/js/games/<id>-view.js` | **affichage** : `mount`, `render`, `unmount`. Expose `global.<Id>View = {…}` (rien n'est exécuté au chargement) |
 | `site/js/games/<id>.js` | `Core.registerGame({…})` : assemble les deux |
 | `site/js/games/<id>-data.js` | facultatif : contenus (mots, questions, missions) |
-| `site/css/games/<id>.css` | styles, tous préfixés par `.g-<id>` (classe posée par le cœur sur `#game-root`) |
+| `site/css/games/<id>.css` | styles, tous préfixés par `.g-<id>` (classe posée par le cœur sur `#game-root`). Seuls les styles du jeu en cours sont actifs (`Loader.style`) |
 | `site/art/<id>.svg` | illustration de la carte, `viewBox="0 0 320 200"`, moins de 12 Ko |
 | `tests/jeux/<id>.test.js` | tests des règles |
 
