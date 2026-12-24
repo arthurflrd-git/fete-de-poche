@@ -9,6 +9,7 @@
  */
 (function (global) {
   'use strict';
+  var Math = global.Math, Object = global.Object; // en local : bien plus rapide dans le bac à sable des tests
   var STEP = 1 / 60, G = 22, G_LUNE = 7.5, PR = 0.62;
   var ANN_S = 3.6, CD_S = 3, INTER_S = 4.6, MANCHES = 5, RUN_MAX = 46;
   var ACC = 10, SPD = 4.5, MU = 1.2, MU_BEL = 1.05, CHG_T = 0.85, TAP_T = 0.17, HOLD_MAX = 1.9, SLIDE_CD = 0.55, HOP_CD = 0.8, HOP_V = 6.2;

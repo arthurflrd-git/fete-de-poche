@@ -676,14 +676,16 @@
     v.popText = function (x, y, z, text, color, o) {
       o = o || {};
       if (pops.length >= 14) { var old = pops.shift(); scene.remove(old.s); old.s.material.map.dispose(); old.s.material.dispose(); }
-      var tx = canvasTex(T, 256, 96, function (g, w, h) {
+      // la toile suit la longueur du texte : un mot long n'est plus coupé
+      var W = Math.max(256, Math.min(1024, Math.ceil((String(text).length * 40 + 40) / 64) * 64));
+      var tx = canvasTex(T, W, 96, function (g, w, h) {
         g.font = '400 64px "Bagel Fat One", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = INK; g.strokeText(text, w / 2, h / 2 + 3);
-        g.fillStyle = color || '#FFD23F'; g.fillText(text, w / 2, h / 2 + 3);
+        g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = INK; g.strokeText(text, w / 2, h / 2 + 3, w - 16);
+        g.fillStyle = color || '#FFD23F'; g.fillText(text, w / 2, h / 2 + 3, w - 16);
       });
       var s = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthTest: false, fog: false }));
       s.renderOrder = 12; s.position.set(x, y, z); scene.add(s);
-      pops.push({ s: s, t: 0, max: o.life || 1.1, y: y, size: o.size || 1 });
+      pops.push({ s: s, t: 0, max: o.life || 1.1, y: y, size: o.size || 1, k: W / 96 });
     };
     function updPops(dt, tagK) {
       for (var i = pops.length - 1; i >= 0; i--) {
@@ -691,7 +693,7 @@
         if (p.t >= p.max) { scene.remove(p.s); p.s.material.map.dispose(); p.s.material.dispose(); pops.splice(i, 1); continue; }
         var f = p.t / p.max, pop = f < 0.15 ? f / 0.15 * 1.2 : f < 0.25 ? 1.2 - (f - 0.15) * 2 : 1;
         p.s.position.y = p.y + f * 1.4; p.s.material.opacity = f > 0.7 ? (1 - f) / 0.3 : 1;
-        var sz = 0.55 * pop * p.size * tagK; p.s.scale.set(sz * 2.67, sz, 1);
+        var sz = 0.55 * pop * p.size * tagK; p.s.scale.set(sz * p.k, sz, 1);
       }
     }
 

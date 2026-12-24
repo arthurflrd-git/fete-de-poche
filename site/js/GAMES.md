@@ -224,6 +224,8 @@ Un personnage regarde `+z` quand `a = 0` ; `a = Party3D.yaw(vx, vz)`. Le joystic
   `countdown(secondesAvantDépart)` (« 3, 2, 1, Partez ! » + sons ; appeler à chaque snapshot, 0 une fois parti), `big(txt, ms, 'go'|'bad'|'small')`, `note(txt, ms)`,
   `end(titre, [{pid, v, sub?}])` (tableau de fin), `dispose()`.
 
+**Piège three r128** : deux `InstancedMesh` qui partagent un matériau doivent être tous les deux teintés (`setColorAt`) ou aucun, sinon le rendu plante. Les tests Node ne le voient pas : regarder chaque arène avec `tools/photo.js`.
+
 ### Squelette
 ```js
 var S = null;

@@ -9,6 +9,7 @@
  */
 (function (global) {
   'use strict';
+  var Math = global.Math, Object = global.Object; // en local : bien plus rapide dans le bac à sable des tests
   var STEP = 1 / 60, G = 20, PR = 0.45, ANN_S = 4, CD_S = 3, RUN_S = 172, RUSH = 30;
   var SPD = 6.3, DASH_V = 13, DASH_T = 0.26, DASH_CD = 1.5, MAXN = 14, BASE_R = 1.8, PRICK_S = 9, MELT_S = 3.5, BEAU = 6; // BEAU : une pile d'au moins 6 rapporte +1 par bonbon déposé
   // k, lettre, valeur, poids, durée de ramassage, durée de dépôt, fréquence
@@ -66,8 +67,8 @@
       A.m = 1.8; A.rp = 0.5 * R; var h = Math.min(0.5 * Math.PI * 2 / n - 0.13, 2.15 / (R * 0.8));
       for (i = 0; i < n; i++) { a = A.bases[i].a; cap(pt(a - h, R * 0.68), pt(a - h, R * 0.985), 0.36, 'gelee'); cap(pt(a + h, R * 0.68), pt(a + h, R * 0.985), 0.36, 'gelee'); }
       // tremplins : du bord vers la fabrique, et de la fabrique vers le devant des bases voisines
-      for (i = 0; i < m; i++) { a = (i + 0.5) * S; var o = pt(a, R * (n >= 7 ? 0.6 : 0.86)), t = pt(a, R * 0.36); A.pads.push({ x: r2(o[0]), z: r2(o[1]), tx: r2(t[0]), tz: r2(t[1]) }); }
-      for (i = 0; i < n; i++) { a = A.bases[i].a; o = pt(a, A.m + 1.35); t = pt(a, R * 0.66); A.pads.push({ x: r2(o[0]), z: r2(o[1]), tx: r2(t[0]), tz: r2(t[1]) }); }
+      var o, t; if (n < 7) for (i = 0; i < m; i++) { a = (i + 0.5) * S; o = pt(a, R * 0.86); t = pt(a, R * 0.36); A.pads.push({ x: r2(o[0]), z: r2(o[1]), tx: r2(t[0]), tz: r2(t[1]) }); }
+      for (i = 0; i < n; i++) { a = A.bases[i].a; o = pt(a, A.m + (n < 7 ? 1.35 : 2.4)); t = pt(a, R * 0.66); A.pads.push({ x: r2(o[0]), z: r2(o[1]), tx: r2(t[0]), tz: r2(t[1]) }); }
     }
     navGrid(A);
     AC[key] = A; return A;
@@ -122,7 +123,7 @@
         for (var e = 0; e < 8; e++) { var v = u + NB[e][0], w = A.g[v]; if (!w || Math.abs(v % N - u % N) > 1) continue; if (e > 3 && (!A.g[u + (NB[e][0] > 0 ? N : -N)] || !A.g[u + (v % N - u % N)])) continue; var nd = du + NB[e][1] * (w === 2 ? 2 : 1); if (nd < D[v] - 1e-4) { D[v] = nd; var k = Math.floor(nd * 2); (Q[k] = Q[k] || []).push(v); } } }
       lv++;
     }
-    A.F[c] = D; A.fk.push(c); if (A.fk.length > 260) delete A.F[A.fk.shift()];
+    A.F[c] = D; A.fk.push(c); if (A.fk.length > 900) delete A.F[A.fk.shift()];
     return D;
   }
   // distance à pied (en unités) et direction conseillée vers un but
@@ -415,8 +416,9 @@
       if (st.ph === 'end') s.fin = live(st).sort(function (a, b) { return st.B[baseOf(st, b)].sc - st.B[baseOf(st, a)].sc; }).map(function (q) { var p = st.pl[q]; return [q, st.B[p.i].sc, p.vol, p.perdu]; });
       st._base = st.L.map(function (o) { return [o.id, SWEETS[o.k].c, r1(o.x), r1(o.z), r1(o.y), o.lure || '']; });
     }
-    // les faux bonbons ne sont signalés qu'à leur propriétaire
+    // les faux bonbons (et leur pose) ne sont signalés qu'à leur propriétaire
     var out = {}; for (var k in st._s) out[k] = st._s[k];
+    out.ev = st.ev.filter(function (e) { return e[1] !== 'util' || e[3] !== 'leurre' || e[2] === pid; });
     out.L = st._base.map(function (o) { var e = o[4] ? o.slice(0, 5) : o.slice(0, 4); if (o[5] && o[5] === pid) { e[4] = o[4]; e[5] = 1; } return e; });
     return out;
   }

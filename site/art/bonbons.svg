@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+<defs>
+<linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8FBF"/><stop offset="1" stop-color="#FFE6BF"/></linearGradient>
+<g id="b"><path d="M-9 0 L-20 -8 V8 Z M9 0 L20 -8 V8 Z"/><circle r="11"/><path d="M-4 -8 Q2 0 -4 8" fill="none" stroke="#fff" stroke-width="3.5"/></g>
+<g id="y" stroke="none"><circle cx="-8" r="7.5" fill="#fff"/><circle cx="8" r="7.5" fill="#fff"/><circle cx="-6" cy="1" r="3.5" fill="#1E1A3A"/><circle cx="10" cy="1" r="3.5" fill="#1E1A3A"/></g>
+</defs>
+<g stroke="#1E1A3A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<rect width="320" height="200" fill="url(#c)" stroke="none"/>
+<g fill="#fff" stroke="none" opacity=".7"><circle cx="48" cy="34" r="15"/><circle cx="68" cy="28" r="19"/><circle cx="90" cy="36" r="13"/><circle cx="236" cy="22" r="11"/><circle cx="252" cy="18" r="15"/><circle cx="270" cy="24" r="11"/></g>
+<!-- collines de glace et sucettes géantes -->
+<path d="M-6 130 C14 78 66 84 84 130 Z" fill="#8FE3C8"/><path d="M226 130 C246 82 304 74 330 130 Z" fill="#C6A5F7"/>
+<path d="M30 128 V74" stroke-width="9"/><path d="M30 128 V74" stroke="#fff" stroke-width="3.5"/><circle cx="30" cy="62" r="21" fill="#FF4F6D"/><path d="M30 62 c4 -6 12 0 7 7 c-7 9 -22 2 -19 -10 c3 -13 22 -15 28 -3" fill="none" stroke="#fff" stroke-width="4.5"/>
+<path d="M296 128 V80" stroke-width="9"/><path d="M296 128 V80" stroke="#fff" stroke-width="3.5"/><circle cx="296" cy="68" r="18" fill="#2EC4B6"/><path d="M296 68 c3 -5 10 0 6 6 c-6 8 -19 2 -16 -9 c3 -11 19 -12 24 -2" fill="none" stroke="#fff" stroke-width="4"/>
+<!-- la fabrique -->
+<path d="M126 74 V48 H140 V74 M184 74 V44 H198 V74" fill="#AEB8CC"/><path d="M122 48 H144 V40 H122 Z M180 44 H202 V36 H180 Z" fill="#E63946"/>
+<path d="M112 130 V82 H212 V130 Z" fill="#FF6F9F"/><path d="M106 82 H218 V72 H106 Z" fill="#FFFDF7"/>
+<path d="M134 72 A28 28 0 0 1 190 72 Z" fill="#DDF6FF"/><g stroke-width="2.5"><circle cx="146" cy="65" r="6" fill="#FFD23F"/><circle cx="159" cy="64" r="6" fill="#FF4F6D"/><circle cx="172" cy="65" r="6" fill="#2EC4B6"/><circle cx="182" cy="67" r="4.5" fill="#9B5DE5"/><circle cx="165" cy="54" r="5.5" fill="#3A86FF"/><circle cx="153" cy="55" r="5" fill="#FF9F1C"/></g>
+<circle cx="126" cy="100" r="7" fill="#FFD23F"/><circle cx="198" cy="100" r="7" fill="#FFD23F"/><path d="M146 130 V104 A16 16 0 0 1 178 104 V130 Z" fill="#5A2340"/>
+<g stroke-width="2.5"><use href="#b" fill="#FFD23F" transform="translate(104 34) rotate(-24) scale(.6)"/><use href="#b" fill="#3A86FF" transform="translate(222 48) rotate(28) scale(.6)"/><use href="#b" fill="#2EC4B6" transform="translate(162 18) rotate(8) scale(.55)"/></g>
+<!-- sol en damier -->
+<path d="M-6 128 H326 V206 H-6 Z" fill="#FFE9C2"/>
+<g fill="#9FE0CB" stroke="none"><path d="M40 130 H88 L68 150 H8 Z M136 130 H184 L188 150 H128 Z M232 130 H280 L312 150 H248 Z M68 150 H128 L118 174 H36 Z M188 150 H248 L276 174 H194 Z M36 174 V200 H-6 V178 Z M118 174 H194 L200 200 H106 Z M276 174 L300 200 H326 V174 Z"/></g>
+<path d="M-6 128 H326" fill="none"/>
+<!-- cochon-tirelire cambriolé et alarme -->
+<ellipse cx="270" cy="184" rx="54" ry="12" fill="#C9A7F5"/>
+<path d="M240 170 V184 H252 V170 M286 170 V184 H298 V170" fill="#FF7FAE"/><ellipse cx="270" cy="150" rx="40" ry="30" fill="#FFA3C4"/><path d="M246 128 L242 110 L260 121 Z M294 128 L298 110 L280 121 Z" fill="#FF7FAE"/><path d="M260 121 H280" stroke-width="6"/>
+<use href="#y" transform="translate(269 141)"/><ellipse cx="270" cy="158" rx="13" ry="9" fill="#FF7FAE"/><path d="M265 156 V160 M275 156 V160" stroke-width="4"/>
+<path d="M262 110 A9 10 0 0 1 280 110 Z" fill="#FF3B4E"/><path d="M271 92 V86 M255 98 L250 93 M287 98 L292 93" stroke="#FF3B4E" stroke-width="4.5"/>
+<!-- voleuse violette, le butin sous le bras -->
+<ellipse cx="206" cy="188" rx="24" ry="6" fill="#1E1A3A" stroke="none" opacity=".25"/>
+<path d="M194 176 L184 187 H198 M214 176 L224 186 L228 178" fill="#7B3FCB"/><path d="M184 166 C184 134 228 134 228 166 C228 184 184 184 184 166 Z" fill="#9B5DE5"/><path d="M184 151 C196 143 216 143 228 151 V162 C216 157 196 157 184 162 Z" fill="#35304F"/><use href="#y" transform="translate(202 154) scale(.85)"/><path d="M198 170 Q206 176 214 169" fill="none"/>
+<path d="M186 160 L172 152" stroke-width="10"/><path d="M186 160 L172 152" stroke="#9B5DE5" stroke-width="4"/>
+<path d="M160 134 L152 124 L163 127 L170 121 L175 129 L184 126 L177 136 Z" fill="#FFF4E0"/><path d="M160 136 C140 146 140 176 156 177 H180 C194 174 194 146 177 136 Z" fill="#FFF4E0"/><path d="M159 136 H178" stroke="#E63946" stroke-width="5"/><use href="#b" fill="#FF9F1C" stroke-width="4" transform="translate(167 158) rotate(-12) scale(.62)"/>
+<path d="M238 158 q8 3 8 12 M234 172 q6 2 7 8" fill="none" stroke="#fff" stroke-width="4"/>
+<!-- héros au premier plan, pile vacillante -->
+<ellipse cx="82" cy="192" rx="34" ry="7" fill="#1E1A3A" stroke="none" opacity=".25"/>
+<path d="M66 180 L56 193 H74 M98 178 L110 188 L116 179" fill="#1F6FD8"/>
+<path d="M52 142 L42 120 M112 142 L118 118" stroke-width="13"/><path d="M52 142 L42 120 M112 142 L118 118" stroke="#3A86FF" stroke-width="6"/>
+<path d="M50 160 C50 118 114 118 114 160 C114 188 50 188 50 160 Z" fill="#3A86FF"/><use href="#y" transform="translate(84 148) scale(1.15)"/><path d="M74 164 Q86 176 98 163 Z" fill="#7A1F3D"/><circle cx="62" cy="162" r="4.5" fill="#FF9DB5" stroke="none"/><circle cx="106" cy="162" r="4.5" fill="#FF9DB5" stroke="none"/>
+<use href="#b" fill="#FF4F6D" transform="translate(81 117) rotate(4)"/>
+<path d="M58 90 L102 92 L101 106 L57 104 Z" fill="#8A4F2A"/><path d="M58 90 L74 91 L73 105 L57 104 Z" fill="#FFD23F"/><path d="M87 91 V105" stroke-width="2.5"/>
+<use href="#b" fill="#8BD346" transform="translate(84 80) rotate(-10)"/>
+<g transform="translate(94 58) rotate(14)"><path d="M16 0 H36" stroke-width="8"/><path d="M16 0 H36" stroke="#fff" stroke-width="3"/><ellipse rx="18" ry="9" fill="#FF9F1C"/><ellipse rx="9" ry="4" fill="#fff" stroke-width="2.5"/></g>
+<use href="#b" fill="#FFD23F" transform="translate(106 38) rotate(20)"/>
+<path d="M132 54 q9 -6 6 -16 M60 62 q-8 5 -6 15" fill="none" stroke="#fff" stroke-width="4"/>
+<use href="#b" fill="#FF4F6D" stroke-width="3" transform="translate(142 184) rotate(16) scale(.75)"/>
+</g></svg>

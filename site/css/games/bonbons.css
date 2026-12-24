@@ -15,7 +15,7 @@
 @keyframes bbIn { from { transform: translateX(-60px) scale(.7) } }
 @keyframes bbPuls { 50% { transform: scale(1.07) } }
 /* alarme : bandeau de rubalise */
-.g-bonbons .bb-al { position: absolute; left: 50%; top: 24%; transform: translateX(-50%) rotate(-2deg); font-family: var(--display); font-size: 1.15rem; line-height: 1.15; text-align: center; color: #fff; background: #FF3B4E; border: 3.5px solid var(--ink); border-radius: 12px; padding: 5px 16px 7px; box-shadow: 0 5px 0 var(--ink); max-width: 88%; animation: bbAl .5s infinite; }
+.g-bonbons .bb-al { position: absolute; left: 50%; top: 24%; transform: translateX(-50%) rotate(-2deg); font-family: var(--display); font-size: 1.15rem; line-height: 1.15; text-align: center; color: #fff; background: #FF3B4E; border: 3.5px solid var(--ink); border-radius: 12px; padding: 5px 16px 7px; box-shadow: 0 5px 0 var(--ink); max-width: 88%; width: max-content; animation: bbAl .5s infinite; }
 .g-bonbons .bb-al::before, .g-bonbons .bb-al::after { content: ''; position: absolute; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(-45deg, #FFD23F 0 9px, var(--ink) 9px 18px); }
 .g-bonbons .bb-al::before { top: 0; border-radius: 8px 8px 0 0; }
 .g-bonbons .bb-al::after { bottom: 0; border-radius: 0 0 8px 8px; }
@@ -46,6 +46,10 @@
 .g-bonbons .bb-ico svg { width: 50px; height: 50px; display: block; }
 @media (orientation: portrait) {
   .g-bonbons.bb-many .bb-pills { top: 88px; }
+  .g-bonbons.bb-many .p3-scores { gap: 5px 4px; }
+  .g-bonbons.bb-many .p3-sc { padding: 1px 6px 1px 0; gap: 0; font-size: .875rem; }
+  .g-bonbons.bb-many .p3-sc .av, .g-bonbons.bb-many .p3-sc .av svg { width: 20px; height: 20px; }
+  .g-bonbons.bb-many .p3-sc.me { transform: scale(1.04); }
   .g-bonbons .p3-note { margin-top: 0; top: 100px; left: calc(50% + 46px); max-width: calc(100% - 116px); width: max-content; white-space: normal; text-align: center; line-height: 1.2; }
   .g-bonbons.bb-many .p3-note { top: 132px; }
   .g-bonbons .bb-pills { gap: 5px; }
