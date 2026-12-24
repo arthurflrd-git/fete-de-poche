@@ -52,7 +52,8 @@ node tests/tout.js                 # tout, en parallèle : à lancer avant chaqu
 node tests/tout.js golf bombe      # seulement ces jeux
 node tests/botlevels.js golf 24    # un robot fort bat-il un robot faible ?
 node tests/reseau.e2e.js           # vraie partie WebRTC entre plusieurs téléphones simulés (Chrome)
-node tests/reseau.e2e.js --jeux golf,mime
+node tests/reseau.e2e.js --jeux golf,mime --fin   # parties entières accélérées à 4 téléphones ; --spect ajoute un spectateur
+node tests/endurance.e2e.js        # tous les jeux à la suite sur un téléphone : erreurs et mémoire
 node tools/photo.js golf --moi --at 8,30   # photos d'un téléphone ; --paysage --petit --intro --bots 7
 ```
 
