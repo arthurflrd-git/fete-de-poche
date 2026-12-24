@@ -63,7 +63,7 @@
 .p3-b1 { right: 0; bottom: 0; width: 98px; height: 98px; background: var(--mint); }
 .p3-b1 span { font-size: 1.12rem; }
 .p3-b2 { left: 0; bottom: 34px; width: 76px; height: 76px; background: var(--pink); color: #fff; }
-.p3-b2 span { -webkit-text-stroke: 1px var(--ink); font-size: .92rem; }
+.p3-b2 span { -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; font-size: .95rem; }
 .p3-ctl.one .p3-btns { width: 110px; }
 .p3-keys { position: absolute; left: 50%; bottom: calc(8px + var(--sb, 0px)); transform: translateX(-50%); font-size: .8125rem; font-weight: 800; color: #fff; background: rgba(30, 26, 58, .55);
   padding: 3px 12px; border-radius: 99px; white-space: nowrap; pointer-events: none; }

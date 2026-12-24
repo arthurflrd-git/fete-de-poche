@@ -1,0 +1,21 @@
+/* La Lave Monte */
+.g-lave .lav { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); }
+.g-lave .lav-ban { position: absolute; left: 50%; top: max(104px, var(--p3-bas, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 7px; max-width: 90%; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 3px 16px 3px 6px; box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: .95rem; white-space: nowrap; }
+.g-lave .lav-ban i svg { width: 28px; height: 28px; display: block; } .g-lave .lav-ban span { overflow: hidden; text-overflow: ellipsis; }
+.g-lave .lav-ban.al { background: #FF7A3D; animation: lavBat .4s infinite alternate; } .g-lave .lav-ban.fa { background: #CFE9FF; }
+@keyframes lavBat { to { transform: translateX(-50%) scale(1.05); } }
+.g-lave .lav-card { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); width: min(86%, 380px); text-align: center; background: var(--paper); border: 3px solid var(--ink); border-radius: 20px; padding: 10px 14px 12px; box-shadow: 0 7px 0 var(--ink); }
+.g-lave .lav-card small { color: #A32246; font-weight: 800; font-size: .9rem; } .g-lave .lav-card h3 { margin: 0; font: 400 1.9rem/1.1 var(--display); } .g-lave .lav-card p { margin: 4px 0 0; font-weight: 700; }
+.g-lave .lav-inter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 420px); max-height: 88%; overflow: auto; background: var(--paper); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 7px 0 var(--ink); padding: 12px; }
+.g-lave .lav-inter h4 { margin: 0 0 8px; text-align: center; font: 400 1.5rem var(--display); }
+.g-lave .p3-row .n em { display: block; line-height: 1.1; }
+.g-lave .p3-big { top: 34%; font-size: clamp(2.2rem, 11vmin, 5rem); } .g-lave .p3-big.small { font-size: clamp(1.7rem, 8vmin, 3.2rem); }
+.g-lave .hide { display: none; }
+@media (max-height: 420px) {
+  .g-lave .lav-inter > div, .g-lave .p3-end { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; } .g-lave .lav-inter, .g-lave .p3-end { width: min(94%, 640px); }
+  .g-lave .p3-end.hide { display: none; } .g-lave .p3-end h4 { grid-column: 1 / -1; margin-bottom: 4px; } .g-lave .p3-row { padding-top: 1px; padding-bottom: 1px; margin-bottom: 4px; }
+}
+.g-lave .lav-voile { position: absolute; inset: 50px 0 0; opacity: 0; transition: opacity .3s; } .g-lave .lav-voile.on { opacity: 1; background: radial-gradient(circle, transparent 55%, rgba(110, 170, 230, .4)); }
+.g-lave .lav-voile.feu { opacity: 1; background: radial-gradient(circle, transparent 62%, rgba(255, 70, 20, .38)); }
+.g-lave .lav-fant .p3-b { background: #CFE9FF; }
+@media (max-height: 420px) { .g-lave .lav-ban { top: auto; bottom: calc(12px + var(--sb, 0px)); font-size: .85rem; } .g-lave .lav-card { top: 12%; } }

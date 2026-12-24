@@ -1,5 +1,13 @@
 # Historique
 
+## 25 décembre 2026 : La Lave Monte
+
+- **Nouveau jeu** : une montagne de blocs que la lave noie étage par étage, et des blocs qui tremblent avant de s'effondrer. On grimpe et on pousse les autres.
+- Toucher la lave fait rebondir une fois ; la deuxième fois, on devient fantôme. Le fantôme fait « Bouh ! » et revient avec 3 âmes, ou aussitôt s'il fait tomber quelqu'un.
+- Quatre montagnes (pyramide, aiguilles, colimaçon à ressorts, deux pics), des cristaux à +2, +5 par adversaire tombé dans la lave et +5 aux survivants.
+- Le sommet garde toujours assez de blocs pour finir la manche.
+- Kit 3D : le texte du deuxième bouton est plus lisible dans tous les jeux.
+
 ## 25 décembre 2026 : Pirates !
 
 - **Nouveau jeu** : chacun son bateau et son port. On repêche des trésors, on les rapporte pour marquer.

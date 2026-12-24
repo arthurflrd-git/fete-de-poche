@@ -1,9 +1,9 @@
 /* Pirates ! */
 .g-pirates .pir { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); }
-.g-pirates .pir-ban { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; max-width: 90%; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 3px 16px 3px 6px; box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: .95rem; white-space: nowrap; }
+.g-pirates .pir-ban { position: absolute; left: 50%; top: max(104px, var(--p3-bas, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 7px; max-width: 90%; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 3px 16px 3px 6px; box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: .95rem; white-space: nowrap; }
 .g-pirates .pir-ban i svg { width: 28px; height: 28px; display: block; } .g-pirates .pir-ban span { overflow: hidden; text-overflow: ellipsis; }
 .g-pirates .pir-ban.plein { background: #FFC928; } .g-pirates .pir-ban.mal { background: #FF8D97; }
-.g-pirates .pir-x2 { position: absolute; left: calc(8px + var(--sl, 0px)); top: 152px; background: #C4203F; color: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px; font-family: var(--display); font-size: 1rem; box-shadow: 0 3px 0 var(--ink); animation: pirBat .5s infinite alternate; white-space: nowrap; }
+.g-pirates .pir-x2 { position: absolute; left: calc(8px + var(--sl, 0px)); top: max(152px, calc(var(--p3-bas, 0px) + 48px)); background: #C4203F; color: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px; font-family: var(--display); font-size: 1rem; box-shadow: 0 3px 0 var(--ink); animation: pirBat .5s infinite alternate; white-space: nowrap; }
 @keyframes pirBat { to { transform: scale(1.06); } }
 .g-pirates .pir-pw { position: absolute; right: calc(14px + var(--sr, 0px)); bottom: calc(124px + var(--sb, 0px)); display: flex; align-items: center; gap: 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px 2px 4px; box-shadow: 0 4px 0 var(--ink); }
 .g-pirates .pir-pw i svg { width: 30px; height: 30px; display: block; } .g-pirates .pir-pw b { font-size: .9rem; }

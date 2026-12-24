@@ -2,7 +2,7 @@
 
 > Fichier produit par `node tools/liste.js` à partir de `site/js/catalogue.js`. Ne pas le modifier à la main.
 
-## Nouveautés (21)
+## Nouveautés (22)
 
 ### Cuisine Panique
 
@@ -102,6 +102,15 @@ Repêche des trésors, coule tes voisins et rapporte tout à ton port.
 - **Règles** : Rapporte les trésors à ton port → Ennemi sur le côté : ça tire tout seul → « Éperon » : fonce et fais un trou → Trois trous : il coule, prends tout
 - **Commandes** : Joystick : naviguer · les canons tirent seuls sur les côtés · « Éperon » : foncer et percuter
 - **Options** : mer, manches
+
+### La Lave Monte
+
+Grimpe avant la lave, pousse les autres dedans, et reviens les hanter en fantôme.
+
+- **Joueurs** : 2 à 8 · **Durée** : 2–4 min · **Mode** : Chacun pour soi · **Identifiant** : `lave`
+- **Règles** : Saute d’étage en étage → « Pousser » dans la lave : +5 → Un bloc tremble ? Il va tomber → Fantôme : 3 âmes pour revivre
+- **Commandes** : Joystick : courir · « Saut » : monter d’un étage · « Pousser » : faire tomber · fantôme : « Bouh ! »
+- **Options** : tour, manches
 
 ### Bombe Minute
 

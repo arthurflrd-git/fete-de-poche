@@ -1,10 +1,10 @@
 /* La Couronne */
 .g-couronne .kc { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); }
-.g-couronne .kc-ban { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; max-width: 88%; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 3px 16px 7px 6px; box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: .95rem; white-space: nowrap; }
+.g-couronne .kc-ban { position: absolute; left: 50%; top: max(104px, var(--p3-bas, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 7px; max-width: 88%; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 3px 16px 7px 6px; box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: .95rem; white-space: nowrap; }
 .g-couronne .kc-ban i svg { width: 28px; height: 28px; display: block; } .g-couronne .kc-ban span { overflow: hidden; text-overflow: ellipsis; }
 .g-couronne .kc-ban.moi { background: #FFC928; } .g-couronne .kc-ban.lum { background: #FFF0A8; }
 .g-couronne .kc-ban u { position: absolute; left: 42px; right: 18px; bottom: 3px; height: 4px; border-radius: 4px; background: rgba(30, 26, 58, .18); overflow: hidden; } .g-couronne .kc-ban s { display: block; height: 100%; background: #E0284F; }
-.g-couronne .kc-x2 { position: absolute; left: calc(8px + var(--sl, 0px)); top: 152px; background: #C4203F; color: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px; font-family: var(--display); font-size: 1rem; box-shadow: 0 3px 0 var(--ink); animation: kcBat .5s infinite alternate; white-space: nowrap; }
+.g-couronne .kc-x2 { position: absolute; left: calc(8px + var(--sl, 0px)); top: max(152px, calc(var(--p3-bas, 0px) + 48px)); background: #C4203F; color: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px; font-family: var(--display); font-size: 1rem; box-shadow: 0 3px 0 var(--ink); animation: kcBat .5s infinite alternate; white-space: nowrap; }
 @keyframes kcBat { to { transform: scale(1.06); } }
 .g-couronne .kc-pw { position: absolute; right: calc(14px + var(--sr, 0px)); bottom: calc(124px + var(--sb, 0px)); display: flex; align-items: center; gap: 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px 2px 4px; box-shadow: 0 4px 0 var(--ink); }
 .g-couronne .kc-pw i svg { width: 30px; height: 30px; display: block; } .g-couronne .kc-pw b { font-size: .9rem; }

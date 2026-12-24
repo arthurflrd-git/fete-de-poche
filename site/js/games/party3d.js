@@ -904,6 +904,7 @@
           return '<div class="p3-sc' + (r.pid === me ? ' me' : '') + (r.out ? ' out' : '') + '"' + (r.color ? ' style="--tc:' + r.color + '"' : '') + '>' + av +
             (r.label ? '<em>' + esc(r.label) + '</em>' : '') + '<b>' + esc(r.v) + (o.unit ? '<small>' + esc(o.unit) + '</small>' : '') + '</b></div>';
         }).join('');
+        var bas = q('.p3-top').offsetTop + q('.p3-scores').offsetHeight + 8; if (cache.b !== bas) { cache.b = bas; el.style.setProperty('--p3-bas', bas + 'px'); } // pour placer un bandeau sous les scores, même sur trois lignes
       },
       big: function (txt, ms, cls) {
         var b = q('.p3-big'); b.textContent = txt; b.className = 'p3-big' + (cls ? ' ' + cls : ''); void b.offsetWidth; b.classList.add('pop');
