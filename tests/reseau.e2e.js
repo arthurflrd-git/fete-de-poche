@@ -33,6 +33,7 @@ const ok = (c, m) => { if (!c) throw new Error('✗ ' + m); console.log('  ✓ '
     await click(C, '#btn-join'); await C.type('#in-code', room.toLowerCase()); await click(C, '#btn-do-join');
     await all([H, B, C], () => document.body.dataset.screen === 'lobby' && document.querySelectorAll('#player-list li').length === 3, 'tout le monde au salon', 30000);
     ok(true, 'un invité par lien (QR), un invité par code : 3 joueurs visibles partout');
+    ok(await H.evaluate(() => new Set(FDP.ctx.players.map((p) => p.color)).size === 3), 'même couleur choisie par tous : l’hôte en donne une différente à chacun');
     let D;
     const jeux = arg('jeux') ? arg('jeux').split(',') : null;
     if (jeux) { D = await open('Dune', '?r=' + room); await click(D, '#btn-join-invite'); await all([H, D], () => document.querySelectorAll('#player-list li').length === 4, '4e joueur'); }

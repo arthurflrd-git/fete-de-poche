@@ -175,6 +175,12 @@
     conn.on('error', function (e) { console.warn('conn error', e); });
   }
   function byPid(pid) { for (var i = 0; i < roster.length; i++) if (roster[i].pid === pid) return roster[i]; return null; }
+  // deux joueurs n'ont jamais la même couleur (8 couleurs, 8 places) : la couleur demandée si elle est libre, sinon la première libre
+  function freeColor(want, me) {
+    var used = roster.filter(function (p) { return p !== me; }).map(function (p) { return p.color; });
+    if (COLORS.indexOf(want) >= 0 && used.indexOf(want) < 0) return want;
+    return COLORS.filter(function (c) { return used.indexOf(c) < 0; })[0] || COLORS[0];
+  }
   function hostHello(conn, m) {
     var name = String(m.name || '').trim().slice(0, 14) || 'Joueur';
     var low = name.toLowerCase();
@@ -190,7 +196,7 @@
       p = { pid: 'p' + (nextPid++), name: name, ping: 0 };
       roster.push(p);
     }
-    p.color = m.color; p.skin = m.skin; p.hat = cleanHat(m.hat); p.token = m.token; p.connected = true; p.lastSeen = Date.now();
+    p.color = freeColor(p.color && m.color === p.want ? p.color : m.color, p); p.want = m.color; p.skin = m.skin; p.hat = cleanHat(m.hat); p.token = m.token; p.connected = true; p.lastSeen = Date.now();
     conns[p.pid] = conn;
     rawSend(conn, { t: 'welcome', pid: p.pid, code: Net.code, v: version() });
     if ((m.v || '') !== version()) status('version');
