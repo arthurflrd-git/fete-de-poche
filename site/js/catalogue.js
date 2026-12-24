@@ -57,6 +57,8 @@
       desc: 'Ta moto laisse un ruban de lumière : piège les autres, saute par-dessus les leurs.' }),
     neuf({ id: 'cachette', n: 'Cache-Cache Objets', cats: ['chaos', 'defi'], mode: 'solo', min: 2, max: 8, dur: [4, 6], deps: ['party3d'],
       desc: 'Déguise-toi en chaise ou en pastèque et ne bouge plus : un marteau te cherche.' }),
+    neuf({ id: 'couronne', n: 'La Couronne', cats: ['chaos', 'defi'], mode: 'solo', min: 2, max: 8, dur: [2, 4], deps: ['party3d'],
+      desc: 'Une seule couronne : porte-la pour marquer, bondis sur le roi pour la voler.' }),
     neuf({ id: 'bombe', n: 'Bombe Minute', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [3, 3], deps: ['party3d'],
       desc: 'Pose tes bombes dans le labyrinthe et cours. Dernier entier, gagné !' }),
     neuf({ id: 'golf', n: 'Golf de l’Impossible', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [3, 7], deps: ['party3d'],
@@ -131,7 +133,7 @@
   var byId = {}; GAMES.forEach(function (g) { byId[g.id] = g; });
   var MODES = { solo: 'Chacun pour soi', coop: 'Coopération', equipes: 'Deux équipes', bluff: 'Rôles secrets', mixte: 'Un contre tous' };
   var Catalogue = {
-    VERSION: '202612241611',
+    VERSION: '202612242014',
     CATS: {
       chaos: { id: 'chaos', n: 'Chaos', ico: '🌪️', c: '#FF8A3D', desc: 'Courses, arènes et gamelles' },
       defi: { id: 'defi', n: 'Défi', ico: '🎯', c: '#3A86FF', desc: 'Adresse, vitesse et rivalité' },

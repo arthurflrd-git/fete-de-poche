@@ -1,5 +1,12 @@
 # Historique
 
+## 24 décembre 2026 : La Couronne
+
+- **Nouveau jeu** : une seule couronne. La porter rapporte 1 point par seconde ; un bond sur le roi la vole.
+- Un seul bouton : « Bond », qui devient « Onde » pour le roi. La couronne grossit et ralentit le roi, le projecteur double les points.
+- Quatre arènes en relief (cour du château, jardin royal, remparts du ciel, grand manège), trois bonus (bottes, super bond, colle).
+- On ne tombe jamais dans le vide en marchant ni en bondissant : seule l'onde du roi y envoie, avec retour en jeu 2 secondes plus tard.
+
 ## 24 décembre 2026 : Cache-Cache Objets
 
 - **Nouveau jeu** : les cachés se déguisent en objets du décor, les chercheurs les cherchent au marteau. Frapper un vrai objet le casse et coûte 1 point.

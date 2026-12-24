@@ -2,7 +2,7 @@
 
 > Fichier produit par `node tools/liste.js` à partir de `site/js/catalogue.js`. Ne pas le modifier à la main.
 
-## Nouveautés (19)
+## Nouveautés (20)
 
 ### Cuisine Panique
 
@@ -84,6 +84,15 @@ Déguise-toi en chaise ou en pastèque et ne bouge plus : un marteau te cherche.
 - **Règles** : Copie un objet et cache-toi → Étoiles et « Pouet » : des points → Chercheur : frappe les faux objets → Vrai objet cassé : −1
 - **Commandes** : Caché : « Copier » prend l’apparence de l’objet voisin, « Pouet » rapporte 2 points · Chercheur : « Frapper » l’objet visé, « Radar » dit si tu chauffes
 - **Options** : carte, duree
+
+### La Couronne
+
+Une seule couronne : porte-la pour marquer, bondis sur le roi pour la voler.
+
+- **Joueurs** : 2 à 8 · **Durée** : 2–4 min · **Mode** : Chacun pour soi · **Identifiant** : `couronne`
+- **Règles** : Porte-la : 1 point par seconde → « Bond » sur le roi : volée ! → Roi : « Onde » les repousse → Sous le projecteur : points ×2
+- **Commandes** : Joystick : courir · « Bond » : voler la couronne · avec la couronne, « Onde » : repousser les autres
+- **Options** : arene, manches
 
 ### Bombe Minute
 
