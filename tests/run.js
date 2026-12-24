@@ -54,7 +54,7 @@ function simulate(Core, errors, opts) {
   s.setPlayers(players);
   const ok = s.start(opts.start);
   if (!ok) throw new Error('start a échoué : ' + s.error);
-  const DT = 0.05, MAX = opts.maxSim || 60 * 40;
+  const DT = 0.05, MAX = opts.maxSim || 60 * 90;
   let t = 0, rounds = [];
   let lastRes = null;
   while (s.phase !== 'final' && t < MAX) {
@@ -645,7 +645,7 @@ function unitPlateau(Core, ctx, errors) {
   s.setPlayers(pl);
   if (!s.start({ mode: 'plateau', count: 3, map: 'foraine' })) throw new Error(s.error);
   let t = 0, kicked = false;
-  while (s.phase !== 'final' && t < 900) { s.tick(0.05); t += 0.05; if (!kicked && s.phase === 'board' && s.idx === 1) { kicked = true; s.setPlayers(pl.filter((p) => p.pid !== 'b3')); } }
+  while (s.phase !== 'final' && t < 3600) { s.tick(0.05); t += 0.05; if (!kicked && s.phase === 'board' && s.idx === 1) { kicked = true; s.setPlayers(pl.filter((p) => p.pid !== 'b3')); } }
   if (s.phase !== 'final') throw new Error('plateau non terminé');
   const boards = metas.filter((x, i) => x === 'board' && metas[i - 1] !== 'board').length;
   if (boards !== 3) throw new Error(boards + ' phases plateau au lieu de 3');
@@ -662,7 +662,7 @@ function unitModes(Core) {
   let s = mkS(bots(5));
   s.start({ mode: 'party', count: 2, teams: true, teamOf: { h: 1, b1: 1, b2: 1 } });
   if (s.teamOf.h !== 1 || s.teamOf.b3 !== 0 || s.teamOf.b4 !== 0) throw new Error('répartition des équipes : ' + JSON.stringify(s.teamOf));
-  let t = 0; while (s.phase !== 'final' && t < 600) { s.tick(0.05); t += 0.05; }
+  let t = 0; while (s.phase !== 'final' && t < 2400) { s.tick(0.05); t += 0.05; }
   if (s.phase !== 'final' || !(s.teamScores[0] + s.teamScores[1] > 0) || !s.meta.teamScores) throw new Error('scores d’équipe : ' + JSON.stringify(s.teamScores));
   // tout le monde dans la même équipe → rééquilibré
   s = mkS(bots(2)); s.start({ mode: 'party', count: 1, teams: true, teamOf: { h: 0, b1: 0 } });

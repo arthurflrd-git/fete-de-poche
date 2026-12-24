@@ -50,6 +50,7 @@ Si quelqu'un disparaît, un pilote automatique prend sa place au bout de 4 secon
 ```sh
 node tests/tout.js                 # tout, en parallèle : à lancer avant chaque publication
 node tests/tout.js golf bombe      # seulement ces jeux
+node tests/tout.js --part 1/3      # un tiers des suites, pour les lancer séparément
 node tests/botlevels.js golf 24    # un robot fort bat-il un robot faible ?
 node tests/reseau.e2e.js           # vraie partie WebRTC entre plusieurs téléphones simulés (Chrome)
 node tests/reseau.e2e.js --jeux golf,mime --fin   # parties entières accélérées à 4 téléphones ; --spect ajoute un spectateur
