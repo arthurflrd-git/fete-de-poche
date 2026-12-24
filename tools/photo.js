@@ -26,7 +26,7 @@ const arg = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 
     const snap = async (t) => { const f = path.join(out, name + '-' + t + '.png'); await p.screenshot({ path: f }); console.log(f); };
     if (!pg) {
       await p.waitForFunction(() => window.FDP && FDP.meta() && FDP.meta().phase !== 'lobby', { timeout: 20000 });
-      if (has('intro')) { await N.wait(900); await snap('intro'); }
+      if (has('intro')) { await p.evaluate(() => { const S = FDP.session(); S._tick = S.tick; S.tick = () => {}; }); await N.wait(900); await snap('intro'); await p.evaluate(() => { const S = FDP.session(); S.tick = S._tick; }); }
       await p.evaluate(() => FDP.session().next());
       await p.waitForFunction(() => FDP.meta().phase === 'game', { timeout: 20000 });
     }
