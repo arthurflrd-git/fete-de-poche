@@ -195,7 +195,7 @@ body.is-host .guest-only { display: none !important; }
 .intro-theme { font-weight: 800; margin: 0 0 6px; }
 .intro-cd { font-family: var(--display); font-size: 4rem; line-height: 1; color: var(--pink); text-shadow: 0 4px 0 var(--ink); margin: 6px 0 10px; }
 #ov-spect .panel { text-align: center; }
-.ending { position: absolute; z-index: 9; top: calc(60px + var(--st)); left: 50%; transform: translateX(-50%); background: var(--sun); border: var(--b) solid var(--ink); border-radius: 99px; padding: 8px 20px; font-family: var(--display); box-shadow: var(--sh); animation: zoom .4s; white-space: nowrap; }
+.ending { position: absolute; z-index: 30; top: calc(5px + var(--st)); white-space: nowrap; left: 50%; transform: translateX(-50%); background: var(--sun); border: var(--b) solid var(--ink); border-radius: 99px; padding: 8px 20px; font-family: var(--display); box-shadow: var(--sh); animation: zoom .4s; white-space: nowrap; }
 .res { list-style: none; padding: 0; margin: 10px 0 14px; display: flex; flex-direction: column; gap: 6px; }
 .res li { display: flex; align-items: center; gap: 10px; background: var(--cream); border: 2px solid var(--ink); border-radius: 14px; padding: 4px 10px 4px 6px; animation: slideIn .4s backwards; animation-delay: var(--d); }
 .res .rk { width: 30px; font-family: var(--display); font-size: 1.3rem; }

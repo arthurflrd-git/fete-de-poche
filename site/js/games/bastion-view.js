@@ -29,10 +29,11 @@
     h.then(function (view) { if (!view || dead) return; v = view; if (S) build(); });
 
     /* ------------------------------ petites aides de modelage ------------------------------ */
+    var lowTor = null;
     function Mod() {   // assemble des primitives en une seule géométrie
-      var m = v.merger(), G = v.geo;
+      var m = v.merger(), G = v.geo; if (!lowTor) lowTor = new v.THREE.TorusGeometry(0.5, 0.18, 4, 10);
       function A(g) { return function (x, y, z, sx, sy, sz, c, rx, ry, rz, c2) { m.add(g, v.m4(x, y, z, sx, sy, sz, rx, ry, rz), c, c2); return k; }; }
-      var k = { m: m, box: A(G.box), cyl: A(G.cyl10), hex: A(G.cyl6), cone: A(G.cone8), cone6: A(G.cone6), ico: A(G.ico), sph: A(G.sph), dode: A(G.dode), tor: A(G.tor), octa: A(G.octa), disc: A(G.cyl24),
+      var k = { m: m, box: A(G.box), cyl: A(G.cyl10), hex: A(G.cyl6), cone: A(G.cone8), cone6: A(G.cone6), ico: A(G.ico), sph: function (x, y, z, sx, sy, sz, c, rx, ry, rz, c2) { return (Math.max(sx, sy, sz) < 0.42 ? k.ico : k.sph1)(x, y, z, sx, sy, sz, c, rx, ry, rz, c2); }, sph1: A(G.sph), dode: A(G.dode), tor: A(lowTor), octa: A(G.octa), disc: A(G.cyl24),
         eyes: function (x, y, z, s, c) { [-1, 1].forEach(function (d) { k.ico(d * x, y, z, s, s * 1.15, s * 0.7, c || '#FFFFFF'); k.ico(d * x * 0.92, y - s * 0.05, z + s * 0.3, s * 0.45, s * 0.55, s * 0.35, '#1E1A3A'); }); return k; },
         geo: function () { return m.geometry(); }, mesh: function () { return m.mesh(); } };
       return k;
@@ -421,6 +422,28 @@
     function ringFx(x, y, z, r, c, o, d) { var b = W.rings[0]; for (var i = 1; i < W.rings.length; i++) if (W.rings[i].t / W.rings[i].d > b.t / b.d) b = W.rings[i]; b.t = 0; b.d = d || 0.5; b.r = r; b.o = o || 0.8; b.m.material.color.set(c); b.m.position.set(x, y + 0.12, z); }
     function bolt(x0, y0, z0, x1, y1, z1) { if (W.bolts.length > 24) W.bolts.shift(); W.bolts.push([x0, y0, z0, x1, y1, z1, 0.16]); }
 
+    // textes volants : ceux de party3d sont coupés au-delà de six lettres, on dessine donc les longs nous-mêmes
+    var says = [];
+    function say(x, y, z, text, color, o) {
+      o = o || {}; text = String(text).replace(/ ([!?])/g, '\u00a0$1');
+      if (text.length < 6) { v.popText(x, y, z, text, color, o); return; }
+      if (says.length >= 5) unsay(says.shift());
+      var T = v.THREE, tx = v.canvasTex(512, 96, function (g, w, h) {
+        g.font = '400 60px "Bagel Fat One", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#1E1A3A';
+        g.strokeText(text, w / 2, h / 2 + 3, w - 20); g.fillStyle = color || '#FFD23F'; g.fillText(text, w / 2, h / 2 + 3, w - 20);
+      });
+      var s = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthTest: false, fog: false })); s.renderOrder = 12; s.visible = false; v.scene.add(s);
+      says.push({ s: s, t: 0, x: x, y: y, z: z, k: o.size || 1 });
+    }
+    function unsay(p) { v.scene.remove(p.s); p.s.material.map.dispose(); p.s.material.dispose(); }
+    function saysFrame(dt) {
+      for (var i = says.length - 1; i >= 0; i--) {
+        var p = says[i]; p.t += dt; var f = p.t / 1.2; if (f >= 1) { unsay(p); says.splice(i, 1); continue; }
+        var h = (v.portrait ? 1.15 : 1) * p.k * (f < 0.12 ? 0.4 + f * 6.5 : f < 0.22 ? 1.18 - (f - 0.12) * 1.8 : 1) * (zoomed ? 0.65 : 1), lim = v.portrait ? 6.4 : 8;
+        p.s.visible = true; p.s.scale.set(h * 5.33, h, 1); p.s.position.set(P3.clamp(p.x, -lim, lim), p.y + f * 1.2, p.z); p.s.material.opacity = f > 0.7 ? (1 - f) / 0.3 : 1;
+      }
+    }
+
     /* ------------------------------ effets ponctuels ------------------------------ */
     function yAt(x, z) { return M.y(x, z); }
     function locP(l) { return C.place(M, l); }
@@ -433,7 +456,7 @@
       function who(i2, k) { var a = av(i2); if (a) a.act = k || 1; return a; }
       var pc = function (i2) { var p = ctx.player && ctx.player(S.i[i2]); return p ? p.color : '#FFFFFF'; };
       switch (t) {
-        case 'cb': xz(3); P = CBT[e[2]]; if (W.t - (W.cbT || -9) > 0.7) { W.cbT = W.t; v.popText(x, y + 1.5, z, P[0], P[1], { size: 1.15 }); } v.burst(x, y + 0.6, z, { color: [P[1], '#FFFFFF'], count: 14 }); break;
+        case 'cb': xz(3); P = CBT[e[2]]; if (W.t - (W.cbT || -9) > 0.7) { W.cbT = W.t; say(x, y + 1.5, z, P[0], P[1], { size: 1.15 }); } v.burst(x, y + 0.6, z, { color: [P[1], '#FFFFFF'], count: 14 }); break;
         case 'bk': xz(3); v.confetti(x, y + 1.5, z, { count: 90, speed: 7 }); ringFx(x, y, z, 5, '#FFD23F', 1, 0.9); v.shake(0.8); break;
         case 'bm': xz(2); ringFx(x, y, z, e[4] / 10, '#FFB02E', 1, 0.4); v.burst(x, y + 0.4, z, { color: e[5] ? ['#FF6FA5', '#FFD23F', '#49C6F0', '#5DC25A'] : ['#FFB02E', '#FF6B3D', '#FFFFFF'], count: 26, speed: 6 }); v.shake(0.25); break;
         case 'sur': ringFx(M.base[0], W.keep.position.y, M.base[1], 11, '#FFD23F', 1, 1.1); v.confetti(M.base[0], 3, M.base[1], { count: 60, speed: 8, color: ['#FFD23F', '#FFFFFF'] }); v.shake(1); break;
@@ -442,37 +465,37 @@
         case 'bz': P = locP(e[2]); ringFx(P.x, yAt(P.x, P.z), P.z, 4, '#FFFFFF', 1, 0.6); break;
         case 'gc': P = locP(e[2]); ringFx(P.x, yAt(P.x, P.z), P.z, 3.6, '#FFD23F', 1, 0.45); if (W.tw[e[2]]) W.tw[e[2]].bump = 1; break;
         case 'el': P = locP(e[2]); var w = W.tw[e[2]]; if (!w) break; w.rec = 1; x = P.x; z = P.z; y = w.y + (w.hy || 1) + 0.9; for (i = 3; i < e.length; i++) { var r = W.recs[e[i]]; if (!r) continue; bolt(x, y, z, r.x, r.y + 0.5, r.z); x = r.x; y = r.y + 0.5; z = r.z; } break;
-        case 'jam': P = locP(e[2]); v.popText(P.x, yAt(P.x, P.z) + 2, P.z, 'Coincée !', '#FFB02E'); break;
-        case 'un': P = locP(e[2]); v.popText(P.x, yAt(P.x, P.z) + 2, P.z, 'Réparée !', '#9BF0B4'); break;
+        case 'jam': P = locP(e[2]); say(P.x, yAt(P.x, P.z) + 2, P.z, 'Coincée !', '#FFB02E'); break;
+        case 'un': P = locP(e[2]); say(P.x, yAt(P.x, P.z) + 2, P.z, 'Réparée !', '#9BF0B4'); break;
         case 'hl': xz(2); ringFx(x, y, z, 2.3, '#FF9DC2', 0.8, 0.6); break;
         case 'bs': v.shake(0.5); v.burst(M.base[0], W.keep.position.y + 1, M.base[1], { color: ['#FFE9C9', '#F26B5E'], count: 16 }); break;
-        case 'mi': xz(2); v.popText(x, y + 3, z, 'Miam !', '#FF7EA8'); break;
-        case 'ge': xz(2); v.popText(x, y + 3.2, z, 'Aaaah…', '#FF7EA8', { size: 1.2 }); break;
-        case 'so': xz(2); ringFx(x, y, z, 3.4, '#DCE9FA', 1, 0.7); v.dust(x, y + 0.8, z, { count: 18, color: '#FFFFFF', speed: 6, size: 0.6 }); v.popText(x, y + 3.4, z, 'Pfffou !', '#DCE9FA', { size: 1.2 }); break;
-        case 'pl': xz(2); v.burst(x, y + 1.8, z, { color: ['#C9D2E3', '#93A1C4', '#F5B82E'], count: 44, speed: 8, size: 0.34 }); v.popText(x, y + 3.6, z, 'Badaboum !', '#FFD23F', { size: 1.3 }); v.shake(0.6); break;
+        case 'mi': xz(2); say(x, y + 3, z, 'Miam !', '#FF7EA8'); break;
+        case 'ge': xz(2); say(x, y + 3.2, z, 'Aaaah…', '#FF7EA8', { size: 1.2 }); break;
+        case 'so': xz(2); ringFx(x, y, z, 3.4, '#DCE9FA', 1, 0.7); v.dust(x, y + 0.8, z, { count: 18, color: '#FFFFFF', speed: 6, size: 0.6 }); say(x, y + 3.4, z, 'Pfffou !', '#DCE9FA', { size: 1.2 }); break;
+        case 'pl': xz(2); v.burst(x, y + 1.8, z, { color: ['#C9D2E3', '#93A1C4', '#F5B82E'], count: 44, speed: 8, size: 0.34 }); say(x, y + 3.6, z, 'Badaboum !', '#FFD23F', { size: 1.3 }); v.shake(0.6); break;
         case 'pt': xz(2); ringFx(x, y, z, 3.4, '#FFB02E', 1, 0.5); v.dust(x, y, z, { count: 14, speed: 5 }); v.shake(0.55); break;
         case 'ca': xz(2); P = locP(e[4]); shoot(9, x, y + 2, z, null, { x: P.x, z: P.z, y: 1 }, 11, 2, 0); break;
         case 'po': xz(2); W.henT = { x: x, z: z, t: 0.3 }; break;
         case 'fo': xz(2); bolt(x - 1, 9, z - 2, x, y, z); bolt(x + 0.3, 8, z - 1, x, y, z); ringFx(x, y, z, 1.3, '#FFF27A', 1, 0.35); W.flashG = 0.25; break;
         case 'ub': if (e[2] > 0) { ringFx(M.base[0], W.keep.position.y, M.base[1], 16, '#FF6FA5', 1, 1); ringFx(M.base[0], W.keep.position.y, M.base[1], 12, '#FFD23F', 1, 0.8); v.shake(1); W.flashG = 0.5; v.confetti(M.base[0], 3, M.base[1], { count: 80, speed: 10 }); } break;
-        case 'co': P = cratePos(); if (e[2]) { v.confetti(P.x, 1.5, P.z, { count: 60, speed: 6 }); v.popText(P.x, 2.4, P.z, '+' + e[3], '#FFD23F', { size: 1.4 }); } else v.dust(P.x, 0.5, P.z, { count: 12 }); break;
+        case 'co': P = cratePos(); if (e[2]) { v.confetti(P.x, 1.5, P.z, { count: 60, speed: 6 }); say(P.x, 2.4, P.z, '+' + e[3], '#FFD23F', { size: 1.4 }); } else v.dust(P.x, 0.5, P.z, { count: 12 }); break;
         case 'bu': P = locP(e[2]); v.dust(P.x, yAt(P.x, P.z), P.z, { count: 7 }); who(e[3], 1); break;
         case 'hm': P = locP(e[2]); v.burst(P.x, yAt(P.x, P.z) + 0.8, P.z, { color: ['#FFE9C9', '#FFD23F'], count: 4, speed: 3 }); if (W.tw[e[2]]) W.tw[e[2]].bump = Math.max(W.tw[e[2]].bump, 0.5); who(e[3], 1); break;
-        case 'fx': P = locP(e[2]); v.burst(P.x, yAt(P.x, P.z) + 1.1, P.z, { color: e[4] === 3 ? ['#9BF0E6'] : ['#9BF0B4', '#FFFFFF'], count: 4, speed: 2.5 }); if (e[4] === 4) v.popText(P.x, 3.8, P.z, '+4', '#9BF0B4', { size: 1.2 }); who(e[3], 1); break;
-        case 'up': P = locP(e[2]); v.confetti(P.x, yAt(P.x, P.z) + 1.4, P.z, { count: 24, speed: 3 }); v.popText(P.x, yAt(P.x, P.z) + 2.2, P.z, 'Niveau ' + e[3], '#FFD23F'); ringFx(P.x, yAt(P.x, P.z), P.z, 1.8, '#FFD23F', 1, 0.6); who(e[4], 1); break;
-        case 'ov': P = locP(e[2]); ringFx(P.x, yAt(P.x, P.z), P.z, 1.9, '#FFF27A', 1, 0.6); v.popText(P.x, yAt(P.x, P.z) + 2.2, P.z, 'Surcharge !', '#FFF27A'); who(e[3], 1); break;
-        case 'su': P = locP(e[2]); v.popText(P.x, yAt(P.x, P.z) + 2.2, P.z, 'Livré !', '#C9F2C2'); who(e[3], 1); break;
+        case 'fx': P = locP(e[2]); v.burst(P.x, yAt(P.x, P.z) + 1.1, P.z, { color: e[4] === 3 ? ['#9BF0E6'] : ['#9BF0B4', '#FFFFFF'], count: 4, speed: 2.5 }); if (e[4] === 4) say(P.x, 3.8, P.z, '+4', '#9BF0B4', { size: 1.2 }); who(e[3], 1); break;
+        case 'up': P = locP(e[2]); v.confetti(P.x, yAt(P.x, P.z) + 1.4, P.z, { count: 24, speed: 3 }); say(P.x, yAt(P.x, P.z) + 2.2, P.z, 'Niveau ' + e[3], '#FFD23F'); ringFx(P.x, yAt(P.x, P.z), P.z, 1.8, '#FFD23F', 1, 0.6); who(e[4], 1); break;
+        case 'ov': P = locP(e[2]); ringFx(P.x, yAt(P.x, P.z), P.z, 1.9, '#FFF27A', 1, 0.6); say(P.x, yAt(P.x, P.z) + 2.2, P.z, 'Surcharge !', '#FFF27A'); who(e[3], 1); break;
+        case 'su': P = locP(e[2]); say(P.x, yAt(P.x, P.z) + 2.2, P.z, 'Livré !', '#C9F2C2'); who(e[3], 1); break;
         case 'd': xz(3); var a1 = who(e[2], 1); var rr = W.recs[e[5]]; if (a1) shoot(7, a1.x, a1.y + 0.8, a1.z, rr || null, { x: x, z: z, y: y + 0.3 }, 26, 0.2, 0); break;
         case 'bo': xz(3); var a2 = who(e[2], 1); if (a2) shoot(8, a2.x, a2.y + 1, a2.z, null, { x: x, z: z, y: y, end: 'boulet' }, hyp(a2.x - x, a2.z - z) / 0.55, 4, 0); break;
         case 'nt': xz(3); var a3 = who(e[2], 1); if (a3) shoot(10, a3.x, a3.y + 1, a3.z, null, { x: x, z: z, y: y + 0.5 }, 30, 1, 0); ringFx(x, y, z, 1.5, '#FFF3DC', 1, 0.6); break;
         case 'mk': who(e[2], 1); break;
-        case 'ha': P = M.nodes[e[2]]; W.nodeK[e[2]] = 1; y = yAt(P.x, P.z); v.burst(P.x, y + 0.9, P.z, { color: P.k ? ['#B3BCD3', '#FFFFFF'] : ['#C98B56', '#5DAE5A'], count: 5, speed: 3 }); v.popText(P.x, y + 1.6, P.z, '+' + e[3], P.k ? '#D9E2FF' : '#FFD9A0', { size: 0.9 }); who(e[4], 1); break;
-        case 'lo': xz(3); v.burst(x, y + 0.5, z, { color: ['#C79BFF', '#FFFFFF'], count: 9 }); if (e[5]) v.popText(x, y + 1, z, '+' + e[5], '#D9B8FF'); break;
+        case 'ha': P = M.nodes[e[2]]; W.nodeK[e[2]] = 1; y = yAt(P.x, P.z); v.burst(P.x, y + 0.9, P.z, { color: P.k ? ['#B3BCD3', '#FFFFFF'] : ['#C98B56', '#5DAE5A'], count: 5, speed: 3 }); say(P.x, y + 1.6, P.z, '+' + e[3], P.k ? '#D9E2FF' : '#FFD9A0', { size: 0.9 }); who(e[4], 1); break;
+        case 'lo': xz(3); v.burst(x, y + 0.5, z, { color: ['#C79BFF', '#FFFFFF'], count: 9 }); if (e[5]) say(x, y + 1, z, '+' + e[5], '#D9B8FF'); break;
         case 'tr': P = M.spots[e[2]]; if (W.traps[e[2]]) W.traps[e[2]].pop = 1; v.burst(P.x, 0.4, P.z, { color: ['#F26B5E', '#4C8DE8', '#F5B82E'], count: 10 }); break;
         case 'br': P = M.spots[e[2]]; v.burst(P.x, 0.5, P.z, { color: ['#C98B56', '#8B5A2B'], count: 14 }); break;
         case 'pw': xz(3); who(e[5], 1); ringFx(x, y, z, C.POWERS[e[2]].r, ['#FF7A3D', '#BFF0FF', '#DCE9FA', '#9BF0B4'][e[2]], 1, 0.7);
           if (e[2] === 0) v.burst(x, y + 2, z, { color: ['#FF7A3D', '#FFD23F'], count: 30, speed: 4, up: 0.2 }); else if (e[2] === 1) v.burst(x, y + 0.3, z, { color: ['#BFF0FF', '#FFFFFF', '#7FCBEA'], count: 34, speed: 6 }); else if (e[2] === 3) v.burst(x, y + 0.6, z, { color: ['#9BF0B4', '#D3FFE2', '#7FE7F2'], count: 34, speed: 5, gravity: 2 }); break;
-        case 'mh': W.mechT = 1; if (M.id === 'ile') W.wave = 1; if (M.id === 'tortue') { v.shake(0.9); v.popText(0, 2.6, 11, 'Hi hi hi !', '#D3FFE2', { size: 1.6 }); } if (M.id === 'pont') { v.burst(0, 0.2, 0, { color: ['#7FCBEA', '#FFFFFF'], count: 40, speed: 7 }); v.popText(0, 1.6, 0, 'Plouf !', '#BFE9FF', { size: 1.5 }); } break;
+        case 'mh': W.mechT = 1; if (M.id === 'ile') W.wave = 1; if (M.id === 'tortue') { v.shake(0.9); say(0, 2.6, 11, 'Hi hi hi !', '#D3FFE2', { size: 1.6 }); } if (M.id === 'pont') { v.burst(0, 0.2, 0, { color: ['#7FCBEA', '#FFFFFF'], count: 40, speed: 7 }); say(0, 1.6, 0, 'Plouf !', '#BFE9FF', { size: 1.5 }); } break;
         case 'mc': break;
       }
       void pc;
@@ -485,7 +508,7 @@
       if (!W || !S || dead) return;
       W.t = t; K = K || { w: new v.THREE.Color(), a: new v.THREE.Color(), ice: new v.THREE.Color(0.6, 1.1, 1.6), burn: new v.THREE.Color(1.7, 0.9, 0.5), bee: new v.THREE.Color(1.25, 1.2, 0.5), wet: new v.THREE.Color(0.75, 0.85, 1.15), one: new v.THREE.Color(1, 1, 1) };
       var i, q = v.camera.quaternion, nb = 0, ns = 0;
-      terrainAnim(dt, t);
+      terrainAnim(dt, t); saysFrame(dt);
       if (!S.E) { players(dt, t, 0); return; }
       ns = mobsFrame(dt, t, q); nb = W.nb;
       nb = towersFrame(dt, t, nb, q);
@@ -657,7 +680,7 @@
       select: function (l) { sel = l; if (zoomed && v && W) zoomSet(); }, tab: function (r) { tabNow = r; }, preview: function (k) { preview = k; }, arm: function (r) { armR = r; void aimP; void armR; },
       zoom: function (z) { zoomed = z; if (v && W) zoomSet(); },
       aimFx: function (x, z, r, c) { if (v && W) ringFx(x, yAt(x, z), z, r, c, 0.9, 0.4); },
-      dispose: function () { dead = true; h.dispose(); for (var k in tgeo) { var g = tgeo[k]; [].concat(g.b ? [g.b, g.t] : g).forEach(function (x) { x.dispose(); }); } W = null; v = null; }
+      dispose: function () { dead = true; if (v) says.forEach(unsay); says.length = 0; h.dispose(); for (var k in tgeo) { var g = tgeo[k]; [].concat(g.b ? [g.b, g.t] : g).forEach(function (x) { x.dispose(); }); } if (lowTor) lowTor.dispose(); W = null; v = null; }
     };
   }
   global.BastionView = { create: create, MOBCOL: MOBCOL };

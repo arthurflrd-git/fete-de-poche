@@ -12,6 +12,7 @@
  */
 (function (global) {
   'use strict';
+  var Math = global.Math;   // copie locale : nettement plus rapide dans les simulations
   var STEP = 0.05, WAVES = 9, G_PL = 1.2, NSLOT = 13;
   var TUNE = { hp: 5.9, g: 1.26, boss: 1.5, n: 1.4, inc: 0.27 };
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
@@ -125,7 +126,7 @@
     munitions: 'Plus de carreaux, une seconde…', cible: 'Aucun monstre à viser', neuf: 'Rien à réparer ici', filon: 'Ce filon est vide, change', lutins: 'Tu as déjà 10 lutins',
     role: 'Ce n’est pas ton rôle', pas: 'Pas maintenant', equipe: 'Gardons un rôle pour chacun', spe: 'Choisis une spécialité', loin: 'Choisis un endroit de la carte'
   };
-  var DIFFS = { facile: { i: 0, hp: 0.8, b: 0.75, res: 1.15, n: 'Facile' }, normal: { i: 1, hp: 1, b: 1, res: 1, n: 'Normale' }, difficile: { i: 2, hp: 1.24, b: 1.25, res: 0.95, n: 'Difficile' } };
+  var DIFFS = { facile: { i: 0, hp: 0.8, b: 0.75, res: 1.15, n: 'Facile' }, normal: { i: 1, hp: 1, b: 1, res: 1, n: 'Normale' }, difficile: { i: 2, hp: 1.15, b: 1.25, res: 0.95, n: 'Difficile' } };
   var DIFF_IDS = ['facile', 'normal', 'difficile'];
   var MECHS = {
     clairiere: { n: 'Fermer les barrières', s: 'Barrières', cd: 42, t: 'Les deux chemins sont bloqués 6 s.' },
@@ -136,7 +137,7 @@
 
   /* =============================== cartes =============================== */
   var MAPDEF = {
-    clairiere: { n: 'La clairière', i: 0, spd: 1, hk: 1,
+    clairiere: { n: 'La clairière', i: 0, spd: 1, hk: 0.96,
       base: [0, 7.6], ent: [[-6.8, -9.4], [6.8, -9.4]],
       paths: [[[-6.8, -9.8], [-6.6, -6.4], [-2.6, -5.2], [-2.6, -1.6], [-7, 0], [-6.6, 4], [-2.6, 4.6], [0, 6.4]],
         [[6.8, -9.8], [6.8, -5.6], [2.8, -3.6], [3, 0.2], [7.2, 1.8], [6.2, 5], [2.6, 4.8], [0, 6.4]]],
@@ -152,14 +153,14 @@
       y: function (x, z) { return Math.abs(z) < 1.35 && Math.abs(x) > 1.05 ? -0.75 : 0; } },
     ile: { n: 'L’île aux marées', i: 2, spd: 1.12, hk: 0.95,
       base: [0.3, 0.2], ent: [[8.2, -7.2], [-8.6, 6.4]],
-      paths: [[[9.6, -7.6], [6.4, -7.4], [1, -8], [-5.4, -6.4], [-8, -1], [-5.6, 3.6], [-1.6, 4.8], [2.6, 4.4], [4.6, 1], [3.2, -2.6], [0.4, -2.4]],
+      paths: [[[9.6, -7.6], [6.4, -7.4], [1, -8], [-5.4, -6.4], [-8, -1], [-5.6, 3.6], [-1.6, 4.8], [2.6, 4.4], [4.6, 1], [3, -2.5], [0.6, -1.8]],
         [[-9.6, 7.2], [-6.6, 7.6], [-1, 8], [4.8, 6.9], [7.9, 2.6], [6.6, -2.6], [2.8, -5], [-1.8, -4.4], [-4.4, -1.4], [-3, 1.2], [-1.6, 0.8]]],
       spots: [[0, 0.32], [0, 0.6], [0, 0.82], [1, 0.32], [1, 0.6], [1, 0.82]],
       nodes: [[0, 8.7, 0.8], [1, -8.8, -4.4], [0, -8.7, 2.6], [1, 0.8, 9.4]], tide: 6.6,
       y: function (x, z) { var d = hyp(x, z); return d > 6.6 ? -Math.min(0.5, (d - 6.6) * 0.14) : Math.min(0.5, (6.6 - d) * 0.09); } },
     tortue: { n: 'Le dos de la tortue', i: 3, spd: 1.1, hk: 1.14,
       base: [0, -7.2], ent: [[-6.8, 9], [6.8, 9]],
-      paths: [[[-7.6, 9.8], [-6.4, 7], [-2.4, 6.6], [-1.4, 3.8], [-5.6, 2.8], [-6.8, -0.8], [-3, -2], [0, -1.4], [3.4, -1.6], [4.6, -4.6], [1.4, -5]],
+      paths: [[[-7.6, 9.8], [-6.4, 7], [-2.4, 6.6], [-1.4, 3.8], [-5.6, 2.8], [-6.8, -0.8], [-3, -2], [0, -1.4], [3.4, -1.6], [4.4, -4.7], [1.2, -5.5]],
         [[7.6, 9.8], [6.4, 7], [2.4, 6.6], [1.4, 3.8], [5.6, 2.8], [6.4, 0], [3, 0.4], [0, -1.4], [-3.4, -3], [-3.6, -5.6], [-1.4, -6]]],
       spots: [[0, 0.24], [0, 0.47], [0, 0.8], [1, 0.24], [1, 0.47], [1, 0.8]],
       nodes: [[0, -8.6, 4.6], [1, 8.6, 4.8], [0, 8.4, -4.6], [1, -8.2, -5]],
@@ -263,7 +264,7 @@
   }
 
   /* =============================== équilibre selon l'équipe =============================== */
-  var NCNT = [0, 0.62, 0.72, 0.86, 1, 1.12, 1.24, 1.36, 1.48], NHP = [0, 0.62, 0.74, 0.88, 1, 1.1, 1.2, 1.28, 1.36], NRES = [0, 1.25, 1.15, 1.05, 1, 1, 1.02, 1.04, 1.06];
+  var NCNT = [0, 0.62, 0.72, 0.86, 1, 1.12, 1.24, 1.36, 1.48], NHP = [0, 0.62, 0.77, 0.88, 0.96, 1.02, 1.14, 1.26, 1.34], NRES = [0, 1.25, 1.15, 1.05, 1, 1, 1.02, 1.04, 1.06];
 
   /* =============================== partie =============================== */
   function init(players, opts) {
@@ -316,13 +317,20 @@
     void n; void load;
   }
   // rôles sans personne : donnés à qui en a le moins sur les épaules
-  function spread(st, miss) {
+  function spread(st, miss, pool) {
     miss.forEach(function (r) {
       var best = null, bl = 99;
-      alive(st).forEach(function (id) { var p = st.pl[id], l = 0; p.r.forEach(function (x) { l += ROLE[x].w; }); if (l < bl - 1e-9) { bl = l; best = id; } });
-      if (best) st.pl[best].r.push(r);
+      (pool || alive(st)).forEach(function (id) { var p = st.pl[id], l = 0; p.r.forEach(function (x) { l += ROLE[x].w; }); if (l < bl - 1e-9) { bl = l; best = id; } });
+      if (best) { st.pl[best].r.push(r); if (pool) ev(st, ['he', st.pl[best].i, ROLES.indexOf(r)]); }
     });
     alive(st).forEach(function (id) { st.pl[id].r.sort(function (a, b) { return ROLES.indexOf(a) - ROLES.indexOf(b); }); });
+  }
+  // un téléphone posé sur la table ne bloque pas l'équipe : après 25 s sans un geste, un rôle que personne d'autre ne tient est aussi confié à un joueur actif
+  function relief(st) {
+    var up = present(st).filter(function (id) { return st.T - (st.pl[id].last || 0) < 25; }), cov = {};
+    if (!up.length || up.length === alive(st).length) return;
+    up.forEach(function (id) { st.pl[id].r.forEach(function (r) { cov[r] = 1; }); });
+    spread(st, ROLES.filter(function (r) { return !cov[r]; }), up);
   }
   function leave(st, pid) {
     var p = st.pl[pid]; if (!p) return;
@@ -499,7 +507,8 @@
     return best;
   }
   function towers(st, dt) {
-    var M = st.M, i, j, t, T;
+    var M = st.M, i, j, t, T, band = false;
+    for (i = 0; i < st.slots.length; i++) if (st.slots[i] && st.slots[i].k === 6) band = true;
     for (i = 0; i < st.slots.length; i++) {
       t = st.slots[i]; if (!t) continue;
       T = TOWERS[t.k]; var P = M.slots[i];
@@ -512,7 +521,7 @@
       if (!working(st, t)) continue;
       // cadence
       var fan = 0;
-      for (j = 0; j < st.slots.length; j++) { var f = st.slots[j]; if (j === i || !f || f.k !== 6 || !working(st, f)) continue; if (hyp(M.slots[j].x - P.x, M.slots[j].z - P.z) < reach(st, f)) fan = Math.max(fan, [0, 0.2, 0.28, f.sp === 1 ? 0.55 : 0.36][f.lv]); }
+      if (band) for (j = 0; j < st.slots.length; j++) { var f = st.slots[j]; if (j === i || !f || f.k !== 6 || !working(st, f)) continue; if (hyp(M.slots[j].x - P.x, M.slots[j].z - P.z) < reach(st, f)) fan = Math.max(fan, [0, 0.2, 0.28, f.sp === 1 ? 0.55 : 0.36][f.lv]); }
       var rate = (1 + 0.25 * t.tune / 100) * (t.over > 0 ? 2 : 1) * (t.sup > 0 ? 1.5 : 1) * (1 + fan) * (1 + 0.12 * U(st, 'ressorts')) * (t.cold > 0 ? 0.45 : 1) * (flooded(st, i) ? 0.55 : 1);
       t.cd -= dt * rate; t.cd2 -= dt * rate;
       var R = reach(st, t), D = T.d * LVD[t.lv] * (1 + 0.14 * U(st, 'pointes'));
@@ -573,7 +582,14 @@
     st.para = L.filter(function (e) { return e.k === 8 && e.hp > 0; });
     for (i = 0; i < L.length; i++) {
       var e = L[i], m = MOBS[e.k]; if (e.hp <= 0) continue;
-      ['slow', 'frz', 'stun', 'mark', 'wet', 'tar', 'net', 'cold'].forEach(function (k) { if (e[k] > 0) e[k] = Math.max(0, e[k] - dt); });
+      if (e.slow > 0) e.slow = Math.max(0, e.slow - dt);
+      if (e.frz > 0) e.frz = Math.max(0, e.frz - dt);
+      if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
+      if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);
+      if (e.wet > 0) e.wet = Math.max(0, e.wet - dt);
+      if (e.tar > 0) e.tar = Math.max(0, e.tar - dt);
+      if (e.net > 0) e.net = Math.max(0, e.net - dt);
+      if (e.cold > 0) e.cold = Math.max(0, e.cold - dt);
       if (e.slow <= 0) e.sf = 0;
       if (e.bt > 0) { e.bt -= dt; e.hp -= e.bd * dt; if (e.hp <= 0) { die(st, e, { pid: e.by }); continue; } if (e.bt <= 0) e.bd = 0; }
       if (e.pt > 0) { e.pt -= dt; e.hp -= e.pd * dt; if (e.hp <= 0) { die(st, e, {}); continue; } if (e.pt <= 0) e.pd = 0; }
@@ -770,12 +786,13 @@
     st.t += dt;
     if (st.ph === 'roles') {
       var ids = present(st);
-      if (st.t >= 14 || (st.t > 2 && ids.length && ids.every(function (id) { return st.pl[id].pick; }) && (st.wait = (st.wait || 0) + dt) > 1.2)) { assign(st); st.ph = 'show'; st.t = 0; ev(st, ['rl']); }
+      if (st.t >= 14 || (st.t > 2 && ids.length && ids.every(function (id) { return st.pl[id].pick; }) && (st.wait = (st.wait || 0) + dt) > 1.2)) { assign(st); alive(st).forEach(function (id) { st.pl[id].last = st.T + 5; }); st.ph = 'show'; st.t = 0; ev(st, ['rl']); }
       return;
     }
     if (st.ph === 'show') { if (st.t >= 3.6) startPrep(st, true); return; }
     if (st.ph === 'fin' || st.ph === 'end') { if (st.ph === 'fin') pendingFin(st, dt); return; }
     st.play += dt;
+    if (Math.floor(st.play) !== Math.floor(st.play - dt)) relief(st);
     if (st.ph === 'prep') {
       var P = present(st), len = prepLen(st);
       if (P.length && st.t < len - 1 && st.t > 1.5 && !st.crate && P.every(function (id) { return st.pl[id].rdy; })) st.t = len - 1;
@@ -843,6 +860,7 @@
   function input(st, pid, m) {
     var p = st.pl[pid]; if (!p || !m || typeof m !== 'object' || typeof m.t !== 'string') return;
     var c, t, e, a, k, i, M = st.M;
+    p.last = Math.max(p.last || 0, st.T);
     if (m.t === 'role') {
       if (st.ph !== 'roles' || ROLES.indexOf(m.r) < 0) return;
       if (p.pick === m.r) return;

@@ -119,3 +119,7 @@
 @media (min-width: 700px) and (orientation: portrait) { .bs-b .ic svg { width: 46px; height: 46px; } .bs-b > b { font-size: 17px; } .bs-q { font-size: 16px !important; } }
 .bs-nx .sd b { font: 800 14px/1.3 var(--body) !important; }
 .bs-b.card .bd { display: flex; align-items: center; background: #E7D8FF; color: var(--ink); border: 2px solid var(--ink); padding: 0 4px 0 1px; } .bs-b.card .bd svg { width: 14px; height: 14px; }
+.bs-b.card .cost { font-size: 14px; letter-spacing: -.06em; gap: 2px; } .bs-b.card .cost svg { width: 12px; height: 12px; }
+.bs-acts.n2.big { grid-template-columns: 1fr 1fr 64px !important; }
+.adv { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 700px) and (orientation: landscape) { .g-bastion .bs-q { letter-spacing: -.045em; padding: 0 1px; } .bs-reqs { gap: 4px; } .bs-q.more { width: 44px; } .bs-ctx .lut { gap: 3px; } .bs-ctx { padding-left: 2px; } }

@@ -283,6 +283,7 @@
       if (S.sheet === 'spec' && t && t[2] >= 2) {
         sheet = true; cls = 'n2 big'; txt = t[2] === 3 ? 'Changer de spécialité' : 'Niveau 3 : choisis sa spécialité'; var c3 = t[2] === 3 ? C.cost(s, 'spec', t[1]) : C.cost(s, 'up', t[1], 2);
         for (i = 1; i < 3; i++) { var sp = C.TOWERS[t[1]].sp[i - 1]; h += '<button class="bs-b wide' + (t[3] === i ? ' on' : '') + (C.lack(s.R, c3) ? ' off' : '') + '" data-a="spec:' + i + '"><b>' + sp[0] + '</b><small>' + sp[1] + '</small>' + (t[3] === i ? '<span class="cost">actuelle</span>' : costH(c3)) + '</button>'; }
+        h += B('back', 'next', 'Retour', { cls: 'dim' });
       } else {
         var cu = t ? C.cost(s, t[2] === 3 ? 'spec' : 'up', t[1], t[2]) : null, pc = C.patchCost(s.I[6]);
         h = B('fix', 'inge', 'Bricoler', { cls: 'main', bar: t ? (t[4] < 100 ? t[4] : t[6]) : undefined }) + B('up', 'up', t && t[2] === 3 ? 'Spécialité' : 'Améliorer', { sub: cu ? costH(cu) : '', off: t && (t[7] < 100 || C.lack(s.R, cu)) }) + B('over', 'over', 'Surcharge', { cd: cdv('over') }) + B('patch', 'patch', 'Bastion', { sub: s.hp < s.mh ? costH(pc) : '<span class="cost">intact</span>', cd: cdv('patch'), off: s.hp >= s.mh || C.lack(s.R, pc) });
@@ -402,7 +403,7 @@
     var F = s.F, st = ''; for (var i = 0; i < 3; i++) st += '<svg viewBox="0 0 48 48" class="' + (i < F[1] ? 'on' : '') + '" style="--d:' + (0.35 + i * 0.35) + 's"><path d="M24 4 L30 17 L44 18.500 L33.500 28 L37 42 L24 34.500 L11 42 L14.500 28 L4 18.500 L18 17Z" stroke="#1E1A3A" stroke-width="3" stroke-linejoin="round"/></svg>';
     S.dom.over.className = 'bs-over on end ' + (F[0] ? 'win' : 'lose');
     set('over', '<div class="bs-card end"><h3>' + (F[0] ? 'Le bastion tient debout !' : 'Le bastion a craqué…') + '</h3><div class="st">' + st + '</div><div class="fa"><span><b>' + Math.max(0, s.hp) + '</b>vie du bastion</span><span><b>' + F[2] + '/3</b>boss</span><span><b>' + F[3] + '</b>monstres</span><span><b>' + F[4] + '</b>combos</span><span><b>' + F[5] + '</b>coups de main</span></div><div class="me">' +
-      s.A.map(function (a, k) { return a ? '<div>' + who(s, k, 30) + '<span><b>' + esc(name(s, k)) + '</b><small>' + C.MEDALS[a[0]][2] + ' · ' + a[1] + ' ' + C.MEDALS[a[0]][3] + '</small></span></div>' : ''; }).join('') + '</div></div>');
+      s.A.map(function (a, k) { return a ? '<div>' + who(s, k, 30) + '<span><b>' + esc(name(s, k)) + '</b><small>' + (a[1] ? C.MEDALS[a[0]][2] + ' · ' + a[1] + ' ' + (a[1] > 1 ? C.MEDALS[a[0]][3] : C.MEDALS[a[0]][3].replace(/s(?= |$)/g, '')) : 'Mascotte du bastion · porte-bonheur') + '</small></span></div>' : ''; }).join('') + '</div></div>');
   }
 
   /* ---- événements : gros titres et sons ---- */
@@ -429,6 +430,7 @@
       case 'up': x.tone(660, 0.08); x.tone(880, 0.1); break;
       case 'ok': x.tone(780, 0.1); break;
       case 'pw': case 'mh': x.sfx('whoosh'); break;
+      case 'he': if (e[2] === me) { note('En renfort : tu es aussi ' + C.ROLE[C.ROLES[e[3]]].n); x.sfx('join'); x.vibrate([30, 40, 30]); } break;
       case 'ge': if (have('def')) note('Bouche ouverte : tire dedans !'); break;
       case 'ps': note(s.m === 'ile' ? (e[2] ? 'La marée monte : tours du bord ralenties' : 'La marée redescend') : (e[2] ? 'La tortue nage : ils peinent à grimper' : 'La tortue se repose')); break;
       case 'fo': x.tone(60, 0.18, 'sawtooth'); break;
