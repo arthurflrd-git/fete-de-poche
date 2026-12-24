@@ -235,7 +235,7 @@ body.is-host .guest-only { display: none !important; }
 
 /* --------------------------- divers --------------------------- */
 .banner { position: fixed; z-index: 50; top: calc(8px + var(--st)); left: 50%; transform: translateX(-50%); background: var(--sun); border: var(--b) solid var(--ink); border-radius: 99px; padding: 8px 18px; font-weight: 800; box-shadow: 0 4px 0 var(--ink); max-width: 92vw; text-align: center; }
-.toast { position: fixed; z-index: 60; bottom: calc(18px + var(--sb)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--cream); border: var(--b) solid var(--cream); border-radius: 16px; padding: 12px 18px; font-weight: 800; max-width: 92vw; text-align: center; animation: zoom .3s; }
+.toast { position: fixed; z-index: 60; bottom: calc(18px + var(--sb)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--cream); border: var(--b) solid var(--cream); border-radius: 16px; padding: 12px 18px; font-weight: 800; width: max-content; max-width: 92vw; text-align: center; animation: zoom .3s; }
 .modal { position: fixed; inset: 0; z-index: 70; background: rgba(30, 26, 58, .7); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .modal-box { max-width: 400px; width: 100%; text-align: center; animation: zoom .3s; }
 .modal-box p { font-weight: 800; font-size: 1.1rem; margin: 4px 0 16px; }
