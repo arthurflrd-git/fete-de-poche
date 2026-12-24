@@ -472,7 +472,7 @@
       $('#party-ico').innerHTML = '<svg viewBox="0 0 64 64"><path d="M10 54 L24 14 L50 40 Z" fill="#FFD23F" stroke="#1E1A3A" stroke-width="4" stroke-linejoin="round"/><circle cx="44" cy="14" r="4" fill="#FF4F9A"/><circle cx="54" cy="26" r="3" fill="#2EE6A8"/><path d="M34 8 l3 6" stroke="#3A86FF" stroke-width="4" stroke-linecap="round"/></svg>';
     }
     [['#tile-single', 'single'], ['#tile-party', 'party'], ['#tile-board', 'plateau']].forEach(function (x) { $(x[0]).classList.toggle('sel', mode === x[1]); $(x[0]).setAttribute('aria-pressed', String(mode === x[1])); });
-    $('#mode-tip').textContent = mode === 'single' ? 'Choisis un jeu dans le catalogue ci-dessous.' : mode === 'party' ? 'Des jeux d’affilée, un classement général et un podium.' : 'Dés, pièces et étoiles entre les jeux.';
+    $('#mode-tip').textContent = mode === 'single' ? 'Choisis un jeu dans le catalogue ci-dessous.' : mode === 'party' ? 'Des jeux d’affilée, un classement général et un podium. ' + partyTime() : 'Dés, pièces et étoiles entre les jeux.';
     $('#party-opts').classList.toggle('dim', mode !== 'party');
     $('#board-opts').classList.toggle('dim', mode !== 'plateau');
     seg('#party-how', 'how', lobbySel.how); seg('#party-count', 'count', lobbySel.count); seg('#board-turns', 'turns', lobbySel.turns);
@@ -515,6 +515,13 @@
     st.disabled = !can || starting;
     st.classList.toggle('pulse', can && rd.all.length > 0 && !rd.missing.length);
     st.textContent = starting ? 'Chargement…' : g ? 'Lancer « ' + g.n + ' »' : mode === 'plateau' ? 'Lancer le plateau' : 'Lancer la soirée';
+  }
+  // durée estimée de la soirée (moyenne des fiches + règles et podiums)
+  function partyTime() {
+    var ids = lobbySel.how === 'choix' ? lobbySel.picks : null, pool = (ids ? ids.map(Catalogue.get) : Catalogue.visible().filter(function (g) { return !g.retired && !g.calm && !(SOLO && g.humains) && (!lobbySel.cats.length || g.cats.some(function (c) { return lobbySel.cats.indexOf(c) >= 0; })); })).filter(Boolean);
+    if (!pool.length) return '';
+    var avg = pool.reduce(function (t, g) { return t + (g.dur[0] + g.dur[1]) / 2 + 0.6; }, 0) / pool.length, n = ids ? pool.length : lobbySel.count || pool.length, m = avg * n;
+    return 'Environ ' + (m < 60 ? Math.max(5, Math.round(m / 5) * 5) + ' min.' : Math.floor(m / 60) + ' h ' + ('0' + Math.round(m % 60 / 15) * 15 % 60).slice(-2) + '.');
   }
   var starting = false;
   function lobbyChanged() { Sfx.play('tap'); saveHostRoom(); renderLobby(); }

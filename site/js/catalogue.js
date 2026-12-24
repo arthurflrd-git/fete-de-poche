@@ -12,6 +12,7 @@
  * Une fiche : { id, n, desc, cats:[1re = principale], mode, min, max, dur:[minMin, minMax], js:[noms sans .js], css:[noms],
  *               deps:['party3d'|'party-kit'], nouveau, calm, retired, hidden }
  *   mode : 'solo' (chacun pour soi) | 'coop' | 'equipes' | 'bluff' | 'mixte'
+ *   steps   = règles illustrées des anciens jeux [[emoji, texte]] (les nouveaux les déclarent dans leur code)
  *   humains = se joue entre vraies personnes : pas proposé contre des robots
  *   calm    = jeu long ou posé : jamais tiré au hasard en soirée, mais on peut le choisir à la main
  *   retired = ancien mini-jeu : idem, rangé dans « Classiques »
@@ -74,29 +75,41 @@
 
     /* ---- jeux déjà connus ---- */
     vieux({ id: 'kart', n: 'Turbo Galets', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [2, 4], js: ['kart-core', 'kart-view', 'kart'],
-      desc: 'Course de karts en 3 tours avec dérapages, objets et raccourcis.' }),
+      desc: 'Course de karts en 3 tours avec dérapages, objets et raccourcis.',
+      steps: [['🏎️', 'Ton kart roule tout seul'], ['👆', 'Glisse pour te placer'], ['💨', 'Tiens les virages : turbo'], ['🎁', 'Boîtes = objets']] }),
     vieux({ id: 'parcours', n: 'Grand Parcours', cats: ['defi', 'chaos'], mode: 'solo', min: 2, max: 8, dur: [2, 3], js: ['parcours-world', 'parcours-view', 'parcours'],
-      desc: 'Course d’obstacles en 3D : arrive le premier au sommet.' }),
+      desc: 'Course d’obstacles en 3D : arrive le premier au sommet.',
+      steps: [['🕹️', 'Joystick : courir'], ['⬆️', 'Saute par-dessus les pièges'], ['🤜', 'Pousse les autres'], ['🏁', 'Premier au sommet']] }),
     vieux({ id: 'eclair', n: 'Éclair', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [2, 3],
-      desc: 'Dix micro-défis de quelques secondes. Le plus rapide marque le plus.' }),
+      desc: 'Dix micro-défis de quelques secondes. Le plus rapide marque le plus.',
+      steps: [['👀', 'Lis la consigne en haut'], ['👆', 'Une seule réponse'], ['⚡', 'Le plus rapide marque plus'], ['✖️', 'Les 3 derniers valent double']] }),
     vieux({ id: 'foot', n: 'Foot-boom', cats: ['defi'], mode: 'equipes', min: 2, max: 8, dur: [2, 3], deps: ['party3d'],
-      desc: 'Deux équipes, un ballon géant qui rebondit partout.' }),
+      desc: 'Deux équipes, un ballon géant qui rebondit partout.',
+      steps: [['🏃', 'Cours dans le ballon'], ['🥅', '« Tir » vise tout seul'], ['💥', '« Élan » bouscule'], ['🎁', 'Ramasse les bonus']] }),
     vieux({ id: 'monstre', n: 'Le Monstre', cats: ['chaos'], mode: 'mixte', min: 2, max: 8, dur: [2, 4], deps: ['party-kit'],
-      desc: 'Un joueur est le Monstre, les autres doivent survivre 60 secondes.' }),
+      desc: 'Un joueur est le Monstre, les autres doivent survivre 60 secondes.',
+      steps: [['👹', 'Un joueur est le Monstre'], ['🌿', 'Cachez-vous 60 secondes'], ['🏮', 'Allumez les lanternes'], ['🔓', 'Libérez les prisonniers']] }),
     vieux({ id: 'fonte', n: 'Plateformes qui fondent', cats: ['chaos'], mode: 'solo', min: 2, max: 8, dur: [1, 3], deps: ['party3d'],
-      desc: 'Chaque dalle touchée fond. Ne rate pas le dernier étage.' }),
+      desc: 'Chaque dalle touchée fond. Ne rate pas le dernier étage.',
+      steps: [['🫠', 'Chaque dalle touchée fond'], ['⬆️', 'Saute les trous'], ['🏆', 'Le dernier debout marque plus']] }),
     vieux({ id: 'peinture', n: 'Peinture express', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [1, 2], deps: ['party3d'],
-      desc: 'Marche partout : la plus grande surface à ta couleur gagne.' }),
+      desc: 'Marche partout : la plus grande surface à ta couleur gagne.',
+      steps: [['🎨', 'Marche pour peindre'], ['💣', 'Lance les bombes de peinture'], ['🏆', 'Plus grande surface = victoire']] }),
     vieux({ id: 'arene', n: 'Arène', cats: ['chaos'], mode: 'solo', min: 2, max: 8, dur: [1, 3], deps: ['party-kit'],
-      desc: 'Pousse les autres hors de la plateforme qui rétrécit.' }),
+      desc: 'Pousse les autres hors de la plateforme qui rétrécit.',
+      steps: [['👆', 'Glisse pour bouger'], ['💥', '« Élan » pour pousser'], ['🕳️', 'L’arène rétrécit'], ['🏆', 'Dernier debout']] }),
     vieux({ id: 'ballons', n: 'Tir aux ballons', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [1, 1], deps: ['party-kit'],
-      desc: 'Éclate les ballons, surtout les dorés. Pas les noirs.' }),
+      desc: 'Éclate les ballons, surtout les dorés. Pas les noirs.',
+      steps: [['👆', 'Tape les ballons'], ['⭐', 'Doré : +5'], ['🖤', 'Noir : −3']] }),
     vieux({ id: 'neige', n: 'Bataille de boules de neige', cats: ['chaos'], mode: 'solo', min: 2, max: 8, dur: [2, 3], deps: ['party3d'],
-      desc: 'Lance, esquive, recharge et cache-toi derrière les murs.' }),
+      desc: 'Lance, esquive, recharge et cache-toi derrière les murs.',
+      steps: [['❄️', '« Lancer » vise tout seul'], ['🧱', 'Cache-toi derrière les murs'], ['⛄', 'Recharge sur les tas'], ['✖️', '15 dernières secondes : double']] }),
     vieux({ id: 'cards', n: 'Couleurs folles', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [5, 15], calm: true,
-      desc: 'Même couleur ou même valeur : vide ta main avant les autres.' }),
+      desc: 'Même couleur ou même valeur : vide ta main avant les autres.',
+      steps: [['🎴', 'Même couleur ou même valeur'], ['➕', 'Les +2 et +4 s’enchaînent'], ['📣', 'Annonce « Dernière ! »']] }),
     vieux({ id: 'chevaux', n: 'Petits chevaux', cats: ['chaos'], mode: 'solo', min: 2, max: 8, dur: [10, 25], calm: true,
-      desc: 'Le grand classique des dés, avec un escalier au bout.' }),
+      desc: 'Le grand classique des dés, avec un escalier au bout.',
+      steps: [['🎲', 'Un 6 pour sortir'], ['🐴', 'Touche le cheval à avancer'], ['🪜', 'Nombre exact dans l’escalier']] }),
 
     /* ---- classiques (hors tirage au hasard) ---- */
     vieux({ id: 'reflex', n: 'Réflexes', cats: ['defi'], mode: 'solo', min: 2, max: 8, dur: [1, 1], retired: true, desc: 'Tape au signal, jamais avant.' }),

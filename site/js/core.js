@@ -53,6 +53,8 @@
     def.steps = Array.isArray(def.steps) ? def.steps.filter(function (x) { return x && x.t; }).slice(0, 4) : [];
     // options proposées dans le salon : [{id, n, choices:[[valeur, libellé], …]}] ; la 1re valeur est celle par défaut
     def.options = Array.isArray(def.options) ? def.options.filter(function (o) { return o && o.id && Array.isArray(o.choices) && o.choices.length; }) : [];
+    var fiche = global.Catalogue && global.Catalogue.get(def.id);
+    if (!def.steps.length && fiche && fiche.steps) def.steps = fiche.steps.map(function (x) { return { ico: x[0], t: x[1] }; });
     if (!Core.games[def.id]) Core.order.push(def.id);
     Core.games[def.id] = def;
     return def;
@@ -179,7 +181,8 @@
         } else {
           // en solo contre des robots, pas de jeux qui demandent de vrais humains (mime, dessin…)
           var solo = !!opts.botLevel && gp.filter(function (p) { return !p.bot; }).length < 2;
-          var el = eligibleGames(n).filter(function (g) { var c = global.Catalogue && global.Catalogue.get(g.id); return !(solo && c && c.humains); }).filter(function (g) { return opts.mode === 'plateau' || inCats(g, opts.cats); }).map(function (g) { return g.id; });
+          var el = eligibleGames(n).filter(function (g) { var c = global.Catalogue && global.Catalogue.get(g.id); return !(solo && c && c.humains); }).filter(function (g) { if (opts.mode !== 'plateau') return inCats(g, opts.cats); var c = global.Catalogue && global.Catalogue.get(g.id); return !c || c.dur[1] <= 5; }) // plateau : des jeux courts entre les tours
+         .map(function (g) { return g.id; });
           if (!el.length) return fail('Aucun jeu disponible pour ' + n + ' joueur' + (n > 1 ? 's' : '') + '.');
           pl = Core.buildPlaylist(el, opts.count > 0 ? Math.min(opts.count, 30) : el.length);
         }
