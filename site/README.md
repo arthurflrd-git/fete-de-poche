@@ -1,67 +1,46 @@
-# Fête de poche
+# Fête de poche : le guide
 
-Des mini-jeux à plusieurs (2 à 8 joueurs). Chacun joue sur son téléphone, sans compte et sans appli.
+Des jeux de fête pour 2 à 8 personnes. Chacun joue sur son téléphone, sans compte et sans appli.
 
 ## Comment jouer
 
-1. **Une personne crée la partie** : elle ouvre le site, choisit un pseudo et un personnage, puis touche **Créer une partie**.
-   Un **code de 4 lettres** et un **QR code** s'affichent.
-2. **Les autres rejoignent** en scannant le QR code avec l'appareil photo, ou en touchant **Rejoindre** puis en tapant le code.
+1. **Une personne crée la partie** : elle ouvre le site, choisit un pseudo et un personnage, puis touche **Créer une partie**,
+   ou **Jouer** sur la carte d'un jeu. Un **code de 4 lettres** et un **QR code** s'affichent.
+2. **Les autres rejoignent** en scannant le QR code avec l'appareil photo, ou en touchant **Rejoindre** puis en tapant le code. Ils touchent **Prêt**.
 3. **L'hôte choisit** :
-   - **Soirée** : 3 jeux, 5 jeux ou tous les jeux à la suite, avec un classement général (option **Deux équipes**) ;
-   - **Plateau** : 5, 8 ou 12 tours. Avant chaque mini-jeu, tout le monde lance son dé en même temps, les pions avancent
-     sur le plateau (Île Bonbon, Fête foraine ou Base lunaire), on gagne des pièces et on achète des étoiles. Le plus d'étoiles gagne ;
-   - ou **un seul jeu**. Certains jeux ont des options, par exemple le circuit de *Turbo Galets*.
+   - **Un jeu** : n'importe lequel, avec ses options ;
+   - **Soirée** : 3, 5, 8, 12 jeux ou tous à la suite, au hasard ou choisis un par un, dans les catégories voulues
+     (🌪️ Chaos, 🎯 Défi, 🤝 Ensemble), avec un classement général et un grand podium ;
+   - **Plateau** : 5, 8 ou 12 tours. Avant chaque mini-jeu, tout le monde lance son dé en même temps, les pions avancent, on gagne des pièces
+     et on achète des étoiles. Le plus d'étoiles gagne ;
    - le **décor** : Noël, Printemps, Forêt, Plage, Halloween, Espace ou Aléatoire.
-4. À chaque jeu : 1er **10 pts**, 2e **7**, 3e **5**, 4e **3**, les suivants **1**. Un podium s'affiche entre les jeux.
-5. Avant chaque jeu, les règles s'affichent : touchez **Prêt !** pour commencer tout de suite.
+4. Les règles s'affichent en images avant chaque jeu : touchez **Prêt !** pour commencer tout de suite.
+5. **Jeux individuels** : 1er **10 pts**, 2e **7**, 3e **5**, 4e **3**, les suivants **1**. À égalité, mêmes points.
+   **Jeux coopératifs** : vous gagnez ou perdez ensemble, de 0 à 3 étoiles, et tout le monde reçoit les mêmes points.
 
-Bonus :
-- **Grand écran** : dans le salon, l'hôte peut cocher « Cet appareil sert de grand écran » (télé, PC). Il affiche la partie
-  sans jouer ; pendant les jeux, ◀ ▶ change le joueur regardé. Un joueur arrivé en retard regarde aussi la partie.
-- **Trophées** : 14 badges à gagner, chacun débloque un chapeau pour votre personnage (sauvegardés sur votre téléphone).
+Les règles de chaque jeu sont aussi dans le catalogue, sur l'écran d'accueil : bouton **Règles**.
 
-Conseils :
-- **Même Wi‑Fi pour tout le monde** si possible. Les téléphones se connectent directement entre eux. Certains réseaux 4G/5G ou Wi‑Fi publics bloquent cette connexion directe.
-- Si quelqu'un recharge la page, il reprend sa place. Si l'**hôte** recharge sa page, la partie est recréée avec le **même code** et les joueurs se reconnectent tout seuls. Le jeu en cours est perdu : tout le monde revient au salon.
-- Le bouton 🔊 / 🔇 coupe le son. *Turbo Galets* se joue en paysage, avec les boutons à l'écran ou en inclinant le téléphone.
+## Pendant la partie
+
+- **L'hôte** touche la croix pour passer un jeu ou ramener tout le monde au salon, sans refaire de partie.
+- **Quelqu'un arrive en retard** : il regarde le jeu en cours et joue au suivant.
+- **Quelqu'un perd la connexion** : un robot joue à sa place après 4 secondes, et il retrouve sa place en revenant avec le même pseudo.
+- **L'hôte recharge sa page** : la partie revient avec le **même code** et les joueurs se reconnectent tout seuls. Le jeu en cours est perdu.
+- **L'hôte quitte** : la partie s'arrête pour tout le monde, car c'est son téléphone qui la fait tourner.
+
+## Bonus
+
+- **Grand écran** : dans le salon, l'hôte peut cocher « Cet appareil sert de grand écran » (télé, PC). Il affiche la partie sans jouer ;
+  ◀ ▶ change le joueur regardé.
+- **Solo** : beaucoup de jeux se jouent seul contre des robots. Ceux qui demandent de parler, dessiner ou mimer ont besoin de vraies personnes.
+- **Trophées** : des badges à gagner, chacun débloque un chapeau pour votre personnage (sauvegardés sur votre téléphone).
+
+## Conseils
+
+- **Même Wi‑Fi pour tout le monde** si possible. Les téléphones se connectent directement entre eux, et certains réseaux 4G/5G ou Wi‑Fi publics
+  bloquent cette connexion directe. Aucun relais gratuit et sans compte n'est fiable : il n'y en a donc pas.
+- L'hôte garde sa page au premier plan et son téléphone branché si la soirée est longue.
+- Le bouton 🔊 / 🔇 coupe le son.
 - **Sur l'écran d'accueil** : dans Safari, Partager → « Sur l'écran d'accueil » ; dans Chrome, ⋮ → « Ajouter à l'écran d'accueil ».
 
-Jeux : Couleurs folles (cartes), Réflexes, Turbo Galets (karts 3D), Grand Parcours (obstacles 3D), Arène, Chasse au trésor,
-Patate chaude, Pêche aux pièces, Plateformes fragiles, Mémoire des couleurs, Tir aux ballons, Course de pouces,
-Petits chevaux, Le Monstre, Traînées lumineuses, Pluie de météores, Bataille de boules, Éclair (micro-défis).
-
-## Publier sur GitHub Pages (gratuit)
-
-Le dossier `site/` est prêt tel quel : pas de compilation, et toutes les adresses sont relatives.
-
-### Option A : le contenu de `site/` à la racine du dépôt (le plus simple)
-
-1. Sur github.com : **New repository**, par exemple `fete-de-poche`, en **Public**.
-2. Envoyez le **contenu** du dossier `site/` (`index.html`, `js/`, `css/`, `icons/`, `manifest.webmanifest`…) à la racine du dépôt.
-   Vous pouvez utiliser **Add file → Upload files** et glisser les fichiers, ou bien `git push`.
-3. **Settings → Pages** : *Source* = **Deploy from a branch**, *Branch* = **main**, dossier **/ (root)**, puis **Save**.
-4. Après une à deux minutes, le site est en ligne à l'adresse `https://<votre-pseudo>.github.io/fete-de-poche/`.
-
-### Option B : garder le projet entier (avec `docs/` et `tests/`)
-
-GitHub Pages ne sait publier que la racine `/` ou un dossier nommé `/docs`. Deux solutions :
-- renommer `site/` en `docs/` (et déplacer l'actuel `docs/design.md` ailleurs, par exemple dans `notes/`), puis choisir
-  **Settings → Pages → Branch main → /docs** ;
-- ou publier `site/` avec une GitHub Action : **Settings → Pages → Source : GitHub Actions**, puis le modèle « Static HTML »,
-  en remplaçant `path: '.'` par `path: 'site'`.
-
-Le lien du QR code se construit à partir de l'adresse de la page. Il marche donc tel quel sous `…github.io/<dépôt>/`.
-GitHub Pages sert le site en **HTTPS**, ce qui est nécessaire pour l'inclinaison sur iPhone et pour garder l'écran allumé.
-
-## Pour les développeurs
-
-- Tester sans réseau : `index.html?dev=party&bots=3` (soirée complète contre 3 robots) ou `?dev=kart&bots=3`.
-  Ajoutez `&auto=1` pour que votre joueur soit aussi un robot, ou `&theme=noel` pour forcer un décor.
-- Réseau réel en local : `python -m http.server 8760` dans `site/`, puis ouvrez un onglet hôte et des onglets `?r=CODE`.
-  Ajoutez `&lag=120` à un onglet pour simuler 120 ms de latence (± 40 ms de gigue) sur ses envois.
-- Tests sans navigateur : `node tests/run.js`.
-- Ajouter un jeu : voir `js/GAMES.md`.
-- Bibliothèques chargées depuis cdnjs : PeerJS 1.5.4 (WebRTC, serveur de mise en relation public 0.peerjs.com), qrcodejs, three.js r128.
-  Aucun serveur de relais (TURN) n'est configuré. Il n'en existe pas de gratuit, fiable et sans compte. Sur un réseau très
-  restrictif, la connexion directe peut donc échouer : le message affiché conseille alors le même Wi‑Fi.
+Pour modifier le site, ajouter un jeu ou publier : voir le `README.md` à la racine du dépôt.

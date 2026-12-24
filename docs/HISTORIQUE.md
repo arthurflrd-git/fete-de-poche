@@ -1,0 +1,20 @@
+# Historique
+
+## 24 décembre 2026 : le grand catalogue
+
+- **17 nouveaux jeux** : Cuisine Panique, Caddie Derby, Chute Libre, Déménageurs du Chaos, Pingouins en Furie, Braquage de Bonbons, Turbo Baston,
+  Bombe Minute, Golf de l'Impossible, Dessine-moi ça !, L'Intrus, Qui ferait ça ?, Saboteur Express, Mime en Folie, Bastion de Poche,
+  Nuit des Relais, Opération Minuit.
+- **Accueil** : bibliothèque illustrée avec filtres et fiche de présentation pour chaque jeu.
+- **Soirée** : 3, 5, 8, 12 jeux ou tous, au hasard ou à la carte, catégories Chaos, Défi et Ensemble, podium final et film de la soirée.
+- **Vrais jeux coopératifs** : étoiles d'équipe, mêmes points pour tous, pas de classement individuel.
+- **Salon** : bouton « Prêt », aperçu de ce que prépare l'hôte, couleurs toujours différentes, menu de l'hôte en jeu (passer, revenir au salon).
+- **Règles illustrées** avant chaque jeu.
+- **Absents** : pilote automatique après 4 secondes, place retrouvée au retour.
+- **Chargement** : le code d'un jeu n'est téléchargé qu'au moment de jouer.
+- **Menu « Mes jeux »** centralisé dans un seul fichier, partagé avec Forge.
+- **Outils** : tests en parallèle, test réseau réel, photos automatiques de téléphone.
+
+## 24 décembre 2026 : refonte 3D
+
+Voir [2026-12-24-refonte-3d-design.md](2026-12-24-refonte-3d-design.md).

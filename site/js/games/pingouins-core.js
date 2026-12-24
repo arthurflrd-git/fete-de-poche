@@ -29,7 +29,7 @@
     geants: { n: 'Pingouins géants', d: 'Tout le monde a trop mangé.' },
     verglas: { n: 'Verglas total', d: 'Impossible de freiner. Bonne chance.' },
     chaines: { n: 'Enchaînés par deux', d: 'Une corde te lie à un autre pingouin.' },
-    bombe: { n: 'Poisson-bombe', d: 'Touche quelqu’un pour lui refiler !' },
+    bombe: { n: 'Poisson-bombe', d: 'Touche quelqu’un pour le lui refiler !' },
     nuit: { n: 'Nuit polaire', d: 'On n’y voit que dans la lueur des lanternes.' },
     lune: { n: 'Gravité lunaire', d: 'On rebondit haut, on retombe tard.' },
     bouees: { n: 'Bouées élastiques', d: 'Chaque choc rebondit deux fois plus fort.' },
