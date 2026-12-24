@@ -1,0 +1,21 @@
+/* Pirates ! */
+.g-pirates .pir { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); }
+.g-pirates .pir-ban { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; max-width: 90%; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 3px 16px 3px 6px; box-shadow: 0 4px 0 var(--ink); font-weight: 800; font-size: .95rem; white-space: nowrap; }
+.g-pirates .pir-ban i svg { width: 28px; height: 28px; display: block; } .g-pirates .pir-ban span { overflow: hidden; text-overflow: ellipsis; }
+.g-pirates .pir-ban.plein { background: #FFC928; } .g-pirates .pir-ban.mal { background: #FF8D97; }
+.g-pirates .pir-x2 { position: absolute; left: calc(8px + var(--sl, 0px)); top: 152px; background: #C4203F; color: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px; font-family: var(--display); font-size: 1rem; box-shadow: 0 3px 0 var(--ink); animation: pirBat .5s infinite alternate; white-space: nowrap; }
+@keyframes pirBat { to { transform: scale(1.06); } }
+.g-pirates .pir-pw { position: absolute; right: calc(14px + var(--sr, 0px)); bottom: calc(124px + var(--sb, 0px)); display: flex; align-items: center; gap: 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 2px 12px 2px 4px; box-shadow: 0 4px 0 var(--ink); }
+.g-pirates .pir-pw i svg { width: 30px; height: 30px; display: block; } .g-pirates .pir-pw b { font-size: .9rem; }
+.g-pirates .pir-card { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); width: min(86%, 380px); text-align: center; background: var(--paper); border: 3px solid var(--ink); border-radius: 20px; padding: 10px 14px 12px; box-shadow: 0 7px 0 var(--ink); }
+.g-pirates .pir-card small { color: #A32246; font-weight: 800; font-size: .9rem; } .g-pirates .pir-card h3 { margin: 0; font: 400 1.9rem/1.1 var(--display); } .g-pirates .pir-card p { margin: 4px 0 0; font-weight: 700; }
+.g-pirates .pir-inter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 420px); max-height: 88%; overflow: auto; background: var(--paper); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 7px 0 var(--ink); padding: 12px; }
+.g-pirates .pir-inter h4 { margin: 0 0 8px; text-align: center; font: 400 1.5rem var(--display); }
+.g-pirates .p3-row .n em { display: block; line-height: 1.1; }
+.g-pirates .p3-big { top: 34%; font-size: clamp(2.2rem, 11vmin, 5rem); } .g-pirates .p3-big.small { font-size: clamp(1.7rem, 8vmin, 3.2rem); }
+.g-pirates .hide { display: none; }
+@media (max-height: 420px) {
+  .g-pirates .pir-ban { top: auto; bottom: calc(12px + var(--sb, 0px)); font-size: .85rem; } .g-pirates .pir-x2 { top: 80px; font-size: .9rem; } .g-pirates .pir-card { top: 12%; }
+  .g-pirates .pir-inter > div, .g-pirates .p3-end { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; } .g-pirates .pir-inter, .g-pirates .p3-end { width: min(94%, 640px); }
+  .g-pirates .p3-end.hide { display: none; } .g-pirates .p3-end h4 { grid-column: 1 / -1; margin-bottom: 4px; } .g-pirates .p3-row { padding-top: 1px; padding-bottom: 1px; margin-bottom: 4px; }
+}

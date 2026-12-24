@@ -2,7 +2,7 @@
 
 > Fichier produit par `node tools/liste.js` à partir de `site/js/catalogue.js`. Ne pas le modifier à la main.
 
-## Nouveautés (20)
+## Nouveautés (21)
 
 ### Cuisine Panique
 
@@ -93,6 +93,15 @@ Une seule couronne : porte-la pour marquer, bondis sur le roi pour la voler.
 - **Règles** : Porte-la : 1 point par seconde → « Bond » sur le roi : volée ! → Roi : « Onde » les repousse → Sous le projecteur : points ×2
 - **Commandes** : Joystick : courir · « Bond » : voler la couronne · avec la couronne, « Onde » : repousser les autres
 - **Options** : arene, manches
+
+### Pirates !
+
+Repêche des trésors, coule tes voisins et rapporte tout à ton port.
+
+- **Joueurs** : 2 à 8 · **Durée** : 3–5 min · **Mode** : Chacun pour soi · **Identifiant** : `pirates`
+- **Règles** : Rapporte les trésors à ton port → Ennemi sur le côté : ça tire tout seul → « Éperon » : fonce et fais un trou → Trois trous : il coule, prends tout
+- **Commandes** : Joystick : naviguer · les canons tirent seuls sur les côtés · « Éperon » : foncer et percuter
+- **Options** : mer, manches
 
 ### Bombe Minute
 

@@ -1,5 +1,13 @@
 # Historique
 
+## 25 décembre 2026 : Pirates !
+
+- **Nouveau jeu** : chacun son bateau et son port. On repêche des trésors, on les rapporte pour marquer.
+- Les canons tirent tout seuls quand un adversaire est sur le côté. Trois impacts font couler le bateau : son butin flotte, ses points marqués restent, retour au port 2 secondes plus tard.
+- Un seul bouton, « Éperon » : une pointe de vitesse qui fait un trou et tomber un trésor.
+- Quatre mers (archipel, grand tourbillon, baie du kraken, mer des courants), un galion chargé de trésors, trois bonus (vent arrière, double canon, coque blindée).
+- Réglages issus de mesures : les canons ratent exprès une partie de leurs tirs, et le premier au score voit sa tête mise à prix.
+
 ## 24 décembre 2026 : La Couronne
 
 - **Nouveau jeu** : une seule couronne. La porter rapporte 1 point par seconde ; un bond sur le roi la vole.
