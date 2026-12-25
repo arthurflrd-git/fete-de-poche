@@ -276,9 +276,9 @@
     st.F.f = { T: st.T, q: point(st, c) }; return st.F.f.q;
   }
   var NIV = {
-    facile: { agit: 0.22, bond: 0.16, port: 4, onde: 0.08, bruit: 1 },
+    facile: { agit: 0.4, bond: 0.2, port: 4, onde: 0.08, bruit: 0.6 },
     normal: { agit: 0.5, bond: 0.22, port: 3.4, onde: 0.18, bruit: 0.4 },
-    fort: { agit: 0.85, bond: 0.4, port: 3.2, onde: 0.4, bruit: 0.1 }
+    fort: { agit: 0.6, bond: 0.25, port: 3.2, onde: 0.22, bruit: 0.3 }
   };
   function bot(s, pid, lv) {
     var st = s._st, b = st && st.pl[pid], L = NIV[lv] || NIV.normal, q, a;
@@ -301,7 +301,7 @@
     return { t: 'mv', x: r2(Math.sin(a)), z: r2(Math.cos(a)) };
   }
 
-  global.CouronneCore = { CARTES: CARTES, BONUS: BONUS, SPD: SPD, LUM_R: LUM_R, ONDE_R: ONDE_R, ONDE_CD: ONDE_CD, BOND_CD: BOND_CD, PROT_S: PROT_S, PRES_S: PRES_S, RUN_S: RUN_S, FINAL_S: FINAL_S, INTER_S: INTER_S, MORT_S: MORT_S, LOURD_S: LOURD_S, PTS_VOL: PTS_VOL,
+  global.CouronneCore = { NIV: NIV, CARTES: CARTES, BONUS: BONUS, SPD: SPD, LUM_R: LUM_R, ONDE_R: ONDE_R, ONDE_CD: ONDE_CD, BOND_CD: BOND_CD, PROT_S: PROT_S, PRES_S: PRES_S, RUN_S: RUN_S, FINAL_S: FINAL_S, INTER_S: INTER_S, MORT_S: MORT_S, LOURD_S: LOURD_S, PTS_VOL: PTS_VOL,
     terrain: terrain, sol: sol, echelle: echelle, wrap: wrap, prendre: prendre, bonus: bonus, vitesse: vitesse, lumiere: lumiere, distances: distances, cellule: cellule, grille: grille, rangs: rangs,
     hostInit: hostInit, hostInput: hostInput, hostTick: hostTick, hostLeave: hostLeave, hostConn: hostConn, snapshot: snapshot, bot: bot };
 })(typeof window !== 'undefined' ? window : globalThis);

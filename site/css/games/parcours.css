@@ -42,7 +42,7 @@
 .pc-jump { right: 0; bottom: 0; width: 96px; height: 96px; background: var(--mint); }
 .pc-jump span { font-size: 1.15rem; }
 .pc-push { left: 0; bottom: 34px; width: 74px; height: 74px; background: var(--pink); color: #fff; --cd: 0; }
-.pc-push span { -webkit-text-stroke: 1px var(--ink); font-size: .9rem; }
+.pc-push span { -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; font-size: .95rem; }
 .pc-push i { position: absolute; inset: 0; background: conic-gradient(rgba(30, 26, 58, .6) calc(var(--cd) * 360deg), transparent 0); pointer-events: none; }
 .pc-push.wait span { opacity: .6; }
 .pc-keys { position: absolute; left: 50%; bottom: calc(8px + var(--sb)); transform: translateX(-50%); font-size: .8125rem; font-weight: 800; background: rgba(30, 26, 58, .55); padding: 3px 12px; border-radius: 99px; white-space: nowrap; pointer-events: none; }

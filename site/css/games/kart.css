@@ -101,7 +101,8 @@
 
 /* portrait : HUD resserré */
 .kt.portrait .kt-zone { width: 62%; height: 46%; }
-.kt.portrait .kt-dg { top: calc(min(24vmin, 150px) + 18px); }
+.kt.portrait .kt-dg { top: calc(clamp(90px, 24vmin, 150px) + 14px); left: auto; right: calc(8px + var(--sr)); transform: none; align-items: flex-end; } /* sous la carte : au centre, la jauge couvrait les options */
+.kt.portrait .kt-dg i { width: min(170px, 42vw); }
 .kt.portrait .kt-msg { top: 24%; }
 @media (max-height: 420px) {
   .kt-pos b { font-size: 2.6rem; }

@@ -137,10 +137,10 @@
     var tiles = [];
     for (var i = 0; i < s.ti.length; i += 2) tiles[s.ti[i]] = s.ti[i + 1];
     var mv = w.botMove(c, { x: me.x, y: me.y, z: me.z, gr: !!me.g, dead: me.dd }, s.T, tiles);
-    var sp = LV(lv, 0.78, 1, 1);
+    var sp = LV(lv, 0.82, 0.93, 1);
     var msg = { t: 'i', x: Math.round(mv.x * sp * 100) / 100, z: Math.round(mv.z * sp * 100) / 100, j: me.js, p: me.ps };
-    if (mv.jump && Math.random() < LV(lv, 0.55, 1, 1)) msg.j = (me.js + 1) | 0;
-    if (me.dc <= 0 && !me.st && Math.random() < LV(lv, 0.02, 0.08, 0.3)) {
+    if (mv.jump && Math.random() < LV(lv, 0.6, 0.85, 1)) msg.j = (me.js + 1) | 0;
+    if (me.dc <= 0 && !me.st && Math.random() < LV(lv, 0.02, 0.08, 0.15)) {
       for (var k = 0; k < s.P.length; k++) {
         var o = s.P[k];
         if (o[0] === pid) continue;

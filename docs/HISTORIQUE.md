@@ -1,5 +1,11 @@
 # Historique
 
+## 25 décembre 2026 : robots et lisibilité
+
+- **La Couronne** : robots rééquilibrés. « Facile » finissait toujours dernier et « Fort » gagnait près de neuf parties sur dix.
+- **Grand Parcours** : « Fort » n'était pas meilleur que « Normal » ; les trois niveaux sont maintenant dans l'ordre. Texte « Pousser » lisible.
+- **Turbo Galets** : en portrait, la jauge du mini-turbo passe sous la carte et ne couvre plus les options.
+
 ## 25 décembre 2026 : La Lave Monte
 
 - **Nouveau jeu** : une montagne de blocs que la lave noie étage par étage, et des blocs qui tremblent avant de s'effondrer. On grimpe et on pousse les autres.
