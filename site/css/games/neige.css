@@ -18,3 +18,4 @@
 @media (pointer: fine) { .ng-ammo { bottom: calc(158px + var(--sb, 0px)); } }
 @media (orientation: portrait) and (pointer: coarse) { .ng-ammo { bottom: calc(196px + var(--sb, 0px)); } }
 @media (max-height: 420px) { .ng-ammo { bottom: auto; top: 48px; right: auto; left: calc(10px + var(--sl, 0px)); padding: 3px 7px; } .ng-storm { top: 44px; } }
+.g-neige .p3-b2 { width: 84px; height: 84px; } .g-neige .p3-b2 span { font-size: .875rem; } /* « Ramasser » doit tenir dans le bouton */

@@ -1,8 +1,8 @@
 /* Plateformes qui fondent (fonte) — compléments du HUD Party3D */
 .fo-hud { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); user-select: none; -webkit-user-select: none; }
-.fo-manche { position: absolute; top: 52px; left: calc(10px + var(--sl, 0px)); background: var(--sun, #FFD23F); border: 3px solid var(--ink); border-radius: 99px;
+.fo-manche { position: absolute; top: max(52px, var(--p3-bas, 0px)); left: calc(10px + var(--sl, 0px)); background: var(--sun, #FFD23F); border: 3px solid var(--ink); border-radius: 99px;
   box-shadow: 0 3px 0 var(--ink); padding: 1px 11px 2px; font-family: var(--display); font-size: 1rem; line-height: 1.2; white-space: nowrap; }
-.fo-gauge { position: absolute; left: calc(10px + var(--sl, 0px)); top: 92px; display: flex; flex-direction: column; gap: 5px; }
+.fo-gauge { position: absolute; left: calc(10px + var(--sl, 0px)); top: max(92px, calc(var(--p3-bas, 0px) + 40px)); display: flex; flex-direction: column; gap: 5px; }
 .fo-fl { display: flex; align-items: center; gap: 4px; font-family: var(--display); font-size: 1rem; line-height: 1; }
 .fo-fl .hx { width: 26px; height: 23px; background: var(--ink); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); position: relative; flex: none; }
 .fo-fl .hx::after { content: ''; position: absolute; inset: 3px; background: var(--fc); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
@@ -13,6 +13,6 @@
   padding: 6px 16px; border-radius: 99px; white-space: nowrap; font-size: .95rem; transition: opacity .3s; }
 .fo-spec.hide { opacity: 0; }
 @media (max-height: 420px) {
-  .fo-manche { top: 46px; font-size: .9rem; }
-  .fo-gauge { top: 80px; gap: 3px; }
+  .fo-manche { top: max(46px, var(--p3-bas, 0px)); font-size: .9rem; }
+  .fo-gauge { top: max(80px, calc(var(--p3-bas, 0px) + 34px)); gap: 3px; }
 }

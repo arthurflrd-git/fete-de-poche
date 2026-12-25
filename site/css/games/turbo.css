@@ -54,7 +54,7 @@
 .g-turbo .p3-b1 span { font-size: 1.35rem; -webkit-text-stroke: 4px var(--ink); paint-order: stroke; }
 .g-turbo .p3-b1.sec { filter: grayscale(.7); } .g-turbo .p3-b1.cache { visibility: hidden; }
 .g-turbo .p3-b2 { width: 82px; height: 82px; border-radius: 20px; background: #FFFDF7; color: var(--ink); }
-.g-turbo .p3-b2 span { font-size: .95rem; } .g-turbo .p3-b2 svg { width: 56px; height: 56px; display: block; }
+.g-turbo .p3-b2 span { font-size: .95rem; -webkit-text-stroke: 0; } .g-turbo .p3-b2 svg { width: 56px; height: 56px; display: block; }
 .g-turbo .p3-b2.vide { opacity: .62; } .g-turbo .p3-b2.plein { background: var(--acid); animation: tbItem .9s infinite; } .g-turbo .p3-b2.neuf { animation: tbPop .3s; }
 @keyframes tbItem { 50% { box-shadow: 0 5px 0 var(--ink), 0 0 0 7px rgba(232, 255, 58, .45); } }
 

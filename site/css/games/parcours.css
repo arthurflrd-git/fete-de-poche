@@ -67,3 +67,4 @@
   .pc-top { justify-content: space-between; }
   .pc-seg { top: 88px; }
 }
+@media (orientation: portrait) { .pc-note { bottom: calc(196px + var(--sb)); } } /* au-dessus des boutons */

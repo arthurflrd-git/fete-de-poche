@@ -5,6 +5,8 @@
 - **La Couronne** : robots rééquilibrés. « Facile » finissait toujours dernier et « Fort » gagnait près de neuf parties sur dix.
 - **Grand Parcours** : « Fort » n'était pas meilleur que « Normal » ; les trois niveaux sont maintenant dans l'ordre. Texte « Pousser » lisible.
 - **Turbo Galets** : en portrait, la jauge du mini-turbo passe sous la carte et ne couvre plus les options.
+- **Petit écran à 8 joueurs** : dans Cache-Cache et Plateformes qui fondent, les bandeaux de gauche se placent sous les scores ; dans Grand Parcours, les messages passent au-dessus des boutons.
+- **Textes plus lisibles** : « Ramasser » tient dans son bouton (boules de neige), « Gadget » est net (Turbo Baston), et les aides des jeux 2D sont en blanc.
 
 ## 25 décembre 2026 : La Lave Monte
 
