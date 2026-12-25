@@ -1,5 +1,14 @@
 # Historique
 
+## Grand Thune City en 3D (branche `gtc-3d`, pas encore publiée)
+
+- **Vraie 3D** : ville, véhicules et habitants originaux, caméra derrière le personnage. L'ancienne vue de dessus reste dans les options et sert de secours sans WebGL.
+- **Commandes** : souris pour regarder, clic droit pour viser, V pour la caméra, Ctrl, X ou double Sprint pour rouler ; au doigt, glisser pour regarder.
+- **Contenu** : actes IV et V (27 missions en tout, 2 fins), 8 rencontres de rue, 5 activités, 2 armes, 34 succès. Le pourcentage de progression des anciennes parties baisse, car il y a plus à faire.
+- **Son** : 6 radios, moteurs par véhicule, volumes réglables. Radio Mouette passe du reggae à l'électro-latine ; Béton 8-Bit devient Béton Brut (hip-hop).
+- **Corrigé** : hôte de coop figé en changeant d'onglet, voiture bloquée par une autre, courses trop dures.
+- Conception : `docs/2026-12-25-gtc-3d-design.md`. Photos : `tools/photo-gtc.js`. Essais : `tests/gtc3d.e2e.js` (`--ips` pour la fluidité).
+
 ## 25 décembre 2026 : robots et lisibilité
 
 - **La Couronne** : robots rééquilibrés. « Facile » finissait toujours dernier et « Fort » gagnait près de neuf parties sur dix.

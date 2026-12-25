@@ -184,8 +184,8 @@ GTC3D.parties.ciel = function (ctx) {
   poser(new THREE.BoxBufferGeometry(2, 2, 2), mat(VS_CIEL, FS_CIEL, { side: THREE.BackSide, depthWrite: false }), 1000);
 
   /* ---------- mer ---------- */
-  function geoMer() { // anneaux serrés près de la caméra, larges au loin
-    var A = 72, R = 46, pos = new Float32Array((A * R + 1) * 3), idx = [], i, j, p = 3;
+  function geoMer(A, R) { // A secteurs, R anneaux serrés près de la caméra, larges au loin
+    var pos = new Float32Array((A * R + 1) * 3), idx = [], i, j, p = 3;
     for (j = 0; j < R; j++) { var r = 7 * Math.pow(8850 / 7, j / (R - 1)); for (i = 0; i < A; i++, p += 3) { var a = i / A * 2 * PI; pos[p] = Math.cos(a) * r; pos[p + 2] = Math.sin(a) * r; } }
     for (i = 0; i < A; i++) idx.push(0, 1 + (i + 1) % A, 1 + i);
     for (j = 0; j < R - 1; j++) for (i = 0; i < A; i++) { var k = (i + 1) % A, b = 1 + j * A, c = b + A; idx.push(b + i, b + k, c + i, b + k, c + k, c + i); }
@@ -223,7 +223,7 @@ GTC3D.parties.ciel = function (ctx) {
     '  vec3 hd=normalize(vec3(v.x,0.,v.z)); float x=D*uDens; float f=1.-exp(-x*x); f=max(f,smoothstep(6200.,8700.,D)); c=mix(c,cielBase(hd),f);',
     '  c+=(grain(gl_FragCoord.xy)-.5)/200.; gl_FragColor=vec4(c,1.);',
     '}'].join('\n');
-  poser(geoMer(), mat(VS_MER, FS_MER), 900);
+  var mer = poser(geoMer(72, 46), mat(VS_MER, FS_MER), 900), mersG = [geoMer(48, 28), mer.geometry];
 
   /* ---------- horizon : îles, ville lointaine, pont ---------- */
   function horizon() {
@@ -327,7 +327,16 @@ GTC3D.parties.ciel = function (ctx) {
     '  float x=D*uDens; float f=1.-exp(-x*x); f=clamp(f+.1*exp(-max(vP.y,0.)*.03),0.,1.); vec3 d2=normalize(vec3(v.x,max(v.y,0.),v.z)); c=mix(c,cielBase(d2),f);',
     '  float nt=g==3.?max(uNuit,.35):smoothstep(.35,.95,uNuit); c+=em*nt*(1.-f*.8)*.95; gl_FragColor=vec4(c,1.);',
     '}'].join('\n');
-  var geoH = horizon(); poser(geoH, mat(VS_HOR, FS_HOR, { side: THREE.DoubleSide }), 890);
+  /* Horizon découpé en 16 secteurs vus du centre de la ville : seuls ceux du champ sont dessinés. */
+  var triH = (function () {
+    var g = horizon(), p = g.attributes.position.array, NS = 16, sacs = [], mh = mat(VS_HOR, FS_HOR, { side: THREE.DoubleSide }), i, k; for (i = 0; i < NS; i++) sacs.push([]);
+    for (i = 0; i < p.length; i += 9) sacs[Math.floor((Math.atan2(p[i + 2] + p[i + 5] + p[i + 8] - 5472, p[i] + p[i + 3] + p[i + 6] - 5472) / PI + 1) / 2 * NS) % NS].push(i);
+    sacs.forEach(function (l) {
+      if (!l.length) return; var s = new THREE.BufferGeometry(), nm; for (nm in g.attributes) { var a = g.attributes[nm].array, b = new Float32Array(l.length * 9); for (k = 0; k < l.length; k++) b.set(a.subarray(l[k], l[k] + 9), k * 9); s.setAttribute(nm, new THREE.BufferAttribute(b, 3)); }
+      var o = poser(s, mh, 890); o.frustumCulled = true; o.name = 'ciel-horizon';
+    });
+    return p.length / 9;
+  })();
 
   /* ---------- lumières ---------- */
   var hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 0.7), dir = new THREE.DirectionalLight(0xffffff, 1);
@@ -336,8 +345,15 @@ GTC3D.parties.ciel = function (ctx) {
   scene.fog = new THREE.FogExp2(0xffffff, 0.0002);
   function regler(q) {
     var n = q.niveau >= 2 ? 2048 : 1024; dir.castShadow = q.ombres !== false;
-    if (dir.shadow.mapSize.x !== n) { dir.shadow.mapSize.set(n, n); if (dir.shadow.map) { dir.shadow.map.dispose(); dir.shadow.map = null; } }
-    demi = 0;
+    if (dir.shadow.mapSize.x !== n || !dir.shadow.map) { dir.shadow.mapSize.set(n, n); if (dir.shadow.map) dir.shadow.map.dispose(); dir.shadow.map = dir.castShadow ? new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat }) : null; if (dir.shadow.map && ctx.ombreGL2) { ctx.texOmbre.image = { width: n, height: n }; dir.shadow.map.depthTexture = ctx.texOmbre; } }
+    mer.geometry = mersG[q.niveau ? 1 : 0]; demi = 0; comparer();
+  }
+  /* La carte graphique compare elle-même la profondeur (4 valeurs mélangées par lecture). three r128 ne le règle pas : fait ici, et refait si la texture est recréée. */
+  var texGL = null;
+  function comparer() {
+    if (!ctx.ombreGL2 || !dir.shadow.map || !dir.castShadow) return; var p = renderer.properties.get(ctx.texOmbre), gl = renderer.getContext(); if (p.__webglTexture && p.__webglTexture === texGL) return;
+    var c = renderer.getRenderTarget(); renderer.setRenderTarget(dir.shadow.map); renderer.setRenderTarget(c); texGL = p.__webglTexture; if (!texGL) return;
+    renderer.state.bindTexture(gl.TEXTURE_2D, texGL); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
   }
   var ax = new THREE.Vector3(), ay = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), avant = new THREE.Vector3(), centre = new THREE.Vector3();
   function placerOmbres(vue) {
@@ -443,14 +459,27 @@ GTC3D.parties.ciel = function (ctx) {
     m.frustumCulled = false; copie = { s: new THREE.Scene(), c: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), m: m }; copie.s.add(m);
   })();
   renderer.domElement.addEventListener('webglcontextrestored', function () { perdu = true; });
+  /* Lumière ambiante du ciel en 9 harmoniques, relue dans le niveau le plus flou (16 × 16 par face) : voir « alleger » dans moteur.js. */
+  var sonde = new THREE.LightProbe(), lu = new Uint8Array(48 * 32 * 4), base9 = [0, 0, 0, 0, 0, 0, 0, 0, 0], somme = new Float32Array(27), AL = [PI, 2 * PI / 3, 2 * PI / 3, 2 * PI / 3, PI / 4, PI / 4, PI / 4, PI / 4, PI / 4]; scene.add(sonde);
+  function majSonde() {
+    renderer.readRenderTargetPixels(envRT, 672, 704, 48, 32, lu); var f, i, j, k, tot = 0, n = v3().value; somme.fill(0);
+    for (f = 0; f < 6; f++) for (j = 0; j < 16; j++) for (i = 0; i < 16; i++) {
+      var u = 2 * i / 15 - 1, v = 2 * j / 15 - 1, o = (((f > 2 ? 16 : 0) + j) * 48 + (f % 3) * 16 + i) * 4, e = lu[o + 3] ? Math.pow(2, lu[o + 3] - 128) / 255 : 0, w = Math.pow(1 + u * u + v * v, -1.5) * (i % 15 ? 1 : 0.5) * (j % 15 ? 1 : 0.5);
+      if (f === 0) n.set(1, v, u); else if (f === 1) n.set(-u, 1, -v); else if (f === 2) n.set(-u, v, 1); else if (f === 3) n.set(-1, v, -u); else if (f === 4) n.set(-u, -1, v); else n.set(u, v, -1);
+      THREE.SphericalHarmonics3.getBasisAt(n.normalize(), base9); tot += w; for (k = 0; k < 9; k++) for (var c = 0; c < 3; c++) somme[k * 3 + c] += lu[o + c] * e * w * base9[k];
+    }
+    // éclairement = π × valeur lue (déjà lissée) ; on divise par le gain de chaque bande, réappliqué dans le shader
+    for (k = 0; k < 9; k++) sonde.sh.coefficients[k].set(somme[k * 3], somme[k * 3 + 1], somme[k * 3 + 2]).multiplyScalar(4 * PI / tot * PI / AL[k]);
+  }
   function majEnv(vue, dt) {
     envT += dt; var h = vue.st.clock, pas = Q.niveau ? 14 : 30, dh = Math.abs(h - envCle[0]), change = dh > pas || Math.abs(M.c - envCle[1]) > 0.22 || Math.abs(M.f - envCle[2]) > 0.25;
     if (envRT && !perdu && (!change || (envT < 5 && dh < 60))) return;
     var ex = U.uFlash.value; U.uFlash.value = 0; var n = pmrem.fromScene(scEnv, 0, 0.1, 50); U.uFlash.value = ex;
     envCle[0] = h; envCle[1] = M.c; envCle[2] = M.f; envT = 0; perdu = false;
-    if (!envRT) { envRT = n; ctx.env = n.texture; scene.environment = n.texture; return; }
+    if (!envRT) { envRT = n; ctx.env = n.texture; scene.environment = n.texture; majSonde(); return; }
     var cible = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false; copie.m.material.uniforms.t.value = n.texture;
-    renderer.setRenderTarget(envRT); renderer.render(copie.s, copie.c); renderer.setRenderTarget(cible); renderer.autoClear = ac; copie.m.material.uniforms.t.value = null; n.dispose();
+    renderer.setRenderTarget(envRT); renderer.render(copie.s, copie.c); renderer.setRenderTarget(cible); renderer.autoClear = ac; copie.m.material.uniforms.t.value = null; n.dispose(); majSonde();
+
   }
 
   /* ---------- mise à jour ---------- */
@@ -502,7 +531,8 @@ GTC3D.parties.ciel = function (ctx) {
     for (i = 0; i < 3; i++) { cF[i] = P.hor[i] + (P.glow[i] - P.hor[i]) * s; cF[i] += (i === 0 ? sc.x : i === 1 ? sc.y : sc.z) * sd * (1 - cF[i] * 0.55) + fl * 0.2; }
     scene.fog.color.setRGB(borne(cF[0], 0, 1), borne(cF[1], 0, 1), borne(cF[2], 0, 1)); scene.fog.density = U.uDens.value;
 
-    placerOmbres(vue); majPluie(vue, dt, M.r); majHalo(dt); majEnv(vue, dt);
+    comparer(); placerOmbres(vue); majPluie(vue, dt, M.r);
+ majHalo(dt); majEnv(vue, dt);
   }
   regler(Q); ctx.nuit = 0; ctx.humide = 0; ctx.eclair = 0;
   // première texture d'environnement avant les autres parties, qui peuvent lire ctx.env dès leur création
@@ -510,5 +540,5 @@ GTC3D.parties.ciel = function (ctx) {
     var st0 = typeof BetonUI !== 'undefined' && BetonUI.state && BetonUI.state(), hd = st0 && st0.clock != null ? st0.clock : 1130;
     maj({ st: { clock: hd, player: {} }, dt: 0, lum: V.light(hd), meteo: null, x: CX, y: CY, demo: true }); M.init = false; vuSol = 0;
   } catch (e) { console.error('GTC3D ciel : ' + (e.stack || e)); }
-  return { maj: maj, qualite: regler, triangles: { horizon: geoH.attributes.position.count / 3 } };
+  return { maj: maj, qualite: regler, triangles: { horizon: triH } };
 };

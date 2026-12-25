@@ -49,6 +49,7 @@ GTC3D.parties.mobilier = function (ctx) {
   Modele.prototype.fin = function () {
     var g = new THREE.BufferGeometry(); function A(a, n) { return new THREE.BufferAttribute(new Float32Array(a), n); }
     g.setAttribute('position', A(this.p, 3)); g.setAttribute('normal', A(this.n, 3)); g.setAttribute('uv', A(this.u, 2)); g.setAttribute('color', A(this.c, 3)); g.setAttribute('aX', A(this.x, 4));
+    var n = this.p.length / 3, h = 0, r = 0, k, d = new Float32Array(n * 2); for (k = 0; k < n; k++) { h = Math.max(h, this.p[k * 3 + 1]); r = Math.max(r, Math.hypot(this.p[k * 3], this.p[k * 3 + 2])); } for (k = 0; k < n; k++) { d[k * 2] = h; d[k * 2 + 1] = r; } g.setAttribute('aH', new THREE.BufferAttribute(d, 2)); // hauteur et rayon du modèle entier
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); return g;
   };
 
@@ -155,17 +156,22 @@ GTC3D.parties.mobilier = function (ctx) {
   var tFeuille = atlasFeuilles(), tObjet = atlasObjets();
 
   /* ================= matériaux ================= */
-  var U = { uT: { value: 0 }, uFeux: { value: 0 }, uNuit: { value: 0 }, uVent: { value: 1 }, uCible: { value: 0 }, uJour: { value: 1 }, uMouille: { value: 0 } };
+  var U = { uT: { value: 0 }, uFeux: { value: 0 }, uNuit: { value: 0 }, uVent: { value: 1 }, uCible: { value: new THREE.Vector4() }, uOeil: { value: new THREE.Vector3() }, uJour: { value: 1 }, uMouille: { value: 0 } };
   function unis(sh) { for (var k in U) sh.uniforms[k] = U[k]; }
-  /* tramage : ce qui touche la caméra, ou cache le joueur, devient transparent */
-  var EFFACE_V = '\nvPc = mvPosition.xyz;';
-  var EFFACE_F = 'float zc = -vPc.z; float vis = smoothstep(10., 34., zc); vis = min(vis, 1. - (1. - smoothstep(uCible * .72, uCible * .93, zc)) * (1. - smoothstep(.2, .4, length(vPc.xy / max(zc, 1.) + vec2(0., .08))))); if (vis < .995 && vis < .12 + .88 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;\n';
+  /* Un objet entier s'efface net, sans trame, à moins de 44 unités de la caméra ou quand il coupe la ligne caméra-joueur.
+   * (uCible : position du joueur, w = 1 si elle compte ; uOeil : la caméra, que three ne transmet pas aux matériaux Lambert). Son ombre portée reste. */
+  var EFFACE_V = [
+    '#ifdef USE_INSTANCING', '{ vec3 o = instanceMatrix[3].xyz, c = uOeil; float e = length(instanceMatrix[1].xyz), top = o.y + aH.x * e; vec2 q = o.xz - c.xz;',
+    ' float g = step(44., length(vec3(q.x, c.y - clamp(c.y, o.y, top), q.y)));',
+    ' if (uCible.w > .5) { vec2 v = uCible.xz - c.xz; float l = max(length(v), 1.); v /= l; float s = dot(q, v), ligne = mix(c.y, uCible.y, clamp(s / l, 0., 1.));',
+    '  if (s > 0. && s < l && top > ligne - 3. && o.y < ligne) g = min(g, max(step(3., abs(q.x * v.y - q.y * v.x) - .3 * aH.y * e), step(l - 7., s))); }',
+    ' transformed *= g; }', '#endif'].join('\n');
   var PHASE = 'float feuU(float ax) { return mod(uFeux + ax, 24.); }\n';
   function matiere(genre, instance) {
     var veg = genre === 'veg', m = new THREE.MeshLambertMaterial({ map: veg ? tFeuille : tObjet, vertexColors: true, alphaTest: veg ? 0.5 : 0.4, side: veg ? THREE.DoubleSide : THREE.FrontSide });
     m.onBeforeCompile = function (sh) {
       unis(sh);
-      sh.vertexShader = (veg ? '#undef DOUBLE_SIDED\n' : '') + 'attribute vec4 aX; varying float vEm; varying vec3 vPc; uniform float uT, uFeux, uNuit, uVent;\n' + PHASE + sh.vertexShader
+      sh.vertexShader = (veg ? '#undef DOUBLE_SIDED\n' : '') + 'attribute vec4 aX; attribute vec2 aH; varying float vEm; uniform vec4 uCible; uniform vec3 uOeil; uniform float uT, uFeux, uNuit, uVent;\n' + PHASE + sh.vertexShader
         .replace('#include <color_vertex>', [
           'vColor = color; vEm = aX.x; float code = aX.y; float ax = 0.; vec2 orig = vec2(0.);',
           '#ifdef USE_INSTANCING', 'ax = abs(instanceMatrix[0].x) > abs(instanceMatrix[0].z) ? 0. : 12.; orig = instanceMatrix[3].xz;', '#endif',
@@ -182,17 +188,16 @@ GTC3D.parties.mobilier = function (ctx) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + [
           'if (aX.w > 0.) { float ph = uT * 1.35 + orig.x * .021 + orig.y * .017;',
           ' transformed.x += (sin(ph + position.y * .03) + .4 * sin(ph * 2.3)) * aX.w * uVent * 1.3; transformed.z += cos(ph * .8 + position.y * .03) * aX.w * uVent;',
-          ' transformed += normal * sin(uT * 3.4 + dot(position, vec3(.33, .21, .29)) + orig.x) * aX.w * uVent * .55; }'
-        ].join('\n'))
-        .replace('#include <project_vertex>', '#include <project_vertex>' + EFFACE_V);
+          ' transformed += normal * sin(uT * 3.4 + dot(position, vec3(.33, .21, .29)) + orig.x) * aX.w * uVent * .55; }', EFFACE_V
+        ].join('\n'));
       if (veg) sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\nvIndirectFront = vIndirectFront * 1.35 + vLightFront * .1; vLightFront *= .86;');
-      sh.fragmentShader = (veg ? '#undef DOUBLE_SIDED\n' : '') + 'varying float vEm; varying vec3 vPc; uniform float uCible;\n' + sh.fragmentShader
-        .replace('#include <map_fragment>', EFFACE_F + '#include <map_fragment>').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vEm;');
+      sh.fragmentShader = (veg ? '#undef DOUBLE_SIDED\n' : '') + 'varying float vEm;\n' + sh.fragmentShader
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vEm;');
     };
     m.customProgramCacheKey = function () { return 'mobilier-' + genre + (instance ? 'i' : 's'); };
     return m;
   }
-  var MDUR = matiere('dur', true), MFIXE = matiere('dur', false), MVEG = matiere('veg', true);
+  var MDUR = matiere('dur', true), MFIXE = matiere('dur', false), MVEG = matiere('veg', true), MTOUFFE = matiere('veg', true); MTOUFFE.side = THREE.FrontSide; // haies et couronnes lointaines : les feuilles du dos sont cachées par celles de devant (palmes : deux faces)
   var PROF = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tFeuille, alphaTest: 0.5 });
 
   var BR_V = '#include <fog_pars_vertex>\n', BR_F = '#include <fog_pars_fragment>\nfloat voile() {\n#ifdef USE_FOG\n#ifdef FOG_EXP2\nreturn exp(-fogDensity * fogDensity * fogDepth * fogDepth);\n#else\nreturn 1. - smoothstep(fogNear, fogFar, fogDepth);\n#endif\n#else\nreturn 1.;\n#endif\n}\n';
@@ -203,9 +208,10 @@ GTC3D.parties.mobilier = function (ctx) {
   /* halos : matrice = [taille, code, 0] + position ; code 10 = feu tricolore (couleur et hauteur selon la phase) */
   var MHALO = lueur('void main() { vec3 c = instanceMatrix[3].xyz; float s = instanceMatrix[0].x, code = instanceMatrix[0].y; vC = vec4(instanceColor, 1.); if (code > 9.5) { float u = feuU(code > 10.5 ? 12. : 0.); if (u < 9.4) { c.y -= 4.6; vC.rgb = vec3(.1, 1., .42); } else if (u < 11.4) vC.rgb = vec3(1., .62, .1); else { c.y += 4.6; vC.rgb = vec3(1., .12, .08); } } else if (code > 1.5) vC.a = smoothstep(.55, .6, fract(uT * .55 + c.x * .013)); vec4 mvPosition = viewMatrix * vec4(c, 1.); float d = -mvPosition.z; mvPosition.xyz *= 1. - 5. / max(d, 20.); s *= 1. + d * .0011; mvPosition.xy += position.xy * s; vQ = position.xy * 2.; vC.a *= smoothstep(15., 70., d) * uNuit; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     'void main() { float d = length(vQ); if (d > 1.) discard; float a = pow(1. - d, 2.6) * .55 + exp(-d * d * 60.) * .9; gl_FragColor = vec4(vC.rgb * a * vC.a * (.35 + .65 * voile()), 1.); }', { add: true });
-  var MFLAQUE = lueur('void main() { vec4 mvPosition = viewMatrix * instanceMatrix * vec4(position, 1.); vQ = uv * 2. - 1.; vC = vec4(instanceColor, uNuit); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-    'void main() { float d = length(vQ); if (d > 1.) discard; float a = pow(1. - d, 1.7) * .5 + exp(-d * d * 9.) * .14; gl_FragColor = vec4(vC.rgb * a * vC.a * (1. + uMouille * .5) * voile(), 1.); }', { add: true, sol: true });
-  var MOMBRE = lueur('void main() { vec4 mvPosition = viewMatrix * instanceMatrix * vec4(position, 1.); vQ = uv * 2. - 1.; vC = vec4(instanceColor.r); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+  /* flaque de lampadaire : une nappe à hauteur de trottoir, une à hauteur de chaussée ; chacune ne garde que son sol, donc rien ne flotte devant les roues */
+  var MFLAQUE = lueur('varying vec3 vS; void main() { vec4 w = instanceMatrix * vec4(position, 1.), mvPosition = viewMatrix * w; vQ = uv * 2. - 1.; vC = vec4(instanceColor, uNuit); vS = vec3(w.xz, normal.y); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+    'varying vec3 vS; void main() { float d = length(vQ); if (d > 1.) discard; vec2 r = step(mod(vS.xy, ' + (P * T).toFixed(1) + '), vec2(' + (2 * T).toFixed(1) + ')); if (abs(max(r.x, r.y) - vS.z) > .5) discard; float a = pow(1. - d, 1.7) * .5 + exp(-d * d * 9.) * .14; gl_FragColor = vec4(vC.rgb * a * vC.a * (1. + uMouille * .5) * voile(), 1.); }', { add: true, sol: true });
+  var MOMBRE = lueur('void main() { vec4 mvPosition = viewMatrix * instanceMatrix * vec4(position, 1.); vQ = uv * 2. - 1.; vC = vec4(instanceColor.r * smoothstep(38., 58., distance(instanceMatrix[3].xz, cameraPosition.xz))); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     'void main() { float d = max(length(vQ), .0); if (d > 1.) discard; gl_FragColor = vec4(.02, .02, .05, smoothstep(1., .15, d) * vC.x * voile()); }', { sol: true });
 
   /* ================= modèles : végétation ================= */
@@ -350,13 +356,13 @@ GTC3D.parties.mobilier = function (ctx) {
     for (i = 0; i < n; i++) { c = idCase(t.items[i].x, t.items[i].y); (par[c] || (par[c] = [])).push(t.items[i]); }
     t.M = new Float32Array(n * 16); t.C = new Float32Array(n * 3);
     for (c in par) { var l = par[c], d = k; for (i = 0; i < l.length; i++, k++) { l[i].k = k; t.M.set(l[i].m, k * 16); t.C.set(l[i].c, k * 3); } t.cases.push({ c: +c, n: l.length, m: t.M.subarray(d * 16, k * 16), t: t.C.subarray(d * 3, k * 3) }); }
-    var me = t.mesh = new THREE.InstancedMesh(t.geo, t.o.mat || (t.o.veg ? MVEG : MDUR), n); me.frustumCulled = false; me.instanceMatrix.setUsage(THREE.DynamicDrawUsage); me.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); me.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    var me = t.mesh = new THREE.InstancedMesh(t.geo, t.o.mat || (t.o.veg ? (t.o.veg > 1 ? MTOUFFE : MVEG) : MDUR), n); me.frustumCulled = false; me.instanceMatrix.setUsage(THREE.DynamicDrawUsage); me.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); me.instanceColor.setUsage(THREE.DynamicDrawUsage);
     me.count = 0; me.visible = false; me.name = 'mobilier-' + t.nom; if (t.o.veg) me.customDepthMaterial = PROF; if (t.o.ordre) me.renderOrder = t.o.ordre; scene.add(me); t.tris = (t.geo.index ? t.geo.index.count : t.geo.attributes.position.count) / 3; ombrer(t); t.items = null;
   }
   function ombrer(t) { if (t.mesh) { t.mesh.castShadow = !!t.o.ombre && ctx.q.niveau >= t.o.ombre; t.mesh.receiveShadow = !t.o.mat && ctx.q.ombres; } }
   var demo = false;
   function remplir(t) {
-    var me = t.mesh; if (!me) return; var o = t.o, f = o.fixe ? 1 : [0.62, 1, 1.25][ctx.q.niveau], r = (o.rayon || 700) * f, r0 = (o.rmin || 0) * f, n = 0, A = me.instanceMatrix.array, B = me.instanceColor.array, l = t.cases, i, c, d;
+    var me = t.mesh; if (!me) return; var o = t.o, f = o.fixe ? 1 : [0.55, 1, 1.25][ctx.q.niveau], r = (o.rayon || 700) * f, r0 = (o.rmin || 0) * f, n = 0, A = me.instanceMatrix.array, B = me.instanceColor.array, l = t.cases, i, c, d;
     if (demo && o.garde) r = 1e5;
     if (!(o.nuit && U.uNuit.value < 0.02)) for (i = 0; i < l.length; i++) { c = l[i]; d = cD[c.c]; if (d > r || d < r0 || (!cV[c.c] && !(o.ombre && d < 300))) continue; A.set(c.m, n * 16); B.set(c.t, n * 3); n += c.n; }
     me.count = n; me.visible = n > 0; t.sale = false; if (!n) return;
@@ -368,21 +374,25 @@ GTC3D.parties.mobilier = function (ctx) {
     dern.t += dt; var bouge = Math.abs(cx - dern.x) + Math.abs(cy - dern.y);
     if (!force && dern.t < 1.2 && bouge < 36 && fx * dern.fx + fy * dern.fy > 0.9955) return;
     dern.x = cx; dern.y = cy; dern.fx = fx; dern.fy = fy; dern.t = 0;
-    var tg = Math.tan(ctx.camera.fov * PI / 360) * ctx.camera.aspect * 1.12 + 0.1, i;
+    var tg = Math.tan(ctx.camera.fov * PI / 360) * ctx.camera.aspect * 1.12 + 0.1, i; dern.tg = tg;
     for (i = 0; i < NCA; i++) { var dx = (i % NC + 0.5) * CT - cx, dy = (Math.floor(i / NC) + 0.5) * CT - cy, av = dx * fx + dy * fy; cD[i] = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 60); cV[i] = av > -170 && Math.abs(dx * fy - dy * fx) < Math.max(0, av) * tg + 190 ? 1 : 0; }
     for (i = 0; i < liste.length; i++) remplir(liste[i]);
+    if (roue) roue.n.visible = enVue(roue.x, roue.y, 230); if (iGrue) iGrue.visible = grues.some(function (g) { return enVue(g.x, g.y, 250); });
   }
+  function enVue(x, y, r) { var dx = x - dern.x, dy = y - dern.y, av = dx * dern.fx + dy * dern.fy; return demo || (av > -r && Math.hypot(dx, dy) < [1500, 3000, 1e5][ctx.q.niveau] && Math.abs(dx * dern.fy - dy * dern.fx) < Math.max(0, av) * dern.tg + r); }
 
   var carre = new THREE.PlaneGeometry(1, 1), carreSol = new THREE.PlaneGeometry(1, 1); carreSol.rotateX(-PI / 2);
+  var solDouble = new THREE.BufferGeometry(); // normal.y = 1 pour la nappe de la chaussée
+  (function () { var p = [], n = [], u = [], k, c = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]; for (k = 0; k < 8; k++) { p.push(c[k % 4][0], k < 4 ? 0 : -SOL, c[k % 4][1]); n.push(0, k < 4 ? 0 : 1, 0); u.push(c[k % 4][0] + 0.5, 0.5 - c[k % 4][1]); } solDouble.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); solDouble.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); solDouble.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); solDouble.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); })();
   var PRES = 265;
   type('arbreA', mArbreA(), { veg: 1, rayon: PRES, ombre: 1 }); type('arbreB', mArbreB(), { veg: 1, rayon: PRES, ombre: 1 }); type('pin', mPin(), { veg: 1, rayon: PRES, ombre: 1 }); type('palmier', mPalmier(), { veg: 1, rayon: PRES, ombre: 1 });
-  type('loinArbre', mLoinArbre(), { veg: 1, rmin: PRES, rayon: 2300, garde: 1 }); type('loinPin', mLoinPin(), { veg: 1, rmin: PRES, rayon: 2300, garde: 1 }); type('loinPalmier', mPalmier(true), { veg: 1, rmin: PRES, rayon: 2300, garde: 1 });
-  type('haie', mHaie(), { veg: 1, rayon: 950 }); type('massif', mMassif(), { veg: 1, rayon: 620 });
+  type('loinArbre', mLoinArbre(), { veg: 2, rmin: PRES, rayon: 2300, garde: 1 }); type('loinPin', mLoinPin(), { veg: 2, rmin: PRES, rayon: 2300, garde: 1 }); type('loinPalmier', mPalmier(true), { veg: 1, rmin: PRES, rayon: 2300, garde: 1 });
+  type('haie', mHaie(), { veg: 2, rayon: 950 }); type('massif', mMassif(), { veg: 2, rayon: 620 });
   type('lampA', mLampA(), { rayon: 560, ombre: 1 }); type('lampB', mLampB(), { rayon: 560, ombre: 1 }); type('lampLoin', mLampLoin(), { rmin: 560, rayon: 1500, garde: 1 });
   type('feu', mFeu(), { rayon: 720, ombre: 2 }); type('panneau', mPanneau(), { rayon: 560 }); type('banc', mBanc(), { rayon: 480 }); type('poubelle', mPoubelle(), { rayon: 460 }); type('borne', mBorne(), { rayon: 440 }); type('boite', mBoite(), { rayon: 500 });
   type('abri', mAbri(), { rayon: 850, ombre: 2 }); type('kiosque', mKiosque(), { rayon: 950, ombre: 2 }); type('terrasse', mTerrasse(), { rayon: 620, ombre: 2 }); type('cone', mCone(), { rayon: 420 }); type('barriere', mBarriere(), { rayon: 560 });
   type('caisses', mCaisses(), { rayon: 620 }); type('palettes', mPalettes(), { rayon: 560 }); type('bac', mBac(), { rayon: 620 });
-  type('ombre', carreSol, { mat: MOMBRE, rayon: 700, ordre: 1 }); type('flaque', carreSol, { mat: MFLAQUE, rayon: 1500, nuit: 1, ordre: 2, garde: 1 }); type('halo', carre, { mat: MHALO, rayon: 2600, nuit: 1, ordre: 6, garde: 1 });
+  type('ombre', carreSol, { mat: MOMBRE, rayon: 700, ordre: 1 }); type('flaque', solDouble, { mat: MFLAQUE, rayon: 1500, nuit: 1, ordre: 2, garde: 1 }); type('halo', carre, { mat: MHALO, rayon: 2600, nuit: 1, ordre: 6, garde: 1 });
 
   /* ================= placement ================= */
   var LG = 12 * T, blocs = {}, renv = [];
@@ -404,13 +414,14 @@ GTC3D.parties.mobilier = function (ctx) {
   function arbre(esp, x, y, s) {
     var a = alea() * 6.283, c = choix(TV), sol = ctx.solY(x, y), cl; sol = sol < 0 ? SOL : sol;
     if (esp === 'arbreB') c = choix(FL); cl = esp === 'arbreB' ? fois(c, 0.95) : [VH[0] * c[0] * 0.9, VH[1] * c[1] * 0.9, VH[2] * c[2] * 0.9];
-    var sy = s * entre(0.94, 1.12), l = esp === 'pin' ? 'loinPin' : esp === 'palmier' ? 'loinPalmier' : 'loinArbre'; mettre(esp, x, y, sol, a, s, c, sy); mettre(l, x, y, sol, a, s, cl, esp === 'arbreB' ? sy * 0.88 : sy);
+    var sy = s * entre(0.94, 1.12), l = esp === 'pin' ? 'loinPin' : esp === 'palmier' ? 'loinPalmier' : 'loinArbre'; var dr = (x - ROUE.x + y - ROUE.y) / Math.SQRT2; if (dr > 18 && dr < 125 && Math.abs(x - ROUE.x - y + ROUE.y) / Math.SQRT2 < 58) return; // l'enseigne de la grande roue reste lisible
+    mettre(esp, x, y, sol, a, s, c, sy); mettre(l, x, y, sol, a, s, cl, esp === 'arbreB' ? sy * 0.88 : sy);
     ombrePose(x, y, 0, 30 * s, 30 * s, 0.3); ombrePose(x, y, 0, 8 * s, 8 * s, 0.6);
   }
   function lampadaire(style, x, y, a) {
     var it = mettre(style, x, y, SOL, a, 1, style === 'lampA' ? choix([lin('#c0392b'), lin('#1f6f8b'), lin('#d08a1e'), lin('#2e7d4f')]) : BLANC), lo = mettre('lampLoin', x, y, SOL, a, style === 'lampA' ? 1 : 0.8), d = style === 'lampA' ? 18 : 0, hx = x + Math.cos(a) * d, hy = y + Math.sin(a) * d, h = style === 'lampA' ? 63 : 46;
     var coul = style === 'lampA' ? [1, 0.72, 0.38] : [1, 0.66, 0.28], ha = mettreHalo(hx, hy, h, style === 'lampA' ? 34 : 38, coul, 0), r = style === 'lampA' ? 150 : 116;
-    qt.setFromAxisAngle(HAUTY, 0); m4.compose(v3.set(hx + Math.cos(a) * d * 0.4, SOL + 0.45, hy + Math.sin(a) * d * 0.4), qt, ech.set(r, 1, r)); var fl = { t: types.flaque, k: 0, x: x, y: y, m: m4.elements.slice(), c: fois(coul, 0.74) }; types.flaque.items.push(fl);
+    qt.setFromAxisAngle(HAUTY, 0); m4.compose(v3.set(hx + Math.cos(a) * d * 0.4, SOL + 0.3, hy + Math.sin(a) * d * 0.4), qt, ech.set(r, 1, r)); var fl = { t: types.flaque, k: 0, x: x, y: y, m: m4.elements.slice(), c: fois(coul, 0.74) }; types.flaque.items.push(fl);
     ombrePose(x, y, 0, 9, 9, 0.7); renversable(it, 2, 60, 'mat', [lo, ha, fl]);
   }
   function petit(nom, bx, by, c, s, d, bande, e, o) {
@@ -442,7 +453,7 @@ GTC3D.parties.mobilier = function (ctx) {
         else if (D === 'banlieue' && k % 2 === (c % 2)) { esp = (bx * 3 + by) % 2 ? 'arbreB' : 'arbreA'; sc = entre(0.66, 0.88); }
         else if (D === 'villas' && k % 2 === 1) { esp = (bx + by) % 2 ? 'arbreB' : 'palmier'; sc = entre(0.72, 0.95); }
         else if (D === 'port' && !bassin && k === 2) { esp = 'palmier'; sc = 0.85; }
-        if (!esp || !reserver(bx, by, c, s0, 6, 0)) return; var r = pt(bx, by, c, s0, e); arbre(esp, r.x, r.y, sc);
+        if (!esp || !reserver(bx, by, c, s0, 6, 0)) return; var r = pt(bx, by, c, s0, e); if (!presDe(ville.places, r.x, r.y, 78)) arbre(esp, r.x, r.y, sc); // l'enseigne d'un lieu nommé reste dégagée
       });
       // petit mobilier au bord de la route
       var gris2 = [lin('#d8d2c0'), lin('#e0a030'), lin('#4c93c0')];
@@ -467,7 +478,7 @@ GTC3D.parties.mobilier = function (ctx) {
     ville.trees.forEach(function (t, i) {
       var x = t.x, y = t.y, D2 = V.districtAt(x, y), dx = x - ROUE.x, dy = y - ROUE.y, n = (dx + dy) / Math.SQRT2; if (Math.abs(n) < 40 && Math.abs(dx - dy) / Math.SQRT2 < 130) { var po = (n < 0 ? -40 - n : 40 - n) / Math.SQRT2; x += po; y += po; }
       if (D2 === 'banlieue') { var X0 = (Math.floor(x / T / P) * P + 3) * T, Y0 = (Math.floor(y / T / P) * P + 3) * T, u = x - X0, w = y - Y0; if (u > 126 && u < 194) { u = i % 2 || w < 128 ? 183 : 137; if (w > 143 && w < 177) w = w < 160 ? 137 : 183; } x = X0 + u; y = Y0 + w; }
-      if (!libre(x, y) || Math.hypot(x - (3 * P + 11.2) * T, y - (3 * P + 11.2) * T) < 62) return; arbre(D2 === 'villas' ? (i % 3 === 0 ? 'arbreB' : 'pin') : i % 4 === 1 ? 'arbreB' : 'arbreA', x, y, t.r / 19 * (D2 === 'villas' ? 0.95 : 1));
+      if (!libre(x, y) || Math.hypot(x - (3 * P + 11.2) * T, y - (3 * P + 11.2) * T) < 62 || presDe(ville.places, x, y, 78)) return; arbre(D2 === 'villas' ? (i % 3 === 0 ? 'arbreB' : 'pin') : i % 4 === 1 ? 'arbreB' : 'arbreA', x, y, t.r / 19 * (D2 === 'villas' ? 0.95 : 1));
     });
   }
   var MF = [lin('#e0355f'), lin('#f0b428'), lin('#e8e2ee'), lin('#9a4fd8'), lin('#ee6a2a')], PAR = [lin('#c8323a'), lin('#e8dcc0'), lin('#1d7f86'), lin('#d9921e')], ROUE = null;
@@ -512,7 +523,7 @@ GTC3D.parties.mobilier = function (ctx) {
   }
 
   /* ================= monuments ================= */
-  var fixe = new Modele(), fixe2 = new Modele(), groupes = [], bateaux = [], grues = [], cheminees = [], phare = null, roue = null;
+  var fixe = null, fixes = [], fixe2 = new Modele(), groupes = [], bateaux = [], grues = [], cheminees = [], phare = null, roue = null;
   function instances(geo, n, m, ombre) { var me = new THREE.InstancedMesh(geo, m || MDUR, n); me.frustumCulled = false; me.instanceMatrix.setUsage(THREE.DynamicDrawUsage); me.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); me.castShadow = !!ombre && ctx.q.ombres; me.receiveShadow = !m; me.userData.ombre = ombre; scene.add(me); groupes.push(me); return me; }
   function poutre(M, a, b, l, n, col, r) { // poutre treillis carrée de côté l entre deux points
     var d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(HAUTY, d.normalize()), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], i, k;
@@ -584,8 +595,8 @@ GTC3D.parties.mobilier = function (ctx) {
   };
 
   placer();
-  ville.decos.forEach(function (d) { if (d.k === 'chimney') cheminee(d); else if (d.k === 'crane') { socleGrue(d); grues.push(d); } else if (d.k === 'phare') monterPhare(d); else if (d.k === 'wheel') monterRoue(d); else if (d.k === 'boat') bateaux.push(d); });
-  var mFixe = new THREE.Mesh(fixe.fin(), MFIXE); mFixe.frustumCulled = false; mFixe.castShadow = ctx.q.ombres; mFixe.receiveShadow = ctx.q.ombres; mFixe.userData.ombre = 1; groupes.push(mFixe); scene.add(mFixe);
+  ville.decos.forEach(function (d) { fixes.push(fixe = new Modele()); if (d.k === 'chimney') cheminee(d); else if (d.k === 'crane') { socleGrue(d); grues.push(d); } else if (d.k === 'phare') monterPhare(d); else if (d.k === 'wheel') monterRoue(d); else if (d.k === 'boat') bateaux.push(d); });
+  fixes.forEach(function (F) { if (!F.p.length) return; var m = new THREE.Mesh(F.fin(), MFIXE); m.name = 'mobilier-monument'; m.castShadow = m.receiveShadow = ctx.q.ombres; m.userData.ombre = 1; groupes.push(m); scene.add(m); }); // un par monument : éliminé hors champ
   var mPhare = new THREE.Mesh(fixe2.fin(), MFIXE); mPhare.userData.ombre = 0; groupes.push(mPhare); scene.add(mPhare);
   var iGrue = grues.length ? instances(mGrue(), grues.length, null, 0) : null, iBateau = bateaux.length ? instances(mBateau(), bateaux.length, null, 0) : null;
   grues.forEach(function (d, i) { var c = choix([lin('#a8322c'), lin('#1f6b8f'), lin('#2f7a56'), lin('#b8621a')]); iGrue.instanceColor.setXYZ(i, c[0], c[1], c[2]); }); bateaux.forEach(function (d, i) { var c = lin(d.c); iBateau.instanceColor.setXYZ(i, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); });
@@ -599,7 +610,7 @@ GTC3D.parties.mobilier = function (ctx) {
       'void main() { vec3 b = instanceMatrix[3].xyz; float s = instanceMatrix[0].x, ty = instanceMatrix[0].y, ph = instanceMatrix[0].z, rot, k; vec3 p = b; float al;',
       'if (ty < .5) { k = fract(uT * .055 + ph); p.y += k * 150. * (1.15 - .4 * k); p.x += k * k * 120. + sin(ph * 40. + uT * .3) * 9. * k; p.z += k * k * 46. + cos(ph * 60. + uT * .25) * 9. * k; s *= .5 + 2.9 * k; al = smoothstep(0., .08, k) * (1. - k) * .62; rot = ph * 40. + uT * .12; float g = mix(.55, .92, k) * mix(.16, 1., uJour); vC = vec4(vec3(g, g * .98, g * .96), al); }',
       'else { k = fract(uT * .9 + ph); float a = ph * 397., v = fract(ph * 31.7), hm = mix(46., 82., v * v); p.y += 1. + 4. * hm * k * (1. - k); float e = k * mix(26., 7., v); p.x += cos(a) * e + sin(uT * 9. + ph * 50.) * k; p.z += sin(a) * e; s *= .55 + k * 1.1; al = (k < .5 ? .95 : 1.7 * (1. - k) + .1); rot = 0.; vC = vec4(vec3(.8, .92, 1.) * mix(.4, 1.05, uJour), al * step(.1, instanceMatrix[0].x)); }',
-      'vec4 mvPosition = viewMatrix * vec4(p, 1.); float c = cos(rot), si = sin(rot); mvPosition.xy += mat2(c, si, -si, c) * (position.xy * (ty > .5 ? vec2(.8, 1.9) : vec2(1.))) * s; vQ = uv; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}'].join('\n'),
+      'vec4 mvPosition = viewMatrix * vec4(p, 1.); vC.a *= smoothstep(30., 110., -mvPosition.z); float c = cos(rot), si = sin(rot); mvPosition.xy += mat2(c, si, -si, c) * (position.xy * (ty > .5 ? vec2(.8, 1.9) : vec2(1.))) * s; vQ = uv; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}'].join('\n'),
       'uniform sampler2D tx; void main() { float a = texture2D(tx, vQ).a; gl_FragColor = vec4(vC.rgb, min(1., a * 1.5) * vC.a * voile()); }', { u: { tx: { value: tx } } });
     iFumee = new THREE.InstancedMesh(carre, m, n); iFumee.frustumCulled = false; iFumee.renderOrder = 5; var A = iFumee.instanceMatrix.array, k = 0;
     for (i = 0; i < MJ * NJ; i++, k++) { A[k * 16] = 0; A[k * 16 + 1] = 1; A[k * 16 + 2] = (i + alea()) / NJ; A[k * 16 + 15] = 1; } jetPos = 0;
@@ -708,7 +719,7 @@ GTC3D.parties.mobilier = function (ctx) {
   function maj(vue) {
     var dt = Math.min(0.1, vue.dt || 0), i, n = ctx.nuit != null ? ctx.nuit : vue.lum ? Math.min(1, vue.lum.dark / 0.5) : 0, cam = ctx.camera, t = U.uT.value += dt;
     demo = vue.demo; U.uNuit.value = n; U.uJour.value = 1 - n; U.uFeux.value = (vue.t || 0) % 2400; U.uMouille.value = ctx.humide || 0; if (t > 7200) U.uT.value = 0;
-    U.uVent.value += (((vue.orage ? 2.6 : vue.meteo && vue.meteo.rain > 0 ? 1.7 : 1)) - U.uVent.value) * Math.min(1, dt); U.uCible.value = vue.demo || vue.capot ? 0 : Math.sqrt(Math.pow(cam.position.x - vue.x, 2) + Math.pow(cam.position.z - vue.y, 2));
+    U.uVent.value += (((vue.orage ? 2.6 : vue.meteo && vue.meteo.rain > 0 ? 1.7 : 1)) - U.uVent.value) * Math.min(1, dt); U.uOeil.value.setFromMatrixPosition(cam.matrixWorld); U.uCible.value.set(vue.x, ctx.cam.h + 14, vue.y, vue.demo || vue.capot ? 0 : 1);
     var bascule = (n > 0.02) !== (nuitAv > 0.02); nuitAv = n; trier(dt, bascule);
     if (dt > 0) { if (vue.st && !vue.demo) testerVoitures(vue.st); majRenverses(dt); } for (i = 0; i < liste.length; i++) if (liste[i].sale) remplir(liste[i]);
     if (roue) { var a = t * 0.075; roue.rot.rotation.z = a; for (i = 0; i < NG; i++) { var b = a + i / NG * 2 * PI, u = Math.cos(b) * RR, h = Math.sin(b) * RR; qt.setFromAxisAngle(HAUTY, PI / 4); qt2.setFromAxisAngle(v3b.set(0, 0, 1), Math.sin(t * 0.9 + i) * 0.05); qt.multiply(qt2); m4.compose(v3.set(roue.x + u * Math.SQRT1_2, HR + h, roue.y - u * Math.SQRT1_2), qt, ech.set(1, 1, 1)); m4.toArray(roue.n.instanceMatrix.array, i * 16); } roue.n.instanceMatrix.needsUpdate = true; }

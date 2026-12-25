@@ -1,5 +1,6 @@
 /* Grand Thune City 3D — partie « monde » : sol, routes, quais, bâtiments, enseignes, fenêtres allumées, monuments.
- * Toute la ville est fusionnée par matériau (un « lot » = un appel de dessin). Rien n'est lu dans un fichier :
+ * Toute la ville est fusionnée par matériau (un « lot »). Les lots lourds sont découpés en carrés, éliminés hors champ, et leurs
+ * petits détails ne sont dessinés que de près (voir « maille » et « DECOUPE »). Rien n'est lu dans un fichier :
  * les textures sont peintes ici, les commerces et les publicités sont inventés.
  * Repère : X = x ville, Z = y ville, Y = hauteur. Voir docs/2026-12-25-gtc-3d-design.md.
  */
@@ -26,18 +27,19 @@ GTC3D.parties.monde = function (ctx) {
   var BLANC = [1, 1, 1];
 
   /* ---------- lots : géométrie fusionnée ---------- */
-  function Lot(ech) { this.p = []; this.n = []; this.u = []; this.c = []; this.g = []; this.i = []; this.ech = ech || 64; }
-  Lot.prototype.s = function (x, y, z, nx, ny, nz, u, v, c, g) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(c[0], c[1], c[2]); this.g.push(g || 0); return this.p.length / 3 - 1; };
+  function Lot(ech) { this.p = []; this.n = []; this.u = []; this.c = []; this.g = []; this.i = []; this.f = []; this.fin = 0; this.ech = ech || 64; }
+  /* fin : 1 pour un petit détail (moins de 3 unités de large, petite boule), invisible au loin */
+  Lot.prototype.s = function (x, y, z, nx, ny, nz, u, v, c, g) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(c[0], c[1], c[2]); this.g.push(g || 0); this.f.push(this.fin); return this.p.length / 3 - 1; };
   Lot.prototype.tri = function (a, b, c) { this.i.push(a, b, c); };
   /* Quadrilatère a,b,c,d (sens direct vu de face), uv donnés par coins (u0,v0) → (u1,v1). */
   Lot.prototype.quad = function (a, b, c, d, u0, v0, u1, v1, bas, haut, g) {
     var ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], fx = d[0] - a[0], fy = d[1] - a[1], fz = d[2] - a[2];
     if (Math.abs(fx) + Math.abs(fy) + Math.abs(fz) < 1e-6) { fx = c[0] - a[0]; fy = c[1] - a[1]; fz = c[2] - a[2]; }
     var nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
-    haut = haut || bas;
+    haut = haut || bas; var av = this.fin, l1 = Math.abs(ex) + Math.abs(ey) + Math.abs(ez), l2 = Math.abs(fx) + Math.abs(fy) + Math.abs(fz); if (l1 < 3 || l2 < 3 || l1 + l2 < 20) this.fin = 1;
     var i = this.s(a[0], a[1], a[2], nx, ny, nz, u0, v0, bas, g); this.s(b[0], b[1], b[2], nx, ny, nz, u1, v0, bas, g);
     this.s(c[0], c[1], c[2], nx, ny, nz, u1, v1, haut, g); this.s(d[0], d[1], d[2], nx, ny, nz, u0, v1, haut, g);
-    this.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    this.i.push(i, i + 1, i + 2, i, i + 2, i + 3); this.fin = av;
   };
   /* Triangle libre avec uv planaires. */
   Lot.prototype.trig = function (a, b, c, col, g) {
@@ -63,11 +65,11 @@ GTC3D.parties.monde = function (ctx) {
   /* Tronc de cône vertical à n côtés ; chapeau : 1 dessus, 2 dessous. */
   Lot.prototype.cyl = function (cx, cz, r0, r1, h0, h1, n, col, chapeau, g, dephase, rep) {
     var i, a, b, d = dephase || 0, e = this.ech, k = rep || Math.max(1, Math.round(2 * PI * r0 / e)), pente = (r0 - r1) / Math.max(1e-6, h1 - h0), base, l = Math.sqrt(1 + pente * pente);
-    base = this.p.length / 3;
+    base = this.p.length / 3; var av = this.fin; if (Math.max(r0, r1) < 7 || (Math.abs(h1 - h0) < 3 && r0 < 16)) this.fin = 1;
     for (i = 0; i <= n; i++) { a = d - i / n * 2 * PI; var ca = Math.cos(a), sa = Math.sin(a); this.s(cx + ca * r0, h0, cz + sa * r0, ca / l, pente / l, sa / l, i / n * k, h0 / e, col, g); this.s(cx + ca * r1, h1, cz + sa * r1, ca / l, pente / l, sa / l, i / n * k, h1 / e, col, g); }
     for (i = 0; i < n; i++) { b = base + i * 2; this.i.push(b, b + 2, b + 3, b, b + 3, b + 1); }
     if (chapeau & 1) this.disque(cx, cz, r1, h1, n, col, g, d);
-    if (chapeau & 2) this.disque(cx, cz, r0, h0, n, col, g, d, true);
+    if (chapeau & 2) this.disque(cx, cz, r0, h0, n, col, g, d, true); this.fin = av;
   };
   Lot.prototype.disque = function (cx, cz, r, h, n, col, g, d, dessous) {
     var e = this.ech, c = this.s(cx, h, cz, 0, dessous ? -1 : 1, 0, cx / e, -cz / e, col, g), i;
@@ -80,13 +82,14 @@ GTC3D.parties.monde = function (ctx) {
   };
   /* Ellipsoïde orientable (rot autour de Y). */
   Lot.prototype.boule = function (cx, cy, cz, rx, ry, rz, n, m, col, rot, g, penche) {
+    var av = this.fin; if (Math.max(rx, ry, rz) < 11) this.fin = 1;
     var base = this.p.length / 3, i, j, cr = Math.cos(rot || 0), sr = Math.sin(rot || 0), cp = Math.cos(penche || 0), sp = Math.sin(penche || 0);
     for (j = 0; j <= m; j++) for (i = 0; i <= n; i++) {
       var t = j / m * PI, a = -i / n * 2 * PI, x = Math.sin(t) * Math.cos(a), y = Math.cos(t), z = Math.sin(t) * Math.sin(a), nx = x / rx, ny = y / ry, nz = z / rz, l = Math.sqrt(nx * nx + ny * ny + nz * nz); nx /= l; ny /= l; nz /= l;
       x *= rx; y *= ry; z *= rz; var x1 = x * cp - y * sp, y1 = x * sp + y * cp, n1 = nx * cp - ny * sp, n2 = nx * sp + ny * cp;
       this.s(cx + x1 * cr - z * sr, cy + y1, cz + x1 * sr + z * cr, n1 * cr - nz * sr, n2, n1 * sr + nz * cr, i / n * 2, 1 - j / m, col, g);
     }
-    for (j = 0; j < m; j++) for (i = 0; i < n; i++) { var a0 = base + j * (n + 1) + i, b0 = a0 + n + 1; if (j) this.i.push(a0, b0, a0 + 1); if (j < m - 1) this.i.push(a0 + 1, b0, b0 + 1); }
+    for (j = 0; j < m; j++) for (i = 0; i < n; i++) { var a0 = base + j * (n + 1) + i, b0 = a0 + n + 1; if (j) this.i.push(a0, b0, a0 + 1); if (j < m - 1) this.i.push(a0 + 1, b0, b0 + 1); } this.fin = av;
   };
   /* Barre entre deux points, section carrée. */
   Lot.prototype.barre = function (a, b, r, col, g) {
@@ -103,10 +106,22 @@ GTC3D.parties.monde = function (ctx) {
     var g = new THREE.BufferGeometry(); if (!this.i.length) return null;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.n), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3));
-    g.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(this.g), 1)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.i), 1));
-    var m = new THREE.Mesh(g, mat); m.name = 'monde-' + nom; m.receiveShadow = recoit !== false; m.matrixAutoUpdate = false; m.frustumCulled = false; groupe.add(m);
-    this.p = this.n = this.u = this.c = this.g = this.i = null; return m;
+    g.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(this.g), 1));
+    /* Découpe : chaque morceau partage les sommets et n'a que ses propres indices. d = [côtés du damier des grandes pièces, damier des détails (0 : ne pas les séparer), portée]. */
+    var d = DECOUPE[nom] || [1, 0, 0], sacs = {}, me = this, I = this.i, k, cle, mailles = [];
+    for (k = 0; k < I.length; k += 3) {
+      var a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, fin = d[1] && this.f[I[k]] ? 1 : 0, n = fin ? d[1] : d[0], q = function (o) { return Math.max(0, Math.min(n - 1, Math.floor((me.p[a + o] + me.p[b + o] + me.p[c + o]) / 3 / MONDE * n))); };
+      cle = n < 2 ? fin + '-0-0' : fin + '-' + q(0) + '-' + q(2); (sacs[cle] || (sacs[cle] = [])).push(I[k], I[k + 1], I[k + 2]);
+    }
+    for (cle in sacs) {
+      var l = sacs[cle], s = new THREE.BufferGeometry(), bo = new THREE.Box3(), v = new THREE.Vector3(), nm; for (nm in g.attributes) s.setAttribute(nm, g.attributes[nm]);
+      s.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1)); for (k = 0; k < l.length; k++) bo.expandByPoint(v.set(this.p[l[k] * 3], this.p[l[k] * 3 + 1], this.p[l[k] * 3 + 2])); s.boundingBox = bo; s.boundingSphere = bo.getBoundingSphere(new THREE.Sphere());
+      var m = new THREE.Mesh(s, mat); m.name = 'monde-' + nom; m.receiveShadow = recoit !== false; m.matrixAutoUpdate = false; m.frustumCulled = d[0] > 1; groupe.add(m); mailles.push(m);
+      if (d[2] && (cle.charAt(0) === '1' || !d[1])) proches.push({ m: m, b: bo, r: d[2] });
+    }
+    this.p = this.n = this.u = this.c = this.g = this.i = this.f = null; return mailles;
   };
+  var DECOUPE = { uni: [4, 8, 1], metal: [2, 6, 1], neon: [2, 4, 1.6], marque: [3, 0, 1.8], decal: [3, 0, 1.2], ouv: [2, 0, 0], mur: [2, 0, 0], tole: [2, 0, 0], bois: [2, 0, 0], crepi: [2, 0, 0], ens: [2, 0, 0], grille: [3, 0, 1.6] }, proches = [];
 
   /* ---------- toiles ---------- */
   function toile(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -463,7 +478,7 @@ GTC3D.parties.monde = function (ctx) {
   peindreEnseignes(); texE = texture(aE.c, true, false);
   lot('ens', greffe(lam({ map: texE }), 'ens', { uNuit: U.nuit, uT: U.t }, function (s) { s.fragmentShader = 'uniform float uNuit, uT;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float cli = vG > 0.5 ? 0.82 + 0.18 * step(0.12, fract(sin(floor(uT * 9.0) + vG * 40.0) * 437.0)) : 1.0; totalEmissiveRadiance += diffuseColor.rgb * (0.24 + uNuit * 0.75) * cli;'); }));
   lot('neon', greffe(new THREE.MeshBasicMaterial({ vertexColors: true }), 'neon', { uNuit: U.nuit, uT: U.t }, function (s) { s.fragmentShader = 'uniform float uNuit, uT;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat cl = vG > 0.5 ? step(0.35, fract(uT * 0.7 + vG)) : 1.0; diffuseColor.rgb *= mix(0.8, 0.12 + 1.05 * cl, uNuit);'); }));
-  lot('halo', new THREE.MeshBasicMaterial({ map: texHalo(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+  lot('halo', new THREE.MeshBasicMaterial({ map: texHalo(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   lot('mur', null); // volumes simples : seule géométrie envoyée au calcul des ombres
 
   /* ====================================================================== repères de façade
@@ -496,7 +511,16 @@ GTC3D.parties.monde = function (ctx) {
     var p = [[x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0]], t = [[o.u0, o.v0], [o.u1, o.v0], [o.u1, o.v1], [o.u0, o.v1]], r = rot || 0;
     l.quadUV(p[0], p[1], p[2], p[3], t[r % 4], t[(r + 1) % 4], t[(r + 2) % 4], t[(r + 3) % 4], col || BLANC);
   }
-  function halo(x, y, h, w, d, col) { lots.halo.quad([x - w, h, y + d], [x + w, h, y + d], [x + w, h, y - d], [x - w, h, y - d], 0, 0, 1, 1, col); }
+  /* Flaque de lumière au sol : coupée au bord du trottoir pour rester au ras de la chaussée comme des dalles. */
+  function coupes(a, b) { var l = [a], k = Math.floor(a / (P * T)) - 1, e; for (; k * P * T < b; k++) for (e = 0; e < 2; e++) { var v = (k * P + e * 2) * T; if (v > a && v < b) l.push(v); } l.push(b); return l; }
+  function surRoute(v) { return ((v % (P * T)) + P * T) % (P * T) < 2 * T; }
+  function halo(x, y, h, w, d, col) {
+    var X = h < 4 ? coupes(x - w, x + w) : [x - w, x + w], Z = h < 4 ? coupes(y - d, y + d) : [y - d, y + d], i, j;
+    for (i = 0; i < X.length - 1; i++) for (j = 0; j < Z.length - 1; j++) {
+      var a = X[i], b = X[i + 1], c = Z[j], e = Z[j + 1], hh = h < 4 && (surRoute((a + b) / 2) || surRoute((c + e) / 2)) ? h - SOL : h; if (b - a < 0.5 || e - c < 0.5) continue;
+      lots.halo.quad([a, hh, e], [b, hh, e], [b, hh, c], [a, hh, c], (a - x + w) / 2 / w, (y + d - e) / 2 / d, (b - x + w) / 2 / w, (y + d - c) / 2 / d, col);
+    }
+  }
   function haloMur(F, u, h, n, w, k, col) { lots.halo.quad(pt(F, u - w, h - k, n), pt(F, u + w, h - k, n), pt(F, u + w, h + k, n), pt(F, u - w, h + k, n), 0, 0, 1, 1, col); }
   function tuile(tx, ty) { return tx < 0 || ty < 0 || tx >= N || ty >= N ? V.WATER : ville.tiles[ty * N + tx]; }
   function ombreBoite(x0, h0, z0, x1, h1, z1) { lots.mur.boite(x0, h0, z0, x1, h1, z1, BLANC, h0 > SOL ? 63 : 62); }
@@ -886,31 +910,71 @@ GTC3D.parties.monde = function (ctx) {
   }
 
   /* ====================================================================== assemblage */
-  var compte = { house: 0, villa: 0, hangar: 0, container: 0 };
+  var compte = { house: 0, villa: 0, hangar: 0, container: 0 }, nomLot, dur = {}; for (nomLot in lots) dur[nomLot] = lots[nomLot].i.length;
   ville.blds.forEach(function (b) {
     contact(b); try {
       if (b.landmark) tourThune(b); else if (b.kind === 'tower') tour(b); else if (b.kind === 'shop') boutique(b); else if (b.kind === 'house') maison(b, compte.house++); else if (b.kind === 'villa') villa(b, compte.villa++); else if (b.kind === 'warehouse') entrepot(b); else if (b.kind === 'factory') usine(b); else if (b.kind === 'hangar') hangar(b, compte.hangar++); else conteneur(b, compte.container++);
     } catch (e) { console.error('monde : bâtiment ' + b.kind + ' ' + (b.name || '') + ' : ' + (e.stack || e)); }
   });
+  ville.decos.forEach(function (d) { if (d.k === 'fountain') fontaine(d); else if (d.k === 'statue') statue(d); });
+  relief();
   for (var jy = 0; jy < NB; jy++) for (var jx = 0; jx < NB; jx++) if (ville.dist[(jy * P + 6) * N + jx * P + 6] === V.DISTRICTS.banlieue.i) jardins(jx, jy);
-  ville.decos.forEach(function (d) { if (d.k === 'pool') piscine(d); else if (d.k === 'fountain') fontaine(d); else if (d.k === 'statue') statue(d); });
+  ville.decos.forEach(function (d) { if (d.k === 'pool') piscine(d); });
 
-  var mailles = {}, bilan = {}, nomLot;
+  /* Relief exact pour la caméra, par cases de 8 unités : ctx.relief.haut = sommet, bas = dessous (0 dans un bâtiment, plus haut sous un store ou une enseigne). */
+  function relief() {
+    var PAS = 8, n = MONDE / PAS, H = new Float32Array(n * n), B = new Float32Array(n * n).fill(1e4), nom, k, o;
+    for (nom in lots) {
+      if (/^(halo|decal|mur|marque|eau|route|dalle|place|cour|herbe)$/.test(nom)) continue; var p = lots[nom].p, I = lots[nom].i;
+      for (k = dur[nom]; k < I.length; k += 3) {
+        var a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, y0 = Math.min(p[a + 1], p[b + 1], p[c + 1]), y1 = Math.max(p[a + 1], p[b + 1], p[c + 1]); if (y1 < 12) continue;
+        var ux = p[b] - p[a], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vz = p[c + 2] - p[a + 2], det = ux * vz - uz * vx, plat = Math.abs(det) > 60, uy = p[b + 1] - p[a + 1], vy = p[c + 1] - p[a + 1];
+        var i0 = Math.max(0, Math.floor(Math.min(p[a], p[b], p[c]) / PAS)), i1 = Math.min(n - 1, Math.floor(Math.max(p[a], p[b], p[c]) / PAS)), j0 = Math.max(0, Math.floor(Math.min(p[a + 2], p[b + 2], p[c + 2]) / PAS)), j1 = Math.min(n - 1, Math.floor(Math.max(p[a + 2], p[b + 2], p[c + 2]) / PAS)), i, j;
+        for (j = j0; j <= j1; j++) for (i = i0; i <= i1; i++) {
+          var h1 = y1, h0 = y0;
+          if (plat) { // pan incliné ou dalle : hauteur du plan au centre de la case
+            var dx = (i + 0.5) * PAS - p[a], dz = (j + 0.5) * PAS - p[a + 2], s = (dx * vz - dz * vx) / det, t = (dz * ux - dx * uz) / det, ds = (Math.abs(vz) + Math.abs(vx)) * PAS / 2 / Math.abs(det), dt = (Math.abs(ux) + Math.abs(uz)) * PAS / 2 / Math.abs(det); if (s < -ds || t < -dt || s + t > 1 + ds + dt) continue;
+            var y = p[a + 1] + s * uy + t * vy, m = Math.abs(uy) * ds + Math.abs(vy) * dt; h1 = Math.min(y1, y + m); h0 = Math.max(y0, y - m);
+          }
+          o = j * n + i; if (h1 > H[o]) H[o] = h1; if (h0 < B[o]) B[o] = h0;
+        }
+      }
+    }
+    for (k = 0; k < n * n; k++) if (tuile(Math.floor((k % n) * PAS / T), Math.floor(Math.floor(k / n) * PAS / T)) === V.BUILD) B[k] = 0;
+    ctx.relief = { pas: PAS, n: n, haut: H, bas: B };
+  }
+  var mailles = {}, bilan = {};
   mats.mur = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   for (nomLot in lots) { bilan[nomLot] = lots[nomLot].triangles(); mailles[nomLot] = lots[nomLot].maille(mats[nomLot], nomLot, nomLot !== 'mur' && nomLot !== 'halo' && nomLot !== 'neon'); }
-  if (mailles.mur) { mailles.mur.castShadow = true; mailles.mur.receiveShadow = false; }
-  mailles.marque.renderOrder = 1; mailles.decal.renderOrder = 2; mailles.halo.renderOrder = 6; mailles.halo.visible = false;
+  /* Volumes d'ombre : envoyés seulement au calcul des ombres, pas à l'image (onBeforeRender n'est pas appelé pendant les ombres). */
+  function vider(r, s, c, g) { g.drawRange.count = 0; } function remettre(r, s, c, g) { g.drawRange.count = Infinity; }
+  mailles.mur.forEach(function (m) { m.castShadow = true; m.receiveShadow = false; m.onBeforeRender = vider; m.onAfterRender = remettre; });
+  /* Ordre : ce qui cache d'abord (façades), le sol ensuite ; ses pixels cachés ne sont alors pas calculés. */
+  var ORDRE = { route: 3, dalle: 3, place: 3, cour: 3, herbe: 3, toit: 2, grille: 2, marque: 1, decal: 2, halo: 6 };
+  for (nomLot in ORDRE) mailles[nomLot].forEach(function (m) { m.renderOrder = ORDRE[nomLot]; });
+  mailles.halo[0].visible = false;
   lots = L = null;
+
+  /* ---------- qualité : portée des détails et finesse des textures vues de biais ---------- */
+  var PORTEE = [300, 850, 1500];
+  function affiner() {
+    var R = ctx.renderer, a = Math.min(aniso, [2, 4, 8][ctx.q.niveau]), ext = R.extensions.get('EXT_texture_filter_anisotropic'), gl = R.getContext(), k;
+    for (k in mats) ['map', 'roughnessMap', 'emissiveMap'].forEach(function (n) { var t = mats[k][n], g; if (!t || t.anisotropy === a) return; t.anisotropy = a; g = R.properties.get(t).__webglTexture; if (g && ext) { R.state.bindTexture(gl.TEXTURE_2D, g); gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, a); } });
+  }
+  affiner();
 
   /* Les lettres sont redessinées quand les polices du jeu sont prêtes. */
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('900 40px Bungee', 'ÉTÉ'), document.fonts.load('900 40px Rubik', 'ÉTÉ')]).then(function () { peindreEnseignes(); }).catch(function () { /* police de secours */ });
 
   return {
-    bilan: bilan,
+    bilan: bilan, qualite: affiner,
+
     maj: function (v) {
       var n = ctx.nuit == null ? (v.lum ? v.lum.dark / 0.55 : 0) : ctx.nuit, h = v.st ? (v.st.clock / 60) % 24 : 21; U.nuit.value = n; U.hum.value = ctx.humide || 0; U.t.value = v.st ? v.t % 3600 : 0;
       U.part.value = n * (h > 17 ? 0.5 : h < 1.5 ? 0.36 : h < 5 ? 0.18 : 0.26); // les gens se couchent
-      mailles.halo.visible = n > 0.04; mats.halo.opacity = n * 0.85;
+      mailles.halo[0].visible = n > 0.04;
+      var c = ctx.camera.position, r = PORTEE[ctx.q.niveau] * (v.demo ? 3 : 1), i, dx, dz, o;
+      for (i = 0; i < proches.length; i++) { o = proches[i]; dx = Math.max(o.b.min.x - c.x, 0, c.x - o.b.max.x); dz = Math.max(o.b.min.z - c.z, 0, c.z - o.b.max.z); o.m.visible = dx * dx + dz * dz < r * r * o.r * o.r; } mats.halo.opacity = n * 0.85;
       if (ctx.env && !ctx.scene.environment) for (var k in mats) if (mats[k].isMeshStandardMaterial && mats[k].envMap !== ctx.env) { mats[k].envMap = ctx.env; mats[k].needsUpdate = true; }
     }
   };

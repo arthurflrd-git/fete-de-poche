@@ -16,25 +16,35 @@ var GTC3D = (function () {
   if (/[?&]vue=2d/.test(location.search)) OPT.vue = '2d';
 
   /* ---------- qualité : 0 bas, 1 moyen, 2 haut ---------- */
-  var Q = { niveau: 1, pixel: 1, ombres: true }, mesure = { n: 0, t: 0, calme: 0 };
+  var Q = { niveau: 1, pixel: 1, ombres: true }, mesure = { l: [], av: 0, repos: 0 };
   function mobile() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
   function reglerQualite(niv, pixel) {
-    Q.niveau = niv; Q.ombres = niv >= 1; Q.pixel = pixel || [0.75, 1, 1.5][niv];
+    var o = Q.ombres, neuf = !Q.fait; Q.niveau = niv; Q.ombres = niv >= 1; Q.pixel = pixel || [0.75, 1, 1.5][niv]; mesure = { l: [], av: 0, repos: maintenant() + 1200 };
     if (!renderer) return;
-    renderer.shadowMap.enabled = Q.ombres; redim();
-    if (scene) scene.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); });
-    insts.forEach(function (p) { if (p.qualite) p.qualite(Q); });
+    Q.fait = true; redim();
+    if (neuf || niv !== Q.vu || o !== Q.ombres) {
+      renderer.shadowMap.enabled = Q.ombres;
+      if (scene && o !== Q.ombres) scene.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); }); // seul cas où les shaders changent
+      insts.forEach(function (p) { if (p.qualite) p.qualite(Q); });
+    }
+    Q.vu = niv;
   }
-  function choisirQualite() { var n = { bas: 0, moyen: 1, haut: 2 }[OPT.gfx]; reglerQualite(n == null ? (mobile() ? 1 : 2) : n); mesure = { n: 0, t: 0, calme: 0 }; }
-  function surveiller(dt) { // réglage automatique : baisse tant que l'image rame, ne remonte jamais en pleine partie
-    if (OPT.gfx !== 'auto' || dt <= 0 || document.hidden) return;
-    mesure.n++; mesure.t += dt;
-    if (mesure.t < 2.5) return;
-    var ips = mesure.n / mesure.t; mesure.n = 0; mesure.t = 0;
-    if (ips >= 40 || mesure.calme++ < 1) return; // la première mesure comprend le chargement
-    if (Q.pixel > 0.85) reglerQualite(Q.niveau, Math.max(0.8, Q.pixel * 0.75));
-    else if (Q.niveau > 0) reglerQualite(Q.niveau - 1, 0.8);
-    else if (Q.pixel > 0.55) reglerQualite(0, 0.55);
+  function maintenant() { return window.performance ? performance.now() : Date.now(); }
+  function choisirQualite() { var n = { bas: 0, moyen: 1, haut: 2 }[OPT.gfx]; reglerQualite(n == null ? (mobile() ? 1 : 2) : n); mesure.repos = maintenant() + 3000; }
+  document.addEventListener('visibilitychange', function () { mesure = { l: [], av: 0, repos: maintenant() + 1500 }; });
+  /* Réglage automatique : baisse tant que l'image rame, ne remonte jamais en pleine partie. Temps réel entre deux images, médiane sur 1,5 s : un à-coup isolé
+   * ne compte pas ; ni le chargement (3 s), ni un onglet caché, ni la seconde qui suit un changement. */
+  var MARCHES = [[2, 1.5], [1, 1], [1, 0.8], [0, 0.8], [0, 0.55]];
+  function surveiller() {
+    if (OPT.gfx !== 'auto' || document.hidden) return;
+    var t = maintenant(), e = t - mesure.av; mesure.av = t;
+    if (t < mesure.repos || e > 1000 || e <= 0) return;
+    mesure.l.push(e); mesure.t = (mesure.t || 0) + e; if (mesure.t < 1500 || mesure.l.length < 8) return;
+    var ips = 1000 / mesure.l.sort(function (a, b) { return a - b; })[mesure.l.length >> 1], i = 0; mesure.l = []; mesure.t = 0;
+    if (ips >= 42) return;
+    while (i < MARCHES.length && (MARCHES[i][0] > Q.niveau || (MARCHES[i][0] === Q.niveau && MARCHES[i][1] >= Q.pixel))) i++;
+    if (ips < 20) i++; // très loin du compte : deux marches d'un coup
+    i = Math.min(i, MARCHES.length - 1); if (MARCHES[i][0] < Q.niveau || MARCHES[i][1] < Q.pixel) reglerQualite(MARCHES[i][0], MARCHES[i][1]);
   }
 
   /* ---------- relief ---------- */
@@ -51,20 +61,45 @@ var GTC3D = (function () {
   }
 
   /* ---------- caméra ---------- */
-  var C = { ex: 0, ey: 0, yaw: -Math.PI / 2, pitch: 0.24, dist: 80, mode: 0, libre: 0, vise: 0, viseOn: false, x: 0, y: 0, h: 20, fov: 62, dClip: 80, init: false, rec: 0 };
+  var C = { ex: 0, ey: 0, yaw: -Math.PI / 2, pitch: 0.24, dist: 80, mode: 0, libre: 0, vise: 0, viseOn: false, x: 0, y: 0, h: 20, fov: 62, dClip: 80, pente: 0, penteV: 0, init: false, rec: 0 };
   function angD(a, b) { return V.angDiff(a, b); }
   function regarder(dx, dy) { C.yaw += dx * 0.0032 * OPT.sens; C.pitch = Math.max(-0.22, Math.min(1.15, C.pitch + dy * 0.0026 * OPT.sens)); C.libre = 1.6; }
   function changerCamera() { C.mode = (C.mode + 1) % 3; return ['Caméra proche', 'Caméra éloignée', 'Caméra capot'][C.mode]; }
   var tmpV, tmpL;
+  /* Vrai si un point (x, y, hauteur h) touche le décor : relief exact fourni par « monde » (toits, stores, enseignes), sinon hauteur des bâtiments. */
+  function touche(x, y, h) {
+    var r = ctx.relief; if (!r) return hauteurTuile(x, y) + 2 > h;
+    var i = Math.floor(x / r.pas), j = Math.floor(y / r.pas); if (i < 0 || j < 0 || i >= r.n || j >= r.n) return false;
+    i += j * r.n; return h < r.haut[i] + 3 && h > r.bas[i] - 3;
+  }
   /* Recul possible derrière un point avant de toucher un mur. */
   function recul(ox, oy, oh, yaw, pitch, dist) {
     var fx = Math.cos(yaw), fy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     for (var s = 6; s <= dist + 4; s += 5) {
-      var bx = ox - fx * cp * s, by = oy - fy * cp * s, bh = oh + sp * s;
-      var m = bh > 24 ? 12 : 4; // stores et enseignes dépassent des façades au-dessus des têtes
-      if (hauteurTuile(bx, by) + 2 > bh || hauteurTuile(bx - fy * m, by + fx * m) + 2 > bh || hauteurTuile(bx + fy * m, by - fx * m) + 2 > bh) return Math.max(8, s - 7);
+      var bx = ox - fx * cp * s, by = oy - fy * cp * s, bh = oh + sp * s, m = 4 + s * 0.06; // marge : la caméra ne rase pas les stores
+      if (touche(bx, by, bh) || touche(bx - fy * m, by + fx * m, bh) || touche(bx + fy * m, by - fx * m, bh)) return Math.max(8, s - 7);
     }
     return dist;
+  }
+  /* Gros véhicules entre le joueur et la caméra : hauteur du modèle (mesurée sur la 3D), 0 = trop bas pour gêner. Le char-crabe déborde de son emprise. */
+  var HAUT_VEH = { camion: 30, van: 22.5, swat: 32, yacht: 35 }, HAUT_LOOK = { depanneuse: 33, toupie: 31, crabe: 37, fanfare: 37.5, aquarium: 35.5, ambulance: 25 };
+  /* Pente de la caméra (hauteur / recul) nécessaire pour voir le joueur par-dessus les gros véhicules placés derrière lui, 0 si rien ne gêne.
+   * L'emprise est allongée dans le sens de la marche : la caméra réagit avant l'arrivée du véhicule. Aucune allocation. */
+  function penteVehicules(st, pc, ox, oy, oh, yaw, dist) {
+    var cars = st.rt.cars, dx = -Math.cos(yaw), dy = -Math.sin(yaw), pente = 0; if (!cars) return 0;
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i], top = c === pc ? 0 : HAUT_LOOK[c.look] || HAUT_VEH[c.type]; if (!top) continue;
+      var rx = c.x - ox, ry = c.y - oy; if (rx * rx + ry * ry > 22500) continue;
+      var K = V.CARS[c.type], ca = Math.cos(c.a), sa = Math.sin(c.a), v = Math.max(-50, Math.min(50, (c.v || 0) * 0.25)), crabe = c.look === 'crabe';
+      rx += ca * v; ry += sa * v; if (K.boat) top += MER;
+      var l = (crabe ? 45 : K.len / 2 + 3) + Math.abs(v) + 4, w = (crabe ? 26 : K.wid / 2 + 2) + 4; // demi-emprise et marge
+      var u = -(rx * ca + ry * sa), n = rx * sa - ry * ca, du = dx * ca + dy * sa, dn = -dx * sa + dy * ca; // pivot et rayon dans le repère du véhicule
+      if (Math.abs(du) < 1e-4) du = 1e-4; if (Math.abs(dn) < 1e-4) dn = 1e-4;
+      var a = (-l - u) / du, b = (l - u) / du, e = (-w - n) / dn, g = (w - n) / dn, s0 = Math.max(Math.min(a, b), Math.min(e, g)), s1 = Math.min(Math.max(a, b), Math.max(e, g));
+      if (s1 < 10 || s0 > s1 || s0 > dist + 3) continue;
+      pente = Math.max(pente, (top + 3 - oh) / Math.max(8, s0 + 4));
+    }
+    return pente;
   }
   /* Dos au mur : angle le plus proche qui laisse assez de place à la caméra. */
   function degager(x, y, h, yaw, dist) {
@@ -130,10 +165,19 @@ var GTC3D = (function () {
     var libre = recul(ox, oy, oh, C.yaw, C.pitch, dist);
     C.dClip += (libre - C.dClip) * (libre < C.dClip ? 1 : Math.min(1, dt * 3.5));
     if (neuf) C.dClip = libre;
-    var D = C.dClip, sol = C.h + 3, serre = pc ? 0 : Math.max(0, 1 - (D - 8) / 22) * 15; // à l'étroit : par-dessus la tête
+    // C.pente : ce qu'il faut ajouter à la pente choisie par le joueur pour passer au-dessus d'un gros véhicule
+    var nat = sp / cp, pente = Math.max(0, penteVehicules(st, pc, ox, oy, oh, C.yaw, C.dClip * cp) - nat);
+    if (neuf) { C.pente = pente; C.penteV = 0; } else { // ressort amorti : départ et arrivée en douceur
+      var om = pente > C.pente ? 9 : 5, pas = Math.min(dt, 0.05), ex = Math.exp(-om * pas), ec2 = C.pente - pente, tp = (C.penteV + om * ec2) * pas;
+      C.penteV = (C.penteV - om * tp) * ex; C.pente = Math.max(0, pente + (ec2 + tp) * ex);
+    }
+    var plonge = Math.min(1, C.pente / 0.8), D = C.dClip + Math.min(0, 44 / (nat + C.pente + 0.01) / cp - C.dClip) * (C.pente > 0 ? Math.min(1, C.pente / 0.3) : 0);
+    var sol = C.h + 3, serre = pc ? 0 : Math.max(0, 1 - (D - 8) / 22) * 15; // à l'étroit : par-dessus la tête
+    serre = Math.max(serre, C.pente * cp * D);
+    while (serre > 0.5 && touche(ox - fx * cp * D, oy - fy * cp * D, Math.max(sol, oh + sp * D + serre))) serre -= 3; // sous un store ou un balcon : on reste dessous
     camera.position.set(ox - fx * cp * D + jx, Math.max(sol, oh + sp * D + serre) + jy, oy - fy * cp * D + jx);
-    var av = pc ? 34 : 26; // on regarde un peu devant et au-dessus : le personnage est dans le bas de l'image
-    camera.lookAt(ox + fx * av, oh + (pc ? 5 : 3) - sp * av * 0.9, oy + fy * av);
+    var av = (pc ? 34 : 26) * (1 - plonge * 0.8); // on regarde un peu devant et au-dessus : le personnage est dans le bas de l'image
+    camera.lookAt(ox + fx * av, oh + (pc ? 5 : 3) - sp * av * 0.9 - plonge * 6, oy + fy * av);
   }
 
   /* ---------- démarrage ---------- */
@@ -145,6 +189,37 @@ var GTC3D = (function () {
     });
   }
   function calque(id) { var c = document.createElement('canvas'); c.id = id; c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none'; base.canvas.parentNode.insertBefore(c, base.canvas.nextSibling); return c; }
+  /* Shaders de three r128 allégés, avant toute compilation (mesuré sur GT 710 : ombres et reflets prenaient la moitié de l'image).
+   * Ombres douces : même flou en 4 comparaisons faites par la carte (texture de profondeur « gtcOmbre », préparée par « ciel ») au lieu de
+   * 16 lectures ; sans WebGL 2, 6 lectures en pleine lumière ou en pleine ombre et 16 sur les bords. Rien pour une face dos au soleil.
+   * Ambiance du ciel : harmoniques (LightProbe remplie par « ciel ») au lieu de 8 lectures ; reflets lus seulement sur les matières lisses.
+   * Lampe des explosions : ignorée tant qu'elle est éteinte. Si three change, les morceaux absents restent d'origine. */
+  function alleger() {
+    var K = THREE.ShaderChunk; if (K._gtc) return; K._gtc = true;
+    function r(nom, a, b) { var s = K[nom].replace(a, b); if (s === K[nom]) console.warn('GTC3D : shader ' + nom + ' inchangé'); K[nom] = s; }
+    var LOD = '#if __VERSION__ >= 300\n#define lireNet( t, u ) textureLod( t, u, 0.0 )\n#else\n#define lireNet( t, u ) texture2D( t, u )\n#endif\n';
+    ctx.ombreGL2 = renderer.capabilities.isWebGL2; // « ciel » remplit la valeur ; clone() rend le même objet : tous les matériaux la partagent
+    var prof = ctx.texOmbre = new THREE.DepthTexture(16, 16, THREE.UnsignedIntType); prof.minFilter = prof.magFilter = THREE.LinearFilter; prof.clone = function () { return this; };
+    if (ctx.ombreGL2) ['lambert', 'standard', 'physical', 'phong', 'toon'].forEach(function (n) { THREE.ShaderLib[n].uniforms.gtcOmbre = { value: prof }; });
+    r('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', LOD + '#ifdef USE_SHADOWMAP\n#if __VERSION__ >= 300 && NUM_DIR_LIGHT_SHADOWS > 0\nuniform highp sampler2DShadow gtcOmbre;\n#endif');
+    r('shadowmap_pars_fragment', 'unpackRGBAToDepth( texture2D( depths, uv ) )', 'unpackRGBAToDepth( lireNet( depths, uv ) )');
+    r('shadowmap_pars_fragment', /(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \))[\s\S]*?(#elif defined\( SHADOWMAP_TYPE_VSM \))/, [
+      '$1', 'vec2 pas = vec2( 1.0 ) / shadowMapSize, uv = shadowCoord.xy, f = fract( uv * shadowMapSize + 0.5 ); uv -= f * pas; float z = shadowCoord.z;',
+      '#if __VERSION__ >= 300 && NUM_DIR_LIGHT_SHADOWS > 0', 'vec2 p0 = 2.0 - f, p1 = 1.0 + f, u0 = uv + ( 1.0 / p0 - 1.0 ) * pas, u1 = uv + ( f / p1 + 1.0 ) * pas;',
+      'shadow = ( p0.y * ( p0.x * textureLod( gtcOmbre, vec3( u0, z ), 0.0 ) + p1.x * textureLod( gtcOmbre, vec3( u1.x, u0.y, z ), 0.0 ) ) + p1.y * ( p0.x * textureLod( gtcOmbre, vec3( u0.x, u1.y, z ), 0.0 ) + p1.x * textureLod( gtcOmbre, vec3( u1, z ), 0.0 ) ) ) / 9.0;', '#else',
+      '#define OMB( x, y ) texture2DCompare( shadowMap, uv + vec2( x, y ) * pas, z )',
+      'float a = OMB( -1.0, -1.0 ), b = OMB( 2.0, -1.0 ), c = OMB( -1.0, 2.0 ), d = OMB( 2.0, 2.0 ), e = OMB( 0.0, 0.0 ), g = OMB( 1.0, 1.0 ), som = a + b + c + d + e + g;',
+      'if ( som < 0.5 ) shadow = 0.0; else if ( som < 5.5 ) shadow = ( e + g + OMB( 1.0, 0.0 ) + OMB( 0.0, 1.0 ) + mix( OMB( -1.0, 0.0 ), OMB( 2.0, 0.0 ), f.x ) + mix( OMB( -1.0, 1.0 ), OMB( 2.0, 1.0 ), f.x )',
+      '+ mix( OMB( 0.0, -1.0 ), OMB( 0.0, 2.0 ), f.y ) + mix( OMB( 1.0, -1.0 ), OMB( 1.0, 2.0 ), f.y ) + mix( mix( a, b, f.x ), mix( c, d, f.x ), f.y ) ) / 9.0;', '#endif', '$2'].join('\n'));
+    r('lights_fragment_begin', /(getPointDirectLightIrradiance\([^;]*;[\s\S]*?)(RE_Direct\([^;]*;)/, '$1if ( directLight.visible ) { $2 }');
+    r('lights_fragment_begin', 'bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap', 'bvec2( dot( geometry.normal, directLight.direction ) > 0.0, receiveShadow ) ) ? getShadow( directionalShadowMap');
+    r('lights_fragment_begin', 'irradiance += getLightProbeIrradiance( lightProbe, geometry );', '');
+    r('lights_lambert_vertex', 'vIndirectFront += getLightProbeIrradiance( lightProbe, geometry );', ''); r('lights_lambert_vertex', 'vIndirectBack += getLightProbeIrradiance( lightProbe, backGeometry );', '');
+    r('cube_uv_reflection_fragment', '#ifdef ENVMAP_TYPE_CUBE_UV', LOD.replace(/lireNet/g, 'lireEnv') + '#ifdef ENVMAP_TYPE_CUBE_UV'); r('cube_uv_reflection_fragment', /texture2D\( envMap, uv \)/g, 'lireEnv( envMap, uv )');
+    r('lights_fragment_maps', /iblIrradiance \+= getLightProbeIndirectIrradiance\([^;]*;/, 'iblIrradiance += max( vec3( 0.0 ), getLightProbeIrradiance( lightProbe, geometry ) ) * envMapIntensity;');
+    r('lights_fragment_maps', /radiance \+= (getLightProbeIndirectRadiance\( [^;]*material\.specularRoughness[^;]*\));/, [
+      '#ifdef ENVMAP_TYPE_CUBE_UV', 'float lisse = smoothstep( 0.86, 0.76, material.specularRoughness ); vec3 refl = iblIrradiance * RECIPROCAL_PI; if ( lisse > 0.0 ) refl = mix( refl, $1, lisse ); radiance += refl;', '#else', 'radiance += $1;', '#endif'].join('\n'));
+  }
   function monter(three) {
     THREE = three; tmpV = new THREE.Vector3(); tmpL = new THREE.Vector3();
     cvo = calque('city-ov'); cv3 = calque('city3d');
@@ -161,13 +236,14 @@ var GTC3D = (function () {
       TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, overlay: cvo, cam: C,
       vue: { st: null, dt: 0, t: 0, lum: null, meteo: null, x: 0, y: 0, demo: false, capot: false, W: 1, H: 1 }
     };
-    choisirQualite();
+    alleger(); choisirQualite();
     if (!G.parties.ciel) secours();
+
     ORDRE.forEach(function (n) {
       if (!G.parties[n]) return;
       try { var p = G.parties[n](ctx) || {}; ctx.p[n] = p; insts.push(p); } catch (e) { console.error('GTC3D ' + n + ' : ' + (e.stack || e)); }
     });
-    redim(); G.pret = true; G.actif = OPT.vue === '3d'; montrer();
+    redim(); mesure.repos = maintenant() + 3000; G.pret = true; G.actif = OPT.vue === '3d'; montrer();
   }
   function secours() {
     var h = new THREE.HemisphereLight(0xbfd8ff, 0x5a5048, 0.9), d = new THREE.DirectionalLight(0xffe0b0, 1.1); d.position.set(0.5, 1, 0.3); scene.add(h, d); scene.background = new THREE.Color(0x7fb0d8);
@@ -194,7 +270,7 @@ var GTC3D = (function () {
     camera.updateMatrixWorld();
     for (var i = 0; i < insts.length; i++) if (insts[i].maj) { try { insts[i].maj(v); } catch (e) { if (!insts[i]._err) { insts[i]._err = 1; console.error('GTC3D maj : ' + (e.stack || e)); } } }
     renderer.render(scene, camera);
-    surveiller(dt);
+    surveiller();
   }
   /* Projette un point du monde (x, y ville, h hauteur) à l'écran. z > 1 : derrière la caméra. */
   function projeter(x, y, h, out) {
