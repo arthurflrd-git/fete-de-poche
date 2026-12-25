@@ -11,18 +11,32 @@ var BetonAction = (function () {
     poings: { n: 'Poings', dmg: 9, range: 30, cd: 0.32, melee: true },
     batte: { n: 'Batte', dmg: 22, range: 38, cd: 0.5, melee: true },
     pistolet: { n: 'Pistolet', dmg: 20, range: 420, cd: 0.32, ammo: 'pistolet', spread: 0.04 },
-    smg: { n: 'Pistolet-mitrailleur', dmg: 11, range: 380, cd: 0.09, ammo: 'smg', spread: 0.12 }
+    smg: { n: 'Pistolet-mitrailleur', dmg: 11, range: 380, cd: 0.09, ammo: 'smg', spread: 0.12 },
+    confettis: { n: 'Lance-confettis', dmg: 20, range: 170, cd: 0.95, ammo: 'confettis', spread: 0, cone: 0.62, etourdi: 1.7 },
+    ventouses: { n: 'Arc à ventouses', dmg: 26, range: 480, cd: 0.6, ammo: 'ventouses', spread: 0.015, vitesse: 620, colle: 4 }
   };
+  var ORDRE_ARMES = ['poings', 'batte', 'pistolet', 'smg', 'confettis', 'ventouses'];
+  /* Ce que chaque étoile change, pour que le joueur comprenne l'escalade. */
+  var ALERTES = [
+    null,
+    { n: 'Simple contrôle', d: 'Une patrouille te cherche. Personne ne tire : éloigne-toi.' },
+    { n: 'Patrouilles', d: 'Plusieurs voitures. Coupe par les cours et les parcs.' },
+    { n: 'Renforts armés', d: 'Ils tirent ! Roule, esquive, mets-toi à couvert.' },
+    { n: 'Brigade et barrages', d: 'Fourgons d\u2019intervention et routes bloquées.' },
+    { n: 'Toute la ville', d: 'Hélicoptère au-dessus de toi. Une planque ou le garage du port, vite !' }
+  ];
   var CRIMES = {
     tuto: { add: 1, witness: 1 }, carjack: { add: 1, witness: 0.75 }, steal: { add: 1, witness: 0.25 }, copcar: { add: 2, witness: 1 },
     hitped: { add: 0.6, witness: 0.8 }, assault: { add: 0.5, witness: 0.6 }, copassault: { add: 1, witness: 1 }, ram: { add: 0.4, witness: 1 },
-    shots: { add: 0.5, witness: 0.5 }, braquage: { add: 2, witness: 1 }, raid: { add: 2, witness: 1 }
+    shots: { add: 0.5, witness: 0.5 }, vandal: { add: 0.25, witness: 0.25 }, braquage: { add: 2, witness: 1 }, raid: { add: 2, witness: 1 }
   };
   var SHOP = [
     { id: 'soin', n: 'Trousse de soins', d: 'PV au maximum.', price: 150 },
     { id: 'gilet', n: 'Gilet pare-balles', d: 'Armure à 100.', price: 450 },
     { id: 'ammo_p', n: 'Munitions de pistolet ×36', d: 'Pour le pistolet.', price: 220, req: 'pistolet' },
     { id: 'ammo_s', n: 'Chargeurs de PM ×120', d: 'Pour le pistolet-mitrailleur.', price: 420, req: 'smg' },
+    { id: 'ammo_c', n: 'Sacs de confettis ×15', d: 'Pour le lance-confettis. Biodégradables, promis.', price: 180, req: 'confettis' },
+    { id: 'ammo_v', n: 'Flèches à ventouse ×20', d: 'Pour l\u2019arc à ventouses. Mouiller avant usage.', price: 200, req: 'ventouses' },
     { id: 'pot', n: 'Pot-de-vin à un agent', d: 'Retire une étoile de recherche.', price: 0 },
     { id: 'repar', n: 'Dépanneuse express', d: 'Répare ta voiture actuelle.', price: 300 }
   ];
@@ -63,7 +77,8 @@ var BetonAction = (function () {
   /* ---------- dégâts ---------- */
   function hurtPlayer(st, dmg, fx, fy) {
     var pl = st.player, rt = st.rt;
-    if (rt.inside) return;
+    if (rt.inside || pl.grace > 0) return;
+    if (pl.roule > 0 && !pl.car) { BetonCore.emit(st, 'esquiveOk', { x: pl.x, y: pl.y }); return; }
     if (pl.car && rt.playerCar) {
       var c = rt.playerCar; c.hp = Math.max(0, c.hp - dmg * 0.6 / (1 + mods(st).carHp));
       if (c.hp <= 0 && !c.burnT) { c.burnT = 4; BetonCore.emit(st, 'carDead', { x: c.x, y: c.y }); V().exitCar(st); pl.hp -= 15; }
@@ -75,7 +90,7 @@ var BetonAction = (function () {
     if (pl.hp <= 0) wasted(st);
   }
   function hurtPed(st, p, dmg, fx, fy, byPlayer) {
-    if (p.mode === 'ko') return;
+    if (p.mode === 'ko' || (p.ami && byPlayer)) return;
     if (p.guard && byPlayer && (p.susp || 0) < 0.6) dmg = Math.max(dmg, p.hp); // neutralisation silencieuse (infiltration)
     p.hp -= dmg;
     var dx = p.x - fx, dy = p.y - fy, dl = Math.hypot(dx, dy) || 1;
@@ -88,8 +103,9 @@ var BetonAction = (function () {
         if (p.kind === 'cop') BetonEco.addXP(st, 6);
       }
     } else if (p.kind === 'civ') { p.mode = 'flee'; p.fear = 5; p.fx = fx; p.fy = fy; p.x += dx / dl * 6; p.y += dy / dl * 6; }
-    else { p.x += dx / dl * 5; p.y += dy / dl * 5; }
+    else { p.x += dx / dl * 5; p.y += dy / dl * 5; p.cd = Math.max(p.cd || 0, 0.45); if (p.abT != null) p.abT = Math.min(p.abT, 0.3); } // sonné : tir interrompu, puis il cherche un abri
     if (byPlayer) {
+      if (p.kind === 'civ' && p.renc) return;
       if (p.kind === 'civ') crime(st, 'assault');
       else if (p.kind === 'cop') crime(st, 'copassault');
       else if (p.kind === 'gang' && !p.guard) provoke(st, p.x, p.y, p.gang);
@@ -103,7 +119,7 @@ var BetonAction = (function () {
   function autoTarget(st, range, cone) {
     var pl = st.player, peds = st.rt.peds, best = null, bs = 1e9, fx = Math.cos(pl.a), fy = Math.sin(pl.a);
     for (var i = 0; i < peds.length; i++) {
-      var p = peds[i]; if (p.mode === 'ko') continue;
+      var p = peds[i]; if (p.mode === 'ko' || p.ami || p.fare) continue;
       var dx = p.x - pl.x, dy = p.y - pl.y, d = Math.hypot(dx, dy);
       if (d > range) continue;
       var threat = (p.kind === 'cop' && stars(st) > 0) || (p.kind === 'gang' && p.hostile);
@@ -125,8 +141,11 @@ var BetonAction = (function () {
       var tg = autoTarget(st, w.range + 14, false);
       if (tg) pl.a = Math.atan2(tg.y - pl.y, tg.x - pl.x);
       BetonCore.emit(st, 'swing', { x: pl.x, y: pl.y, a: pl.a, w: pl.weapon });
-      if (tg) hurtPed(st, tg, w.dmg * (1 + m.melee), pl.x, pl.y, true);
-      // coups sur une voiture
+      if (tg) { // petit pas vers la cible : les coups portent, même avec la caméra derrière l'épaule
+        var td = Math.hypot(tg.x - pl.x, tg.y - pl.y);
+        if (td > 24) { var po = V().pushOut(pl.x + Math.cos(pl.a) * Math.min(12, td - 22), pl.y + Math.sin(pl.a) * Math.min(12, td - 22), 8); pl.x = po.x; pl.y = po.y; }
+        hurtPed(st, tg, w.dmg * (1 + m.melee), pl.x, pl.y, true);
+      } else { var tc = carDevant(st, w.range + 14); if (tc) { pl.a = Math.atan2(tc.y - pl.y, tc.x - pl.x); frapperVoiture(st, tc, w.dmg * (1 + m.melee)); } }
       return;
     }
     if ((pl.ammo[w.ammo] || 0) <= 0) { BetonCore.emit(st, 'empty', {}); rt.attackCd = 0.4; return; }
@@ -134,7 +153,10 @@ var BetonAction = (function () {
     var ang;
     if (input.aim) ang = Math.atan2(input.aim.y - pl.y, input.aim.x - pl.x);
     else { var t2 = autoTarget(st, w.range, true); ang = t2 ? Math.atan2(t2.y - pl.y, t2.x - pl.x) : pl.a; }
-    pl.a = ang; ang += (BetonCore.rnd(st) - 0.5) * w.spread;
+    pl.a = ang;
+    if (w.cone) return gerbe(st, w, ang, m);
+    ang += (BetonCore.rnd(st) - 0.5) * w.spread;
+    if (w.vitesse) { fire(st, pl.x + Math.cos(ang) * 14, pl.y + Math.sin(ang) * 14, ang, w.dmg * (1 + m.dmg), 'player', w.range, w.vitesse, 'ventouse'); return; } // silencieux : ni panique ni témoin
     fire(st, pl.x + Math.cos(ang) * 14, pl.y + Math.sin(ang) * 14, ang, w.dmg * (1 + m.dmg), 'player', w.range);
     V().scare(st, pl.x, pl.y, 320);
     if (stars(st) === 0) {
@@ -142,10 +164,58 @@ var BetonAction = (function () {
       if (civ) crime(st, 'shots');
     }
   }
-  function fire(st, x, y, a, dmg, from, range) {
-    var sp = 950;
-    st.rt.bullets.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: (range || 400) / sp, dmg: dmg, from: from });
-    BetonCore.emit(st, 'shot', { x: x, y: y, a: a, from: from });
+  function fire(st, x, y, a, dmg, from, range, vitesse, arme) {
+    var sp = vitesse || 950, b = { x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: (range || 400) / sp, dmg: dmg, from: from };
+    if (arme) b.arme = arme;
+    st.rt.bullets.push(b);
+    BetonCore.emit(st, arme ? 'tirVentouse' : 'shot', { x: x, y: y, a: a, from: from });
+  }
+  /* Voiture la plus proche à portée de coup (on mesure depuis la carrosserie, pas depuis le centre). */
+  function carDevant(st, r) {
+    var pl = st.player, cars = st.rt.cars, best = null, bd = r;
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i], C = V().CARS[c.type]; if (c.drv === 'player' || c.hp <= 0 || C.boat) continue;
+      var dx = pl.x - c.x, dy = pl.y - c.y, ca = Math.cos(c.a), sa = Math.sin(c.a);
+      var u = Math.max(-C.len / 2, Math.min(C.len / 2, dx * ca + dy * sa)), v = Math.max(-C.wid / 2, Math.min(C.wid / 2, -dx * sa + dy * ca));
+      var d = Math.hypot(dx - (u * ca - v * sa), dy - (u * sa + v * ca));
+      if (c.drv === 'boss') d -= 24; // l'engin d'un grand combat passe avant les voitures garées
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  function blesserVoiture(st, c, dmg) {
+    c.hp = Math.max(0, c.hp - dmg);
+    if (c.hp <= 0 && !c.burnT) { c.burnT = 4; BetonCore.emit(st, 'carDead', { x: c.x, y: c.y }); if (c.drv === 'npc' && !c.flee) c.drv = null; }
+  }
+  function frapperVoiture(st, c, dmg) {
+    var pl = st.player;
+    blesserVoiture(st, c, dmg * (c.fatigue ? 2 : 1));
+    BetonCore.emit(st, 'carHit', { x: pl.x + (c.x - pl.x) * 0.55, y: pl.y + (c.y - pl.y) * 0.55, id: c.id, hp: Math.round(c.hp / c.maxhp * 100) });
+    if (c.drv === 'cop' || c.type === 'police' || c.type === 'swat') crime(st, 'copassault');
+    else if (c.drv === 'npc' && !c.flee) { c.cruise = 210; c.stuck = 0; crime(st, 'vandal'); } // le conducteur détale
+    else if (c.drv === null && !c.pris && !c.mission && !c.pret && !c.personal) crime(st, 'vandal');
+  }
+  /* Lance-confettis : tout ce qui se trouve dans le cône est touché et étourdi. */
+  function gerbe(st, w, ang, m) {
+    var pl = st.player, rt = st.rt, n = 0;
+    BetonCore.emit(st, 'confettis', { x: pl.x + Math.cos(ang) * 14, y: pl.y + Math.sin(ang) * 14, a: ang, range: w.range, cone: w.cone });
+    rt.peds.slice().forEach(function (p) {
+      if (p.mode === 'ko' || p.ami || p.fare) return;
+      var d = Math.hypot(p.x - pl.x, p.y - pl.y); if (d > w.range) return;
+      if (d > 26 && Math.abs(V().angDiff(Math.atan2(p.y - pl.y, p.x - pl.x), ang)) > w.cone) return;
+      if (!V().los(pl.x, pl.y, p.x, p.y)) return;
+      hurtPed(st, p, w.dmg * (1 + m.dmg) * (1 - 0.4 * d / w.range), pl.x, pl.y, true); n++;
+      if (p.mode !== 'ko') { p.etourdi = w.etourdi; p.mode = 'etourdi'; p.vx = p.vy = 0; }
+      else BetonCore.emit(st, 'koConfettis', { x: p.x, y: p.y });
+    });
+    rt.cars.forEach(function (c) {
+      if (c.drv === 'player') return;
+      var d = Math.hypot(c.x - pl.x, c.y - pl.y); if (d > w.range || Math.abs(V().angDiff(Math.atan2(c.y - pl.y, c.x - pl.x), ang)) > w.cone) return;
+      if (c.drv === 'boss') blesserVoiture(st, c, 14);
+      if (c.drv) c.colle = Math.max(c.colle || 0, 1.2); // plein le pare-brise : il freine
+    });
+    V().scare(st, pl.x, pl.y, 130);
+    return n;
   }
   function stepBullets(st, dt) {
     var rt = st.rt, out = [];
@@ -158,13 +228,17 @@ var BetonAction = (function () {
         if (b.from === 'player') {
           for (var j = 0; j < rt.peds.length; j++) {
             var p = rt.peds[j]; if (p.mode === 'ko') continue;
-            if (Math.abs(p.x - b.x) < 10 && Math.abs(p.y - b.y) < 10) { hurtPed(st, p, b.dmg, b.x - b.vx * 0.02, b.y - b.vy * 0.02, true); alive = false; break; }
+            if (p.ami || p.fare) continue;
+            if (Math.abs(p.x - b.x) < 10 && Math.abs(p.y - b.y) < 10) {
+              if (b.arme) { p.colle = WEAPONS.ventouses.colle; p.ventouse = 1; BetonCore.emit(st, 'ventouse', { x: b.x, y: b.y, ped: p.id }); }
+              hurtPed(st, p, b.dmg, b.x - b.vx * 0.02, b.y - b.vy * 0.02, true); alive = false; break; }
           }
           if (alive) for (var k = 0; k < rt.cars.length; k++) {
             var c = rt.cars[k]; if (c.drv === 'player') continue;
             if (Math.hypot(c.x - b.x, c.y - b.y) < V().carRadius(c) * 0.75) {
               c.hp = Math.max(0, c.hp - b.dmg * 0.5); alive = false;
-              BetonCore.emit(st, 'spark', { x: b.x, y: b.y });
+              if (b.arme) { c.colle = WEAPONS.ventouses.colle; c.ventouse = 1; BetonCore.emit(st, 'ventouse', { x: b.x, y: b.y, car: c.id }); }
+              else BetonCore.emit(st, 'spark', { x: b.x, y: b.y });
               if (c.hp <= 0 && !c.burnT) { c.burnT = 4; BetonCore.emit(st, 'carDead', { x: c.x, y: c.y }); if (c.drv === 'npc') { c.drv = null; } }
               if (c.drv === 'cop' || c.type === 'police') crime(st, 'copassault');
               break;
@@ -172,6 +246,7 @@ var BetonAction = (function () {
           }
         } else if (!rt.inside) {
           var pp = V().playerPos(st), r = st.player.car ? 18 : 10;
+          if (st.player.roule > 0 && !st.player.car) { if (!b.rate && Math.hypot(pp.x - b.x, pp.y - b.y) < 16) { b.rate = 1; BetonCore.emit(st, 'esquiveOk', { x: pp.x, y: pp.y }); } continue; }
           if (Math.hypot(pp.x - b.x, pp.y - b.y) < r) { hurtPlayer(st, b.dmg, b.x, b.y); alive = false; }
         }
       }
@@ -238,6 +313,7 @@ var BetonAction = (function () {
     else if (Math.abs(c.v) < 12 && dist > 60) { ch.stuck += dt; if (ch.stuck > 1.2) { ch.rev = 0.9; ch.stuck = 0; } }
     else ch.stuck = 0;
     if (!st.player.car && dist < 70) thr = -0.6;
+    if (c.colle > 0) { c.colle -= dt; if (c.v > 70) thr = -0.4; else thr *= 0.5; }
     V2.drive(c, thr, steer, false, dt);
     V2.carWalls(st, c);
     return dist;
@@ -337,6 +413,8 @@ var BetonAction = (function () {
     for (i = 0; i < rt.peds.length; i++) {
       var p = rt.peds[i];
       if (p.mode === 'ko') continue;
+      if (p.colle > 0) p.colle -= dt;
+      if (p.etourdi > 0 && (p.kind === 'cop' || p.hostile)) { p.etourdi -= dt; p.t += dt; p.vx = p.vy = 0; if (p.etourdi <= 0) p.mode = 'chase'; continue; }
       if (p.kind === 'cop') {
         if (lvl === 0 && !p.raid) { p.leave = true; }
         if (p.leave) { // s'éloigner puis disparaître
@@ -348,22 +426,26 @@ var BetonAction = (function () {
         if (!seen && !p.raid && (reroll || !p.search)) { var pa = BetonCore.rnd(st) * 6.283, pr = 80 + BetonCore.rnd(st) * 260; p.search = { x: st.wanted.lx + Math.cos(pa) * pr, y: st.wanted.ly + Math.sin(pa) * pr }; }
         if (seen) p.search = null;
         var ptgt = p.raid ? pp : (!seen && p.search && Math.hypot(p.x - st.wanted.lx, p.y - st.wanted.ly) < 320 ? p.search : target);
+        var shooty = p.raid || lvl >= 3, dpp = Math.hypot(pp.x - p.x, pp.y - p.y);
+        if (shooty && !rt.inside && abri(st, p, dt, pp, dpp)) continue;
         var dist2 = stepHunter(st, p, dt, ptgt, seen || p.raid);
         if (!seen && !p.raid) dist2 = Math.hypot(pp.x - p.x, pp.y - p.y);
         if (!st.player.car && !rt.inside && dist2 < 22 && !p.raid) nearArrest = true;
-        var shooty = p.raid || lvl >= 3;
         if (shooty && !rt.inside && dist2 < 320 && dist2 > 24 && V().los(p.x, p.y, pp.x, pp.y)) {
           p.cd -= dt;
-          if (p.cd <= 0) { p.cd = (p.swat ? 0.8 : 1.3) + BetonCore.rnd(st) * 0.6; var a2 = Math.atan2(pp.y - p.y, pp.x - p.x) + (BetonCore.rnd(st) - 0.5) * (p.swat ? 0.12 : 0.2); fire(st, p.x + Math.cos(a2) * 10, p.y + Math.sin(a2) * 10, a2, p.swat ? 8 : p.raid ? 7 : 6, 'cop', 340); }
+          if (p.cd <= 0) { p.cd = (p.swat ? 0.8 : 1.3) + BetonCore.rnd(st) * 0.6; var a2 = viseeEnnemi(st, p, pp, dist2, p.swat ? 0.13 : 0.2); fire(st, p.x + Math.cos(a2) * 10, p.y + Math.sin(a2) * 10, a2, p.swat ? 8 : p.raid ? 7 : 6, 'cop', 340); }
         }
       } else if (p.kind === 'gang' && p.hostile) {
+        if (p.vise) { attaquerCible(st, p, dt, pp); continue; }
+        var dg = Math.hypot(pp.x - p.x, pp.y - p.y);
+        if (!rt.inside && abri(st, p, dt, pp, dg)) continue;
         var d3 = stepHunter(st, p, dt, pp, true, 120);
         if (!rt.inside && d3 < 360 && V().los(p.x, p.y, pp.x, pp.y)) {
           p.cd -= dt;
           if (p.cd <= 0) {
             p.cd = 1.5 + BetonCore.rnd(st) * 0.8;
             if (d3 < 30) hurtPlayer(st, 8, p.x, p.y);
-            else { var a3 = Math.atan2(pp.y - p.y, pp.x - p.x) + (BetonCore.rnd(st) - 0.5) * 0.3; fire(st, p.x + Math.cos(a3) * 10, p.y + Math.sin(a3) * 10, a3, 6, 'gang', 360); }
+            else { var a3 = viseeEnnemi(st, p, pp, d3, 0.24); fire(st, p.x + Math.cos(a3) * 10, p.y + Math.sin(a3) * 10, a3, 6, 'gang', 360); }
           }
         }
         if (d3 > 900) p.hostile = false;
@@ -372,6 +454,65 @@ var BetonAction = (function () {
     // arrestation
     if (nearArrest && stars(st) > 0) { rt.arrest = (rt.arrest || 0) + dt; if (rt.arrest > 1.3) busted(st); }
     else rt.arrest = Math.max(0, (rt.arrest || 0) - dt * 2);
+  }
+  /* Imprécision des ennemis : faible de près, forte de loin et contre une cible qui court ou roule vite. */
+  function viseeEnnemi(st, p, pp, d, base) {
+    var pl = st.player, pc = st.rt.playerCar, vite = pl.car && pc ? Math.min(1, Math.abs(pc.v) / 260) : pl.moving > 1 ? 0.5 : 0;
+    return Math.atan2(pp.y - p.y, pp.x - p.x) + (BetonCore.rnd(st) - 0.5) * (base * (0.5 + d / 150) + vite * 0.14);
+  }
+  /* Couverture : de temps en temps, le tireur court se cacher derrière un mur ou une voiture, puis revient tirer. */
+  function chercherAbri(st, p, pp) {
+    var best = null, bd = 1e9, i, k;
+    for (i = 0; i < 14; i++) {
+      var g = i * 0.449 * 2 + p.id, rr = 40 + (i % 4) * 32, x = p.x + Math.cos(g) * rr, y = p.y + Math.sin(g) * rr;
+      if (V().solidTile(Math.floor(x / 32), Math.floor(y / 32)) || Math.hypot(x - pp.x, y - pp.y) < 80) continue;
+      if (rr < bd && !V().los(x, y, pp.x, pp.y) && V().los(p.x, p.y, x, y)) { bd = rr; best = { x: x, y: y, mur: 1 }; }
+    }
+    for (k = 0; k < st.rt.cars.length; k++) {
+      var c = st.rt.cars[k]; if (Math.abs(c.v) > 15 || c.drv === 'player' || c.burnT > 0) continue;
+      var dc = Math.hypot(c.x - p.x, c.y - p.y); if (dc > 150 || dc > bd) continue;
+      var a = Math.atan2(c.y - pp.y, c.x - pp.x), cx = c.x + Math.cos(a) * 30, cy = c.y + Math.sin(a) * 30;
+      if (Math.hypot(cx - pp.x, cy - pp.y) < 90 || V().solidTile(Math.floor(cx / 32), Math.floor(cy / 32))) continue;
+      bd = dc; best = { x: cx, y: cy };
+    }
+    return best;
+  }
+  function abri(st, p, dt, pp, d) {
+    if (p.abT == null) p.abT = 1.5 + BetonCore.rnd(st) * 3;
+    if (!p.abri) {
+      p.abT -= dt;
+      if (p.abT > 0 || d < 95 || d > 380) return false;
+      p.abT = 3 + BetonCore.rnd(st) * 3;
+      if (BetonCore.rnd(st) > 0.7) return false;
+      var b = chercherAbri(st, p, pp); if (!b) return false;
+      p.abri = { x: b.x, y: b.y, t: 0.9 + BetonCore.rnd(st) * 1.2, g: 0 };
+    }
+    var q = p.abri, dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy);
+    q.g += dt;
+    if (d < 70 || q.g > 5) { p.abri = null; p.mode = 'chase'; return false; }
+    if (l > 9 && q.g < 2.2) { p.mode = 'chase'; p.vx = dx / l * 150; p.vy = dy / l * 150; moveFree(p, dt); return true; }
+    p.mode = 'abri'; p.vx = p.vy = 0; p.t += dt; p.a = Math.atan2(pp.y - p.y, pp.x - p.x); // accroupi à couvert
+    q.t -= dt; if (q.t <= 0) { p.abri = null; p.mode = 'chase'; p.cd = Math.min(p.cd || 0, 0.35); }
+    return true;
+  }
+  /* Assaillant d'une personne protégée : il fonce sur elle, sauf si le joueur vient au contact. */
+  function attaquerCible(st, p, dt, pp) {
+    var v = null, i; for (i = 0; i < st.rt.peds.length; i++) if (st.rt.peds[i].id === p.vise) v = st.rt.peds[i];
+    if (!v || v.mode === 'ko') { p.vise = 0; return; }
+    var dj = Math.hypot(pp.x - p.x, pp.y - p.y), surJoueur = !st.player.car && !st.rt.inside && dj < 60, c = surJoueur ? pp : v;
+    var d = Math.hypot(c.x - p.x, c.y - p.y) || 1, sp = d < 24 ? 0 : (p.spd || 100) * (p.colle > 0 ? 0.45 : 1), dx = (c.x - p.x) / d, dy = (c.y - p.y) / d;
+    if (sp && p.bloq > 0) { p.bloq -= dt; var s2 = p.id % 2 ? 1 : -1, ox = dx; dx = dx * 0.3 - dy * s2; dy = dy * 0.3 + ox * s2; }
+    var x0 = p.x, y0 = p.y; p.vx = dx * sp; p.vy = dy * sp; moveFree(p, dt); p.mode = 'chase';
+    if (sp && Math.hypot(p.x - x0, p.y - y0) < sp * dt * 0.4) p.bloq = 0.7;
+    if (d < 32) {
+      p.a = Math.atan2(c.y - p.y, c.x - p.x); p.cd -= dt;
+      if (p.cd <= 0) {
+        p.cd = 1.2 + BetonCore.rnd(st) * 0.5;
+        BetonCore.emit(st, 'swing', { x: p.x, y: p.y, a: p.a, w: 'poings', ped: p.id });
+        if (surJoueur) hurtPlayer(st, 7, p.x, p.y);
+        else { v.hp = Math.max(0, v.hp - 7); BetonCore.emit(st, 'hit', { x: v.x, y: v.y, kind: v.kind, ami: 1 }); if (v.hp <= 0) { v.mode = 'ko'; v.ko = 8; v.vx = v.vy = 0; } }
+      }
+    }
   }
   function moveFree(p, dt) {
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -384,7 +525,7 @@ var BetonAction = (function () {
     if (!(direct && V().los(p.x, p.y, target.x, target.y)) && rt.ff) {
       var f = V().flowStep(rt.ff, p.x, p.y, 2); if (f) { tx = f.x; ty = f.y; }
     }
-    var mx = tx - p.x, my = ty - p.y, ml = Math.hypot(mx, my) || 1, sp = p.spd || 120;
+    var mx = tx - p.x, my = ty - p.y, ml = Math.hypot(mx, my) || 1, sp = (p.spd || 120) * (p.colle > 0 ? 0.45 : 1);
     if (keepDist && d < keepDist && direct) sp = d < keepDist * 0.6 ? -60 : 0;
     if (rt.inside) sp = Math.min(sp, 40);
     p.vx = mx / ml * sp; p.vy = my / ml * sp;
@@ -392,6 +533,13 @@ var BetonAction = (function () {
     if (sp <= 0) p.a = Math.atan2(dy, dx);
     p.mode = 'chase';
     return d;
+  }
+
+  /* Lecture de l'escalade pour l'affichage : palier, temps restant avant de perdre une étoile. */
+  function policeInfo(st) {
+    var n = stars(st); if (!n) return null;
+    var need = 6 + 3 * n, k = Math.min(1, (st.wanted.unseen || 0) / need), rate = (1 + mods(st).decay) * (st.rt.inside ? 1.5 : 1);
+    return { n: n, nom: ALERTES[n].n, desc: ALERTES[n].d, vu: !!st.wanted.seen, prog: k, reste: Math.max(0, (need - (st.wanted.unseen || 0)) / rate), arret: Math.min(1, (st.rt.arrest || 0) / 1.3) };
   }
 
   /* ---------- sanctions (jamais de perte de progression) ---------- */
@@ -410,7 +558,8 @@ var BetonAction = (function () {
   function busted(st) {
     var lvl = Math.max(1, stars(st)), fee = Math.round((300 + 450 * lvl) * (1 - mods(st).bribe));
     var paid = takeMoney(st, fee);
-    st.player.ammo.pistolet = Math.floor(st.player.ammo.pistolet / 2); st.player.ammo.smg = Math.floor(st.player.ammo.smg / 2);
+    for (var am in st.player.ammo) st.player.ammo[am] = Math.floor((st.player.ammo[am] || 0) / 2);
+    st.player.grace = 3;
     st.stats.busted++;
     failMission(st, 'Arrêté : contrat perdu.');
     clearPolice(st);
@@ -430,7 +579,7 @@ var BetonAction = (function () {
       if (t && t.safe) { var d = V().propDef(pid), dd = Math.hypot(d.door.x - pp.x, d.door.y - pp.y); if (dd < bd) { bd = dd; spot = d; } }
     }
     V().teleport(st, spot.door.x, spot.door.y + 10);
-    st.player.hp = BetonEco.maxHp(st); st.player.armor = 0;
+    st.player.hp = BetonEco.maxHp(st); st.player.armor = 0; st.player.grace = 3;
     BetonCore.emit(st, 'wasted', { fee: paid, where: spot.name });
   }
 
@@ -651,6 +800,8 @@ var BetonAction = (function () {
     else if (id === 'gilet') st.player.armor = 100;
     else if (id === 'ammo_p') st.player.ammo.pistolet += 36;
     else if (id === 'ammo_s') st.player.ammo.smg += 120;
+    else if (id === 'ammo_c') st.player.ammo.confettis = (st.player.ammo.confettis || 0) + 15;
+    else if (id === 'ammo_v') st.player.ammo.ventouses = (st.player.ammo.ventouses || 0) + 20;
     else if (id === 'pot') { setWanted(st, Math.max(0, stars(st) - 1)); if (st.wanted.lvl <= 0) { BetonCore.emit(st, 'clear', {}); } }
     else if (id === 'repar' && st.rt.playerCar) st.rt.playerCar.hp = st.rt.playerCar.maxhp;
     return { ok: true };
@@ -666,6 +817,7 @@ var BetonAction = (function () {
     var rt = st.rt, pl = st.player, m = mods(st), maxhp = BetonEco.maxHp(st);
     rt.attackCd = Math.max(0, rt.attackCd - dt);
     rt.hurtT += dt;
+    if (pl.grace > 0) pl.grace = Math.max(0, pl.grace - dt);
     if (rt.hurtT > 5 && pl.hp < maxhp) pl.hp = Math.min(maxhp, pl.hp + (1.5 + m.regen * 2) * dt);
     if (pl.hp > maxhp) pl.hp = maxhp;
     if (input.weapon && WEAPONS[input.weapon] && m.weapons[input.weapon]) pl.weapon = input.weapon;
@@ -684,7 +836,7 @@ var BetonAction = (function () {
   }
 
   return {
-    WEAPONS: WEAPONS, CRIMES: CRIMES, SHOP: SHOP, MTYPES: MTYPES,
+    WEAPONS: WEAPONS, ORDRE_ARMES: ORDRE_ARMES, ALERTES: ALERTES, policeInfo: policeInfo, blesserVoiture: blesserVoiture, chercherAbri: chercherAbri, viseeEnnemi: viseeEnnemi, CRIMES: CRIMES, SHOP: SHOP, MTYPES: MTYPES,
     init: init, stars: stars, crime: crime, setWanted: setWanted, hurtPlayer: hurtPlayer, hurtPed: hurtPed, attack: attack, fire: fire,
     busted: busted, wasted: wasted, clearPolice: clearPolice, onEnterProperty: onEnterProperty, raidBribe: raidBribe, payRaid: payRaid,
     genOffers: genOffers, acceptOffer: acceptOffer, abandon: abandon, missionText: missionText,

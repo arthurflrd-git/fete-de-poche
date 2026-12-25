@@ -1,1 +1,916 @@
-/* Grand Thune City 3D — partie « vehicules » (à écrire). */
+/* Grand Thune City 3D — partie « vehicules » : tout ce qui roule, flotte ou vole.
+ * Silhouettes, livrées et textes inventés pour Port-Lagune (aucune marque réelle).
+ *
+ * Principe : chaque type est UNE géométrie (carrosserie, vitres, lampes, accessoires) dessinée par UN InstancedMesh,
+ * avec un seul matériau pour tous. Couleur, métal, rugosité et numéro de lampe sont portés par les sommets ;
+ * peinture, dégâts et allumage par des attributs d'instance. Les joints de portes, livrées, calandres et plaques
+ * viennent d'un atlas peint au démarrage. Halos, faisceaux, flaques et flammes : un seul appel additif.
+ *
+ * Repère d'un modèle : +X vers l'avant, +Y vers le haut (0 = sol ou ligne de flottaison), +Z côté droit.
+ * assises(vue) → tableau réutilisé [{x, y, h, a, pose, col, joueur, roulis, tangage}] ; h = hauteur de la selle
+ * (« moto », « volant ») ou du plancher (« debout »).
+ */
+GTC3D.parties.vehicules = function (ctx) {
+  'use strict';
+  var THREE = ctx.THREE, V = ctx.V, CARS = V.CARS, scene = ctx.scene, PI = Math.PI;
+  var sin = Math.sin, cos = Math.cos, abs = Math.abs, min = Math.min, max = Math.max, hypot = Math.hypot;
+  function borne(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lisse(a, b, v) { v = borne((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
+  function mel(a, b, k) { return a + (b - a) * k; }
+  function lin1(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function lin(hex) { return [lin1((hex >> 16 & 255) / 255), lin1((hex >> 8 & 255) / 255), lin1((hex & 255) / 255)]; }
+
+  /* ================= matières : c couleur, p part de peinture, m métal, r rugosité, f lampe ================= */
+  function mat(hex, p, m, r, f) { return { c: lin(hex), p: p, m: m, r: r, f: f || 0 }; }
+  var PEINT = mat(0xffffff, 1, 0.34, 0.16), PEINT2 = mat(0x6a6a6a, 1, 0.18, 0.3), NOIR = mat(0x15161a, 0, 0, 0.55), LAQUE = mat(0x0c0d10, 0, 0.3, 0.12), GOMME = mat(0x101012, 0, 0, 0.92),
+    CHROME = mat(0xc4c9d0, 0, 1, 0.13), ALU = mat(0xb4b9bf, 0, 0.9, 0.3), ACIER = mat(0x55595f, 0, 0.8, 0.42), VITRE = mat(0x37434d, -1, 0.85, 0.05), DESSOUS = mat(0x070708, 0, 0, 1),
+    IVOIRE = mat(0xd9d2c0, 0, 0.1, 0.25), CUIR = mat(0x5a3422, 0, 0, 0.6), CREME = mat(0xb9ad95, 0, 0, 0.7), TECK = mat(0x8a5a34, 0, 0, 0.6), BLANC = mat(0xc9ccd0, 0, 0.1, 0.24), MARINE = mat(0x131f42, 0, 0.15, 0.25),
+    PHARE = mat(0xbfc6cc, 0, 0.5, 0.12, 1), FEU = mat(0x6e0a10, 0, 0.2, 0.18, 2), RECUL = mat(0xaab0b4, 0, 0.3, 0.2, 3), GYR = mat(0xc0101e, 0, 0.1, 0.15, 4), GYB = mat(0x1238c4, 0, 0.1, 0.15, 5), ORANGE = mat(0x9a4a08, 0, 0.2, 0.2, 6), LUEUR = mat(0xd8cdb4, 0, 0, 0.5, 7), ETRIER = mat(0xb01818, 0, 0.2, 0.4);
+
+  /* ================= atlas ================= */
+  var TA = 2048, ech = ctx.q.niveau >= 1 ? 1 : 0.5, cva = document.createElement('canvas'); cva.width = cva.height = TA * ech;
+  var g = cva.getContext('2d'), VIDE = [0.9995, 0.0005];
+  var BLOCS = ['citadine', 'berline', 'van', 'muscle', 'sport', 'luxe', 'police', 'gang', 'camion', 'swat', 'bateau', 'yacht'];
+  var CEL = { // cellules diverses [x, y, l, h] en pixels d'atlas
+    phareRond: [0, 1780, 64, 64], phareLed: [66, 1780, 126, 64], phareDuo: [194, 1780, 126, 64], phareCarre: [322, 1780, 62, 64], feuBarres: [386, 1780, 126, 64], feuLed: [514, 1780, 126, 64], feuCarre: [642, 1780, 62, 64], feuRond: [706, 1780, 62, 64],
+    nid: [0, 1848, 190, 96], lames: [194, 1848, 190, 96], police: [386, 1848, 318, 64], policeB: [1800, 1978, 246, 68], lagune: [386, 1914, 318, 30], interv: [0, 1948, 382, 46], mammouth: [706, 1848, 506, 152], baleine: [1216, 1780, 316, 100], fissure: [1536, 1780, 260, 260], gyro: [1800, 1780, 126, 64], ecusson: [1800, 1848, 126, 126], num: [1216, 1884, 126, 60], hors: [0, 1998, 382, 44], teck: [386, 1948, 318, 94], persienne: [1216, 1948, 190, 94], aile: [1410, 1884, 120, 60]
+  };
+  function uvCel(n, u, v, o) { var c = CEL[n]; o[0] = (c[0] + 0.5 + u * (c[2] - 1)) / TA; o[1] = 1 - (c[1] + 0.5 + (1 - v) * (c[3] - 1)) / TA; return o; }
+  /* Quatre projections par type : côté, dessus, avant, arrière. */
+  function zone(type, vue, s) {
+    var i = BLOCS.indexOf(type), bx = (i % 4) * 512, by = Math.floor(i / 4) * 592, L = CARS[type].len + 2, W = CARS[type].wid + 2;
+    var r = vue === 'cote' ? [bx, by, 512, 176] : vue === 'dessus' ? [bx, by + 176, 512, 256] : vue === 'avant' ? [bx, by + 432, 256, 160] : [bx + 256, by + 432, 256, 160];
+    var u0 = vue === 'cote' || vue === 'dessus' ? -L / 2 : -W / 2, lu = -2 * u0, v0 = vue === 'dessus' ? -W / 2 : 0, lv = vue === 'dessus' ? W : vue === 'cote' ? s.H : s.hF;
+    return { r: r, u0: u0, lu: lu, v0: v0, lv: lv, uv: function (u, v, o) { o[0] = (r[0] + 0.5 + borne((u - u0) / lu, 0, 1) * (r[2] - 1)) / TA; o[1] = 1 - (r[1] + 0.5 + borne(vue === 'dessus' ? (v - v0) / lv : 1 - (v - v0) / lv, 0, 1) * (r[3] - 1)) / TA; return o; } };
+  }
+  function dessinZone(z, fn) { // repère du dessin : unités du véhicule, v vers le haut (sauf dessus : v = z)
+    g.save(); g.setTransform(ech, 0, 0, ech, 0, 0); g.beginPath(); g.rect(z.r[0], z.r[1], z.r[2], z.r[3]); g.clip();
+    var ex = z.r[2] / z.lu, ey = z.r[3] / z.lv;
+    if (z.v0 === 0) g.transform(ex, 0, 0, -ey, z.r[0] - z.u0 * ex, z.r[1] + z.r[3]); else g.transform(ex, 0, 0, ey, z.r[0] - z.u0 * ex, z.r[1] - z.v0 * ey);
+    g.lineJoin = g.lineCap = 'round'; fn(); g.restore();
+  }
+  function dessinCel(n, fn) { var c = CEL[n]; g.save(); g.setTransform(ech, 0, 0, ech, c[0] * ech, c[1] * ech); g.beginPath(); g.rect(0, 0, c[2], c[3]); g.clip(); fn(c[2], c[3]); g.restore(); }
+  function trait(p, ferme, l, col) { g.beginPath(); g.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); if (ferme) g.closePath(); g.lineWidth = l || 0.16; g.strokeStyle = col || 'rgba(6,6,9,.85)'; g.stroke(); }
+  function poly(p, col) { g.beginPath(); g.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fillStyle = col; g.fill(); }
+  function pave(x, y, l, h, col, r) { g.fillStyle = col; if (!r) { g.fillRect(x, y, l, h); return; } g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + l, y, x + l, y + h, r); g.arcTo(x + l, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + l, y, r); g.closePath(); g.fill(); }
+  function rond(x, y, r, col) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); }
+  function mot(t, x, y, h, col, police, lmax) { g.save(); g.translate(x, y); g.scale(1, -1); g.font = (police || '900') + ' ' + (h * 10) + 'px Arial, Helvetica, sans-serif'; g.scale(0.1, 0.1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(t, 0, 0, lmax ? lmax * 10 : undefined); g.restore(); }
+  function plaqueImmat(y, t) { pave(-2.9, y - 0.75, 5.8, 1.5, '#0b0c0f', 0.2); pave(-2.7, y - 0.6, 5.4, 1.2, '#d6d2bd', 0.12); pave(-2.7, y - 0.6, 0.6, 1.2, '#1c5a86'); mot(t, 0.3, y - 0.02, 1.08, '#15181f', '900', 4.4); }
+
+  function peindreCellules() {
+    function fond(w, h, a, b) { var d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, a); d.addColorStop(1, b); g.fillStyle = d; g.fillRect(0, 0, w, h); }
+    function lentille(x, y, r) { var d = g.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r); d.addColorStop(0, '#ffffff'); d.addColorStop(0.35, '#dfe8ee'); d.addColorStop(0.75, '#7d8a95'); d.addColorStop(1, '#30363d'); rond(x, y, r, d); g.lineWidth = r * 0.12; g.strokeStyle = '#d5dbe0'; g.stroke(); }
+    dessinCel('phareRond', function (w, h) { g.fillStyle = '#3a4047'; g.fillRect(0, 0, w, h); lentille(32, 32, 27); for (var i = 0; i < 9; i++) { g.fillStyle = 'rgba(40,50,60,.25)'; g.fillRect(8 + i * 6, 8, 1.4, 48); } rond(32, 32, 8, '#fff'); });
+    dessinCel('phareLed', function (w, h) { fond(w, h, '#1a1d22', '#0c0e11'); for (var i = 0; i < 3; i++) lentille(26 + i * 34, 25, 12); g.fillStyle = '#fff'; g.fillRect(6, 46, w - 12, 9); g.fillStyle = '#cfd8de'; g.fillRect(6, 55, w - 12, 2); });
+    dessinCel('phareDuo', function (w, h) { fond(w, h, '#22262b', '#0f1114'); lentille(33, 32, 24); lentille(93, 32, 24); });
+    dessinCel('phareCarre', function (w, h) { fond(w, h, '#f2f5f7', '#8a949c'); for (var i = 0; i < 8; i++) { g.fillStyle = 'rgba(40,50,60,.3)'; g.fillRect(4 + i * 7.5, 4, 1.5, h - 8); } rond(31, 30, 13, '#fff'); g.lineWidth = 5; g.strokeStyle = '#2b3036'; g.strokeRect(1, 1, w - 2, h - 2); });
+    dessinCel('feuBarres', function (w, h) { fond(w, h, '#170406', '#0c0203'); for (var i = 0; i < 3; i++) { pave(7 + i * 40, 7, 32, h - 14, '#ff4646', 5); pave(12 + i * 40, 12, 22, h - 24, '#ff9a90', 4); } });
+    dessinCel('feuLed', function (w, h) { fond(w, h, '#2a0508', '#160304'); g.fillStyle = '#ff5a50'; g.fillRect(4, 12, w - 8, 14); g.fillStyle = '#ffc2b8'; g.fillRect(4, 16, w - 8, 5); for (var i = 0; i < 12; i++) { g.fillStyle = '#b0282c'; g.fillRect(6 + i * 10, 36, 7, 18); } });
+    dessinCel('feuCarre', function (w, h) { fond(w, h, '#ff6a5c', '#8c1518'); for (var i = 0; i < 6; i++) { g.fillStyle = 'rgba(60,0,0,.35)'; g.fillRect(0, 6 + i * 10, w, 2); } g.lineWidth = 4; g.strokeStyle = '#300406'; g.strokeRect(1, 1, w - 2, h - 2); });
+    dessinCel('feuRond', function (w, h) { g.fillStyle = '#1a0405'; g.fillRect(0, 0, w, h); var d = g.createRadialGradient(31, 32, 3, 31, 32, 27); d.addColorStop(0, '#ffd0c6'); d.addColorStop(0.4, '#ff4a44'); d.addColorStop(1, '#7c1015'); rond(31, 32, 27, d); });
+    dessinCel('nid', function (w, h) { g.fillStyle = '#050607'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3a3e45'; g.lineWidth = 1.7; for (var y = 0; y < 14; y++) for (var x = 0; x < 20; x++) { var cx = x * 10.4 + (y % 2) * 5.2, cy = y * 9; g.beginPath(); for (var k = 0; k < 7; k++) g.lineTo(cx + cos(k * PI / 3 + PI / 6) * 5.4, cy + sin(k * PI / 3 + PI / 6) * 5.4); g.stroke(); } });
+    dessinCel('lames', function (w, h) { g.fillStyle = '#050607'; g.fillRect(0, 0, w, h); for (var y = 0; y < 7; y++) { var d = g.createLinearGradient(0, y * 14, 0, y * 14 + 8); d.addColorStop(0, '#7e858d'); d.addColorStop(1, '#15171a'); g.fillStyle = d; g.fillRect(0, y * 14, w, 8); } });
+    dessinCel('persienne', function (w, h) { g.fillStyle = '#050607'; g.fillRect(0, 0, w, h); for (var x = 0; x < 8; x++) { var d = g.createLinearGradient(x * 24, 0, x * 24 + 17, 0); d.addColorStop(0, '#1a1c20'); d.addColorStop(1, '#3c4046'); g.fillStyle = d; g.fillRect(x * 24, 4, 17, h - 8); } });
+    dessinCel('police', function (w, h) { g.fillStyle = '#f2f4f8'; g.font = '900 60px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLICE', w / 2, h / 2 + 3, w - 8); });
+    dessinCel('policeB', function (w, h) { g.fillStyle = '#101a3c'; g.font = 'italic 900 62px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLICE', w / 2, h / 2 + 4, w - 12); });
+    dessinCel('lagune', function (w, h) { g.fillStyle = '#142354'; g.font = '800 25px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('VILLE DE PORT-LAGUNE', w / 2, h / 2 + 1, w - 6); });
+    dessinCel('interv', function (w, h) { g.fillStyle = '#e9c13a'; g.font = '900 42px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('INTERVENTION', w / 2, h / 2 + 2, w - 8); });
+    dessinCel('hors', function (w, h) { g.fillStyle = '#d9b45a'; g.font = 'italic 900 38px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Petit Baron', w / 2, h / 2 + 1, w - 8); });
+    dessinCel('num', function (w, h) { g.fillStyle = '#142354'; g.font = '900 56px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('27', w / 2, h / 2 + 3); });
+    dessinCel('mammouth', function (w, h) { // enseigne inventée du transporteur
+      g.fillStyle = '#23344f'; g.font = 'italic 900 74px Arial, Helvetica, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('MAMMOUTH', 118, 58, 380); g.font = '700 32px Arial, Helvetica, sans-serif'; g.fillStyle = '#c2571b'; g.fillText('FRET & DÉMÉNAGEMENT', 122, 116, 370);
+      g.fillStyle = '#c2571b'; g.beginPath(); g.moveTo(10, 122); g.quadraticCurveTo(4, 50, 44, 34); g.quadraticCurveTo(84, 22, 100, 62); g.lineTo(98, 122); g.lineTo(82, 122); g.lineTo(80, 92); g.lineTo(42, 92); g.lineTo(38, 122); g.closePath(); g.fill(); g.lineWidth = 8; g.lineCap = 'round'; g.strokeStyle = '#efe6d2'; g.beginPath(); g.moveTo(88, 78); g.quadraticCurveTo(92, 108, 110, 96); g.stroke(); rond(84, 56, 4, '#fff');
+    });
+    dessinCel('baleine', function (w, h) { pave(3, 3, w - 6, h - 6, '#e6e8ea', 26); g.fillStyle = '#1c3350'; g.beginPath(); g.moveTo(14, 58); g.quadraticCurveTo(30, 14, 92, 20); g.quadraticCurveTo(128, 26, 138, 52); g.quadraticCurveTo(152, 48, 156, 30); g.quadraticCurveTo(166, 46, 184, 40); g.quadraticCurveTo(174, 66, 150, 68); g.quadraticCurveTo(120, 92, 66, 88); g.quadraticCurveTo(20, 84, 14, 58); g.fill(); rond(40, 52, 4, '#f2f4f6'); g.font = '900 34px Arial, Helvetica, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#1c3350'; g.fillText('BALEINE', 188, 56, 124); g.font = '700 17px Arial, Helvetica, sans-serif'; g.fillText('LIVRAISONS', 190, 82, 120); });
+    dessinCel('fissure', function (w, h) { g.strokeStyle = 'rgba(225,235,240,.95)'; var s = 7; function r() { s = (s * 16807) % 2147483647; return s / 2147483647; } for (var k = 0; k < 3; k++) { var cx = 40 + r() * 180, cy = 40 + r() * 180; for (var i = 0; i < 13; i++) { var a = i / 13 * 2 * PI + r() * 0.4, x = cx, y = cy; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); for (var j = 0; j < 5; j++) { x += cos(a) * (10 + r() * 16); y += sin(a) * (10 + r() * 16); a += (r() - 0.5) * 0.9; g.lineTo(x, y); } g.stroke(); } for (var q = 1; q < 4; q++) { g.lineWidth = 1; g.beginPath(); for (var b = 0; b < 12; b++) g.lineTo(cx + cos(b / 12 * 6.4) * q * (9 + r() * 5), cy + sin(b / 12 * 6.4) * q * (9 + r() * 5)); g.stroke(); } rond(cx, cy, 5, 'rgba(235,240,245,.9)'); } });
+    dessinCel('gyro', function (w, h) { for (var i = 0; i < 9; i++) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(i * 14, 0, 3, h); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(i * 14 + 5, 6, 3, 18); } });
+    dessinCel('ecusson', function (w, h) { // écusson inventé : une mouette au-dessus des vagues
+      poly([63, 4, 116, 22, 110, 84, 63, 122, 16, 84, 10, 22], '#c9a23a'); poly([63, 14, 107, 29, 102, 79, 63, 110, 24, 79, 19, 29], '#16275c'); g.strokeStyle = '#f0f3f8'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(34, 50); g.quadraticCurveTo(50, 34, 63, 54); g.quadraticCurveTo(76, 34, 92, 50); g.stroke(); g.lineWidth = 5; g.strokeStyle = '#4fb3d9'; for (var i = 0; i < 2; i++) { g.beginPath(); g.moveTo(34 + i * 8, 72 + i * 12); g.quadraticCurveTo(49, 64 + i * 12, 63, 72 + i * 12); g.quadraticCurveTo(77, 80 + i * 12, 92 - i * 8, 72 + i * 12); g.stroke(); }
+    });
+    dessinCel('teck', function (w, h) { for (var i = 0; i < 12; i++) { g.fillStyle = ['#8f6038', '#855731', '#9a6a40'][i % 3]; g.fillRect(0, i * 8, w, 8); g.fillStyle = '#2c1c10'; g.fillRect(0, i * 8, w, 1.2); } });
+    dessinCel('aile', function (w, h) { g.fillStyle = 'rgba(12,13,16,.95)'; for (var i = 0; i < 4; i++) { g.beginPath(); g.moveTo(20 + i * 26, 6); g.lineTo(32 + i * 26, 6); g.lineTo(20 + i * 26, 54); g.lineTo(8 + i * 26, 54); g.closePath(); g.fill(); } });
+  }
+
+  /* ================= constructeur de formes ================= */
+  function Forme() { this.p = []; this.n = []; this.u = []; this.c = []; this.m = []; this.i = []; }
+  Forme.prototype.s = function (x, y, z, nx, ny, nz, u, v, M) { var l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; this.p.push(x, y, z); this.n.push(nx / l, ny / l, nz / l); this.u.push(u, v); this.c.push(M.c[0], M.c[1], M.c[2]); this.m.push(M.p, M.m, M.r, M.f); return this.p.length / 3 - 1; };
+  Forme.prototype.t = function (a, b, c) { // le sens du triangle suit toujours la normale voulue
+    var p = this.p, n = this.n, A = a * 3, B = b * 3, C = c * 3, ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2];
+    var x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (x * x + y * y + z * z < 1e-9) return;
+    if (x * (n[A] + n[B] + n[C]) + y * (n[A + 1] + n[B + 1] + n[C + 1]) + z * (n[A + 2] + n[B + 2] + n[C + 2]) < 0) this.i.push(a, c, b); else this.i.push(a, b, c);
+  };
+  Forme.prototype.miroir = function (dv, di) { // recopie la moitié droite à gauche
+    var nv = this.p.length / 3, ni = this.i.length, k, dec = nv - dv;
+    for (k = dv; k < nv; k++) { this.p.push(this.p[k * 3], this.p[k * 3 + 1], -this.p[k * 3 + 2]); this.n.push(this.n[k * 3], this.n[k * 3 + 1], -this.n[k * 3 + 2]); this.u.push(this.u[k * 2], this.u[k * 2 + 1]); this.c.push(this.c[k * 3], this.c[k * 3 + 1], this.c[k * 3 + 2]); this.m.push(this.m[k * 4], this.m[k * 4 + 1], this.m[k * 4 + 2], this.m[k * 4 + 3]); }
+    for (k = di; k < ni; k += 3) this.i.push(this.i[k] + dec, this.i[k + 2] + dec, this.i[k + 1] + dec);
+  };
+  Forme.prototype.marque = function () { return [this.p.length / 3, this.i.length]; };
+  Forme.prototype.double = function (q) { this.miroir(q[0], q[1]); };
+  Forme.prototype.geo = function (garde) { // garde(x) : ne conserver que certains triangles (vue capot)
+    var G = new THREE.BufferGeometry(), id = this.i, k; if (garde) { id = []; for (k = 0; k < this.i.length; k += 3) if (garde(this.p[this.i[k] * 3]) && garde(this.p[this.i[k + 1] * 3]) && garde(this.p[this.i[k + 2] * 3])) id.push(this.i[k], this.i[k + 1], this.i[k + 2]); }
+    G.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); G.setAttribute('aUv', new THREE.Float32BufferAttribute(this.u, 2)); G.setAttribute('aCol', new THREE.Float32BufferAttribute(this.c, 3)); G.setAttribute('aMat', new THREE.Float32BufferAttribute(this.m, 4)); G.setIndex(id); return G;
+  };
+  /* Surface paramétrée quelconque ; normales numériques orientées à l'opposé du point ref(u, v). */
+  var P0 = {}, P1 = {}, P2 = {}, P3 = {}, P4 = {}, UV = [0, 0];
+  function surface(F, fn, us, vs, ref, M, uv) {
+    var nu = us.length, nv = vs.length, i, j, eu = abs(us[nu - 1] - us[0]) * 2e-3, ev = abs(vs[nv - 1] - vs[0]) * 2e-3, base = F.p.length / 3, u0 = min(us[0], us[nu - 1]), u1 = max(us[0], us[nu - 1]), v0 = min(vs[0], vs[nv - 1]), v1 = max(vs[0], vs[nv - 1]);
+    for (i = 0; i < nu; i++) for (j = 0; j < nv; j++) {
+      var u = us[i], v = vs[j]; fn(u, v, P0);
+      var uu = borne(u, u0 + eu, u1 - eu), vv = borne(v, v0 + ev, v1 - ev); fn(uu - eu, vv, P1); fn(uu + eu, vv, P2); fn(uu, vv - ev, P3); fn(uu, vv + ev, P4);
+      var ax = P2.x - P1.x, ay = P2.y - P1.y, az = P2.z - P1.z, bx = P4.x - P3.x, by = P4.y - P3.y, bz = P4.z - P3.z, nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      var R = typeof ref === 'function' ? ref(u, v, P0) : ref; if (nx * (P0.x - R[0]) + ny * (P0.y - R[1]) + nz * (P0.z - R[2]) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      if (uv) uv(P0, UV, u, v); else { UV[0] = VIDE[0]; UV[1] = VIDE[1]; }
+      F.s(P0.x, P0.y, P0.z, nx, ny, nz, UV[0], UV[1], M);
+    }
+    for (i = 0; i < nu - 1; i++) for (j = 0; j < nv - 1; j++) { var a = base + i * nv + j, b = a + nv; F.t(a, b, a + 1); F.t(b, b + 1, a + 1); }
+    return base;
+  }
+  function suite(a, b, n) { var r = []; for (var i = 0; i <= n; i++) r.push(a + (b - a) * i / n); return r; }
+  /* Interpolation sans dépassement (Hermite monotone) de la colonne k de lignes [x, …]. */
+  function courbe(K, k, x) {
+    var n = K.length - 1; if (x <= K[0][0]) return K[0][k]; if (x >= K[n][0]) return K[n][k];
+    var i = 0; while (x > K[i + 1][0]) i++;
+    function pente(a) { return (K[a + 1][k] - K[a][k]) / (K[a + 1][0] - K[a][0]); }
+    function tan(a) { if (a === 0) return pente(0); if (a === n) return pente(n - 1); var p = pente(a - 1), q = pente(a); return p * q <= 0 ? 0 : 2 * p * q / (p + q); }
+    var h = K[i + 1][0] - K[i][0], t = (x - K[i][0]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * K[i][k] + (t3 - 2 * t2 + t) * h * tan(i) + (3 * t2 - 2 * t3) * K[i + 1][k] + (t3 - t2) * h * tan(i + 1);
+  }
+  function boite(F, x, y, z, lx, ly, lz, M, b, uvf) { // boîte à arêtes adoucies
+    b = b == null ? min(lx, ly, lz) * 0.22 : b; var X = lx / 2, Y = ly / 2, Z = lz / 2, s, q;
+    function face(n, p) { var id = p.map(function (k) { if (uvf) uvf(k, UV); else { UV[0] = VIDE[0]; UV[1] = VIDE[1]; } return F.s(x + k[0], y + k[1], z + k[2], n[0], n[1], n[2], UV[0], UV[1], M); }); F.t(id[0], id[1], id[2]); if (id.length > 3) F.t(id[0], id[2], id[3]); }
+    for (s = -1; s <= 1; s += 2) { face([s, 0, 0], [[s * X, -Y + b, -Z + b], [s * X, Y - b, -Z + b], [s * X, Y - b, Z - b], [s * X, -Y + b, Z - b]]); face([0, s, 0], [[-X + b, s * Y, -Z + b], [X - b, s * Y, -Z + b], [X - b, s * Y, Z - b], [-X + b, s * Y, Z - b]]); face([0, 0, s], [[-X + b, -Y + b, s * Z], [X - b, -Y + b, s * Z], [X - b, Y - b, s * Z], [-X + b, Y - b, s * Z]]); }
+    if (b > 0) for (s = -1; s <= 1; s += 2) for (q = -1; q <= 1; q += 2) { face([s, q, 0], [[s * X, q * (Y - b), -Z + b], [s * (X - b), q * Y, -Z + b], [s * (X - b), q * Y, Z - b], [s * X, q * (Y - b), Z - b]]); face([s, 0, q], [[s * X, -Y + b, q * (Z - b)], [s * (X - b), -Y + b, q * Z], [s * (X - b), Y - b, q * Z], [s * X, Y - b, q * (Z - b)]]); face([0, s, q], [[-X + b, s * Y, q * (Z - b)], [-X + b, s * (Y - b), q * Z], [X - b, s * (Y - b), q * Z], [X - b, s * Y, q * (Z - b)]]); }
+  }
+  /* Tronc de cône le long d'un axe quelconque de A vers B. */
+  function tige(F, A, B, r0, r1, n, M, bouts) {
+    var dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], l = hypot(dx, dy, dz), ux, uy, uz; dx /= l; dy /= l; dz /= l;
+    if (abs(dy) < 0.9) { ux = -dz; uy = 0; uz = dx; } else { ux = 1; uy = 0; uz = 0; } var k = ux * dx + uy * dy + uz * dz; ux -= k * dx; uy -= k * dy; uz -= k * dz; k = hypot(ux, uy, uz); ux /= k; uy /= k; uz /= k;
+    var wx = dy * uz - dz * uy, wy = dz * ux - dx * uz, wz = dx * uy - dy * ux, base = F.p.length / 3, i, e;
+    for (i = 0; i <= n; i++) { var c = cos(i / n * 2 * PI), s = sin(i / n * 2 * PI), nx = ux * c + wx * s, ny = uy * c + wy * s, nz = uz * c + wz * s; F.s(A[0] + nx * r0, A[1] + ny * r0, A[2] + nz * r0, nx, ny, nz, VIDE[0], VIDE[1], M); F.s(B[0] + nx * r1, B[1] + ny * r1, B[2] + nz * r1, nx, ny, nz, VIDE[0], VIDE[1], M); }
+    for (i = 0; i < n; i++) { F.t(base + i * 2, base + i * 2 + 1, base + i * 2 + 2); F.t(base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2); }
+    if (bouts) for (e = 0; e < 2; e++) { var Q = e ? B : A, r = e ? r1 : r0, sg = e ? 1 : -1, ce = F.s(Q[0], Q[1], Q[2], dx * sg, dy * sg, dz * sg, VIDE[0], VIDE[1], bouts === true ? M : bouts); for (i = 0; i <= n; i++) { c = cos(i / n * 2 * PI); s = sin(i / n * 2 * PI); F.s(Q[0] + (ux * c + wx * s) * r, Q[1] + (uy * c + wy * s) * r, Q[2] + (uz * c + wz * s) * r, dx * sg, dy * sg, dz * sg, VIDE[0], VIDE[1], bouts === true ? M : bouts); if (i) F.t(ce, ce + i, ce + i + 1); } }
+  }
+  function tuyau(F, pts, r, n, M) { for (var i = 0; i < pts.length - 1; i++) tige(F, pts[i], pts[i + 1], r, r, n, M, i === pts.length - 2 || i === 0); }
+  function oeuf(F, x, y, z, rx, ry, rz, nu, nv, M) { surface(F, function (u, v, o) { o.x = x + cos(u) * rx; o.y = y + sin(u) * cos(v) * ry; o.z = z + sin(u) * sin(v) * rz; }, suite(0.001, PI - 0.001, nu), suite(0, 2 * PI, nv), [x, y, z], M); }
+  /* Fuselage : ellipses [x, yCentre, rayonY, rayonZ] le long de X, entre les angles a0 et a1 (0 = haut, PI = bas). */
+  function fuseau(F, K, xs, a0, a1, n, M, exp, uv) {
+    exp = exp || 2; function sg(v, e) { return v < 0 ? -Math.pow(-v, e) : Math.pow(v, e); }
+    surface(F, function (x, a, o) { o.x = x; o.y = courbe(K, 1, x) + sg(cos(a), 2 / exp) * courbe(K, 2, x); o.z = sg(sin(a), 2 / exp) * courbe(K, 3, x); }, xs, suite(a0, a1, n), function (x) { return [borne(x, K[0][0] + 0.8, K[K.length - 1][0] - 0.8), courbe(K, 1, x), 0]; }, M, uv);
+  }
+
+  /* ================= carrosserie de voiture =================
+   * cles : [x, bas, épaule, centre, demi-largeur au bas de caisse, au pli, à l'épaule] de l'arrière vers l'avant. */
+  function Caisse(type, s) {
+    this.s = s; this.type = type; this.W2 = CARS[type].wid / 2; this.x0 = s.cles[0][0]; this.x1 = s.cles[s.cles.length - 1][0]; this.ra = s.ra + (s.jeu || 0.5);
+    this.zc = zone(type, 'cote', s); this.zd = zone(type, 'dessus', s); this.zav = zone(type, 'avant', s); this.zar = zone(type, 'arriere', s); this.cx = null;
+  }
+  Caisse.prototype.avX = function (y, z) { var s = this.s; return courbe(s.nez || [[0, 0], [1, 0]], 1, y) - (s.bow || 1.4) * Math.pow(abs(z) / this.W2, 2.6); };
+  Caisse.prototype.arX = function (y, z) { var s = this.s; return -courbe(s.cul || [[0, 0], [1, 0]], 1, y) + (s.bowr || 1) * Math.pow(abs(z) / this.W2, 2.6); };
+  Caisse.prototype.sec = function (x, t, o) {
+    var s = this.s, K = s.cles, q = this.q || (this.q = { z: [], y: [], mz: [], my: [], d: [] }), i, W2 = this.W2;
+    if (this.cx !== x) {
+      this.cx = x; var yb = courbe(K, 1, x), ys = courbe(K, 2, x), yc = courbe(K, 3, x), wb = courbe(K, 4, x), wm = courbe(K, 5, x), ws = courbe(K, 6, x), ym = mel(yb, ys, s.pli || 0.6), ar = s.arete || 1.1;
+      q.z = [wb * 0.95, wb, mel(wb, wm, 0.7), wm, mel(wm, ws, 0.3), ws, ws - ar, ws * 0.5, 0]; q.y = [yb, yb + 0.7, mel(yb, ym, 0.55), ym, mel(ym, ys, 0.62), ys, ys + (yc - ys) * 0.4, ys + (yc - ys) * 0.86, yc];
+      for (i = 0; i < 8; i++) q.d[i] = hypot(q.z[i + 1] - q.z[i], q.y[i + 1] - q.y[i]) || 0.001;
+      for (i = 0; i < 9; i++) { var a = max(0, i - 1), b = min(7, i), da = q.d[a], db = q.d[b]; q.mz[i] = ((q.z[a + 1] - q.z[a]) / da * db + (q.z[b + 1] - q.z[b]) / db * da) / (da + db); q.my[i] = ((q.y[a + 1] - q.y[a]) / da * db + (q.y[b + 1] - q.y[b]) / db * da) / (da + db); }
+      q.my[8] = 0;
+    }
+    i = min(7, Math.floor(t)); var k = t - i, k2 = k * k, k3 = k2 * k, h = q.d[i], A = 2 * k3 - 3 * k2 + 1, B = (k3 - 2 * k2 + k) * h, C = 3 * k2 - 2 * k3, D = (k3 - k2) * h;
+    var z = A * q.z[i] + B * q.mz[i] + C * q.z[i + 1] + D * q.mz[i + 1], y = A * q.y[i] + B * q.my[i] + C * q.y[i + 1] + D * q.my[i + 1];
+    if (t < 5.6) for (i = 0; i < s.ax.length; i++) { var d = hypot(x - s.ax[i], y - s.ra) - this.ra, fl = s.galbe == null ? 0.45 : s.galbe; if (d < 3.4) z += fl * (1 - lisse(0, 3.4, max(0, d))) * (1 - lisse(4.4, 5.6, t)); }
+    var wf = lisse(this.x1 - 6, this.x1, x), wr = lisse(this.x0 + 6, this.x0, x);
+    o.x = x + (wf > 0 ? wf * this.avX(y, z) : 0) + (wr > 0 ? wr * this.arX(y, z) : 0); o.y = y; o.z = z; return o;
+  };
+  Caisse.prototype.tY = function (x, y) { var a = 0, b = 5, o = {}; for (var i = 0; i < 22; i++) { var m = (a + b) / 2; if (this.sec(x, m, o).y < y) a = m; else b = m; } return (a + b) / 2; };
+  Caisse.prototype.arc = function (x) { for (var i = 0; i < this.s.ax.length; i++) { var d = x - this.s.ax[i]; if (abs(d) <= this.ra) return this.s.ra + Math.sqrt(max(0, this.ra * this.ra - d * d)); } return -1; };
+  Caisse.prototype.construire = function (F) {
+    var s = this.s, me = this, i, k, x0 = this.x0, x1 = this.x1, M = s.mat || PEINT, ra = this.ra, ref = function (u) { return [borne(u, x0 + 3, x1 - 3), 5.2, 0]; };
+    var HAUT = [5, 5.4, 6, 7, 8], COTE = [0, 0.5, 1, 2, 3, 3.6, 4.3, 5], cab = s.cab || [x1 + 9, x1 + 9];
+    function uvc(p, o, x) { me.zc.uv(x, p.y, o); } function uvd(p, o, x) { me.zd.uv(p.x, p.z, o); }
+    // stations hors passages de roues
+    var seg = [], deb = x0, axs = s.ax.slice().sort(function (a, b) { return a - b; });
+    function stations(a, b) { var r = [a], n = max(1, Math.round((b - a) / 3.4)), j; if (a === x0) r.push(a + 0.35, a + 1.1); for (j = 1; j < n; j++) { var v = a + (b - a) * j / n; if ((a !== x0 || v > a + 1.8) && (b !== x1 || v < b - 1.8)) r.push(v); } if (b === x1) r.push(b - 1.1, b - 0.35); r.push(b); return r; }
+    var tout = [];
+    for (i = 0; i <= axs.length; i++) { var fin = i < axs.length ? axs[i] - ra : x1; if (fin - deb > 0.3) { var st = stations(deb, fin); seg.push([st, 0]); tout = tout.concat(st); } if (i < axs.length) { var A = []; for (k = 0; k <= 10; k++) A.push(axs[i] - ra * cos(k / 10 * PI)); seg.push([A, 1]); tout = tout.concat(A); deb = axs[i] + ra; } }
+    var q = F.marque();
+    seg.forEach(function (S) {
+      surface(F, S[1] ? function (x, t, o) { var t0 = me.tY(x, me.arc(x)); return me.sec(x, t0 + (5 - t0) * t / 5, o); } : function (x, t, o) { return me.sec(x, t, o); }, S[0], COTE, ref, M, uvc);
+      // dessus : seulement une bordure sous l'habitacle
+      surface(F, function (x, t, o) { return me.sec(x, t, o); }, S[0], [5, 5.4, 6], ref, M, uvd);
+    });
+    // capot et coffre
+    [[x0, cab[0] + 2.2], [cab[1] - 2.6, x1]].forEach(function (b) { if (b[1] - b[0] < 0.5) return; var xs = [b[0]].concat(tout.filter(function (v, j, T) { return v > b[0] + 0.2 && v < b[1] - 0.2 && T.indexOf(v) === j; }), [b[1]]); surface(F, function (x, t, o) { return me.sec(x, t, o); }, xs, [6, 7, 8], ref, M, uvd); });
+    // passages de roues : voûte, fond et ourlet
+    axs.forEach(function (ax) {
+      var y0 = s.ra, an = suite(0, PI, 10), pf = s.puits || 6;
+      surface(F, function (a, v, o) { var x = ax - ra * cos(a), p = {}; me.sec(x, me.tY(x, y0 + ra * sin(a)), p); o.x = p.x; o.y = y0 + ra * sin(a); o.z = p.z - v * pf; }, an, [0, 1], function (a, v) { return [ax - 2 * ra * cos(a), y0 + 2 * ra * sin(a), me.W2 - v * pf]; }, DESSOUS);
+      surface(F, function (a, v, o) { o.x = ax - ra * cos(a) * v; o.y = max(1.2, y0 + ra * sin(a) * v); o.z = me.W2 - pf - 0.6; }, an, [0, 1], [ax, y0, -30], DESSOUS);
+      surface(F, function (a, v, o) { var r = ra - v * 0.02, x = ax - r * cos(a), p = {}; me.sec(x, me.tY(x, y0 + ra * sin(a)), p); o.x = p.x; o.y = y0 + r * sin(a); o.z = p.z - 0.04 - v * 0.9; }, an, [0, 1], function (a) { return [ax - 2 * ra * cos(a), y0 + 2 * ra * sin(a), me.W2 - 3]; }, s.ourlet || NOIR);
+    });
+    F.double(q);
+    // faces avant et arrière
+    [1, -1].forEach(function (sg) {
+      var X = sg > 0 ? x1 : x0, hz = [], hy = [], o = {}; HAUT.concat().forEach(function (t) { me.sec(X, t, o); hz.push(o.z); hy.push(o.y); });
+      var cols = [], n = hz.length; for (k = 0; k < n; k++) cols.push([-hz[k] / hz[0], hy[k]]); for (k = n - 2; k >= 0; k--) cols.push([hz[k] / hz[0], hy[k]]);
+      var base = F.p.length / 3, T = [0, 0.5, 1, 2, 3, 4, 5], zu = sg > 0 ? me.zav : me.zar, a, b;
+      function fx(y, z) { return X + (sg > 0 ? me.avX(y, z) : me.arX(y, z)); }
+      T.forEach(function (t) {
+        me.sec(X, t, o); var zb = o.z, yb = o.y, e = 0.05; me.sec(X - sg * 0.6, t, P1); var pz = 1, px = sg * (P1.z - zb) / 0.6 + 0.2 * sg;
+        cols.forEach(function (c) { var z = c[0] * zb, y = yb + Math.pow(t / 5, 3) * (c[1] - hy[0]), nx = sg, ny = -sg * (fx(y + e, z) - fx(y - e, z)) / (2 * e), nz = -sg * (fx(y, z + e) - fx(y, z - e)) / (2 * e), w = Math.pow(abs(c[0]), 10) * 0.7; nz = mel(nz, (c[0] < 0 ? -1 : 1) * pz, w); nx = mel(nx, max(0.3, abs(px)) * sg, w); if (t > 4.5) ny += 0.5; zu.uv(sg > 0 ? -z : z, y, UV); F.s(fx(y, z), y, z, nx, ny, nz, UV[0], UV[1], M); });
+      });
+      var nc = cols.length; for (a = 0; a < T.length - 1; a++) for (b = 0; b < nc - 1; b++) { var i0 = base + a * nc + b; F.t(i0, i0 + 1, i0 + nc); F.t(i0 + 1, i0 + nc + 1, i0 + nc); }
+    });
+    // plancher
+    var yf = (s.fond || 2.6), zf = this.W2 - 6.4, fl = [F.s(x0 + 1.5, yf, -zf, 0, -1, 0, VIDE[0], VIDE[1], DESSOUS), F.s(x1 - 1.5, yf, -zf, 0, -1, 0, VIDE[0], VIDE[1], DESSOUS), F.s(x1 - 1.5, yf, zf, 0, -1, 0, VIDE[0], VIDE[1], DESSOUS), F.s(x0 + 1.5, yf, zf, 0, -1, 0, VIDE[0], VIDE[1], DESSOUS)]; F.t(fl[0], fl[1], fl[2]); F.t(fl[0], fl[2], fl[3]);
+    var bords = [x0 + 1].concat([].concat.apply([], axs.map(function (a) { return [a - ra, a + ra]; })), [x1 - 1]);
+    for (i = 0; i < bords.length; i += 2) if (bords[i + 1] - bords[i] > 0.4) for (k = -1; k <= 1; k += 2) { fl = [[bords[i], zf - 0.5], [bords[i + 1], zf - 0.5], [bords[i + 1], me.W2 - 1.3], [bords[i], me.W2 - 1.3]].map(function (p) { return F.s(p[0], yf + 0.1, p[1] * k, 0, -1, 0, VIDE[0], VIDE[1], DESSOUS); }); F.t(fl[0], fl[1], fl[2]); F.t(fl[0], fl[2], fl[3]); }
+  };
+  /* Surfaces d'accroche pour les pièces rapportées : point et normale. */
+  Caisse.prototype.surf = function (vue) {
+    var me = this, e = 0.06, A = {}, B = {};
+    if (vue === 'avant' || vue === 'arriere') { var sg = vue === 'avant' ? 1 : -1, X = sg > 0 ? this.x1 : this.x0; return function (z, y, o) { function f(yy, zz) { return X + (sg > 0 ? me.avX(yy, zz) : me.arX(yy, zz)); } o.x = f(y, z); o.y = y; o.z = z; o.nx = sg; o.ny = -sg * (f(y + e, z) - f(y - e, z)) / (2 * e); o.nz = -sg * (f(y, z + e) - f(y, z - e)) / (2 * e); }; }
+    if (vue === 'cote') return function (x, y, o) { me.sec(x, me.tY(x, y), o); var x0 = o.x, y0 = o.y, z0 = o.z; me.sec(x + e, me.tY(x + e, y), A); me.sec(x - e, me.tY(x - e, y), B); o.nx = -(A.z - B.z) / (2 * e); me.sec(x, me.tY(x, y + e), A); me.sec(x, me.tY(x, y - e), B); o.ny = -(A.z - B.z) / (2 * e); o.nz = 1; o.x = x0; o.y = y0; o.z = z0; };
+    return function (x, z, o) { // dessus
+      function f(xx, zz, p) { var a = 5, b = 8; for (var i = 0; i < 20; i++) { var m = (a + b) / 2; if (me.sec(xx, m, p).z > abs(zz)) a = m; else b = m; } return p.y; }
+      var y = f(x, z, A); o.nx = -(f(x + e, z, B) - f(x - e, z, B)) / (2 * e); o.nz = -(f(x, z + e, B) - f(x, z - e, B)) / (2 * e); o.ny = 1; o.x = x; o.y = y; o.z = z;
+    };
+  };
+  /* Plaque posée sur une surface : coins q = [bas-gauche, bas-droite, haut-droite, haut-gauche]. */
+  var pq = {};
+  function plaque(F, surf, q, nu, nv, dec, M, cel, bombe, flipU) {
+    var base = F.p.length / 3, i, j; bombe = bombe || 0;
+    for (i = 0; i <= nu; i++) for (j = 0; j <= nv; j++) { var u = i / nu, v = j / nv, a = mel(mel(q[0][0], q[1][0], u), mel(q[3][0], q[2][0], u), v), b = mel(mel(q[0][1], q[1][1], u), mel(q[3][1], q[2][1], u), v), d; surf(a, b, pq); var l = hypot(pq.nx, pq.ny, pq.nz); d = (dec + bombe * sin(PI * u) * sin(PI * v)) / l; if (cel) uvCel(cel, flipU ? 1 - u : u, v, UV); else { UV[0] = VIDE[0]; UV[1] = VIDE[1]; } F.s(pq.x + pq.nx * d, pq.y + pq.ny * d, pq.z + pq.nz * d, pq.nx, pq.ny, pq.nz, UV[0], UV[1], M); }
+    for (i = 0; i < nu; i++) for (j = 0; j < nv; j++) { var c = base + i * (nv + 1) + j; F.t(c, c + nv + 1, c + 1); F.t(c + nv + 1, c + nv + 2, c + 1); }
+  }
+  function disque(F, surf, ca, cb, r, n, dec, M, cel, bombe) {
+    surf(ca, cb, pq); var l = hypot(pq.nx, pq.ny, pq.nz), d = (dec + (bombe || 0)) / l; if (cel) uvCel(cel, 0.5, 0.5, UV); else { UV[0] = VIDE[0]; UV[1] = VIDE[1]; }
+    var nx = pq.nx / l, ny = pq.ny / l, nz = pq.nz / l, c = F.s(pq.x + pq.nx * d, pq.y + pq.ny * d, pq.z + pq.nz * d, nx, ny, nz, UV[0], UV[1], M);
+    for (var i = 0; i <= n; i++) { var A = i / n * 2 * PI; surf(ca + cos(A) * r, cb + sin(A) * r, pq); l = hypot(pq.nx, pq.ny, pq.nz); d = dec / l; if (cel) uvCel(cel, 0.5 + cos(A) * 0.42, 0.5 + sin(A) * 0.42, UV); F.s(pq.x + pq.nx * d, pq.y + pq.ny * d, pq.z + pq.nz * d, nx, ny + sin(A) * 0.25 * (bombe ? 1 : 0), nz + cos(A) * 0.25 * (bombe ? 1 : 0), UV[0], UV[1], M); if (i) F.t(c, c + i, c + i + 1); }
+  }
+
+  /* ================= habitacle =================
+   * A bas de pare-brise, B haut de pare-brise, C fin de toit, D bas de lunette ; montants : [x bas, x haut, matière jusqu'au suivant]. */
+  function habitacle(F, o) {
+    var A = o.A, B = o.B, C = o.C, D = o.D, bo = {};
+    function p(a, b, k, dy) { return [mel(a[0], b[0], k), mel(a[1], b[1], k) + (dy || 0)]; }
+    var pr = [A, p(A, B, 0.5, o.gb == null ? 0.28 : o.gb), p(A, B, 0.9, 0.12), p(B, C, o.rB || 0.1, 0.05), p(B, C, 0.5, o.toit == null ? 0.35 : o.toit), p(B, C, 1 - (o.rC || 0.1), 0.05), p(C, D, 0.12, 0.1), p(C, D, 0.5, o.gb == null ? 0.28 : o.gb), D];
+    function belt(x) { o.base(x, bo); return bo; }
+    var bA = o.bowA == null ? 1.7 : o.bowA, bD = o.bowD == null ? 1.2 : o.bowD, wA = belt(A[0] - bA).z, wD = belt(D[0] + bD).z, wT = o.wT, wa = [wA, mel(wA, wT, 0.52), mel(wA, wT, 0.92), wT, wT + 0.15, wT, mel(wT, wD, 0.1), mel(wT, wD, 0.5), wD];
+    var bw = [bA, bA * 0.8, bA * 0.55, bA * 0.3, 0, -bD * 0.3, -bD * 0.5, -bD * 0.8, -bD], cr = [0.25, 0.5, 0.75, 0.95, 1, 0.95, 0.75, 0.5, 0.25];
+    function spl(T, k) { var i = min(7, Math.floor(k)), t = k - i, a = T[max(0, i - 1)], b = T[i], c = T[i + 1], d = T[min(8, i + 2)]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }
+    // profil : cordes centripètes pour éviter tout dépassement
+    var ds = [], i, j; for (i = 0; i < 8; i++) ds.push(hypot(pr[i + 1][0] - pr[i][0], pr[i + 1][1] - pr[i][1]));
+    function prof(k, ax) { var i = min(7, Math.floor(k)); var t = k - i, h = ds[i]; function tg(n) { var a = max(0, n - 1), b = min(7, n), p = (pr[a + 1][ax] - pr[a][ax]) / ds[a], q = (pr[b + 1][ax] - pr[b][ax]) / ds[b]; return p * q <= 0 ? 0 : 2 * p * q / (p + q); } var t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * pr[i][ax] + (t3 - 2 * t2 + t) * h * tg(i) + (3 * t2 - 2 * t3) * pr[i + 1][ax] + (t3 - t2) * h * tg(i + 1); }
+    function Q(k, c, r) { r.x = prof(k, 0) - spl(bw, k) * Math.pow(abs(c), 2.2); r.y = prof(k, 1) - (o.crown || 1) * spl(cr, k) * Math.pow(abs(c), 3.2); r.z = c * spl(wa, k); return r; }
+    var ref = [(B[0] + C[0]) / 2, A[1] - 4, 0], Mt = o.matToit || PEINT, Mm = o.matMontant || PEINT, Mj = o.joint || NOIR;
+    function refB(k) { return [borne(prof(k, 0), D[0] + 3, A[0] - 3), A[1] - 3, 0]; }
+    function uvT(P, w) { if (o.uvd) o.uvd(P.x, P.z, w); else { w[0] = VIDE[0]; w[1] = VIDE[1]; } }
+    var cm = [-0.88, -0.45, 0, 0.45, 0.88];
+    function bande(k0, k1, n, M, c, uv) { surface(F, Q, suite(k0, k1, n), c, refB, M, uv); }
+    // pare-brise et lunette : bord noir, vitre, montants
+    [[0, 2.35, o.vA || VITRE], [8, 5.65, o.vD || VITRE]].forEach(function (z) { var a = z[0], b = z[1], L = b - a; bande(a, a + L * 0.05, 1, Mj, cm); bande(a + L * 0.05, a + L * 0.95, 4, z[2], cm); bande(a + L * 0.95, b, 1, Mj, cm); [-1, 1].forEach(function (sg) { bande(a, b, 4, Mm, [sg * 0.88, sg * 0.94, sg]); }); });
+    bande(2.35, 5.65, o.nt || 6, Mt, [-1, -0.9, -0.5, 0, 0.5, 0.9, 1], uvT);
+    var q = F.marque();
+    // côtés
+    function kDe(x) { var a = 2, b = 6; for (var n = 0; n < 20; n++) { var m = (a + b) / 2; if (Q(m, 1, P1).x > x) a = m; else b = m; } return (a + b) / 2; }
+    var mo = o.montants, m0 = [Q(0, 1, {}).x, null, mo[0][2]], T = [[m0[0], 2, mo[0][2]]]; for (i = 1; i < mo.length; i++) T.push([mo[i][0], kDe(mo[i][1]), mo[i][2]]); T.push([Q(8, 1, {}).x, 6, null]);
+    var bomb = o.galbe == null ? 0.35 : o.galbe;
+    function pan(i0, r0, r1, nr, M, uv) {
+      var a = T[i0], b = T[i0 + 1], ns = max(1, Math.round(abs(b[0] - a[0]) / 5));
+      surface(F, function (s, r, w) { var xb = mel(a[0], b[0], s), k = mel(a[1], b[1], s), yb, zb; if (i0 === 0 && s === 0) { Q(0, 1, P1); yb = P1.y; zb = P1.z; xb = P1.x; } else if (i0 === T.length - 2 && s === 1) { Q(8, 1, P1); yb = P1.y; zb = P1.z; xb = P1.x; } else { belt(xb); yb = bo.y; zb = bo.z; } Q(k, 1, w); w.x = mel(xb, w.x, r); w.y = mel(yb, w.y, r); w.z = mel(zb, w.z, r) + bomb * sin(PI * r) * (1 - 0.3 * r); }, suite(0, 1, ns), suite(r0, r1, nr), ref, M, uv);
+    }
+    for (i = 0; i < T.length - 1; i++) { var M = T[i][2]; if (M.p < 0) { pan(i, 0, 0.09, 1, o.jonc || Mj); pan(i, 0.09, 0.93, 3, M); pan(i, 0.93, 1, 1, Mj); } else pan(i, 0, 1, 3, M, M.p === 1 && o.uvc ? function (P, w) { o.uvc(P.x, P.y, w); } : null); }
+    // arête de toit : fin jonc qui donne de l'épaisseur aux montants
+    var rr = o.arete || 0.3, ks = [0, 1, 1.8, 2.6, 4, 5.4, 6.2, 7, 8], Mr = o.matArete || Mm;
+    surface(F, function (k, a, w) { Q(k, 1, w); w.y += sin(a) * rr - 0.05; w.z += cos(a) * rr - 0.05; }, ks, suite(-0.9, 1.9, 3), function (k, a, P) { Q(k, 1, P1); return [P1.x, P1.y - 0.05, P1.z - 0.05]; }, Mr);
+    F.double(q);
+    return { Q: Q, surf: function (k, c, w) { Q(k, c, w); var e = 0.02, a = Q(k + e, c, {}), b = Q(k - e, c, {}), d = Q(k, c + e, {}), f = Q(k, c - e, {}); var nx = (a.y - b.y) * (d.z - f.z) - (a.z - b.z) * (d.y - f.y), ny = (a.z - b.z) * (d.x - f.x) - (a.x - b.x) * (d.z - f.z), nz = (a.x - b.x) * (d.y - f.y) - (a.y - b.y) * (d.x - f.x); if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; } w.nx = nx; w.ny = ny; w.nz = nz; } };
+  }
+
+  /* ================= petites pièces communes ================= */
+  function retro(F, x, y, z, M, k) { k = k || 1; var q = F.marque(); tige(F, [x + 0.2, y - 0.9 * k, z - 1.5], [x, y - 0.1, z + 0.2], 0.3 * k, 0.24 * k, 5, NOIR); oeuf(F, x, y, z + 0.75 * k, 0.85 * k, 0.85 * k, 1.25 * k, 5, 8, M); boite(F, x - 0.62 * k, y, z + 0.75 * k, 0.5 * k, 1.15 * k, 1.9 * k, CHROME, 0.12); F.double(q); }
+  function echap(F, x, y, z, r, un) { var q = F.marque(); tige(F, [x + 2.4, y, z], [x, y, z], r, r * 1.05, 9, CHROME); tige(F, [x + 0.05, y, z], [x - 0.02, y, z], r * 0.8, r * 0.8, 9, DESSOUS, true); if (!un) F.double(q); }
+  function essuie(F, H, c0) { plaque(F, H.surf, [[0.16, c0], [0.2, c0 + 0.5], [0.27, c0 + 0.5], [0.23, c0]], 3, 1, 0.12, NOIR); }
+  function poignee(F, S, x, y, M) { plaque(F, S, [[x, y - 0.24], [x + 2.1, y - 0.18], [x + 2.1, y + 0.2], [x, y + 0.24]], 1, 1, 0.16, M || CHROME); }
+  function pareBuffle(F, x, W, y0, y1, M) { var q = F.marque(); tuyau(F, [[x - 0.6, y0, W * 0.2], [x + 0.5, y0 + 0.6, W * 0.2], [x + 0.5, y1, W * 0.2]], 0.34, 6, M); tuyau(F, [[x + 0.45, y1, 0], [x + 0.45, y1, W * 0.3], [x - 0.5, y1 - 0.9, W * 0.42], [x - 1.5, y1 - 2, W * 0.44]], 0.36, 6, M); tuyau(F, [[x + 0.45, (y0 + y1) / 2, 0], [x + 0.45, (y0 + y1) / 2, W * 0.32]], 0.3, 6, M); F.double(q); }
+
+  /* ================= fiches des voitures ================= */
+  var FICHES = {}, IMM = { citadine: 'PU-218-CE', berline: 'CO-734-ME', van: 'BA-105-LN', muscle: 'V8-444-TR', sport: 'FA-001-GT', luxe: 'PR-888-SG', police: 'PL-027-PL', gang: 'RQ-666-SH', camion: 'MA-920-FR', swat: 'PL-911-IN' };
+  /* Portes, seuils et trappes peints sur le côté. */
+  function cotePortes(s, P, seuil) {
+    pave(-50, 0, 100, seuil, '#0c0d10'); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-50, seuil, 100, 0.25);
+    P.forEach(function (p) { trait(p, true, 0.17); });
+  }
+
+  FICHES.citadine = { H: 16, hF: 9.4, ra: 3.35, lw: 2.2, ax: [11.6, -11.3], jeu: 0.5, galbe: 0.55, pli: 0.55, bow: 1.9, bowr: 1.3, arete: 1.2, cab: [-15.5, 12], fond: 2.7, jante: 1, nez: [[2, -0.5], [4, 0], [6, -0.3], [8.5, -1.1]], cul: [[2, -0.5], [4.6, 0.1], [8.5, -0.6]],
+    cles: [[-17.6, 3.2, 8.6, 8.9, 7.6, 8.3, 7.5], [-16.2, 2.7, 9.7, 10.1, 8.7, 9.3, 8.3], [-11.5, 2.4, 10.2, 10.6, 9.0, 9.7, 8.9], [-2, 2.3, 9.9, 10.5, 9.0, 9.6, 9.0], [6, 2.3, 9.6, 10.6, 9.0, 9.6, 8.9], [11.6, 2.4, 9.1, 10.4, 9.0, 9.6, 8.4], [15.2, 2.5, 8.0, 9.2, 8.4, 9.1, 7.5], [17.4, 2.9, 6.6, 7.5, 7.2, 7.9, 6.5]],
+    phare: [16, 6.6, 6.2], feu: [-17.3, 8, 6.6],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { cotePortes(s, [[7.6, 9.6, 8, 4.4, 6.4, 3, -3, 3, -3.4, 5, -3, 9.9], [-15.2, 10.1, -15.4, 6.4]], 3); trait([-6.6, 6.6, 7.4, 6.4], false, 0.5, 'rgba(10,10,12,.9)'); trait([-8.4, 8.6, -7, 8.6, -7, 7.4, -8.4, 7.4], true, 0.12); });
+      dessinZone(z.dessus, function () { trait([15.4, -6.2, 12.6, -7.2, 9, -7.6], false); trait([15.4, 6.2, 12.6, 7.2, 9, 7.6], false); trait([15.4, -6.2, 15.9, 0, 15.4, 6.2], false); });
+      dessinZone(z.avant, function () { pave(-12, 0, 24, 3.3, '#0d0e11'); pave(-5.2, 4.5, 10.4, 1.3, '#08090b', 0.6); for (var i = 0; i < 3; i++) trait([-4.8, 4.8 + i * 0.33, 4.8, 4.8 + i * 0.33], false, 0.08, '#4a4e55'); plaqueImmat(3.65, s.imm); trait([-4.4, 6.2, 4.4, 6.2], false, 0.45, '#0a0b0d'); rond(0, 7.1, 0.75, '#c9ced4'); rond(0, 7.1, 0.5, '#24324a'); });
+      dessinZone(z.arriere, function () { pave(-12, 0, 24, 3.7, '#0d0e11'); plaqueImmat(6.6, s.imm); trait([-6.8, 9.2, -6.4, 4.6, 6.4, 4.6, 6.8, 9.2], false); pave(-1.4, 7.9, 2.8, 0.5, '#c9ced4', 0.2); });
+    },
+    habiter: { A: [12.4, 10.15], B: [5.0, 15.1], C: [-12.4, 14.9], D: [-16.9, 9.9], wT: 7.5, toit: 0.55, crown: 1.3, matToit: 'IVOIRE', rC: 0.08, montants: [[0, 0, 'P'], [9.7, 4.3, 'V'], [-2.6, -2.5, 'N'], [-3.7, -3.5, 'V'], [-11.2, -9.8, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), z = 5.6;
+      disque(F, av, z, 6.9, 1.75, 16, 0.12, CHROME); disque(F, av, z, 6.9, 1.45, 16, 0.22, PHARE, 'phareRond', 0.35); disque(F, av, 6.3, 4.6, 0.55, 8, 0.26, ORANGE, null, 0.1);
+      plaque(F, ar, [[6.3, 5.4], [7.7, 5.6], [7.4, 8.7], [6.2, 8.6]], 2, 3, 0.16, FEU, 'feuCarre', 0.15); plaque(F, ar, [[4.9, 4.6], [6, 4.6], [6, 5.2], [4.9, 5.2]], 1, 1, 0.1, RECUL);
+      poignee(F, ct, -1.6, 7.9); F.double(q); retro(F, 8.4, 10.9, 9.5, IVOIRE, 0.95); echap(F, -17.6, 2.9, 5.2, 0.5, true); essuie(F, H, -0.62); essuie(F, H, 0.02);
+      tige(F, [-10.5, 15.2, 0], [-12.6, 18.4, 0], 0.13, 0.05, 4, NOIR); // antenne
+      boite(F, -13.2, 14.55, 0, 2.6, 0.35, 11, NOIR, 0.12);
+    } };
+
+  FICHES.berline = { H: 15.2, hF: 10, ra: 3.55, lw: 2.4, ax: [13.4, -12.8], galbe: 0.4, pli: 0.62, bow: 1.8, bowr: 1.4, cab: [-14.8, 10], fond: 2.6, jante: 1, nez: [[2, -0.9], [3.6, 0.1], [5.4, 0.1], [7.6, -0.9]], cul: [[2, -0.6], [4.4, 0.2], [6, 0], [9.2, -0.7]],
+    cles: [[-20.8, 3.2, 9.1, 9.4, 8.6, 9.2, 8.2], [-19.4, 2.8, 9.8, 10.2, 9.7, 10.2, 9.1], [-15.5, 2.5, 10.0, 10.5, 10.1, 10.7, 9.6], [-7, 2.3, 9.9, 10.5, 10.1, 10.7, 9.9], [4, 2.3, 9.4, 10.1, 10.1, 10.7, 9.9], [12, 2.4, 8.8, 9.7, 10.1, 10.6, 9.5], [17.2, 2.5, 7.9, 8.9, 9.8, 10.3, 8.7], [19.6, 2.6, 7.1, 7.9, 9.1, 9.7, 7.8], [20.8, 2.9, 6.5, 7.1, 8.4, 9.0, 7.2]],
+    phare: [19.6, 6, 7], feu: [-20.6, 8, 7.4],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { cotePortes(s, [[8, 9.2, 8.5, 5, 7.4, 3.1, -1.3, 3.1, -1.5, 9.6], [-1.5, 9.6, -1.3, 3.1, -7.6, 3.1, -9.2, 5.6, -10.4, 7.6, -10.2, 10]], 3.1); trait([-19, 5, 17.5, 4.9], false, 0.12, 'rgba(0,0,0,.35)'); trait([-15.6, 9, -14, 9, -14, 7.7, -15.6, 7.7], true, 0.12); trait([-19.6, 7.2, -17.6, 5.4], false); trait([17.2, 7.2, 17.6, 3], false); });
+      dessinZone(z.dessus, function () { trait([18.8, -5.6, 12, -7.4, 8.6, -8], false); trait([18.8, 5.6, 12, 7.4, 8.6, 8], false); trait([18.8, -5.6, 19.4, 0, 18.8, 5.6], false); trait([17.8, -3.2, 9.6, -4.4], false, 0.3, 'rgba(0,0,0,.18)'); trait([17.8, 3.2, 9.6, 4.4], false, 0.3, 'rgba(0,0,0,.18)'); trait([-14.8, -8.2, -20.2, -7.4], false); trait([-14.8, 8.2, -20.2, 7.4], false); trait([-20.2, -7.4, -20.2, 7.4], false); });
+      dessinZone(z.avant, function () { pave(-12, 0, 24, 2.9, '#0d0e11'); pave(-7, 2.7, 14, 1.4, '#07080a', 0.6); plaqueImmat(3.5, s.imm); trait([-9.4, 2.9, -7.8, 4.3], false, 0.14); trait([9.4, 2.9, 7.8, 4.3], false, 0.14); });
+      dessinZone(z.arriere, function () { pave(-12, 0, 24, 3.4, '#0d0e11'); plaqueImmat(6.4, s.imm); trait([-7.4, 9.4, -5.2, 9, -5, 5.2, 5, 5.2, 5.2, 9, 7.4, 9.4], false); trait([-11, 5, -5, 5], false, 0.1); trait([5, 5, 11, 5], false, 0.1); });
+    },
+    habiter: { A: [10.8, 9.55], B: [3.4, 14.2], C: [-8, 14.1], D: [-15, 10.15], wT: 7.7, montants: [[0, 0, 'P'], [8.0, 2.6, 'V'], [-1.1, -1.6, 'N'], [-2.1, -2.5, 'V'], [-10.4, -7.9, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote');
+      plaque(F, av, [[8.4, 4.8], [4.4, 4.7], [4.2, 6.2], [7.6, 6.6]], 4, 2, 0.12, LAQUE); plaque(F, av, [[8.2, 4.95], [4.7, 4.85], [4.5, 6.05], [7.5, 6.4]], 4, 2, 0.32, PHARE, 'phareLed', 0.25);
+      plaque(F, ct, [[17.9, 5.3], [19, 5.2], [18.9, 5.8], [17.8, 5.9]], 2, 1, 0.2, ORANGE);
+      plaque(F, ar, [[5, 6.7], [9.0, 6.6], [8.5, 8.8], [5, 8.7]], 3, 2, 0.16, FEU, 'feuLed', 0.18); plaque(F, ct, [[-20.75, 6.7], [-18.8, 7.1], [-18.9, 8.3], [-20.7, 8.7]], 2, 1, 0.14, FEU, 'feuCarre'); plaque(F, ar, [[5.2, 5.6], [7.6, 5.6], [7.6, 6.3], [5.2, 6.3]], 1, 1, 0.12, RECUL);
+      poignee(F, ct, 0.2, 8.4, PEINT); poignee(F, ct, -8.4, 8.7, PEINT); F.double(q);
+      plaque(F, av, [[4, 4.6], [-4, 4.6], [-3.8, 6.1], [3.8, 6.1]], 6, 2, 0.14, CHROME); plaque(F, av, [[3.8, 4.75], [-3.8, 4.75], [-3.6, 5.95], [3.6, 5.95]], 6, 2, 0.2, NOIR, 'lames'); disque(F, av, 0, 5.35, 0.62, 10, 0.3, CHROME, null, 0.1);
+      plaque(F, ar, [[-4.6, 8.15], [4.6, 8.15], [4.6, 8.55], [-4.6, 8.55]], 4, 1, 0.14, CHROME);
+      retro(F, 7.4, 10.8, 10, PEINT, 0.95); echap(F, -20.6, 3, 6.4, 0.55); essuie(F, H, -0.66); essuie(F, H, 0);
+    } };
+
+  FICHES.police = { H: 15.6, hF: 10.6, ra: 3.75, lw: 2.6, ax: [14.2, -13.6], galbe: 0.5, pli: 0.62, bow: 1.7, bowr: 1.3, cab: [-15.6, 10.4], fond: 2.8, jante: 0, nez: [[2, -0.9], [3.8, 0.1], [6, 0.1], [8.2, -0.7]], cul: [[2, -0.6], [4.6, 0.2], [6, 0], [9.6, -0.6]],
+    cles: [[-21.8, 3.5, 9.7, 10.0, 9.0, 9.7, 8.7], [-20.3, 3.0, 10.4, 10.8, 10.1, 10.7, 9.5], [-16, 2.7, 10.6, 11.0, 10.5, 11.2, 10], [-7, 2.5, 10.4, 10.9, 10.5, 11.1, 10.3], [4, 2.5, 10.0, 10.7, 10.5, 11.1, 10.3], [12, 2.6, 9.5, 10.5, 10.5, 11.1, 9.9], [18, 2.7, 8.7, 9.8, 10.2, 10.8, 9.2], [20.6, 2.8, 7.9, 8.9, 9.6, 10.2, 8.4], [21.8, 3.1, 7.4, 8.2, 8.9, 9.6, 7.9]],
+    phare: [20.6, 6.8, 7.4], feu: [-21.6, 8.6, 7.8], gyro: [-1.6, 16.2, 5],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { // livrée : portières blanches, vague marine et liseré doré
+        pave(-50, 0, 100, 30, '#101a3c'); g.fillStyle = '#e9ecf1'; g.beginPath(); g.moveTo(9.4, 30); g.lineTo(9.4, 8); g.quadraticCurveTo(8.6, 4.6, 4, 4.6); g.lineTo(-7, 4.6); g.quadraticCurveTo(-11, 4.8, -12.6, 8.6); g.lineTo(-13.4, 30); g.closePath(); g.fill();
+        g.strokeStyle = '#d2a53a'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(21, 7.4); g.quadraticCurveTo(12, 7.6, 9.8, 7.2); g.moveTo(-13.1, 8.4); g.quadraticCurveTo(-16, 8.8, -22, 8.4); g.stroke();
+        cotePortes(s, [[8.4, 9.8, 8.9, 5.4, 7.8, 3.3, -1.5, 3.3, -1.7, 10.2], [-1.7, 10.2, -1.5, 3.3, -8, 3.3, -9.8, 6, -11, 8, -10.8, 10.6]], 3.3); trait([-20.4, 7.6, -18.4, 5.6], false); });
+      dessinZone(z.dessus, function () { pave(9.4, -14, 20, 28, '#101a3c'); pave(-30, -14, 14.4, 28, '#101a3c'); g.save(); g.translate(-3.4, 0); g.rotate(PI / 2); g.scale(1, -1); mot('27', 0, 0, 6.4, '#142354'); g.restore(); trait([19.8, -6, 12, -7.8, 9, -8.4], false); trait([19.8, 6, 12, 7.8, 9, 8.4], false); trait([19.8, -6, 20.4, 0, 19.8, 6], false); trait([-15.8, -8.6, -21, -7.8, -21, 7.8, -15.8, 8.6], false); });
+      dessinZone(z.avant, function () { pave(-13, 0, 26, 30, '#101a3c'); pave(-13, 0, 26, 3.1, '#0b0c0f'); pave(-7.4, 2.9, 14.8, 1.7, '#07080a', 0.6); });
+      dessinZone(z.arriere, function () { pave(-13, 0, 26, 30, '#101a3c'); pave(-13, 0, 26, 3.7, '#0b0c0f'); plaqueImmat(6.2, s.imm); mot('POLICE', 0, 8.8, 1.5, '#e9ecf1'); trait([-7.8, 10, -5.4, 9.6, -5.2, 5.2, 5.2, 5.2, 5.4, 9.6, 7.8, 10], false); });
+    },
+    habiter: { A: [11.2, 10.35], B: [4, 15.0], C: [-8.4, 14.9], D: [-15.8, 10.7], wT: 8.1, montants: [[0, 0, 'P'], [8.6, 3.2, 'V'], [-1.3, -1.7, 'N'], [-2.4, -2.7, 'V'], [-10.9, -8.3, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), k;
+      plaque(F, av, [[8.9, 5.2], [4.9, 5.1], [4.7, 7], [8.2, 7.5]], 4, 2, 0.12, LAQUE); plaque(F, av, [[8.7, 5.4], [5.2, 5.3], [5, 6.8], [8.1, 7.2]], 4, 2, 0.32, PHARE, 'phareDuo', 0.25);
+      plaque(F, ar, [[5.4, 6.8], [8.9, 6.7], [8.6, 9.3], [5.4, 9.2]], 3, 2, 0.16, FEU, 'feuBarres', 0.15); plaque(F, ct, [[-21.4, 7], [-19.6, 7.4], [-19.6, 8.7], [-21.3, 9.2]], 2, 1, 0.14, FEU, 'feuCarre'); plaque(F, ar, [[5.6, 5.7], [8, 5.7], [8, 6.4], [5.6, 6.4]], 1, 1, 0.12, RECUL);
+      poignee(F, ct, 0.2, 9.0, NOIR); poignee(F, ct, -8.9, 9.2, NOIR);
+      tige(F, [7.6, 11.6, 9.9], [8.8, 11.7, 10.0], 0.75, 0.75, 9, CHROME, PHARE); // projecteur de portière
+      F.double(q);
+      var FOND = mat(0xe9ecf1, 0, 0, 0.42);
+      [1, -1].forEach(function (sg) { // textes lisibles des deux côtés
+        function cs(x, y, o) { ct(x, y, o); o.z *= sg; o.nz *= sg; }
+        plaque(F, cs, [[-8.2 * sg, 5.35], [7.8 * sg, 5.35], [7.8 * sg, 8.35], [-8.2 * sg, 8.35]], 14, 5, 0.2, FOND, 'policeB'); plaque(F, cs, [[-6 * sg - 0.3, 4.68], [6 * sg - 0.3, 4.68], [6 * sg - 0.3, 5.35], [-6 * sg - 0.3, 5.35]], 10, 1, 0.19, FOND, 'lagune');
+      });
+      plaque(F, C.surf('dessus'), [[13.2, -2.1], [13.2, 2.1], [17.6, 2], [17.6, -2]], 4, 4, 0.08, MARINE, 'ecusson');
+      plaque(F, av, [[4.4, 5], [-4.4, 5], [-4.2, 6.9], [4.2, 6.9]], 6, 2, 0.14, NOIR, 'nid'); plaque(F, av, [[2.7, 3.2], [-2.7, 3.2], [-2.7, 4.3], [2.7, 4.3]], 2, 1, 0.2, BLANC);
+      pareBuffle(F, 23.1, 23, 3.6, 7.8, NOIR);
+      // rampe lumineuse
+      boite(F, -1.6, 15.75, 0, 2.6, 0.6, 14.2, NOIR, 0.15); boite(F, -1.6, 16.55, 0, 2.3, 1.1, 2.2, CHROME, 0.25);
+      q = F.marque(); boite(F, -1.6, 16.55, 4.1, 2.6, 1.25, 5.9, GYB, 0.35, function (k, o) { uvCel('gyro', k[2] / 6 + 0.5, k[1] / 1.4 + 0.5, o); }); boite(F, -1.6, 16.55, -4.1, 2.6, 1.25, 5.9, GYR, 0.35, function (k, o) { uvCel('gyro', k[2] / 6 + 0.5, k[1] / 1.4 + 0.5, o); });
+      retro(F, 8, 11.4, 10.4, NOIR); echap(F, -21.6, 3.2, 6.6, 0.6); essuie(F, H, -0.66); essuie(F, H, 0);
+      tige(F, [-12.8, 12.3, 5.4], [-13.6, 18.5, 5.4], 0.12, 0.05, 4, NOIR); tige(F, [-12.8, 12.3, -5.4], [-13.6, 17, -5.4], 0.12, 0.05, 4, NOIR);
+    } };
+  FICHES.police.mat = PEINT;
+
+  FICHES.muscle = { H: 14, hF: 11, ra: 3.85, lw: 3, ax: [14.4, -12.6], galbe: 0.7, pli: 0.6, bow: 0.8, bowr: 0.7, arete: 0.9, cab: [-16.5, 6], fond: 2.5, jante: 0, nez: [[2, -1.2], [3.8, 0], [5, -0.5], [7.4, -0.4], [9, 0.5]], cul: [[2, -0.8], [4, 0.2], [5.4, 0], [9.8, 0.5]],
+    cles: [[-21.7, 3.6, 9.9, 10.2, 8.9, 9.7, 9.0], [-20.2, 3, 10.4, 10.8, 10, 10.7, 9.6], [-13, 2.5, 10.5, 10.9, 10.4, 11, 9.8], [-5, 2.4, 9.7, 10.4, 10.3, 10.8, 10], [4, 2.4, 9.2, 10.0, 10.3, 10.8, 9.9], [13, 2.5, 9.3, 10.3, 10.4, 10.9, 9.8], [19, 2.6, 9.0, 9.9, 10.2, 10.6, 9.6], [21, 2.8, 8.7, 9.5, 9.8, 10.2, 9.2], [21.7, 3.1, 8.3, 9.0, 9.4, 9.8, 8.9]],
+    phare: [21.4, 6.7, 7.4], feu: [-21.9, 8, 6.5],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { cotePortes(s, [[5, 9.1, 5.4, 4.8, 4.2, 3, -5.6, 3, -6.2, 5, -5.8, 9.7]], 3); trait([-20, 6.6, 20, 6.4], false, 0.14, 'rgba(0,0,0,.4)'); for (var i = 0; i < 3; i++) poly([7.4 + i * 1.1, 7.8, 7.9 + i * 1.1, 7.8, 7.5 + i * 1.1, 5.6, 7 + i * 1.1, 5.6], '#0a0b0d'); });
+      dessinZone(z.dessus, function () { trait([20.6, -7.4, 5.4, -8.2], false); trait([20.6, 7.4, 5.4, 8.2], false); trait([20.6, -7.4, 20.8, 0, 20.6, 7.4], false); trait([-16.8, -8.2, -21, -8], false); trait([-16.8, 8.2, -21, 8], false); });
+      dessinZone(z.avant, function () { pave(-13, 0, 26, 3.1, '#0b0c0f'); pave(-6.4, 3.2, 12.8, 1.1, '#07080a', 0.4); });
+      dessinZone(z.arriere, function () { pave(-13, 0, 26, 3.6, '#0b0c0f'); plaqueImmat(4.8, s.imm); pave(-9, 6.2, 18, 3.2, '#08090b', 0.4); mot('TAUREAU', 0, 7.8, 1.3, '#c5cad0', '900', 6); });
+    },
+    habiter: { A: [6.8, 9.9], B: [0.4, 13.2], C: [-7.4, 13.0], D: [-18, 10.4], wT: 7.8, gb: 0.35, crown: 0.9, montants: [[0, 0, 'P'], [4.4, 0, 'V'], [-6.2, -5.6, 'P'], [-7.4, -6.6, 'V'], [-10.6, -8.0, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), i;
+      [8.0, 5.3].forEach(function (z) { disque(F, av, z, 6.7, 1.25, 14, 0.3, CHROME); disque(F, av, z, 6.7, 1.05, 14, 0.4, PHARE, 'phareRond', 0.3); });
+      plaque(F, av, [[8.6, 3.5], [7, 3.5], [7, 4.3], [8.6, 4.3]], 1, 1, 0.1, ORANGE);
+      for (i = 0; i < 3; i++) plaque(F, ar, [[3.7 + i * 1.75, 6.6], [5.2 + i * 1.75, 6.6], [5.2 + i * 1.75, 9], [3.7 + i * 1.75, 9]], 1, 2, 0.14, FEU, 'feuCarre', 0.1);
+      plaque(F, ar, [[3.9, 3.9], [6, 3.9], [6, 4.6], [3.9, 4.6]], 1, 1, 0.12, RECUL); poignee(F, ct, -4.7, 8.5); plaque(F, ct, [[18.6, 5.4], [20, 5.4], [20, 6], [18.6, 6]], 2, 1, 0.2, ORANGE);
+      F.double(q);
+      plaque(F, av, [[9.2, 5.1], [-9.2, 5.1], [-8.9, 8.1], [8.9, 8.1]], 10, 2, 0.1, NOIR, 'nid'); plaque(F, av, [[9.4, 4.9], [-9.4, 4.9], [-9.4, 5.25], [9.4, 5.25]], 10, 1, 0.3, CHROME); plaque(F, av, [[9.1, 8.0], [-9.1, 8.0], [-9, 8.3], [9, 8.3]], 10, 1, 0.3, CHROME);
+      plaque(F, av, [[2.8, 3.1], [-2.8, 3.1], [-2.8, 4.3], [2.8, 4.3]], 2, 1, 0.24, BLANC);
+      // prise d'air du capot
+      surface(F, function (u, v, o) { var w = 3.3 - u * 0.5; o.x = 15 - u * 8; o.z = v * w; o.y = 9.9 + (1 - v * v * v * v) * (1.15 - u * 0.75) * lisse(-0.02, 0.08, u + 0.08); }, suite(0, 1, 4), suite(-1, 1, 8), [11, 0, 0], PEINT); surface(F, function (u, v, o) { o.x = 15.02; o.z = v * 3.1; o.y = 10 + u * (1 - v * v * v * v) * 0.95; }, [0, 1], suite(-1, 1, 8), [0, 10, 0], DESSOUS);
+      // becquet en queue de canard
+      surface(F, function (u, v, o) { o.x = -19.4 - u * 2.6 + v * v * 0.6; o.z = v * 9.1; o.y = 10.5 + u * u * 1.0; }, suite(0, 1, 3), suite(-1, 1, 6), [-19, 0, 0], PEINT); surface(F, function (u, v, o) { o.x = -22 - u * 0.05 + v * v * 0.6; o.z = v * 9.1; o.y = 11.5 - u * 1.8; }, [0, 1], suite(-1, 1, 6), [0, 10, 0], PEINT); q = F.marque(); surface(F, function (u, v, o) { o.x = -18.8 - u * 2.6; o.y = 9.4 + v * (1.1 + u * u); o.z = 9.1; }, suite(0, 1, 3), [0, 1], [-20, 10, 0], PEINT); F.double(q);
+      retro(F, 3.8, 10.5, 10.2, PEINT, 0.95); echap(F, -22, 3.2, 6.8, 0.72); echap(F, -22, 3.2, 8.3, 0.72); essuie(F, H, -0.66); essuie(F, H, 0); boite(F, 20.9, 2.75, 0, 1.4, 0.5, 17, NOIR, 0.12);
+    } };
+
+  FICHES.sport = { H: 12.2, hF: 9.8, ra: 3.65, lw: 3.1, jeu: 0.6, ax: [13.0, -12.4], galbe: 0.55, pli: 0.5, bow: 2.4, bowr: 1, arete: 1.6, cab: [-15.5, 9.6], fond: 1.9, jante: 0, nez: [[1.4, 0.6], [2.6, 0], [4.8, -1]], cul: [[2, 0.2], [4, 0.5], [6, -0.2], [9.4, 0.5]],
+    cles: [[-20.8, 3.8, 8.9, 9.3, 9.3, 9.8, 9.1], [-19.3, 3.2, 9.5, 9.9, 9.8, 10.3, 9.6], [-12.5, 2, 9.8, 10.1, 10.1, 10.5, 9.6], [-5, 1.6, 8.5, 8.9, 9.8, 10.2, 9.1], [3, 1.5, 7.7, 8.1, 9.6, 10, 8.8], [12.4, 1.6, 8.95, 7.6, 9.9, 10.4, 8.9], [16.8, 1.5, 7.2, 6.3, 9.7, 10.2, 8.3], [19.6, 1.5, 4.9, 5.0, 9.1, 9.6, 7.6], [20.9, 1.7, 3.9, 4.1, 8.3, 8.8, 6.9]],
+    phare: [17, 5.6, 7.6], feu: [-20.8, 8, 7],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { cotePortes(s, [[7.8, 7.6, 8.4, 4.6, 7, 2.4, -2.4, 2.4, -3.6, 5, -2.8, 8.2]], 2.3); poly([-3.6, 7.6, -8, 8.3, -7.4, 5, -4.6, 4.2], '#07080a'); trait([-7.6, 5, 7.8, 3.6], false, 0.2, 'rgba(0,0,0,.45)'); });
+      dessinZone(z.dessus, function () { trait([18, -4.6, 10, -7.2], false); trait([18, 4.6, 10, 7.2], false); trait([18, -4.6, 18.6, 0, 18, 4.6], false); poly([15.4, -3.4, 12.4, -4.4, 12, -1.8, 14.6, -1.2], '#08090b'); poly([15.4, 3.4, 12.4, 4.4, 12, 1.8, 14.6, 1.2], '#08090b'); });
+      dessinZone(z.avant, function () { pave(-6.4, 1.7, 12.8, 1.6, '#07080a', 0.5); poly([-9, 1.8, -7, 1.8, -7.2, 3.6, -9, 3.2], '#07080a'); poly([9, 1.8, 7, 1.8, 7.2, 3.6, 9, 3.2], '#07080a'); });
+      dessinZone(z.arriere, function () { pave(-12, 0, 24, 4.4, '#0a0b0d'); pave(-9.6, 6.7, 19.2, 2.4, '#08090b', 0.8); plaqueImmat(5.6, s.imm); });
+    },
+    habiter: { A: [10.6, 7.55], B: [1.6, 11.45], C: [-5, 11.4], D: [-17.2, 9.7], wT: 6.8, gb: 0.6, crown: 0.9, bowA: 3, galbe: 0.55, matToit: 'P', matMontant: 'LAQUE', montants: [[0, 0, 'LAQUE'], [6.6, 1.0, 'V'], [-3.4, -4.2, 'P']], vD: 'PERS' },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), ds = C.surf('dessus'), i;
+      plaque(F, ds, [[18.6, 7.2], [13.8, 8.4], [12.6, 6.9], [18.2, 5.7]], 4, 2, 0.1, LAQUE); plaque(F, ds, [[18.3, 7.0], [14, 8.1], [13, 7.1], [17.9, 6]], 4, 2, 0.17, PHARE, 'phareLed', 0.12);
+      plaque(F, ar, [[2.6, 7.4], [8.9, 7.4], [8.7, 8.7], [2.6, 8.7]], 5, 1, 0.14, FEU, 'feuLed', 0.1); plaque(F, ar, [[4.4, 5.2], [6.6, 5.2], [6.6, 5.8], [4.4, 5.8]], 1, 1, 0.12, RECUL);
+      // écope latérale
+      boite(F, -6.2, 6.4, 10.2, 4.6, 0.35, 0.9, PEINT, 0.12);
+      for (i = 0; i < 4; i++) boite(F, -19.8, 3.1, 1.2 + i * 2, 3.4, 1.7, 0.25, NOIR, 0.05); F.double(q);
+      plaque(F, ar, [[-2.5, 7.8], [2.5, 7.8], [2.5, 8.3], [-2.5, 8.3]], 3, 1, 0.13, FEU, 'feuLed');
+      boite(F, 20.4, 1.55, 0, 2.6, 0.35, 17.2, LAQUE, 0.1); // lame avant
+      boite(F, -20.2, 2.4, 0, 3, 0.4, 17, NOIR, 0.1);
+      q = F.marque(); tige(F, [-19, 3.75, 1.05], [-21.6, 3.75, 1.05], 0.8, 0.85, 12, CHROME); tige(F, [-21.4, 3.75, 1.05], [-21.62, 3.75, 1.05], 0.66, 0.66, 12, DESSOUS, true); F.double(q);
+      // aileron de série
+      q = F.marque(); boite(F, -17.8, 10.6, 6.4, 1.6, 2.2, 0.4, LAQUE, 0.1); F.double(q);
+      surface(F, function (u, v, o) { var a = u * 2 * PI; o.x = -18.6 + cos(a) * 1.75 + v * v * 0.5; o.y = 11.95 + sin(a) * 0.24 - cos(a) * 0.2; o.z = v * 9.6; }, suite(0, 1, 6), suite(-1, 1, 6), function (u, v) { return [-18.6, 11.95, v * 9.6]; }, PEINT); q = F.marque(); boite(F, -18.4, 11.8, 9.7, 3.4, 1.3, 0.25, LAQUE, 0.08); F.double(q);
+      retro(F, 6.6, 9.0, 8.9, PEINT, 0.85); essuie(F, H, -0.4);
+    } };
+
+  FICHES.luxe = { H: 15.8, hF: 11.4, ra: 3.95, lw: 2.8, ax: [15.4, -14.2], galbe: 0.35, pli: 0.64, bow: 1.5, bowr: 1.4, arete: 1.2, cab: [-18.6, 7.6], fond: 2.6, jante: 2, nez: [[2, -0.8], [4, 0.1], [6, 0], [9.6, -0.5]], cul: [[2, -0.6], [4.6, 0.2], [6, 0], [9.6, -0.8]],
+    cles: [[-22.7, 3.4, 9.3, 9.7, 8.8, 9.5, 8.4], [-21, 2.9, 10.1, 10.6, 10.1, 10.7, 9.4], [-14, 2.5, 10.6, 11.1, 10.5, 11.1, 9.9], [0, 2.4, 10.4, 11, 10.5, 11.1, 10.2], [8, 2.4, 10.2, 11, 10.5, 11.1, 10.1], [16, 2.5, 9.9, 11, 10.4, 11, 9.8], [20.8, 2.6, 9.2, 10.5, 10.1, 10.6, 9.2], [22.7, 2.9, 8.5, 9.8, 9.3, 9.9, 8.5]],
+    phare: [21.8, 7.4, 7.8], feu: [-22.4, 8, 7.8],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { cotePortes(s, [[7, 10, 7.4, 5, 6.4, 3.2, -2.4, 3.2, -2.6, 10.3], [-2.6, 10.3, -2.4, 3.2, -9.8, 3.2, -10.6, 6, -11.8, 8.4, -11.6, 10.5]], 3.1); trait([-20.6, 9, -19.2, 9, -19.2, 7.7, -20.6, 7.7], true, 0.12); });
+      dessinZone(z.dessus, function () { trait([21.4, -4.6, 7, -8.4], false); trait([21.4, 4.6, 7, 8.4], false); trait([-18, -8.8, -22, -7.6, -22, 7.6, -18, 8.8], false); });
+      dessinZone(z.avant, function () { pave(-13, 0, 26, 3, '#0b0c0f'); pave(-9, 3, 5.4, 1.2, '#07080a', 0.5); pave(3.6, 3, 5.4, 1.2, '#07080a', 0.5); });
+      dessinZone(z.arriere, function () { pave(-13, 0, 26, 3.4, '#0b0c0f'); plaqueImmat(5.4, s.imm); trait([-7.6, 9.7, -5.4, 9.4, -5.2, 4.8, 5.2, 4.8, 5.4, 9.4, 7.6, 9.7], false); });
+    },
+    habiter: { A: [8.6, 10.75], B: [1.6, 15.1], C: [-10.4, 15], D: [-19, 10.75], wT: 8.0, toit: 0.45, jonc: 'CHROME', montants: [[0, 0, 'P'], [6.4, 1, 'V'], [-2.3, -2.6, 'LAQUE'], [-3.2, -3.4, 'V'], [-11.0, -8.8, 'P'], [-11.9, -9.3, 'V'], [-14.4, -10.3, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), i;
+      plaque(F, av, [[9.1, 6.1], [5.2, 6], [5.2, 8.2], [8.6, 8.1]], 4, 2, 0.12, CHROME); plaque(F, av, [[8.9, 6.3], [5.4, 6.2], [5.4, 8], [8.5, 7.9]], 4, 2, 0.32, PHARE, 'phareLed', 0.2);
+      plaque(F, ar, [[5.6, 7], [8.8, 6.9], [8.4, 9.1], [5.6, 9]], 3, 2, 0.16, FEU, 'feuBarres', 0.15); plaque(F, ct, [[-22.2, 7.1], [-20.4, 7.6], [-20.4, 8.4], [-22.1, 9]], 2, 1, 0.14, FEU, 'feuCarre'); plaque(F, ar, [[5.6, 5.9], [8, 5.9], [8, 6.6], [5.6, 6.6]], 1, 1, 0.12, RECUL);
+      poignee(F, ct, -1.1, 8.9); poignee(F, ct, -10.2, 9.1); plaque(F, ct, [[-20, 4.9], [20, 4.8], [20, 5.15], [-20, 5.25]].map(function (p) { return [borne(p[0], -9.4, 10.6), p[1]]; }), 8, 1, 0.12, CHROME); F.double(q);
+      // calandre verticale chromée
+      boite(F, 22.5, 7.0, 0, 1.6, 5.4, 8.6, CHROME, 0.4); boite(F, 23.05, 7.0, 0, 0.7, 4.5, 7.6, DESSOUS, 0.05); for (i = -5; i <= 5; i++) boite(F, 23.4, 7.0, i * 0.68, 0.3, 4.5, 0.24, CHROME, 0.05);
+      oeuf(F, 22.3, 10.2, 0, 0.7, 0.5, 0.2, 5, 6, CHROME); plaque(F, av, [[2.8, 3], [-2.8, 3], [-2.8, 4.2], [2.8, 4.2]], 2, 1, 0.3, BLANC);
+      plaque(F, ar, [[-5, 8.5], [5, 8.5], [5, 8.9], [-5, 8.9]], 4, 1, 0.14, CHROME);
+      retro(F, 5.4, 11.5, 10.4, CHROME, 1); echap(F, -22.5, 3, 7, 0.65); essuie(F, H, -0.66); essuie(F, H, 0);
+    } };
+
+  FICHES.gang = { H: 13.6, hF: 10.8, ra: 3.6, lw: 2.7, ax: [14.4, -12.9], galbe: 0.25, pli: 0.66, bow: 0.9, bowr: 0.6, arete: 0.8, cab: [-14.6, 5], fond: 2.2, jante: 2, nez: [[2, -1.4], [4, -0.6], [6, -0.2], [8.3, 1.3]], cul: [[2, -0.6], [4.6, 0.3], [6, -0.2], [10.6, 1.2]],
+    cles: [[-21.6, 3.4, 11.1, 9.6, 9.2, 9.9, 9.6], [-18, 2.7, 11.0, 9.9, 10, 10.6, 10.1], [-11, 2.2, 10.1, 9.9, 10.3, 10.8, 10.1], [-2, 2, 9.2, 9.8, 10.3, 10.8, 10], [8, 2, 8.9, 9.8, 10.3, 10.8, 9.9], [16, 2.1, 8.7, 9.5, 10.2, 10.7, 9.7], [20.4, 2.4, 8.4, 9, 9.8, 10.2, 9.2], [21.6, 3, 8, 8.4, 9.5, 9.9, 8.9]],
+    phare: [21.4, 6.8, 7.6], feu: [-22, 9, 9],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { // ouïes, dents et ventre clair
+        g.fillStyle = 'rgba(214,218,222,.9)'; g.beginPath(); g.moveTo(24, 0); g.lineTo(24, 5.2); g.quadraticCurveTo(8, 4.4, -2, 4.6); g.quadraticCurveTo(-14, 5, -24, 3.4); g.lineTo(-24, 0); g.closePath(); g.fill();
+        cotePortes(s, [[3.4, 9, 3.8, 4.6, 2.6, 2.7, -7.2, 2.7, -7.8, 5, -7.4, 9.6]], 2.6); for (var i = 0; i < 4; i++) { g.beginPath(); g.moveTo(8.4 - i * 1.15, 7.9); g.quadraticCurveTo(7.4 - i * 1.15, 6.4, 8.4 - i * 1.15, 4.9); g.lineWidth = 0.34; g.strokeStyle = '#08090b'; g.stroke(); } });
+      dessinZone(z.dessus, function () { trait([20.4, -7.6, 4.6, -8.4], false); trait([20.4, 7.6, 4.6, 8.4], false); trait([-15.4, -8, -21, -7.8, -21, 7.8, -15.4, 8], false); trait([20, -1.1, 6, -1.6], false, 0.3, 'rgba(0,0,0,.3)'); trait([20, 1.1, 6, 1.6], false, 0.3, 'rgba(0,0,0,.3)'); });
+      dessinZone(z.avant, function () { pave(-13, 0, 26, 2.8, '#0b0c0f'); });
+      dessinZone(z.arriere, function () { pave(-13, 0, 26, 3.3, '#0b0c0f'); plaqueImmat(5, s.imm); trait([-7.6, 9.4, -7.4, 6.4, 7.4, 6.4, 7.6, 9.4], false); mot('REQUIN', 0, 7.8, 1.3, '#c5cad0'); });
+    },
+    habiter: { A: [6.6, 9.75], B: [0.6, 12.9], C: [-8.2, 12.8], D: [-15, 9.95], wT: 7.8, gb: 0.25, crown: 0.8, matToit: 'NOIRMAT', jonc: 'CHROME', montants: [[0, 0, 'P'], [4.4, 0.2, 'V'], [-7.6, -5.8, 'NOIRMAT']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), i;
+      [8.1, 5.9].forEach(function (z) { disque(F, av, z, 6.7, 1.05, 12, 0.24, CHROME); disque(F, av, z, 6.7, 0.88, 12, 0.34, PHARE, 'phareRond', 0.2); });
+      plaque(F, ar, [[8.3, 6.6], [9.5, 6.6], [9.5, 9.9], [8.8, 9.9]], 1, 4, 0.16, FEU, 'feuCarre', 0.12); plaque(F, ar, [[5.4, 4.2], [7.2, 4.2], [7.2, 4.9], [5.4, 4.9]], 1, 1, 0.12, RECUL);
+      poignee(F, ct, -6.2, 8.1); plaque(F, ct, [[-9.4, 3.3], [10.8, 3.3], [10.8, 3.7], [-9.4, 3.7]], 6, 1, 0.13, CHROME);
+      for (i = 0; i < 6; i++) { var zt = 0.75 + i * 1.5; plaque(F, av, [[zt + 0.05, 5.5], [zt + 0.05, 5.5], [zt + 0.7, 4.35], [zt - 0.7, 4.35]].map(function (p) { return [p[0], p[1]]; }), 1, 1, 0.34, IVOIRE); plaque(F, av, [[zt - 0.55, 3.35], [zt + 0.55, 3.35], [zt, 4.2], [zt, 4.2]], 1, 1, 0.34, IVOIRE); }
+      F.double(q);
+      plaque(F, av, [[9.4, 3.3], [-9.4, 3.3], [-9.2, 5.6], [9.2, 5.6]], 10, 2, 0.12, DESSOUS); plaque(F, av, [[4.6, 5.8], [-4.6, 5.8], [-4.6, 7.6], [4.6, 7.6]], 6, 1, 0.16, NOIR, 'lames');
+      plaque(F, av, [[9.6, 5.55], [-9.6, 5.55], [-9.6, 5.85], [9.6, 5.85]], 10, 1, 0.3, CHROME);
+      surface(F, function (u, v, o) { var h = Math.pow(1 - u, 0.6); o.x = -5.4 - u * 5.2 - v * 2.6; o.y = 12.7 + v * h * 2.6; o.z = 0.16; }, suite(0, 1, 3), [0, 1], [-7, 12, -5], NOIR); surface(F, function (u, v, o) { var h = Math.pow(1 - u, 0.6); o.x = -5.4 - u * 5.2 - v * 2.6; o.y = 12.7 + v * h * 2.6; o.z = -0.16; }, suite(0, 1, 3), [0, 1], [-7, 12, 5], NOIR); // aileron dorsal
+      retro(F, 4, 10.4, 10.1, CHROME, 0.8); echap(F, -22, 2.9, 7.6, 0.62); essuie(F, H, -0.66); essuie(F, H, 0);
+    } };
+
+  FICHES.van = { H: 22.4, hF: 11.4, ra: 3.85, lw: 2.7, ax: [16.2, -14.8], galbe: 0.4, pli: 0.55, bow: 2, bowr: 0.7, arete: 0.8, cab: [-23, 20], fond: 3, jante: 1, nez: [[2, -0.8], [4, 0.2], [6, 0], [9, -1.1]], cul: [[2, -0.1], [4.6, 0.3], [6, 0], [11, 0]],
+    cles: [[-23.6, 3.4, 11.6, 11.7, 10.9, 11.4, 11.1], [-22.4, 3, 11.7, 11.9, 11.5, 11.9, 11.5], [-10, 2.6, 11.8, 12.1, 11.6, 12.0, 11.6], [6, 2.6, 11.7, 12.3, 11.6, 12.0, 11.5], [15, 2.6, 11.2, 12.4, 11.5, 11.9, 11.0], [20.6, 2.7, 9.8, 11.3, 11.0, 11.4, 9.9], [22.8, 2.9, 8.8, 9.9, 10.2, 10.7, 8.9], [23.7, 3.3, 8.1, 9, 9.4, 9.9, 8.2]],
+    phare: [22.4, 6.9, 8.4], feu: [-23.8, 9, 10.4],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { cotePortes(s, [[17.6, 11, 14, 11, 12.4, 6, 11.6, 3.4, 4.4, 3.4, 4.2, 20.6], [3.8, 20.4, 3.8, 3.4, -9.6, 3.4, -10, 6.4, -10, 20.4]], 3.4); trait([4, 11.6, -22.8, 11.6], false, 0.3, '#0b0c0f'); trait([-20.6, 10, -19.2, 10, -19.2, 8.6, -20.6, 8.6], true, 0.12); pave(-24, 4.6, 48, 0.9, 'rgba(12,13,16,.95)'); });
+      dessinZone(z.dessus, function () { trait([21.6, -6.8, 18.4, -8.6], false); trait([21.6, 6.8, 18.4, 8.6], false); for (var i = 0; i < 5; i++) trait([8 - i * 6.6, -7.8, 8 - i * 6.6, 7.8], false, 0.7, 'rgba(0,0,0,.16)'); });
+      dessinZone(z.avant, function () { pave(-13.5, 0, 27, 4.4, '#0d0e11'); plaqueImmat(4.1, s.imm);  });
+      dessinZone(z.arriere, function () { pave(-13.5, 0, 27, 4.2, '#0d0e11'); trait([0, 12, 0, 4.2], false, 0.22); plaqueImmat(7.6, s.imm); trait([-9.6, 12, -9.6, 4.4], false); trait([9.6, 12, 9.6, 4.4], false); });
+    },
+    habiter: { A: [20.9, 11.1], B: [12.6, 20.9], C: [-22.4, 21.3], D: [-23.7, 11.6], wT: 10.1, toit: 0.3, rB: 0.06, rC: 0.03, crown: 1.1, galbe: 0.5, bowA: 2.4, bowD: 0.4, montants: [[0, 0, 'P'], [17.2, 12.6, 'V'], [5.4, 5.6, 'P'], [3, 3, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), k;
+      plaque(F, av, [[9.6, 5.6], [5.8, 5.6], [5.6, 7.8], [8.8, 8.2]], 4, 2, 0.12, LAQUE); plaque(F, av, [[9.4, 5.8], [6, 5.8], [5.8, 7.6], [8.7, 7.9]], 4, 2, 0.32, PHARE, 'phareDuo', 0.3);
+      plaque(F, ar, [[9.9, 6], [11, 6], [11, 11.2], [9.9, 11.2]], 1, 4, 0.18, FEU, 'feuCarre', 0.14); plaque(F, ar, [[9.9, 4.9], [11, 4.9], [11, 5.8], [9.9, 5.8]], 1, 1, 0.16, RECUL); poignee(F, ct, 5.6, 9.8, NOIR); poignee(F, ct, 1, 9.8, NOIR); F.double(q);
+      plaque(F, av, [[5.2, 5.7], [-5.2, 5.7], [-5, 7.5], [5, 7.5]], 6, 1, 0.14, NOIR, 'lames'); disque(F, av, 0, 6.6, 0.85, 12, 0.26, CHROME, null, 0.1);
+      for (k = -1; k <= 1; k += 2) { var b = F.p.length / 3, xs = k > 0 ? [-20, 0.5] : [0.5, -20], z1 = 11.75, z2 = 10.95; [[xs[0], 13.2, z1, 0, 0], [xs[1], 13.2, z1, 1, 0], [xs[1], 19.3, z2, 1, 1], [xs[0], 19.3, z2, 0, 1]].forEach(function (p) { uvCel('baleine', p[3], p[4], UV); F.s(p[0], p[1], p[2] * k, 0, 0.12, k, UV[0], UV[1], PEINT); }); F.t(b, b + 1, b + 2); F.t(b, b + 2, b + 3); }
+      retro(F, 14.6, 13.4, 11.4, NOIR, 1.35); echap(F, -23.4, 3, 8, 0.55, true); essuie(F, H, -0.7); essuie(F, H, -0.05);
+      q = F.marque(); tuyau(F, [[7, 21.7, 7.4], [-20, 22, 7.4]], 0.25, 5, ALU); F.double(q); for (k = 0; k < 5; k++) boite(F, 5 - k * 5.8, 21.95, 0, 0.7, 0.35, 15.6, ALU, 0.1);
+      boite(F, -24.2, 4.1, 0, 1.6, 1.1, 21.6, NOIR, 0.3);
+    } };
+
+  FICHES.swat = { H: 26, hF: 14.6, ra: 4.7, lw: 3.4, ax: [17.2, -15.6], galbe: 0.6, pli: 0.5, bow: 0.8, bowr: 0.3, arete: 0.5, cab: [-25.8, 15], fond: 3.8, jante: 3, nez: [[3, -1.2], [5, 0.2], [8, 0], [12, -0.9]], cul: [[2, 0], [11, 0]], ourlet: NOIR,
+    cles: [[-26.4, 4.6, 14, 14.1, 11.2, 11.9, 11.6], [-25.2, 4, 14.1, 14.2, 11.6, 12.3, 11.8], [-8, 3.8, 14.2, 14.3, 11.7, 12.4, 11.9], [8, 3.8, 14, 14.3, 11.7, 12.4, 11.8], [15.6, 3.9, 13.2, 14, 11.5, 12.2, 11.2], [23, 4, 12.2, 13, 10.9, 11.5, 10.2], [25.8, 4.4, 11.5, 12.2, 10.2, 10.8, 9.6], [26.6, 4.9, 10.8, 11.4, 9.8, 10.3, 9.2]],
+    phare: [26.2, 9, 8], feu: [-26.8, 9, 10.6], gyro: [10, 26.4, 5.4],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { pave(-60, 0, 120, 40, '#1b2130'); pave(-28, 12.2, 56, 1.1, '#d6a92c'); g.fillStyle = '#10141e'; for (var i = 0; i < 8; i++) poly([-27 + i * 1.6, 5, -26.2 + i * 1.6, 5, -24.6 + i * 1.6, 7.6, -25.4 + i * 1.6, 7.6], '#d6a92c'); cotePortes(s, [[14, 13, 13.4, 6, 11.4, 4.6, 3.6, 4.6, 3.6, 23], [-2, 22.6, -2, 5]], 4.5); for (i = 0; i < 9; i++) { rond(-24 + i * 2.7, 14.4, 0.2, '#0a0d14'); rond(-24 + i * 2.7, 22.6, 0.2, '#0a0d14'); } });
+      dessinZone(z.dessus, function () { pave(-60, -20, 120, 40, '#1b2130'); trait([24, -8.2, 15, -9.6], false); trait([24, 8.2, 15, 9.6], false); trait([24, -8.2, 24, 8.2], false); for (var i = 0; i < 4; i++) { pave(17 + i * 1.3, -4, 0.6, 8, '#0a0d14'); } g.save(); g.translate(-13, 0); g.rotate(PI / 2); g.scale(1, -1); mot('PL-9', 0, 0, 6, '#d6a92c'); g.restore(); });
+      dessinZone(z.avant, function () { pave(-20, 0, 40, 40, '#1b2130'); pave(-20, 0, 40, 5.4, '#0b0c0f'); pave(-14, 9.9, 28, 0, '#d6a92c'); });
+      dessinZone(z.arriere, function () { pave(-20, 0, 40, 40, '#1b2130'); pave(-20, 0, 40, 5.2, '#0b0c0f'); trait([0, 15, 0, 5], false, 0.25); plaqueImmat(6.6, s.imm); trait([-9, 15, -9, 5.2], false); trait([9, 15, 9, 5.2], false); });
+    },
+    habiter: { A: [16.4, 13.7], B: [12.2, 23], C: [-25, 23.3], D: [-26.5, 14], wT: 10.4, toit: 0.1, gb: 0.05, rB: 0.03, rC: 0.03, crown: 0.5, galbe: 0.05, bowA: 0.9, bowD: 0.1, arete: 0.35, montants: [[0, 0, 'P'], [13.6, 11.2, 'V'], [5, 5, 'P'], [-4, -4, 'V'], [-9, -9, 'P'], [-13, -13, 'V'], [-18, -18, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), i, k;
+      plaque(F, av, [[9.4, 7.6], [6.2, 7.6], [6.2, 10.2], [9.2, 10.2]], 2, 1, 0.12, NOIR); plaque(F, av, [[9.2, 7.8], [6.4, 7.8], [6.4, 10], [9, 10]], 2, 2, 0.34, PHARE, 'phareCarre', 0.25);
+      plaque(F, ar, [[9.6, 7], [11.2, 7], [11.2, 11.4], [9.6, 11.4]], 1, 3, 0.18, FEU, 'feuCarre', 0.14); plaque(F, ar, [[9.6, 5.8], [11.2, 5.8], [11.2, 6.8], [9.6, 6.8]], 1, 1, 0.16, RECUL);
+      boite(F, 1, 4.1, 12.2, 19, 0.7, 2.6, ACIER, 0.2); poignee(F, ct, 5, 11, NOIR); // marchepied
+      for (i = 0; i < 4; i++) boite(F, 12 - i * 2.1, 18, 11.75 - i * 0.02, 0.22, 7.4, 0.3, NOIR, 0.05);
+      tige(F, [22.6, 13.1, 8.4], [23.8, 13.2, 8.4], 0.9, 0.9, 9, NOIR, PHARE); tuyau(F, [[-26.9, 6, 9.9], [-27.5, 6.4, 9.9], [-27.5, 21, 9.6], [-26.8, 21.4, 9.6]], 0.22, 5, ACIER); F.double(q);
+      for (k = -1; k <= 1; k += 2) { var b = F.p.length / 3, xs = k > 0 ? [-9.6, 11] : [11, -9.6]; [[xs[0], 8.2, 12.62, 0, 0], [xs[1], 8.2, 12.62, 1, 0], [xs[1], 11.2, 12.5, 1, 1], [xs[0], 11.2, 12.5, 0, 1]].forEach(function (p) { uvCel('interv', p[3], p[4], UV); F.s(p[0], p[1], p[2] * k, 0, 0, k, UV[0], UV[1], mat(0x1b2130, 0, 0.1, 0.4)); }); F.t(b, b + 1, b + 2); F.t(b, b + 2, b + 3); }
+      plaque(F, av, [[5.6, 6.6], [-5.6, 6.6], [-5.4, 10.4], [5.4, 10.4]], 4, 2, 0.14, NOIR, 'nid'); pareBuffle(F, 28.2, 26, 5, 11.4, ACIER);
+      boite(F, -8, 24, 0, 6.4, 1.1, 6.4, ACIER, 0.4); boite(F, 10, 24, 0, 2.4, 0.7, 15.6, NOIR, 0.15); boite(F, 10, 25, 4.4, 2.6, 1.5, 6.2, GYB, 0.4, function (p, o) { uvCel('gyro', p[2] / 6.4 + 0.5, p[1] / 1.6 + 0.5, o); }); boite(F, 10, 25, -4.4, 2.6, 1.5, 6.2, GYR, 0.4, function (p, o) { uvCel('gyro', p[2] / 6.4 + 0.5, p[1] / 1.6 + 0.5, o); }); boite(F, 10, 25, 0, 2.2, 1.3, 2.2, CHROME, 0.3);
+      retro(F, 13.2, 16.4, 12, NOIR, 1.5); echap(F, -26.6, 4, 7, 0.8, true); essuie(F, H, -0.66); essuie(F, H, 0); tige(F, [-22, 23.4, 8], [-23, 32, 8], 0.16, 0.06, 4, NOIR); boite(F, -27.2, 4.6, 0, 1.6, 1.4, 22.6, NOIR, 0.3);
+    } };
+
+  FICHES.camion = { H: 29.8, hF: 16.4, ra: 5, lw: 3.6, ax: [24.4], axe2: [-13.4, -24.4], galbe: 0.4, pli: 0.5, bow: 1.8, bowr: 0.1, arete: 0.7, cab: [12, 31], fond: 4, jante: 3, puits: 7, nez: [[3, -0.6], [6, 0.2], [10, 0], [15, -0.9]], cul: [[2, 0], [11, 0]],
+    cles: [[12.6, 5, 15, 15.2, 12.8, 13.2, 12.8], [16, 4.6, 15.1, 15.4, 12.9, 13.3, 12.8], [26, 4.4, 14.8, 15.6, 12.8, 13.2, 12.4], [30.6, 4.5, 14, 14.9, 12.2, 12.6, 11.3], [32.6, 4.9, 13.2, 14, 11.4, 11.8, 10.6]],
+    phare: [32.4, 7.6, 9], feu: [-33.4, 6.4, 10.6],
+    peindre: function (s, z) {
+      dessinZone(z.cote, function () { cotePortes(s, [[30, 14.6, 29.8, 11, 14.6, 11, 14.2, 28]], 5); });
+      dessinZone(z.dessus, function () { });
+      dessinZone(z.avant, function () { pave(-16, 0, 32, 5.6, '#0d0e11'); plaqueImmat(6.1, s.imm); });
+      dessinZone(z.arriere, function () { pave(-16, 0, 32, 40, '#0d0e11'); });
+    },
+    habiter: { A: [31.2, 14.7], B: [27.4, 26.6], C: [14, 27], D: [12.7, 15], wT: 11.2, toit: 0.5, gb: 0.3, rB: 0.12, rC: 0.06, crown: 1.1, galbe: 0.4, bowA: 1.8, bowD: 0.05, vD: 'P', montants: [[0, 0, 'P'], [29, 26, 'V'], [17.4, 17.4, 'P']] },
+    plus: function (F, C, S, H) {
+      var q = F.marque(), av = C.surf('avant'), ct = C.surf('cote'), i, k, BX = mat(0xb9bcbe, 0, 0.1, 0.42), b;
+      plaque(F, av, [[10.8, 6.2], [7, 6.2], [7, 8.8], [10.6, 8.8]], 3, 1, 0.12, NOIR); plaque(F, av, [[10.6, 6.4], [7.3, 6.4], [7.3, 8.6], [10.4, 8.6]], 3, 2, 0.34, PHARE, 'phareDuo', 0.3); plaque(F, av, [[10.8, 9.1], [8.4, 9.1], [8.4, 9.9], [10.7, 9.9]], 3, 1, 0.3, ORANGE); poignee(F, ct, 15.6, 13.2, NOIR);
+      boite(F, 19, 5.2, 12.9, 4.6, 0.5, 2, ACIER, 0.15); boite(F, 18.6, 3.2, 12.6, 4, 0.5, 2, ACIER, 0.15); boite(F, 27.6, 27.9, 7, 1, 0.6, 1.4, ORANGE, 0.15); boite(F, 27.8, 28, 3.5, 1, 0.6, 1.4, ORANGE, 0.15);
+      // châssis, réservoir, garde-boue, feux
+      boite(F, -10, 6, 4.4, 47, 2, 1.4, NOIR, 0.2); tige(F, [-0.5, 5.4, 10.8], [8.6, 5.4, 10.8], 2.4, 2.4, 14, ALU, true); boite(F, 2, 5.4, 10.8, 0.5, 5, 5, NOIR, 0.2); boite(F, 6, 5.4, 10.8, 0.5, 5, 5, NOIR, 0.2);
+      boite(F, -31.6, 4.2, 10.8, 0.3, 5, 4, GOMME, 0.05); boite(F, -32.6, 6.4, 10.6, 0.8, 1.8, 4.4, NOIR, 0.2); boite(F, -33.1, 6.4, 11.7, 0.5, 1.5, 1.8, FEU, 0.1, function (p, o) { uvCel('feuCarre', p[2] / 2 + 0.5, p[1] / 1.6 + 0.5, o); }); boite(F, -33.1, 6.4, 9.6, 0.5, 1.4, 1.4, RECUL, 0.1);
+      boite(F, -4.6, 5.6, 12.4, 7, 0.4, 0.4, ALU, 0.1); boite(F, -4.6, 4.2, 12.4, 7, 0.4, 0.4, ALU, 0.1);
+      tige(F, [11.4, 6, 12], [11.4, 28.6, 11.2], 0.75, 0.75, 8, CHROME); tige(F, [11.4, 28.4, 11.2], [11.1, 29.6, 11.2], 0.78, 0.78, 8, DESSOUS, true);
+      F.double(q);
+      // caisse
+      boite(F, -11.4, 19, 0, 43.4, 21.6, 27.2, BX, 0.5); for (i = 0; i < 2; i++) boite(F, -11.4, i ? 29.4 : 8.5, 0, 43.8, 1.1, 27.7, ALU, 0.25); for (i = 0; i < 2; i++) for (k = -1; k <= 1; k += 2) boite(F, i ? 10 : -32.9, 19, 13.4 * k, 1, 21.2, 1, ALU, 0.25);
+      for (i = 0; i < 7; i++) for (k = -1; k <= 1; k += 2) boite(F, -29.4 + i * 6, 19, 13.62 * k, 0.35, 19.6, 0.22, BX, 0.05);
+      for (k = -1; k <= 1; k += 2) { // bandeau peint et enseigne
+        b = F.p.length / 3; var xs = k > 0 ? [-32.2, 9.4] : [9.4, -32.2]; [[xs[0], 10.4], [xs[1], 10.4], [xs[1], 13.2], [xs[0], 13.2]].forEach(function (p) { F.s(p[0], p[1], 13.8 * k, 0, 0, k, VIDE[0], VIDE[1], PEINT); }); F.t(b, b + 1, b + 2); F.t(b, b + 2, b + 3);
+        b = F.p.length / 3; xs = k > 0 ? [-29, 6] : [6, -29]; [[xs[0], 15.2, 0, 0], [xs[1], 15.2, 1, 0], [xs[1], 26.2, 1, 1], [xs[0], 26.2, 0, 1]].forEach(function (p) { uvCel('mammouth', p[2], p[3], UV); F.s(p[0], p[1], 13.84 * k, 0, 0, k, UV[0], UV[1], BX); }); F.t(b, b + 1, b + 2); F.t(b, b + 2, b + 3);
+      }
+      // portes arrière
+      boite(F, -33.15, 19, 0, 0.3, 19, 0.3, NOIR, 0.05); q = F.marque(); boite(F, -33.3, 19, 4, 0.35, 19, 0.5, ALU, 0.1); boite(F, -33.3, 19, 9.6, 0.35, 19, 0.5, ALU, 0.1); boite(F, -33.4, 14, 5.6, 0.4, 0.5, 3.4, NOIR, 0.1); for (i = 0; i < 3; i++) boite(F, -33.2, 12 + i * 7, 12.6, 0.5, 1, 1.6, ALU, 0.1); boite(F, -33.2, 28.6, 9, 0.4, 0.7, 2, FEU, 0.1); F.double(q);
+      plaque(F, function (z, y, o) { o.x = -33.35; o.y = y; o.z = z; o.nx = -1; o.ny = 0; o.nz = 0; }, [[-3, 10], [3, 10], [3, 11.4], [-3, 11.4]], 1, 1, 0.1, IVOIRE); boite(F, -33.2, 4.2, 0, 0.9, 1.2, 24, ALU, 0.2);
+      // calandre, pare-soleil, déflecteur
+      plaque(F, av, [[6.6, 7.2], [-6.6, 7.2], [-6.6, 12.8], [6.6, 12.8]], 6, 3, 0.16, NOIR, 'lames'); disque(F, av, 0, 11, 1.2, 14, 0.4, CHROME, null, 0.15); boite(F, 28.7, 25.9, 0, 2.6, 0.4, 20.4, LAQUE, 0.12);
+      surface(F, function (u, v, o) { o.x = 25 - u * 10; o.y = 27.4 + sin(u * PI / 2) * 2.6; o.z = v * (9 + u); }, suite(0, 1, 4), suite(-1, 1, 4), [20, 20, 0], PEINT); q = F.marque(); surface(F, function (u, v, o) { o.x = 25 - u * 10; o.y = 26.6 + v * (0.8 + sin(u * PI / 2) * 2.6); o.z = 9 + u; }, suite(0, 1, 4), [0, 1], [20, 28, 0], PEINT); F.double(q);
+      retro(F, 28.4, 19, 13, NOIR, 1.9); essuie(F, H, -0.7); essuie(F, H, -0.05);
+    } };
+
+  /* ================= assemblage d'une voiture ================= */
+  var NOMS = { P: PEINT, V: VITRE, N: LAQUE, IVOIRE: IVOIRE, LAQUE: LAQUE, CHROME: CHROME, NOIRMAT: mat(0x141418, 0, 0, 0.7), PERS: null };
+  function monterVoiture(type) {
+    var s = FICHES[type], F = new Forme(), C = new Caisse(type, s), h = s.habiter, o = {}, k; s.imm = IMM[type];
+    s.peindre(s, { cote: C.zc, dessus: C.zd, avant: C.zav, arriere: C.zar });
+    C.construire(F);
+    for (k in h) o[k] = h[k];
+    ['matToit', 'matMontant', 'jonc', 'vA', 'vD'].forEach(function (n) { if (typeof o[n] === 'string') o[n] = NOMS[o[n]] || NOIR; });
+    o.montants = h.montants.map(function (m) { return [m[0], m[1], NOMS[m[2]]]; });
+    var tp = {}; o.base = function (x, r) { C.sec(borne(x, C.x0, C.x1), 5.75, tp); r.y = tp.y - 0.1; r.z = tp.z; };
+    o.uvc = C.zc.uv; o.uvd = C.zd.uv;
+    var H = habitacle(F, o); s.plus(F, C, s, H);
+    return F;
+  }
+
+  /* ================= moto ================= */
+  function monterMoto() {
+    var F = new Forme(), q, ch = [[-13.4, 11.6, 0.7, 0.6], [-9.5, 10.6, 1.1, 1.3], [-5, 9.6, 1.3, 1.8], [-2.4, 9.4, 1.3, 1.7]], res = [[-3, 10, 1.4, 1.3], [-1.4, 10.9, 2.1, 2.2], [2, 11.4, 2.4, 2.6], [5, 11, 2, 2.1], [6.6, 10.4, 1.4, 1.4]];
+    // cadre, moteur, bras oscillant
+    q = F.marque(); tuyau(F, [[6.6, 11.4, 1], [3, 7.4, 1.9], [-3.6, 4.6, 1.9], [-4.4, 7.6, 1.8]], 0.5, 6, ACIER); tuyau(F, [[-3.8, 4.7, 1.9], [-10.2, 3.75, 1.7]], 0.52, 6, ALU); tuyau(F, [[-4.4, 8, 1.4], [-11, 10.6, 0.8]], 0.32, 5, NOIR);
+    tuyau(F, [[8.4, 9.6, 1.35], [10.3, 3.8, 1.35]], 0.42, 6, CHROME); tuyau(F, [[7.0, 13, 1.35], [8.6, 8.8, 1.35]], 0.55, 6, ALU); // fourche
+    tuyau(F, [[7, 13, 0.4], [6.4, 13.3, 3.2], [5, 13.1, 5.4]], 0.24, 5, NOIR); tige(F, [5.6, 13.15, 4.1], [4.8, 13.05, 5.9], 0.42, 0.42, 7, GOMME, true); tuyau(F, [[6.6, 13.2, 3], [7.4, 15.4, 4.2]], 0.12, 4, NOIR); oeuf(F, 7.4, 15.8, 4.6, 0.3, 0.7, 1.15, 4, 7, LAQUE);
+    boite(F, -4.6, 4.4, 2.7, 2.4, 0.4, 1.8, ALU, 0.1); // repose-pieds
+    oeuf(F, 0.6, 5.2, 1.7, 1.7, 1.7, 0.9, 5, 9, ACIER); F.double(q);
+    boite(F, 0.8, 5.6, 0, 7, 3.8, 3.3, ACIER, 0.8); boite(F, 1.6, 8.3, 0, 3.8, 3, 2.6, ALU, 0.5); for (var i = 0; i < 4; i++) boite(F, 1.8, 7.4 + i * 0.6, 0, 4.4, 0.16, 3.2, ACIER, 0.03);
+    boite(F, -10.4, 3.7, 0, 1, 0.8, 3.6, ACIER, 0.15); boite(F, 10.3, 3.7, 0, 0.9, 0.8, 3.2, ACIER, 0.15);
+    // réservoir, coque arrière, selle
+    fuseau(F, res, suite(-3, 6.6, 8), 0, 2 * PI, 12, PEINT, 2.4); fuseau(F, ch, suite(-13.4, -2.4, 6), 0, 2 * PI, 10, PEINT, 2.6);
+    surface(F, function (x, v, o) { o.x = x; o.z = v * (1.8 - lisse(-6, -11, x) * 0.75); o.y = courbe([[-12, 12.4], [-8, 11.45], [-5, 10.85], [-2.6, 11.3]], 1, x) - v * v * v * v * 0.9 + 0.25; }, suite(-12, -2.4, 7), suite(-1, 1, 6), [-6, 5, 0], NOIR);
+    boite(F, -13.3, 11.6, 0, 0.7, 0.9, 2, FEU, 0.2, function (p, o) { uvCel('feuLed', p[2] / 2 + 0.5, p[1] + 0.5, o); }); boite(F, -13.2, 8.4, 0, 0.25, 1.4, 2.6, IVOIRE, 0.05); tuyau(F, [[-12, 11, 0], [-13, 8.8, 0]], 0.25, 4, NOIR);
+    // carénage et optique
+    var car = [[4.6, 11.2, 2.4, 2.2], [7.6, 12, 2.9, 2.7], [10, 11.8, 2.3, 2.3], [12, 11, 1.1, 1.1], [12.6, 10.7, 0.4, 0.4]]; fuseau(F, car, suite(6.2, 12.6, 7), 0, 2 * PI, 12, PEINT, 2.3);
+    surface(F, function (u, v, o) { o.x = 9.8 - u * 3.2 - v * v * 1.2; o.z = v * (1.9 - u * 0.3); o.y = 13.7 + u * 2.4 - v * v * 0.8; }, suite(0, 1, 3), suite(-1, 1, 6), [5, 12, 0], VITRE); surface(F, function (u, v, o) { o.x = 9.7 - u * 3.2 - v * v * 1.2; o.z = v * (1.9 - u * 0.3); o.y = 13.65 + u * 2.4 - v * v * 0.8; }, suite(0, 1, 3), suite(-1, 1, 6), [15, 18, 0], NOIR);
+    q = F.marque(); [0, 1].forEach(function (dedans) { surface(F, function (x, v, o) { var yh = 10.9 + lisse(2, 8, x) * 0.7, yb = courbe([[-1.8, 8.8], [0.6, 5.6], [3.6, 4.1], [6.4, 6.2], [9.6, 10.4]], 1, x); o.x = x; o.y = mel(yh, yb, v); o.z = 2.35 + sin(v * PI * 0.8) * 0.55 - v * v * 0.9 - lisse(5, 10.5, x) * 0.9 - dedans * 0.1; }, suite(-1.8, 9.6, 8), suite(0, 1, 5), [4, 8, dedans ? 9 : 0], dedans ? NOIR : PEINT); });
+    surface(F, function (u, v, o) { var x = mel(9.4 + v * 0.5, 11.7, u), a = mel(1.0, 1.72, v) - u * 0.15, c = cos(a), sn = sin(a); o.x = x; o.y = courbe(car, 1, x) + (c < 0 ? -1 : 1) * Math.pow(abs(c), 0.87) * (courbe(car, 2, x) + 0.1); o.z = Math.pow(abs(sn), 0.87) * (courbe(car, 3, x) + 0.1); }, suite(0, 1, 5), suite(0, 1, 3), [8, 11.5, 0], PHARE, function (P, o, u, v) { uvCel('phareLed', u, 1 - v, o); });
+    surface(F, function (u, v, o) { o.x = 3.4 + u * 2.6; o.y = 7.4 + v * 0.5 + u * 0.5; o.z = 3.0; }, [0, 1], [0, 1], [4, 7, 0], DESSOUS); F.double(q);
+    // garde-boue, échappement
+    surface(F, function (a, v, o) { var rg = 4.15 - v * v * v * v * 0.35; o.x = 10.2 + cos(a) * rg; o.y = 3.8 + sin(a) * rg; o.z = v * 1.15; }, suite(0.85, 2.5, 7), [-1, -0.7, 0, 0.7, 1], [10.2, 3.8, 0], PEINT); surface(F, function (a, v, o) { var rg = 4.2 - v * v * v * v * 0.4; o.x = -10 + cos(a) * rg; o.y = 3.8 + sin(a) * rg; o.z = v * 1.35; }, suite(0.7, 2.0, 5), [-1, -0.7, 0, 0.7, 1], [-10, 3.8, 0], NOIR);
+    tuyau(F, [[4, 5.4, 1.4], [2.4, 2.9, 1.6], [-3.6, 2.9, 2.2], [-5.4, 4.6, 2.9]], 0.5, 7, CHROME); tige(F, [-5.2, 4.4, 2.9], [-12.4, 7.6, 3.3], 0.85, 1.05, 10, ALU); tige(F, [-12.4, 7.6, 3.3], [-12.6, 7.7, 3.3], 0.8, 0.8, 10, DESSOUS, true);
+    return F;
+  }
+
+  /* ================= bateaux (0 = ligne de flottaison) ================= */
+  function coque(F, K, xs, M, Mbas, uv) { // [x, yPlatBord, wPlatBord, yBouchain, wBouchain, yQuille]
+    function flanc(x, t, o) { var y0 = courbe(K, 3, x), w0 = courbe(K, 4, x), y1 = courbe(K, 1, x), w1 = courbe(K, 2, x); o.x = x + t * lisse(K[K.length - 1][0] - 12, K[K.length - 1][0], x) * 2; o.y = mel(y0, y1, t); o.z = mel(w0, w1, Math.pow(t, 0.75)); }
+    var q = F.marque(), xa = K[0][0]; surface(F, flanc, xs, [0, 0.3, 0.62], function (x, t, P) { return [min(x, K[K.length - 2][0]), P.y - 1, 0]; }, M, uv); surface(F, flanc, xs, [0.62, 0.7], function (x, t, P) { return [min(x, K[K.length - 2][0]), P.y - 1, 0]; }, CHROME); surface(F, flanc, xs, [0.7, 1], function (x, t, P) { return [min(x, K[K.length - 2][0]), P.y - 1, 0]; }, M, uv);
+    surface(F, function (x, t, o) { o.x = x; o.y = mel(courbe(K, 5, x), courbe(K, 3, x), t); o.z = t * courbe(K, 4, x); }, xs, [0, 0.5, 1], function (x) { return [x, 10, 0]; }, Mbas);
+    surface(F, function (u, t, o) { o.x = xa; o.y = mel(mel(courbe(K, 5, xa), courbe(K, 3, xa), u), courbe(K, 1, xa), t); o.z = u * mel(courbe(K, 4, xa), courbe(K, 2, xa), Math.pow(t, 0.75)); }, suite(0, 1, 3), [0, 0.3, 0.62, 1], [xa + 9, 0, 0], M);
+    F.double(q); return flanc;
+  }
+  function plan(F, pts, y, M, cel, ny) { // polygone horizontal convexe, points [x, z]
+    var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; pts.forEach(function (p) { x0 = min(x0, p[0]); x1 = max(x1, p[0]); z0 = min(z0, p[1]); z1 = max(z1, p[1]); });
+    var id = pts.map(function (p) { if (cel) uvCel(cel, (p[0] - x0) / (x1 - x0), (p[1] - z0) / (z1 - z0), UV); else { UV[0] = VIDE[0]; UV[1] = VIDE[1]; } return F.s(p[0], p[2] == null ? y : p[2], p[1], 0, ny || 1, 0, UV[0], UV[1], M); }); for (var i = 1; i < id.length - 1; i++) F.t(id[0], id[i], id[i + 1]);
+  }
+  function siege(F, x, y, z, l, w, M) { boite(F, x, y + 0.8, z, l, 1.6, w, M, 0.4); boite(F, x - l / 2 + 0.2, y + 2.7, z, 1.1, 3.4, w, M, 0.45); }
+  function monterBateau() {
+    var F = new Forme(), K = [[-23, 4.6, 8.8, 0, 8, -2.6], [-10, 4.8, 9.7, 0.1, 8.8, -3], [4, 5.4, 9.8, 0.4, 8.4, -3], [14, 6.2, 8, 1.4, 5.8, -2.4], [20.5, 6.9, 4.2, 2.8, 2.6, -0.6], [24, 7.2, 0.02, 4.4, 0.015, 3]], xs = [-23, -17, -10, -3, 4, 9, 14, 18, 20.5, 22.5, 24], i, q;
+    coque(F, K, xs, PEINT, mat(0x8d9296, 0, 0, 0.5)); function bord(x) { return courbe(K, 2, x); } function haut(x) { return courbe(K, 1, x); }
+    // plat-bord, pont avant bombé, cockpit
+    q = F.marque(); surface(F, function (x, t, o) { o.x = x + (x > 12 ? lisse(12, 24, x) * 2 : 0); o.y = haut(x) + sin(t * PI) * 0.25; o.z = max(0, bord(x) - t * 1.7); }, xs.slice(0, 6), suite(0, 1, 3), function (x) { return [x, 0, 6]; }, BLANC); surface(F, function (x, t, o) { o.x = x; o.y = mel(haut(x), 1.4, t); o.z = bord(x) - 1.7 - t * 0.5; }, xs.slice(0, 6), [0, 1], function (x) { return [x, 3, 20]; }, CREME); F.double(q);
+    surface(F, function (x, v, o) { o.x = x + lisse(12, 24, x) * 2; o.z = v * bord(x); o.y = haut(x) + (1 - v * v) * 0.9 * (1 - lisse(16, 24, x)); }, [6, 9, 12, 14, 17, 20.5, 22.5, 24], suite(-1, 1, 8), [10, -10, 0], BLANC); surface(F, function (u, v, o) { o.x = 6; o.z = v * (bord(6) - 1.4); o.y = mel(1.4, haut(6) + (1 - v * v) * 0.9, u); }, [0, 1], suite(-1, 1, 6), [12, 4, 0], CREME);
+    plan(F, [[-22.6, -7.4], [6, -7.6], [6, 7.6], [-22.6, 7.4]], 1.45, TECK, 'teck'); surface(F, function (x, v, o) { o.x = x + lisse(12, 24, x) * 2; o.z = v * max(0.9, bord(x) - 2.6); var w = o.z / bord(x); o.y = haut(x) + (1 - w * w) * 0.9 * (1 - lisse(16, 24, x)) + 0.09; }, [8.6, 10, 12, 14, 17, 19.4], suite(-1, 1, 8), [10, -10, 0], TECK, function (P, o, x, v) { uvCel('teck', (x - 8) / 13, P.z / 16 + 0.5, o); });
+    // pare-brise enveloppant
+    q = F.marque(); surface(F, function (u, v, o) { var a = u * 1.25; o.x = -1.5 + cos(a) * 9.6 - v * 2.4; o.z = sin(a) * (8.4 - v * 0.8); o.y = 6.1 + v * 3.3; }, suite(0, 1, 6), [0, 0.5, 1], [-3, 4, 0], VITRE); surface(F, function (u, v, o) { var a = u * 1.25; o.x = -1.65 + cos(a) * 9.6 - v * 2.4; o.z = sin(a) * (8.3 - v * 0.8); o.y = 6.1 + v * 3.3; }, suite(0, 1, 6), [0, 1], [20, 9, 0], VITRE); F.double(q);
+    q = F.marque(); var pb = []; for (i = 0; i <= 6; i++) { var a = i / 6 * 1.25; pb.push([-3.9 + cos(a) * 9.6, 9.45, sin(a) * 7.6]); } tuyau(F, pb, 0.18, 5, CHROME); tuyau(F, [[16, 7.6, 4.8], [19, 9, 4], [23.6, 9.3, 1], [25.2, 9.3, 0]], 0.14, 4, CHROME); tuyau(F, [[20, 7.2, 3.6], [20, 9.1, 3.6]], 0.13, 4, CHROME); F.double(q);
+    // poste de pilotage, sièges, banquette
+    boite(F, 4.3, 4, 3.6, 3.2, 5.2, 6.4, BLANC, 0.6); surface(F, function (a, b, o) { var r = 1.5 + cos(b) * 0.16; o.y = 6.1 + cos(a) * r; o.z = 3.6 + sin(a) * r; o.x = 2.2 + sin(b) * 0.16 + cos(a) * -0.5; }, suite(0, 2 * PI, 12), suite(0, 2 * PI, 4), function (a) { return [2.2 - cos(a) * 0.5, 6.1 + cos(a) * 1.5, 3.6 + sin(a) * 1.5]; }, NOIR);
+    siege(F, -2.4, 1.5, 3.7, 3.2, 3.8, CREME); siege(F, -2.4, 1.5, -3.7, 3.2, 3.8, CREME); siege(F, -17, 1.5, 0, 4, 13, CREME); boite(F, -20.6, 3.6, 0, 3.4, 2.6, 15, BLANC, 0.6);
+    // deux moteurs hors-bord
+    q = F.marque(); boite(F, -25.2, 6.4, 3.4, 4.4, 4.2, 3.4, LAQUE, 1); boite(F, -25.2, 5.4, 3.4, 4.5, 0.4, 3.5, PEINT, 0.1); boite(F, -25, 1.6, 3.4, 2.2, 6.4, 1.2, LAQUE, 0.4); boite(F, -25.4, -2, 3.4, 3.6, 0.5, 1.6, ACIER, 0.15); F.double(q);
+    // arceau et feux de navigation
+    q = F.marque(); tuyau(F, [[-9, 4.8, 8.8], [-11, 11, 7.8], [-11.4, 12.2, 5.4], [-11.4, 12.4, 0]], 0.36, 6, CHROME); F.double(q); boite(F, -11.4, 13.1, 0, 0.7, 0.9, 0.7, LUEUR, 0.2); boite(F, 21.8, 7.7, 0.8, 0.8, 0.6, 0.6, mat(0x0a7a30, 0, 0, 0.3, 7), 0.15); boite(F, 21.8, 7.7, -0.8, 0.8, 0.6, 0.6, mat(0x9a1010, 0, 0, 0.3, 7), 0.15);
+    return F;
+  }
+  function monterYacht() {
+    var F = new Forme(), K = [[-39, 6.4, 12.6, 0, 11.6, -4], [-20, 7, 14.4, 0, 13.2, -4.6], [4, 8.2, 14.6, 0.6, 12.6, -4.6], [20, 10, 12.4, 2, 8.6, -4], [32, 11.8, 7, 4.4, 3.8, -1.6], [39.5, 12.8, 0.03, 7.4, 0.02, 3.6]], xs = [-39, -30, -20, -8, 4, 12, 20, 26, 32, 36, 39.5], q, i, H, TB = mat(0xb9bdc2, 0, 0.1, 0.22);
+    function bord(x) { return courbe(K, 2, x); } function haut(x) { return courbe(K, 1, x); }
+    coque(F, K, xs, PEINT, mat(0x7c1c1c, 0, 0, 0.5));
+    // hublots
+    q = F.marque(); [[6, 7], [-4, 5], [-14, 7]].forEach(function (h) { surface(F, function (x, t, o) { var y = mel(5.2, 6.9, t); o.x = x; o.y = y + (x - h[0]) * 0.02; var y0 = courbe(K, 3, x), y1 = haut(x), k = (y - y0) / (y1 - y0); o.z = mel(courbe(K, 4, x), bord(x), Math.pow(k, 0.75)) + 0.12; }, suite(h[0], h[0] + h[1], 3), [0, 1], [h[0], 0, 0], VITRE); }); F.double(q);
+    // pont teck, liseré, plage arrière
+    surface(F, function (x, v, o) { o.x = x + lisse(27.5, 39.5, x) * 2; o.z = v * (bord(x) - 0.3); o.y = haut(x) - 0.25; }, xs, [-1, 0, 1], [0, -50, 0], TECK, function (P, o, x, v) { uvCel('teck', ((x + 40) * 0.05) % 1, v * 0.5 + 0.5, o); });
+    boite(F, -40.4, 1.6, 0, 4.4, 0.8, 20, TECK, 0.2);
+    q = F.marque(); surface(F, function (x, a, o) { o.x = x + lisse(27.5, 39.5, x) * 2; o.y = haut(x) + sin(a) * 0.4; o.z = bord(x) - 0.2 + cos(a) * 0.45; }, xs, suite(-0.6, 3.6, 4), function (x) { return [x + lisse(27.5, 39.5, x) * 2, haut(x), bord(x) - 0.2]; }, BLANC);
+    var rl = []; for (i = 0; i <= 7; i++) { var x = 2 + i * 5.2, xx = x + lisse(27.5, 39.5, x) * 2; rl.push([xx, haut(x) + 3.2, max(0, bord(x) - 0.7)]); if (i) tige(F, [xx, haut(x), max(0.02, bord(x) - 0.7)], [xx, haut(x) + 3.2, max(0.02, bord(x) - 0.7)], 0.12, 0.12, 4, CHROME); } tuyau(F, rl, 0.17, 4, CHROME); F.double(q);
+    // salon puis passerelle : deux étages vitrés
+    H = habitacle(F, { A: [21, 9.8], B: [12, 16], C: [-15, 16], D: [-17, 7.4], wT: 9.4, toit: 0.3, bowA: 5, bowD: 0.3, crown: 0.6, galbe: 0.2, matToit: TB, matMontant: TB, base: function (x, r) { r.y = haut(x) - 0.3; r.z = min(10.9, bord(x) - 2); }, montants: [[0, 0, TB], [15.4, 10.6, VITRE], [2, 2, TB], [0.6, 0.6, VITRE], [-13.4, -13.4, TB]] });
+    boite(F, -12.6, 16.3, 0, 26, 0.7, 21.6, TB, 0.3); H = habitacle(F, { A: [10.4, 16.2], B: [4.4, 21.6], C: [-6, 21.6], D: [-8, 16.2], wT: 6.6, toit: 0.25, bowA: 3, bowD: 0.2, crown: 0.5, galbe: 0.1, matToit: TB, matMontant: TB, base: function (x, r) { r.y = 16.1; r.z = 7.8; }, montants: [[0, 0, TB], [7, 3.6, VITRE], [-5.4, -5, TB]] });
+    boite(F, -3.2, 22.1, 0, 16.4, 0.5, 14.6, PEINT, 0.2);
+    q = F.marque(); tuyau(F, [[-10.6, 16.6, 6], [-10.4, 22, 5.8]], 0.3, 5, CHROME); tuyau(F, [[-9, 16.6, 9.8], [-9, 19.4, 9.8], [-24.6, 19.4, 9.8], [-24.6, 19.4, 0]], 0.16, 4, CHROME); tuyau(F, [[-24.6, 7, 9], [-24.4, 16, 9.4]], 0.34, 6, BLANC); for (i = 0; i < 3; i++) tige(F, [-13 - i * 5, 16.6, 9.8], [-13 - i * 5, 19.4, 9.8], 0.12, 0.12, 4, CHROME);
+    F.double(q);
+    siege(F, -19, 16.6, 5, 4, 5, CREME); siege(F, -19, 16.6, -5, 4, 5, CREME); siege(F, -32, 6.4, 0, 4.4, 17, CREME); boite(F, -26, 8, 0, 4.6, 0.5, 7, TECK, 0.15); tige(F, [-26, 6.6, 0], [-26, 7.9, 0], 0.5, 0.5, 6, CHROME); boite(F, 26, 11.6, 0, 7, 0.9, 7, CREME, 0.35); boite(F, 23.2, 12.3, 0, 1.6, 1, 6.6, CREME, 0.35);
+    // mât, radar, antennes
+    q = F.marque(); tuyau(F, [[-5.6, 22.2, 3.6], [-7.6, 26.6, 2]], 0.42, 6, BLANC); F.double(q); boite(F, -7.6, 26.9, 0, 1.6, 0.7, 5.4, BLANC, 0.25); boite(F, -7.4, 28, 0, 1, 0.8, 6.6, LAQUE, 0.25); tige(F, [-7.4, 27, 0], [-7.4, 27.8, 0], 0.4, 0.4, 7, ACIER); oeuf(F, -3.4, 23.4, 3.6, 1.5, 1.5, 1.5, 6, 9, BLANC); tige(F, [-7.8, 27, 2.4], [-9.4, 35, 2.6], 0.13, 0.05, 4, NOIR); tige(F, [-7.6, 28.2, 0], [-7.6, 30.4, 0], 0.16, 0.16, 5, NOIR); boite(F, -7.6, 30.7, 0, 0.7, 0.8, 0.7, LUEUR, 0.2);
+    // lampes de pont, nom
+    for (i = 0; i < 4; i++) { boite(F, -16 + i * 7, 15.7, 10.3, 1.4, 0.3, 0.4, LUEUR, 0.05); boite(F, -16 + i * 7, 15.7, -10.3, 1.4, 0.3, 0.4, LUEUR, 0.05); }
+    plaque(F, function (z, y, o) { o.x = -39.05; o.y = y; o.z = z; o.nx = -1; o.ny = 0; o.nz = 0; }, [[-7, 3.2], [7, 3.2], [7, 5.4], [-7, 5.4]], 2, 1, 0.1, PEINT, 'hors');
+    return F;
+  }
+
+  /* ================= hélicoptère de police ================= */
+  function monterHeli() {
+    var F = new Forme(), MB = mat(0x101a3c, 0, 0.2, 0.25), K = [[-52, 9, 0.9, 0.8], [-46, 8, 1.5, 1.3], [-26, 3, 2.4, 2.2], [-15, -0.5, 6, 5.4], [-6, -1.6, 9.2, 8.6], [6, -2, 9.6, 9], [17, -3.4, 7.4, 7.2], [23, -5, 4, 4.4], [26, -5.8, 0.6, 0.8]], q, k, b;
+    fuseau(F, K, [-52, -46, -36, -26, -20, -15, -10, -6, 0, 3], 0, 2 * PI, 16, MB, 2.3); fuseau(F, K, [3, 9, 14, 18, 21, 23.6, 25.2, 26], 2.15, 2 * PI - 2.15, 8, MB, 2.3); fuseau(F, K, [3, 4.2], -2.15, 2.15, 14, NOIR, 2.3); fuseau(F, K, [4.2, 9, 14, 18, 21, 23.6, 25.2, 26], -2.15, 2.15, 14, VITRE, 2.3);
+    for (k = -2; k <= 2; k++) (function (a) { surface(F, function (x, v, o) { var c = cos(a + v * 0.035), s = sin(a + v * 0.035); o.x = x; o.y = courbe(K, 1, x) + (c < 0 ? -1 : 1) * Math.pow(abs(c), 0.87) * (courbe(K, 2, x) + 0.14); o.z = (s < 0 ? -1 : 1) * Math.pow(abs(s), 0.87) * (courbe(K, 3, x) + 0.14); }, [4.2, 9, 14, 18, 21, 23.6, 25.6], [-1, 1], [10, -3, 0], MB); })(k * 0.95);
+    boite(F, -5, 9, 0, 16, 5.4, 7.6, MB, 1.6); boite(F, 1.6, 9.2, 0, 3, 2.6, 5, DESSOUS, 0.4); tige(F, [-4, 11, 0], [-4, 16.4, 0], 1.1, 0.8, 8, ACIER); boite(F, -4, 16.4, 0, 3.4, 1.4, 3.4, ACIER, 0.4); q = F.marque(); tige(F, [-12, 9.6, 2.4], [-15.4, 10, 3], 1.1, 1.2, 8, ACIER, DESSOUS);
+    // patins, stabilisateurs
+    tuyau(F, [[19, -15, 8.6], [15, -16.6, 8.6], [-13, -16.6, 8.6]], 0.6, 6, NOIR); tuyau(F, [[8, -9.6, 4.6], [8.4, -16.4, 8.6]], 0.5, 6, NOIR); tuyau(F, [[-6, -9, 4.6], [-6.4, -16.4, 8.6]], 0.5, 6, NOIR); boite(F, -42, 6.8, 5.6, 4.6, 0.6, 10, MB, 0.2); boite(F, -42, 7.2, 10.6, 5.6, 5, 0.5, MB, 0.15); boite(F, -6, -3.6, 8.9, 9, 0.9, 1, mat(0xd2a53a, 0, 0.3, 0.4), 0.2); F.double(q);
+    surface(F, function (u, v, o) { o.x = -47 - u * 7 - v * 3; o.y = 9.4 + v * 10; o.z = 0.4; }, [0, 1], [0, 1], [-49, 12, -9], MB); surface(F, function (u, v, o) { o.x = -47 - u * 7 - v * 3; o.y = 9.4 + v * 10; o.z = -0.4; }, [0, 1], [0, 1], [-49, 12, 9], MB); boite(F, -52, 19.6, 0, 7, 0.9, 1, mat(0xd2a53a, 0, 0.3, 0.4), 0.2);
+    // projecteur, gyrophares, nom
+    tige(F, [16, -9.6, 0], [18.4, -12.4, 0], 2, 2.3, 10, ACIER, LUEUR); boite(F, -8, -11.2, 0, 2, 1.2, 2, GYR, 0.4); boite(F, -51, 20.6, 0, 1.4, 1.2, 1.2, GYB, 0.3);
+    for (k = -1; k <= 1; k += 2) { b = F.p.length / 3; var xs = k > 0 ? [-15, 2] : [2, -15]; surface(F, function (x, t, o) { var y = mel(-2.6, 2, t), r = (y - courbe(K, 1, x)) / courbe(K, 2, x); o.x = x; o.y = y; o.z = k * (courbe(K, 3, x) * Math.pow(max(0, 1 - Math.pow(abs(r), 2.3)), 1 / 2.3) + 0.15); }, suite(xs[0], xs[1], 5), [0, 0.5, 1], [-6, 0, 0], MB, function (P, o, x, t) { uvCel('police', (x - xs[0]) / (xs[1] - xs[0]), t, o); }); }
+    return F;
+  }
+  function monterPales() { var F = new Forme(), M = mat(0x1b1d22, 0, 0.1, 0.5), J = mat(0xc49a2c, 0, 0, 0.5), i; for (i = 0; i < 4; i++) { var a = i * PI / 2, c = cos(a), s = sin(a), F2 = new Forme(); boite(F2, 26, 0, 0, 42, 0.35, 2.6, M, 0.08); boite(F2, 48.5, 0, 0, 3, 0.36, 2.6, J, 0.08); boite(F2, 3, 0, 0, 5, 0.8, 1, ACIER, 0.1); var b = F.p.length / 3, k; for (k = 0; k < F2.p.length; k += 3) { F.p.push(F2.p[k] * c - F2.p[k + 2] * s, F2.p[k + 1], F2.p[k] * s + F2.p[k + 2] * c); F.n.push(F2.n[k] * c - F2.n[k + 2] * s, F2.n[k + 1], F2.n[k] * s + F2.n[k + 2] * c); } F.u = F.u.concat(F2.u); F.c = F.c.concat(F2.c); F.m = F.m.concat(F2.m); F2.i.forEach(function (j) { F.i.push(j + b); }); } return F; }
+
+  /* ================= roues (rayon 1, largeur 1, face extérieure +Z) ================= */
+  function monterRoue(style) {
+    var F = new Forme(), N = style === 3 ? 20 : 18, k, moto = style === 4, rj = moto ? 0.72 : style === 3 ? 0.6 : style === 2 ? 0.7 : 0.72;
+    var pn = [[rj, 0.46], [rj + 0.06, 0.5], [0.93, 0.46], [0.995, 0.34], [1, 0], [0.995, -0.34], [0.93, -0.48], [rj, -0.48]];
+    surface(F, function (a, t, o) { var i = min(6, Math.floor(t)), f = t - i, r = mel(pn[i][0], pn[i + 1][0], f), z = mel(pn[i][1], pn[i + 1][1], f); o.x = cos(a) * r; o.y = sin(a) * r; o.z = z; }, suite(0, 2 * PI, N), moto ? [0, 2, 3, 4, 5, 7] : [0, 1, 2, 3, 5, 6], function (a, t) { return [cos(a) * 0.72, sin(a) * 0.72, 0]; }, GOMME);
+    var Mj = style === 2 ? mat(0xb9bec4, 0, 0.65, 0.2) : style === 0 ? mat(0x6d727a, 0, 0.6, 0.3) : style === 4 ? LAQUE : style === 3 ? mat(0x9b9ea2, 0, 0.5, 0.45) : mat(0xa4a9b0, 0, 0.6, 0.28);
+    function anneau(r0, z0, r1, z1, M, n) { surface(F, function (a, t, o) { var r = mel(r0, r1, t); o.x = cos(a) * r; o.y = sin(a) * r; o.z = mel(z0, z1, t); }, suite(0, 2 * PI, n || N), [0, 1], function (a) { return [cos(a) * (z0 === z1 ? r0 : 3), sin(a) * (z0 === z1 ? r0 : 3), z0 === z1 ? -5 : -0.6]; }, M); }
+    anneau(rj + 0.01, 0.47, rj - 0.07, 0.44, style === 4 ? ALU : style === 0 ? CHROME : Mj); anneau(rj - 0.07, 0.44, rj - 0.09, -0.1, NOIR); anneau(0.02, -0.1, rj - 0.07, -0.1, moto ? DESSOUS : NOIR);
+    if (moto) { anneau(rj + 0.01, -0.47, rj - 0.07, -0.44, ALU); anneau(0.02, -0.12, rj - 0.05, -0.12, DESSOUS); }
+    if (!moto) surface(F, function (a, t, o) { var r = mel(0.02, 0.95, t); o.x = cos(a) * r; o.y = sin(a) * r; o.z = -0.47; }, suite(0, 2 * PI, 12), [0, 1], [0, 0, 5], DESSOUS); // dos de la roue
+    anneau(0.2, 0.0, moto ? 0.5 : 0.52, 0.0, mat(0x7c8086, 0, 0.9, 0.35), 14); // disque de frein
+    if (style === 3) { // jante tôle à trous
+      anneau(0.02, 0.18, 0.34, 0.24, Mj, 14); anneau(0.34, 0.24, 0.55, 0.1, Mj, 14); for (k = 0; k < 8; k++) { var a3 = k / 8 * 2 * PI; tige(F, [cos(a3) * 0.44, sin(a3) * 0.44, 0.15], [cos(a3) * 0.44, sin(a3) * 0.44, 0.19], 0.065, 0.065, 6, DESSOUS, true); tige(F, [cos(a3 + 0.4) * 0.22, sin(a3 + 0.4) * 0.22, 0.2], [cos(a3 + 0.4) * 0.22, sin(a3 + 0.4) * 0.22, 0.27], 0.03, 0.025, 4, ACIER, true); } tige(F, [0, 0, 0.2], [0, 0, 0.4], 0.15, 0.12, 10, ACIER, true);
+    } else {
+      var nb = style === 0 ? 5 : style === 1 ? 7 : style === 2 ? 12 : 6, lb = style === 0 ? 0.13 : style === 2 ? 0.035 : style === 4 ? 0.07 : 0.085;
+      for (k = 0; k < nb; k++) { // rayons
+        var A = k / nb * 2 * PI, c = cos(A), s = sin(A), rr = rj - 0.05, P = [[0.1, lb * 0.75], [rr, lb * (style === 0 ? 1.25 : 1)]], z1 = 0.36, z0 = 0.4, id = [];
+        [[P[0][0], P[0][1], z1], [P[1][0], P[1][1], z0], [P[1][0], -P[1][1], z0], [P[0][0], -P[0][1], z1]].forEach(function (p) { id.push(F.s(c * p[0] - s * p[1], s * p[0] + c * p[1], p[2], 0, 0, 1, VIDE[0], VIDE[1], Mj)); }); F.t(id[0], id[1], id[2]); F.t(id[0], id[2], id[3]);
+        [1, -1].forEach(function (g2) { var i2 = []; [[P[0][0], P[0][1], z1], [P[1][0], P[1][1], z0], [P[1][0], P[1][1] * 0.8, 0.1], [P[0][0], P[0][1] * 0.8, 0.1]].forEach(function (p) { i2.push(F.s(c * p[0] - s * p[1] * g2, s * p[0] + c * p[1] * g2, p[2], -s * g2, c * g2, 0.15, VIDE[0], VIDE[1], Mj)); }); F.t(i2[0], i2[1], i2[2]); F.t(i2[0], i2[2], i2[3]); });
+      }
+      tige(F, [0, 0, 0.1], [0, 0, 0.42], 0.17, 0.13, 10, style === 0 ? LAQUE : Mj, style === 0 ? CHROME : true);
+    }
+    return F;
+  }
+  function monterRoueLoin() { // vue de loin : pneu et disque de jante
+    var F = new Forme(), J = mat(0x8b9097, 0, 0.5, 0.35); tige(F, [0, 0, -0.48], [0, 0, 0.44], 1, 1, 12, GOMME, GOMME); tige(F, [0, 0, 0.4], [0, 0, 0.47], 0.7, 0.66, 10, ALU, J); return F;
+  }
+  function monterAileron() { var F = new Forme(), q; surface(F, function (u, v, o) { var a = u * 2 * PI; o.x = cos(a) * 1.9 + v * v * 0.4; o.y = 3.1 + sin(a) * 0.26 - cos(a) * 0.25; o.z = v * 9.8; }, suite(0, 1, 6), suite(-1, 1, 6), function (u, v) { return [0, 3.1, v * 9.8]; }, PEINT); q = F.marque(); boite(F, 0.2, 1.4, 6, 1.7, 3.2, 0.4, LAQUE, 0.1); boite(F, 0.2, 3, 9.9, 3.8, 1.6, 0.28, LAQUE, 0.08); F.double(q); return F; }
+  function monterJupes() { var F = new Forme(), q = F.marque(); boite(F, 0, 2.1, 11, 16.4, 1.1, 1, LAQUE, 0.25); boite(F, 0, 2.3, 11.4, 16, 0.3, 0.5, PEINT, 0.08); F.double(q); return F; }
+
+  /* ================= matériau commun ================= */
+  var texA = new THREE.CanvasTexture(cva); texA.premultiplyAlpha = true; texA.anisotropy = min(8, ctx.renderer.capabilities.getMaxAnisotropy()); texA.encoding = THREE.LinearEncoding;
+  var RF = { uCielR: { value: new THREE.Color(0.5, 0.7, 1) }, uVilleR: { value: new THREE.Color(0.2, 0.2, 0.22) }, uRouteR: { value: new THREE.Color(0.06, 0.06, 0.06) } };
+  var materiau = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, envMapIntensity: 0.95 });
+  materiau.onBeforeCompile = function (sh) {
+    sh.uniforms.uAtlas = { value: texA }; for (var u in RF) sh.uniforms[u] = RF[u];
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aCol; attribute vec4 aMat; attribute vec2 aUv; attribute vec4 iCol; attribute vec4 iFeu; attribute vec4 iEtat;\nvarying vec3 vColA; varying vec3 vMatA; varying vec2 vUvA; varying vec3 vPL; varying vec4 vTeint; varying vec3 vLampe; varying vec2 vEtat;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvColA=aCol; vMatA=aMat.xyz; vUvA=aUv; vPL=position; vTeint=iCol; vEtat=vec2(iEtat.y,iEtat.z);\nfloat f=aMat.w; vLampe=vec3(0.);\nif(f>.5){ if(f<1.5) vLampe=vec3(1.,.93,.8)*iFeu.x; else if(f<2.5) vLampe=vec3(1.,.035,.03)*iFeu.y; else if(f<3.5) vLampe=vec3(.9,.95,1.)*iFeu.z; else if(f<4.5) vLampe=vec3(1.,.02,.05)*iFeu.w; else if(f<5.5) vLampe=vec3(.04,.14,1.)*iEtat.x; else if(f<6.5) vLampe=vec3(1.,.38,.04)*iEtat.w; else vLampe=aCol*2.2*iEtat.w; }\nif(iCol.w>.01 && iEtat.z>=0.){ vec3 q=position*.3+iEtat.z*17.; float b=sin(q.x*1.3+q.y*1.9)*sin(q.z*1.5+q.x*.7+1.3)+.5*sin(q.x*3.1+q.z*2.3+q.y*2.7); transformed-=normal*max(0.,b)*(iCol.w>1.5?1.25:.85)*min(iCol.w,1.); transformed.y+=.35*min(iCol.w,1.)*sin(q.x*.9+q.z); }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uAtlas; uniform vec3 uCielR, uVilleR, uRouteR; varying vec3 vColA; varying vec3 vMatA; varying vec2 vUvA; varying vec3 vPL; varying vec4 vTeint; varying vec3 vLampe; varying vec2 vEtat; vec4 txA; vec3 txC; float usure; float bruitV(vec3 p){ return sin(p.x*2.1+sin(p.y*1.7+p.z))*sin(p.y*2.3+sin(p.z*1.9+p.x*1.1))*sin(p.z*2.7+sin(p.x*1.3)); }')
+      .replace('#include <color_fragment>', 'txA=texture2D(uAtlas,vUvA); txC=pow(txA.rgb/max(txA.a,.004),vec3(2.2)); float pm=max(vMatA.x,0.); usure=0.;\nvec3 base=vColA*mix(vec3(1.),vTeint.rgb,pm);\nif(vEtat.x>.5 && pm>.9){ float zz=abs(vPL.z); base=mix(base,vec3(.8),smoothstep(1.,1.15,zz)*(1.-smoothstep(3.3,3.45,zz))); }\nbase=mix(base,txC,txA.a); if(vEtat.y>=0.) base*=mix(.5,1.,smoothstep(1.5,8.,vPL.y));\nif(vTeint.w>.01){ float k=min(vTeint.w,1.), n=bruitV(vPL*.2+vEtat.y*9.)*.6+bruitV(vPL*.55+4.)*.3+bruitV(vec3(vPL.x*.6,vPL.yz*4.))*.25+bruitV(vPL*3.7)*.12+.3; usure=smoothstep(.45-k*.2,1.15-k*.35,n)*(.35+.4*k); base=mix(base,vec3(.05,.042,.036),usure)*(1.-.38*k);\n if(vMatA.x<-.5){ vec4 fz=texture2D(uAtlas,vec2((1536.+fract((vPL.x+vPL.z)*.045)*258.)/2048.,1.-(1780.+fract(vPL.y*.045+vPL.x*.013+vEtat.y)*258.)/2048.)); usure=0.; base=mix(base,vec3(.75),fz.a*step(.3,k)); }\n if(vTeint.w>1.5){ base=mix(vec3(.012,.011,.011),vec3(.07,.045,.032),smoothstep(.2,.8,n)); usure=1.; } }\ndiffuseColor.rgb=base;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(vMatA.z,.42,txA.a*step(.0,vMatA.x)),.85,usure);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMatA.y*(1.-txA.a*.85)*(1.-usure);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vTeint.w>.01 && vEtat.y>=0.){ vec3 q=vPL*.4+vEtat.y*5.; normal=normalize(normal+vec3(bruitV(q),bruitV(q.yzx+3.),bruitV(q.zxy+7.))*(vMatA.x<-.5?.12:.6)*min(vTeint.w,1.)); }')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ vec3 vd=normalize(vViewPosition), rf=inverseTransformDirection(reflect(-vd,normal),viewMatrix); float fr=pow(1.-saturate(dot(vd,normal)),4.), az=atan(rf.z,rf.x)*6.4, b0=floor(az), b1=fract(az), h0=.05+.2*fract(sin(b0*91.7)*437.5), hb=h0*step(.08,b1); vec3 re=mix(uVilleR*(.7+.6*fract(b0*.37)), mix(uCielR*1.25,uCielR*.62,smoothstep(0.,.8,rf.y)), smoothstep(hb-.02,hb+.02,rf.y)); re=mix(uRouteR,re,smoothstep(-.03,.02,rf.y)); float kk=vMatA.x<-.5?.17+.75*fr:vMatA.x>.5?.055+.6*fr:roughnessFactor<.2?.12+.4*fr:0.; reflectedLight.indirectSpecular+=re*kk*(1.-usure)*(1.-.8*txA.a*step(-.5,vMatA.x)); }')
+      .replace('#include <emissivemap_fragment>', 'if(vTeint.w<1.5) totalEmissiveRadiance+=vLampe*mix(1.,dot(txC,vec3(.33)),txA.a);');
+  };
+  /* Env. de secours tant que la partie « ciel » n'en fournit pas. */
+  var envSecours = null;
+  function reflets() {
+    if (scene.environment) { if (materiau.envMap) { materiau.envMap = null; materiau.needsUpdate = true; } return; }
+    var e = ctx.env; if (!e) { if (!envSecours) { var c = document.createElement('canvas'); c.width = 256; c.height = 128; var k = c.getContext('2d'), d = k.createLinearGradient(0, 0, 0, 128); d.addColorStop(0, '#4d86c4'); d.addColorStop(0.42, '#b8d3e6'); d.addColorStop(0.495, '#f3e9d6'); d.addColorStop(0.505, '#4a4845'); d.addColorStop(1, '#2b2a2a'); k.fillStyle = d; k.fillRect(0, 0, 256, 128); for (var i = 0; i < 26; i++) { k.fillStyle = i % 2 ? '#5c6672' : '#7d8692'; var h = 6 + (i * 37 % 17); k.fillRect(i * 10, 64 - h, 8, h); } var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding; var pm = new THREE.PMREMGenerator(ctx.renderer); envSecours = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); } e = envSecours; }
+    if (materiau.envMap !== e) { var neuf = !materiau.envMap; materiau.envMap = e; if (neuf) materiau.needsUpdate = true; }
+  }
+
+  /* ================= lots d'instances ================= */
+  var lots = [];
+  function Lot(geo, cap, ombre) {
+    var G = geo; this.cap = cap; this.n = 0;
+    this.iCol = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.iFeu = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.iEtat = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+    G.setAttribute('iCol', this.iCol); G.setAttribute('iFeu', this.iFeu); G.setAttribute('iEtat', this.iEtat);
+    this.mesh = new THREE.InstancedMesh(G, materiau, cap); this.m = this.mesh.instanceMatrix; [this.iCol, this.iFeu, this.iEtat, this.m].forEach(function (a) { a.setUsage(THREE.DynamicDrawUsage); });
+    this.mesh.frustumCulled = false; this.mesh.castShadow = ombre !== false; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh); lots.push(this);
+  }
+  Lot.prototype.fin = function () { var n = this.n; this.mesh.count = n; this.mesh.visible = n > 0; if (n) { this.m.updateRange.count = n * 16; this.m.needsUpdate = true; this.iCol.updateRange.count = this.iFeu.updateRange.count = this.iEtat.updateRange.count = n * 4; this.iCol.needsUpdate = this.iFeu.needsUpdate = this.iEtat.needsUpdate = true; } this.n = 0; };
+
+  peindreCellules();
+  var FORMES = {}, LOTS = {}, CAPOTS = {}, type;
+  for (type in CARS) { var F0 = type === 'moto' ? monterMoto() : type === 'bateau' ? monterBateau() : type === 'yacht' ? monterYacht() : FICHES[type] ? monterVoiture(type) : null; if (F0) { FORMES[type] = F0; LOTS[type] = new Lot(F0.geo(), type === 'yacht' ? 8 : 48); } }
+  var ROUES = [0, 1, 2, 3, 4].map(function (s) { return new Lot(monterRoue(s).geo(), s === 4 ? 48 : 140, s === 4); }), RLOIN = new Lot(monterRoueLoin().geo(), 260, false);
+  var LAIL = new Lot(monterAileron().geo(), 16), LJUP = new Lot(monterJupes().geo(), 16), LHEL = new Lot(monterHeli().geo(), 1), LPAL = new Lot(monterPales().geo(), 2);
+  texA.needsUpdate = true;
+  var HAUTS = { camion: 0, van: -2.2, swat: -1.4 };
+  function planche() { // tableau de bord des cabines hautes, sans capot visible
+    var F = new Forme(), q; surface(F, function (u, v, o) { o.x = 17.5 - u * 5; o.y = 10.4 - u * u * 2.6 - v * v * 0.5; o.z = v * 13.5; }, suite(0, 1, 4), suite(-1, 1, 8), [14, 0, 0], NOIR); boite(F, 14.4, 10.6, -5.2, 2.4, 1.5, 6.4, LAQUE, 0.5); boite(F, 13.15, 10.6, -5.2, 0.1, 0.9, 5, LUEUR, 0);
+    surface(F, function (a, b, w) { var ra = 3.1 + cos(b) * 0.24; w.y = 9.4 + cos(a) * ra * 0.8; w.x = 12 + cos(a) * ra * 0.6 + sin(b) * 0.24; w.z = -5.2 + sin(a) * ra; }, suite(-1.7, 1.7, 14), suite(0, 2 * PI, 5), function (a) { return [12 + cos(a) * 1.86, 9.4 + cos(a) * 2.48, -5.2 + sin(a) * 3.1]; }, GOMME);
+    q = F.marque(); boite(F, 18.6, 18, 13.6, 1, 16, 1, NOIR, 0.2); F.double(q); return new Lot(F.geo(), 1, false);
+  }
+  function lotCapot(type) {
+    if (HAUTS[type] != null) return CAPOTS.haut || (CAPOTS.haut = planche());
+    // vue intérieure : seulement ce qui est devant le pare-brise
+    if (!CAPOTS[type]) { var lim = type === 'moto' ? 4 : (FICHES[type] && FICHES[type].habiter ? FICHES[type].habiter.A[0] - 1.6 : 8); CAPOTS[type] = new Lot(FORMES[type].geo(function (x) { return x > lim; }), 1, false); } return CAPOTS[type];
+  }
+
+  /* ================= halos, faisceaux, ombres de contact ================= */
+  var cvf = document.createElement('canvas'); cvf.width = 1024; cvf.height = 512; g = cvf.getContext('2d');
+  function dessinFx(i, fn) { g.save(); g.translate((i % 4) * 256, Math.floor(i / 4) * 256); g.beginPath(); g.rect(0, 0, 256, 256); g.clip(); fn(); g.restore(); }
+  function image(i, f) { var I = g.createImageData(256, 256), d = I.data; for (var y = 0; y < 256; y++) for (var x = 0; x < 256; x++) { var v = borne(f((x + 0.5) / 256, 1 - (y + 0.5) / 256), 0, 1), k = (y * 256 + x) * 4; d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = v * 255; } g.putImageData(I, (i % 4) * 256, Math.floor(i / 4) * 256); }
+  var HALO = 0, FLAQUE = 1, FAISC = 2, FLAMME = 3, OMBRE = 4, SILLAGE = 5, ROTOR = 6, ETOILE = 7;
+  image(HALO, function (u, v) { var r = hypot(u - 0.5, v - 0.5) * 2; return Math.pow(max(0, 1 - r), 2.1); });
+  image(FLAQUE, function (u, v) { // deux lobes de phare qui s'élargissent
+    var s = 0, k; for (k = -1; k <= 1; k += 2) { var c = 0.5 + k * (0.1 + u * 0.09), w = 0.05 + u * 0.21, d = (v - c) / w; s += Math.exp(-d * d) * lisse(0, 0.12, u) * Math.pow(max(0, 1 - u), 1.25) * 1.05; } return s * lisse(0, 0.06, v) * lisse(1, 0.94, v); });
+  image(FAISC, function (u, v) { var w = 0.06 + u * 0.42, d = abs(v - 0.5) / w; return max(0, 1 - d) * Math.pow(1 - u, 1.7) * lisse(0, 0.02, u) * 0.9; });
+  image(FLAMME, function (u, v) { var w = (0.34 * Math.pow(1 - u, 0.7)) * lisse(-0.05, 0.12, u) + 0.001, d = abs(v - 0.5) / w; return Math.pow(max(0, 1 - d), 1.2) * Math.pow(1 - u, 0.8) * 1.5; });
+  image(OMBRE, function (u, v) { var x = abs(u - 0.5) * 2, y = abs(v - 0.5) * 2; return lisse(1, 0.62, x) * lisse(1, 0.5, y); });
+  image(SILLAGE, function (u, v) { var y = abs(v - 0.5) * 2, b = 0.12 + (1 - u) * 0.8, d = (y - b) / 0.1, n = 0.6 + 0.4 * sin(u * 60 + v * 23) * sin(v * 71 + u * 31); return (Math.exp(-d * d) * 0.85 + (y < b ? 0.42 * Math.pow(u, 1.4) * n : 0) * 1.2) * lisse(0, 0.3, u) * lisse(1, 0.9, u) * n * 1.3; });
+  image(ROTOR, function (u, v) { var r = hypot(u - 0.5, v - 0.5) * 2; return r > 1 ? 0 : (0.45 + 0.25 * lisse(0.6, 0.98, r)) * lisse(1, 0.97, r) * lisse(0.05, 0.2, r); });
+  image(ETOILE, function (u, v) { var x = (u - 0.5) * 2, y = (v - 0.5) * 2, r = hypot(x, y); return max(0, 1 - r) * (Math.pow(max(0, 1 - abs(y) * 9), 2) * 0.7 + Math.pow(max(0, 1 - r * 2.6), 2) * 1.2 + Math.pow(max(0, 1 - r), 3) * 0.5); });
+  var texF = new THREE.CanvasTexture(cvf); texF.encoding = THREE.LinearEncoding;
+  function Fx(cap, additif, ordre) {
+    var G = new THREE.PlaneBufferGeometry(1, 1), me = this; this.cap = cap; this.n = 0; this.c = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.k = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); G.setAttribute('iC', this.c); G.setAttribute('iK', this.k);
+    this.u = { uT: { value: texF }, uBrume: { value: 0.0004 } };
+    this.mat = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: additif ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      vertexShader: 'attribute vec4 iC; attribute float iK; uniform float uBrume; varying vec2 vU; varying vec4 vC; void main(){ vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; vC=iC; vC.a*=exp(p.z*uBrume); vU=vec2((mod(iK,4.)+.002+uv.x*.996)*.25, (1.-floor(iK/4.)+.002+uv.y*.996)*.5); }',
+      fragmentShader: 'uniform sampler2D uT; varying vec2 vU; varying vec4 vC; void main(){ float a=texture2D(uT,vU).a*vC.a; if(a<.003) discard; gl_FragColor=vec4(vC.rgb,a); }' });
+    this.mesh = new THREE.InstancedMesh(G, this.mat, cap); this.m = this.mesh.instanceMatrix; [this.c, this.k, this.m].forEach(function (a) { a.setUsage(THREE.DynamicDrawUsage); }); this.mesh.frustumCulled = false; this.mesh.renderOrder = ordre; this.mesh.visible = false; scene.add(me.mesh);
+  }
+  Fx.prototype.fin = function () { var n = this.n; this.mesh.count = n; this.mesh.visible = n > 0; if (n) { this.m.updateRange.count = n * 16; this.c.updateRange.count = n * 4; this.k.updateRange.count = n; this.m.needsUpdate = this.c.needsUpdate = this.k.needsUpdate = true; } this.n = 0; };
+  Fx.prototype.mettre = function (cel, r, gg, b, a, ax, ay, az, bx, by, bz, x, y, z) { if (this.n >= this.cap || a < 0.004) return; var i = this.n++, m = this.m.array, k = i * 16, c = this.c.array; m[k] = ax; m[k + 1] = ay; m[k + 2] = az; m[k + 3] = 0; m[k + 4] = bx; m[k + 5] = by; m[k + 6] = bz; m[k + 7] = 0; m[k + 8] = 0; m[k + 9] = 1; m[k + 10] = 0; m[k + 11] = 0; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1; k = i * 4; c[k] = r; c[k + 1] = gg; c[k + 2] = b; c[k + 3] = a; this.k.array[i] = cel; };
+  /* À plat au sol : centre (x, z), longueur l dans la direction (c, s), largeur w. */
+  Fx.prototype.sol = function (cel, r, gg, b, a, x, y, z, c, s, l, w) { this.mettre(cel, r, gg, b, a, c * l, 0, s * l, -s * w, 0, c * w, x, y, z); };
+  /* Face à la caméra, avancé de « av » vers elle pour ne pas être coupé par la carrosserie. */
+  Fx.prototype.face = function (cel, r, gg, b, a, x, y, z, t, av) { var E = cam.matrixWorld.elements, dx = cam.position.x - x, dy = cam.position.y - y, dz = cam.position.z - z, l = hypot(dx, dy, dz) || 1; av = min(av || 0, l * 0.5) / l; this.mettre(cel, r, gg, b, a, E[0] * t, E[1] * t, E[2] * t, E[4] * t, E[5] * t, E[6] * t, x + dx * av, y + dy * av, z + dz * av); };
+  /* Ruban de (x0…) à (x1…), tourné vers la caméra autour de son axe. */
+  Fx.prototype.axe = function (cel, r, gg, b, a, x0, y0, z0, x1, y1, z1, w) { var ax = x1 - x0, ay = y1 - y0, az = z1 - z0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, dx = cam.position.x - cx, dy = cam.position.y - cy, dz = cam.position.z - cz, bx = ay * dz - az * dy, by = az * dx - ax * dz, bz = ax * dy - ay * dx, l = hypot(bx, by, bz) || 1; w /= l; this.mettre(cel, r, gg, b, a, ax, ay, az, bx * w, by * w, bz * w, cx, cy, cz); };
+  var cam = ctx.camera, OMB = new Fx(180, false, 2), LUM = new Fx(520, true, 6);
+
+  /* ================= état visuel et mouvement ================= */
+  var etats = {}, M = new Float32Array(16), image_ = 0, teinte = {}, LP = {}, colT = new THREE.Color();
+  function teinteDe(h) { // les couleurs claires sont assombries : elles seraient surexposées au soleil
+    var t = teinte[h]; if (t) return t; colT.set(h || '#888888'); var r = lin1(colT.r), v = lin1(colT.g), b = lin1(colT.b), l = max(r, v, b), k = 0.62 + 0.2 * (1 - l) - 0.12 * min(r, v, b); return (teinte[h] = [r * k + 0.004, v * k + 0.004, b * k + 0.004]);
+  }
+  function sol(x, y) { return max(0, ctx.solY(x, y)); }
+  function base(m, x, h, y, a, p, r) { var c = cos(a), s = sin(a), cp = cos(p), sp = sin(p), cr = cos(r), sr = sin(r), a1 = cp, a2 = sp, b1 = -sp * cr, b2 = cp * cr, b3 = sr, c1 = sp * sr, c2 = -cp * sr, c3 = cr; m[0] = c * a1; m[1] = a2; m[2] = s * a1; m[3] = 0; m[4] = c * b1 - s * b3; m[5] = b2; m[6] = s * b1 + c * b3; m[7] = 0; m[8] = c * c1 - s * c3; m[9] = c2; m[10] = s * c1 + c * c3; m[11] = 0; m[12] = x; m[13] = h; m[14] = y; m[15] = 1; }
+  function pt(m, x, y, z, o) { o.x = m[0] * x + m[4] * y + m[8] * z + m[12]; o.y = m[1] * x + m[5] * y + m[9] * z + m[13]; o.z = m[2] * x + m[6] * y + m[10] * z + m[14]; return o; }
+  function poser(L, m, col, deg, f1, f2, f3, f4, e1, e2, e3, e4) { if (L.n >= L.cap) return; var i = L.n++, A = L.m.array, k = i * 16, j; for (j = 0; j < 16; j++) A[k + j] = m[j]; k = i * 4; A = L.iCol.array; A[k] = col[0]; A[k + 1] = col[1]; A[k + 2] = col[2]; A[k + 3] = deg; A = L.iFeu.array; A[k] = f1; A[k + 1] = f2; A[k + 2] = f3; A[k + 3] = f4; A = L.iEtat.array; A[k] = e1; A[k + 1] = e2; A[k + 2] = e3; A[k + 3] = e4; }
+  /* Roue : m = repère porteur, centre local (x, y, z), braquage, rotation, rayon, largeur. */
+  var R = new Float32Array(16), GRIS = [0.5, 0.5, 0.5];
+  function roue(L, m, x, y, z, br, rot, r, w, mort) {
+    var g2 = z < 0 ? PI : 0, b = br + g2, cb = cos(-b), sb = sin(-b), t = g2 ? rot : -rot, ct = cos(t), st = sin(t), k;
+    // Ry(-b) · Rz(t), mis à l'échelle
+    var x1 = cb * ct * r, x2 = st * r, x3 = -sb * ct * r, y1 = -cb * st * r, y2 = ct * r, y3 = sb * st * r, z1 = sb * w, z3 = cb * w;
+    for (k = 0; k < 3; k++) { R[k] = m[k] * x1 + m[4 + k] * x2 + m[8 + k] * x3; R[4 + k] = m[k] * y1 + m[4 + k] * y2 + m[8 + k] * y3; R[8 + k] = m[k] * z1 + m[8 + k] * z3; R[12 + k] = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]; }
+    R[3] = R[7] = R[11] = 0; R[15] = 1; poser(L, R, GRIS, mort ? 2 : 0, 0, 0, 0, 0, 0, 0, -1, 0);
+  }
+  function etat(c, C) {
+    var e = etats[c.id]; if (e && e.type === c.type) return e;
+    return (etats[c.id] = { type: c.type, x: c.x, y: c.y, a: c.a, v: c.v, acc: 0, lac: 0, br: 0, rot: 0, tan: 0, vt: 0, rou: 0, vr: 0, sus: 0, vsus: 0, h: [0, 0, 0, 0], neuf: true, vu: 0, gr: (c.id * 0.137) % 1, stop: 0, sir: (c.id * 0.31) % 1, C: C });
+  }
+  function bouger(c, C, e, dt) {
+    var ca = cos(c.a), sa = sin(c.a), fe = C.len * 0.32, la = C.wid * 0.42, i, saut = hypot(c.x - e.x, c.y - e.y) > 90 || e.neuf;
+    if (!C.boat) for (i = 0; i < 4; i++) { var fx = i < 2 ? fe : -fe, fz = i % 2 ? la : -la, hc = sol(c.x + ca * fx - sa * fz, c.y + sa * fx + ca * fz); e.h[i] = saut ? hc : e.h[i] + (hc - e.h[i]) * min(1, dt * (7 + abs(c.v) * 0.09)); }
+    if (dt <= 0 || saut) { e.x = c.x; e.y = c.y; e.a = c.a; e.v = c.v; e.neuf = false; return; }
+    var da = V.angDiff(c.a, e.a), lac = da / dt, acc = borne((c.v - e.v) / dt, -900, 900), k = min(1, dt * 9); if (abs(lac) > 8) lac = 0;
+    e.acc += (acc - e.acc) * k; e.lac += (lac - e.lac) * min(1, dt * 12);
+    // braquage : rayon de virage, contre-braquage en glisse
+    var glisse = abs(c.v) > 40 ? Math.atan2(c.vs || 0, abs(c.v)) : 0, brc = borne(e.lac * C.len * 0.62 / max(60, abs(c.v)) * (c.v < 0 ? -1 : 1) * 1.7 + glisse * 0.6, -0.58, 0.58); e.br += (brc - e.br) * min(1, dt * 11);
+    var s = FICHES[c.type], r = C.moto ? 3.75 : s ? s.ra : 4; e.rot = (e.rot + c.v * dt / r) % (2 * PI * 420);
+    // ressorts : tangage, roulis, pilonnement
+    var ct = C.moto ? borne(e.acc / 900 + (c.boost > 0 ? 0.12 : 0), -0.1, 0.3) : borne(e.acc / 620 * (C.len > 50 ? 0.05 : 0.07), -0.055, 0.05), cr = C.moto ? 0 : borne(-e.lac * c.v / 1500 - (c.vs || 0) / 2600, -0.085, 0.085) * (c.type === 'sport' ? 0.55 : C.len > 47 ? 1.25 : 1), pas = min(dt, 0.033), n = max(1, Math.ceil(dt / 0.02)), q;
+    if (C.moto) { var pen = borne(e.lac * c.v / 620, -0.72, 0.72); if (!c.drv && abs(c.v) < 20) pen = -0.17; e.rou += (pen - e.rou) * min(1, dt * 8); e.tan += (ct - e.tan) * min(1, dt * 7); }
+    else if (C.boat) { var vk = borne(abs(c.v) / C.v, 0, 1), dj = c.type === 'yacht' ? 0.05 : 0.13; ct = dj * lisse(0.05, 0.45, vk) * (1 - 0.45 * lisse(0.5, 1, vk)) + borne(e.acc / 5000, -0.05, 0.05); cr = borne(e.lac * c.v / 900, -0.3, 0.3) * (c.type === 'yacht' ? 0.4 : 1); e.tan += (ct - e.tan) * min(1, dt * 2.6); e.rou += (cr - e.rou) * min(1, dt * 3.4); e.sus += (lisse(0.1, 0.7, vk) - e.sus) * min(1, dt * 2); }
+    else { pas = dt / n; if (n > 6) { n = 6; } for (q = 0; q < n; q++) { e.vt += ((ct - e.tan) * 120 - e.vt * 13) * pas; e.tan += e.vt * pas; e.vr += ((cr - e.rou) * 110 - e.vr * 12) * pas; e.rou += e.vr * pas; } var hm = (e.h[0] + e.h[1] + e.h[2] + e.h[3]) / 4, vit = (hm - (e.hm == null ? hm : e.hm)) / dt; e.hm = hm; for (q = 0; q < n; q++) { e.vsus += (-e.sus * 170 - e.vsus * 13 - vit * 5) * pas; e.sus = borne(e.sus + e.vsus * pas, -0.8, 0.8); } }
+    e.x = c.x; e.y = c.y; e.a = c.a; e.v = c.v;
+  }
+
+  /* ================= personnes assises ================= */
+  var places = [], reserve = [];
+  function assise(c, C, st) { var i = places.length, o = reserve[i] || (reserve[i] = {}); places.push(o); var P = c.type === 'moto' ? [-3.6, 11.4, 0] : c.type === 'bateau' ? [-2.2, 3.1, 3.7] : [-12.6, 16.7, 0]; pt(M, P[0], P[1], P[2], LP); o.x = LP.x; o.y = LP.z; o.h = LP.y; o.a = c.a; o.pose = c.type === 'moto' ? 'moto' : c.type === 'bateau' ? 'volant' : 'debout'; o.joueur = c.drv === 'player'; o.col = o.joueur ? '#FF3D8B' : c.drv === 'cop' ? '#1F2A5A' : c.col; o.roulis = etats[c.id].rou; o.tangage = etats[c.id].tan; o.drv = c.drv; o.id = c.id; }
+
+  /* ================= hélicoptère ================= */
+  var hel = { on: false, x: 0, y: 0, cap: 0, tan: 0, rou: 0, sx: 0, sy: 0, rot: 0, h: 260 };
+  function helico(vue) {
+    var h = vue.st.rt && vue.st.rt.heli; if (!h) { hel.on = false; return; }
+    var dt = vue.dt, pc = vue.st.player.car && vue.st.rt.playerCar, tx = pc ? pc.x : vue.st.player.x, ty = pc ? pc.y : vue.st.player.y;
+    if (!hel.on) { hel.on = true; hel.x = h.x; hel.y = h.y; hel.sx = h.x; hel.sy = h.y; hel.cap = Math.atan2(ty - h.y, tx - h.x); hel.h = 300; }
+    if (dt > 0) { var vx = (h.x - hel.x) / dt, vy = (h.y - hel.y) / dt, v = min(260, hypot(vx, vy)), cible = v > 45 ? Math.atan2(vy, vx) : hel.cap + 0.18 * dt * 4, d = V.angDiff(cible, hel.cap); hel.cap += d * min(1, dt * 1.6); hel.rou += (borne(d * 0.5, -0.35, 0.35) - hel.rou) * min(1, dt * 2); hel.tan += (-v / 1500 - hel.tan) * min(1, dt * 1.6); hel.x = h.x; hel.y = h.y; hel.rot = (hel.rot + dt * 27) % (2 * PI); var k = min(1, dt * 2.4); hel.sx += (tx + sin(vue.t * 0.9) * 26 - hel.sx) * k; hel.sy += (ty + cos(vue.t * 0.7) * 26 - hel.sy) * k; hel.h += (258 + sin(vue.t * 0.8) * 5 - hel.h) * min(1, dt); }
+    base(M, h.x, hel.h, h.y, hel.cap, hel.tan, hel.rou); var f = vue.t * 1.6 % 1, r = f < 0.12 ? 5 : 0.1, b = f > 0.5 && f < 0.62 ? 5 : 0.1; poser(LHEL, M, GRIS, 0, 0, 0, 0, r, b, 0, 0, 1.6);
+    pt(M, -4, 17.2, 0, LP); var x = LP.x, y = LP.y, z = LP.z, cr = cos(hel.rot), sr = sin(hel.rot), m = R, i;
+    for (i = 0; i < 3; i++) { m[i] = M[i] * cr + M[8 + i] * sr; m[4 + i] = M[4 + i]; m[8 + i] = -M[i] * sr + M[8 + i] * cr; } m[3] = m[7] = m[11] = 0; m[12] = x; m[13] = y; m[14] = z; m[15] = 1; poser(LPAL, m, GRIS, 0, 0, 0, 0, 0, 0, 0, -1, 0);
+    OMB.mettre(ROTOR, 0.08, 0.09, 0.12, 0.38, M[0] * 100, M[1] * 100, M[2] * 100, M[8] * 100, M[9] * 100, M[10] * 100, x, y + 0.4, z);
+    pt(M, -51, 12, 1.6, LP); cr = cos(hel.rot * 3); sr = sin(hel.rot * 3); for (i = 0; i < 3; i++) { m[i] = (M[i] * cr + M[4 + i] * sr) * 0.15; m[4 + i] = M[8 + i] * 0.3; m[8 + i] = (-M[i] * sr + M[4 + i] * cr) * 0.15; } m[12] = LP.x; m[13] = LP.y; m[14] = LP.z; poser(LPAL, m, GRIS, 0, 0, 0, 0, 0, 0, 0, -1, 0);
+    // projecteur
+    var n = nuit, sh = ctx.solY(hel.sx, hel.sy); if (sh < 0) sh = 0; pt(M, 18.4, -12.4, 0, LP); LUM.axe(FAISC, 0.8, 0.9, 1, 0.1 + 0.2 * n, LP.x, LP.y, LP.z, hel.sx + (hel.sx - LP.x) * 0.5, -LP.y * 0.5, hel.sy + (hel.sy - LP.z) * 0.5, 150); LUM.sol(HALO, 0.8, 0.9, 1, 0.22 + 0.45 * n, hel.sx, sh + 1.9, hel.sy, 1, 0, 190, 190); LUM.sol(HALO, 0.9, 0.95, 1, 0.12 + 0.4 * n, hel.sx, sh + 2, hel.sy, 1, 0, 90, 90); LUM.face(HALO, 0.85, 0.93, 1, 0.35 + 0.5 * n, LP.x, LP.y, LP.z, 26, 6);
+    if (r > 1) LUM.face(HALO, 1, 0.1, 0.12, 0.9, h.x, hel.h - 12, h.y, 40, 10); if (b > 1) LUM.face(HALO, 0.15, 0.35, 1, 0.9, h.x - M[0] * 51, hel.h + 20, h.y - M[2] * 51, 34, 4);
+  }
+
+  /* ================= image ================= */
+  var nuit = 0, reglage = ctx.q;
+  function voiture(c, vue, dt) {
+    var C = CARS[c.type]; if (!C || !LOTS[c.type]) return; var e = etat(c, C); e.vu = image_; bouger(c, C, e, dt);
+    var dx = c.x - cam.position.x, dy = -cam.position.y, dz = c.y - cam.position.z, E = cam.matrixWorld.elements, prof = -(dx * E[8] + dy * E[9] + dz * E[10]), lat = abs(dx * E[0] + dy * E[1] + dz * E[2]), d = hypot(dx, dy, dz);
+    if (prof < -140 || d > 2900) return; if (lat > (max(0, prof) + 60) * Math.tan(cam.fov * PI / 360) * cam.aspect + 170) return;
+    var s = FICHES[c.type], h, tan = e.tan, rou = e.rou, joueur = c.drv === 'player', mort = c.hp <= 0, q = c.hp / (c.maxhp || C.hp), deg = mort ? 2 : q < 0.35 ? 1 : q < 0.6 ? 0.45 : 0, ca = cos(c.a), sa = sin(c.a), t = vue.t;
+    if (C.boat) { var am = c.type === 'yacht' ? 0.5 : 1; h = ctx.MER + 0.9 + sin(t * 1.3 + c.id) * 0.5 * am + e.sus * (c.type === 'yacht' ? 0.8 : 2.2) - (mort ? 3 : 0); tan += sin(t * 1.1 + c.id * 1.7) * 0.018 * am + e.sus * sin(t * 7.3) * 0.012; rou += sin(t * 0.9 + c.id) * 0.03 * am + (mort ? 0.25 : 0); }
+    else { var hv = (e.h[0] + e.h[1]) / 2, hr = (e.h[2] + e.h[3]) / 2, hg = (e.h[0] + e.h[2]) / 2, hd = (e.h[1] + e.h[3]) / 2; h = (hv + hr) / 2 + e.sus; if (!C.moto) { tan += Math.atan2(hv - hr, C.len * 0.64); rou += Math.atan2(hg - hd, C.wid * 0.84); } else tan += Math.atan2(hv - hr, C.len * 0.64); if (mort && !C.moto) h -= 0.9; }
+    base(M, c.x, h, c.y, c.a, tan, rou);
+    // lumières
+    var allume = !mort && (c.drv || abs(c.v) > 25 || c.siren) ? nuit : 0, stop = !mort && c.brk && (c.drv || abs(c.v) > 60) ? 1 : 0; e.stop += (stop - e.stop) * min(1, dt * 18); stop = e.stop; if (abs(c.v) < 3 && c.drv === null) stop = 0;
+    var recul = c.v < -5 && c.drv && !mort ? 1 : 0, fr = 0.05, fb = 0.05, pol = c.type === 'police' || c.type === 'swat'; if (c.siren && !mort) { var f = (t * 1.7 + e.sir) % 1; fr = f < 0.5 && (f * 8 % 1) < 0.62 ? 6 : 0.12; fb = f >= 0.5 && (f * 8 % 1) < 0.62 ? 6 : 0.12; }
+    var cap = joueur && vue.capot, L = cap ? lotCapot(c.type) : LOTS[c.type], col = teinteDe(c.type === 'swat' ? '#262F44' : pol ? '#EDEFF4' : c.col), bande = c.cm && c.cm.stripe && !pol && !C.boat ? 1 : 0, fav = c.drv && !mort ? 0.35 : 0;
+    if (cap && s) { decaler(M, HAUTS[c.type] || 0, HAUTS[c.type] != null ? 0 : 14.5 - s.habiter.A[1] - 4.3, 0, 1, 1, 1); for (var u = 0; u < 16; u++) MC[u] = R[u]; } // le capot reste visible quelle que soit la hauteur de caisse
+    poser(L, cap && s ? MC : M, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, bande, e.gr, C.boat ? 0.15 + (mort ? 0 : nuit * 3) : allume * 1.6);
+    if (C.moto) { roue(ROUES[4], M, 10.2, 3.75, 0.001, borne(e.br, -0.3, 0.3), e.rot, 3.75, 2.1, mort); roue(ROUES[4], M, -10.1, 3.75, 0.001, 0, e.rot, 3.75, 2.7, mort); }
+    else if (s) { // les roues suivent le sol, la caisse bouge au-dessus
+      var i, k, W = C.wid / 2 - s.lw / 2 - 0.35, tot = s.axe2 ? 3 : 2, LR = d > 330 ? RLOIN : ROUES[s.jante], tm = Math.atan2(hv - hr, C.len * 0.64), rm = Math.atan2(hg - hd, C.wid * 0.84);
+      base(MR, c.x, (hv + hr) / 2, c.y, c.a, tm, rm); for (i = 0; i < tot; i++) for (k = -1; k <= 1; k += 2) { var ax = i === 0 ? s.ax[0] : s.axe2 ? s.axe2[i - 1] : s.ax[1]; if (cap) continue; roue(LR, MR, ax, s.ra - (mort ? 0.7 : 0), W * k, i === 0 ? e.br : 0, e.rot + i, s.ra, s.lw, mort); }
+      if (c.cm && !pol && !mort && !cap) { if ((c.cm.eng || 0) >= 2 && c.type !== 'van' && c.type !== 'camion' && c.type !== 'sport' && c.type !== 'citadine') { var yq = s.cles[1][3]; decaler(M, s.cles[0][0] + 2.4, yq - 0.2, 0, 1, 1, C.wid / 22); poser(LAIL, R, col, deg, 0, 0, 0, 0, 0, 0, e.gr, 0); } if ((c.cm.grip || 0) >= 2 && s.ax.length > 1) { decaler(M, (s.ax[0] + s.ax[1]) / 2, 0, 0, (s.ax[0] - s.ax[1] - 2 * s.ra - 2) / 16.6, 1, C.wid / 22.6); poser(LJUP, R, col, deg, 0, 0, 0, 0, 0, 0, e.gr, 0); } }
+    }
+    if (C.boat) { var vb = abs(c.v), sg = c.v < 0 ? -1 : 1, pl = C.len, ve = borne(vb / 160, 0, 1); OMB.sol(OMBRE, 0.02, 0.05, 0.08, 0.35, c.x, ctx.MER + 0.35, c.y, ca, sa, pl * 1.08, C.wid * 1.15); if (vb > 12) { var lg = pl * (1.1 + ve * 1.7), wd = C.wid * (1.5 + ve * 1.1); OMB.sol(SILLAGE, 0.9, 0.95, 0.97, 0.75 * ve, c.x - ca * sg * (lg * 0.5 - pl * 0.34), ctx.MER + 0.6, c.y - sa * sg * (lg * 0.5 - pl * 0.34), ca * sg, sa * sg, lg, wd); } }
+    else OMB.sol(OMBRE, 0, 0, 0.01, C.moto ? 0.5 : 0.72, c.x, h - e.sus + 0.22, c.y, ca, sa, C.len * 1.1, C.moto ? 8 : C.wid * 1.22);
+    if (c.drv && (C.moto || C.boat) && !cap && d < 1500) assise(c, C, vue.st);
+    if (mort || d > 2300) return;
+    lueurs(c, C, s, e, vue, allume, stop, recul, fr, fb, d, h, ca, sa, cap);
+  }
+  var MR = new Float32Array(16), MC = new Float32Array(16);
+  function decaler(m, x, y, z, sx, sy, sz) { pt(m, x, y, z, LP); for (var i = 0; i < 3; i++) { R[i] = m[i] * sx; R[4 + i] = m[4 + i] * sy; R[8 + i] = m[8 + i] * sz; } R[3] = R[7] = R[11] = 0; R[12] = LP.x; R[13] = LP.y; R[14] = LP.z; R[15] = 1; }
+  var PH = { moto: [12.2, 11.2, 0], bateau: [22, 7, 0], yacht: [34, 11, 0] }, FE = { moto: [-13.6, 11.6, 0], bateau: [-23, 5, 0], yacht: [-39, 6, 0] };
+  function lueurs(c, C, s, e, vue, al, stop, recul, fr, fb, d, h, ca, sa, cap) {
+    var ph = s ? s.phare : PH[c.type], fe = s ? s.feu : FE[c.type], k, vx = cam.position.x - c.x, vz = cam.position.z - c.y, vl = hypot(vx, vz) || 1, dev = (vx * ca + vz * sa) / vl, bas = reglage.niveau < 1, p = LP, solh = h - e.sus + 1.9, solb = h - e.sus + 0.4;
+    if (al > 0.02 && !C.boat) {
+      var lo = C.moto ? 105 : 135, la = C.moto ? 62 : 96, x0 = ph[0] - 1; LUM.sol(FLAQUE, 1, 0.9, 0.7, 0.5 * al, c.x + ca * (x0 + lo / 2), solh, c.y + sa * (x0 + lo / 2), ca, sa, lo, la);
+      if (!bas && d < 1100) for (k = C.moto ? 0 : -1; k <= 1; k += 2) { pt(M, ph[0], ph[1], ph[2] * k, p); LUM.axe(FAISC, 1, 0.93, 0.78, (cap ? 0.03 : 0.1) * al * (1 + pluie), p.x, p.y, p.z, p.x + ca * 80 - sa * k * 5, p.y - 6, p.z + sa * 80 + ca * k * 5, 30); if (C.moto) break; }
+      if (dev > 0.05) for (k = C.moto ? 0 : -1; k <= 1; k += 2) { pt(M, ph[0], ph[1], ph[2] * k, p); var it = al * lisse(0.05, 0.6, dev); LUM.face(HALO, 1, 0.92, 0.75, (0.34 + 0.3 * lisse(120, 600, d)) * it, p.x, p.y, p.z, 15 + d * 0.012, 3); if (d < 900) LUM.face(ETOILE, 1, 0.95, 0.85, 0.34 * it, p.x, p.y, p.z, 26 + d * 0.02, 3.4); if (C.moto) break; }
+    }
+    if ((al > 0.02 || stop > 0.05 || recul) && !C.boat) {
+      var fo = al * 0.42 + stop * 0.62; if (dev < -0.02) for (k = C.moto ? 0 : -1; k <= 1; k += 2) { pt(M, fe[0], fe[1], fe[2] * k, p); LUM.face(HALO, 1, 0.09, 0.07, fo * lisse(0.02, 0.5, -dev), p.x, p.y, p.z, 10 + stop * 7 + d * 0.008, 2.5); if (C.moto) break; }
+      if (nuit > 0.05) { LUM.sol(HALO, 1, 0.08, 0.05, (al * 0.16 + stop * 0.42) * nuit, c.x + ca * (fe[0] - 9), solb, c.y + sa * (fe[0] - 9), ca, sa, 44, C.wid * 2); if (recul) LUM.sol(HALO, 0.9, 0.95, 1, 0.35 * nuit, c.x + ca * (fe[0] - 16), solb, c.y + sa * (fe[0] - 16), ca, sa, 56, C.wid * 2.2); }
+    }
+    if (c.siren && s && s.gyro) { // rouge à gauche, bleu à droite, en alternance
+      var j = 0.35 + 0.65 * nuit; for (k = -1; k <= 1; k += 2) { var on = (k < 0 ? fr : fb) > 1; if (!on) continue; pt(M, s.gyro[0], s.gyro[1], s.gyro[2] * k, p); var r = k < 0 ? 1 : 0.1, v = k < 0 ? 0.06 : 0.28, b = k < 0 ? 0.1 : 1; LUM.face(HALO, r, v, b, 0.85, p.x, p.y, p.z, 34, 4); LUM.face(ETOILE, mel(r, 1, 0.4), mel(v, 1, 0.4), mel(b, 1, 0.4), 0.8, p.x, p.y, p.z, 58, 5); LUM.sol(HALO, r, v, b, 0.5 * j, c.x - sa * k * 26, solb, c.y + ca * k * 26, ca, sa, 190, 170); }
+    }
+    if (c.boost > 0 && !C.boat && !cap) for (k = C.moto ? 0 : -1; k <= 1; k += 2) { pt(M, fe[0] - 0.6, C.moto ? 7.6 : 3.3, C.moto ? 3.3 : c.type === 'sport' ? k * 0.6 : 7 * k, p); var lf = 15 + 7 * sin(vue.t * 61 + k * 2 + c.id) + 4 * sin(vue.t * 97); LUM.axe(FLAMME, 0.25, 0.6, 1, 0.95, p.x, p.y, p.z, p.x - ca * lf, p.y + 0.6, p.z - sa * lf, 8); LUM.axe(FLAMME, 0.9, 0.97, 1, 0.95, p.x, p.y, p.z, p.x - ca * lf * 0.5, p.y + 0.3, p.z - sa * lf * 0.5, 4.2); LUM.face(HALO, 0.2, 0.55, 1, 0.5, p.x, p.y, p.z, 26, 3); if (C.moto) break; }
+  }
+  var pluie = 0;
+  return {
+    maj: function (vue) {
+      var st = vue.st, i; if (!st || !st.rt) return; image_++; places.length = 0; reflets();
+      var me = vue.meteo || {}; pluie = me.rain || 0; nuit = max(borne(ctx.nuit != null ? ctx.nuit : vue.lum.dark / 0.45, 0, 1), min(0.6, pluie * 0.6 + (me.fog || 0) * 0.6)); if (nuit < 0.03) nuit = 0;
+      var j = vue.lum.day == null ? 1 : vue.lum.day, w = vue.lum.warm || 0, gris = max(me.cloud || 0, pluie) * 0.6; RF.uCielR.value.setRGB(mel(0.03 + 0.5 * j, 0.5, gris * j) + 0.5 * w, mel(0.035 + 0.72 * j, 0.55, gris * j) + 0.12 * w, mel(0.08 + 0.95 * j, 0.6, gris * j) - 0.05 * w); RF.uVilleR.value.setRGB(0.1 + 0.16 * j, 0.075 + 0.17 * j, 0.06 + 0.2 * j); RF.uRouteR.value.setRGB(0.012 + 0.08 * j, 0.012 + 0.08 * j, 0.016 + 0.085 * j);
+      var fo = scene.fog; LUM.u.uBrume.value = OMB.u.uBrume.value = fo ? (fo.density != null ? fo.density : 1.2 / max(200, fo.far)) : 0.0003;
+      var cars = st.rt.cars || []; for (i = 0; i < cars.length; i++) voiture(cars[i], vue, vue.dt);
+      helico(vue);
+      for (i = 0; i < lots.length; i++) lots[i].fin(); OMB.fin(); LUM.fin();
+      if (image_ % 240 === 0) for (var id in etats) if (etats[id].vu < image_ - 2) delete etats[id];
+    },
+    assises: function () { return places; },
+    qualite: function (q) { reglage = q; },
+    formes: FORMES
+  };
+};

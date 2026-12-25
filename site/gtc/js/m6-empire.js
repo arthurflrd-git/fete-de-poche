@@ -1,5 +1,5 @@
 /* Grand Thune City — MODULE 6 « Empire » (sans DOM).
- * Campagne en 3 actes (personnages originaux, missions variées : conduite, poursuite, escorte, infiltration,
+ * Campagne en 5 actes, dont les actes I à III ici et la suite dans m7-ville-vivante.js (personnages originaux, missions variées : conduite, poursuite, escorte, infiltration,
  * casses avec préparations et choix d'approche), activités annexes (courses, taxi, coursier, billets dorés),
  * garage « Ribaud Customs », personnel des propriétés, façades améliorables, décoration de la villa,
  * bourse de Port-Lagune, guerre des territoires, défense des descentes façon « tower defense », météo.
@@ -98,7 +98,7 @@ var BetonEmpire = (function () {
       outro: [['zezette', 'Avec ça, ses caméras ne filmeront plus que de la neige. Et des pigeons.']],
       steps: [{ k: 'stealth', at: { place: 'us2' }, guards: 5, hold: 4, gang: 'dorval', label: 'Vole le brouilleur à l\u2019Usine de la Pointe' },
         { k: 'goto', to: { place: 'change' }, r: 60, time: 200, label: 'Rapporte-le à Zézette' }] },
-    { id: 'a3h', act: 2, n: 'Le Coffre du Baron', who: 'zezette', at: { place: 'change' }, lvl: 14, req: ['a3p1', 'a3p2'], heist: 'baron', xp: 4000, final: true,
+    { id: 'a3h', act: 2, n: 'Le Coffre du Baron', who: 'zezette', at: { place: 'change' }, lvl: 14, req: ['a3p1', 'a3p2'], heist: 'baron', xp: 4000,
       intro: [['zezette', 'C\u2019est le moment. Le coffre du Baron, la Villa des Pins, ce soir.'], ['baron', '(au téléphone) Imprenable, je vous dis ! IMPRENABLE !']],
       outro: [['baron', 'MON COFFRE ! Mes lingots ! Mes… photos de vacances !'], ['mama', 'Port-Lagune a un nouveau patron. Bienvenue au sommet, chéri.']],
       approaches: {
@@ -113,6 +113,10 @@ var BetonEmpire = (function () {
       } }
   ];
   var SM = {}; STORY.forEach(function (m) { SM[m.id] = m; });
+  /* Types d'étapes et métiers ajoutés par d'autres modules (m7) :
+   *   ETAPES[k]  = { debut(st, a, s), pas(st, a, s, dt), texte(a, s, st) }
+   *   METIERS[k] = { debut(st, act, j) → erreur ou null, pas(st, act, j, dt, ctx), texte(j, act), aPied, grace } */
+  var ETAPES = {}, METIERS = {};
 
   /* ================= activités ================= */
   var ACTIVITIES = [
@@ -179,7 +183,7 @@ var BetonEmpire = (function () {
     { s: 'ASM', m: 1.15, t: 'Assurances Mollet augmente ses tarifs « par précaution ». Les actionnaires applaudissent.' }
   ];
   var GANGS = {
-    neutre: { n: 'Personne', col: '#9C8FB8' }, joueur: { n: 'Ton gang', col: '#FF3D8B' },
+    parpaing: { n: 'Vigiles Parpaing', col: '#E07B2A' }, neutre: { n: 'Personne', col: '#9C8FB8' }, joueur: { n: 'Ton gang', col: '#FF3D8B' },
     requins: { n: 'Requins du Port', col: '#1F8A70' }, viperes: { n: 'Vipères', col: '#8E2DE2' }, dorval: { n: 'Sécurité Dorval', col: '#C9A227' }
   };
   var TURF_BLOCK = { centre: [4, 4], port: [6, 6], banlieue: [1, 6], villas: [1, 2], industrie: [6, 2] };
@@ -214,10 +218,10 @@ var BetonEmpire = (function () {
     if (!ref) return null;
     if (ref === 'drop') return a && a.drop ? a.drop : null;
     if (typeof ref === 'string') ref = { place: ref };
-    var c = V.city(), i;
-    if (ref.place) { var d = V.propDef(ref.place), o = ref.off || [0, 0]; return { x: d.door.x + o[0], y: d.door.y + o[1] }; }
-    if (ref.pk) { for (i = 0; i < c.parking.length; i++) if (c.parking[i].id === 'pk_' + ref.pk) return { x: c.parking[i].x, y: c.parking[i].y, a: c.parking[i].a }; }
-    if (ref.dock) { for (i = 0; i < c.docks.length; i++) if (c.docks[i].id === ref.dock) return { x: c.docks[i].x, y: c.docks[i].y, a: c.docks[i].a }; }
+    var c = V.city(), i, o = ref.off || [0, 0];
+    if (ref.place) { var d = V.propDef(ref.place); return { x: d.door.x + o[0], y: d.door.y + o[1] }; }
+    if (ref.pk) { for (i = 0; i < c.parking.length; i++) if (c.parking[i].id === 'pk_' + ref.pk) return { x: c.parking[i].x + o[0], y: c.parking[i].y + o[1], a: c.parking[i].a }; }
+    if (ref.dock) { for (i = 0; i < c.docks.length; i++) if (c.docks[i].id === ref.dock) return { x: c.docks[i].x + o[0], y: c.docks[i].y + o[1], a: c.docks[i].a }; }
     if (ref.node) return { x: V.nodeXY(ref.node[0]), y: V.nodeXY(ref.node[1]) };
     return { x: ref.x, y: ref.y };
   }
@@ -274,13 +278,14 @@ var BetonEmpire = (function () {
     if (S.done.indexOf(id) >= 0) return 'done';
     if (S.active && S.active.id === id) return 'active';
     for (var i = 0; i < m.req.length; i++) if (S.done.indexOf(m.req[i]) < 0) return 'locked';
+    if (m.camp && S.flags.camp !== m.camp && !S.flags.fin) return 'locked'; // l'autre camp ne se joue qu'après une première fin
     if (st.level < m.lvl) return 'level';
     return 'available';
   }
   function nextStory(st) { for (var i = 0; i < STORY.length; i++) { var s = storyState(st, STORY[i].id); if (s === 'available' || s === 'level' || s === 'active') return STORY[i]; } return null; }
   function availableStories(st) { return STORY.filter(function (m) { return storyState(st, m.id) === 'available'; }); }
   function stepsOf(m, a) { return m.approaches ? m.approaches[a.app].steps : m.steps; }
-  function storyStart(st, id, app) {
+  function storyStart(st, id, app, reprise) {
     var m = SM[id]; if (!m) return { ok: false, why: 'Mission inconnue' };
     var s = storyState(st, id);
     if (s === 'done') return { ok: false, why: 'Déjà réussie' };
@@ -288,26 +293,40 @@ var BetonEmpire = (function () {
     if (s === 'level') return { ok: false, why: 'Réputation ' + m.lvl + ' requise' };
     if (st.story.active) return { ok: false, why: 'Une mission est déjà en cours' };
     if (m.approaches && !m.approaches[app]) return { ok: false, why: 'Choisis une approche' };
-    var a = { id: id, i: 0, t: 0, ts: 0, d: {}, ents: [], app: m.approaches ? app : null, tgt: null, prog: 0 };
-    st.story.active = a;
+    var a = { id: id, i: 0, t: 0, ts: 0, d: {}, ents: [], app: m.approaches ? app : null, tgt: null, prog: 0, cp: 0 };
+    if (reprise > 0 && stepsOf(m, a)[reprise]) a.i = a.cp = reprise;
+    st.story.active = a; st.rt.echec = null;
     st.rt.storyBK = st.stats.busted + st.stats.ko;
-    emit(st, 'storyStart', { id: id, n: m.n, intro: m.intro, who: m.who });
+    emit(st, 'storyStart', { id: id, n: m.n, intro: reprise != null ? null : m.intro, who: m.who });
     startStep(st, a);
     return { ok: true };
   }
   function cleanup(st, a) {
     a.ents.forEach(function (id) {
-      var c = findCar(st, id); if (c) { c.keep = false; c.mission = false; if (c.drv === 'ally' || c.drv === 'racer') { c.drv = null; c.parked = true; } }
-      var p = findPed(st, id); if (p) { p.keep = false; p.mission = false; if (p.guard) { p.guard = false; p.mode = p.mode === 'ko' ? 'ko' : 'flee'; p.fear = 3; } }
+      var c = findCar(st, id); if (c) { c.keep = false; c.mission = false; if (c.drv === 'ally' || c.drv === 'racer' || c.drv === 'cible' || c.drv === 'boss') { c.drv = null; c.parked = true; c.fatigue = false; } }
+      var p = findPed(st, id); if (p) { p.keep = false; p.mission = false; p.vise = 0; if (p.ami) { p.ami = false; if (p.mode !== 'ko') p.mode = 'return'; } if (p.guard) { p.guard = false; p.mode = p.mode === 'ko' ? 'ko' : 'flee'; p.fear = 3; } }
     });
     st.rt.gangHunt = false;
   }
   function storyFail(st, why) {
     var a = st.story.active; if (!a) return;
     cleanup(st, a); st.story.active = null;
+    st.rt.echec = { id: a.id, app: a.app, cp: a.cp || 0 }; // « Réessayer » reprend au dernier point de passage
     emit(st, 'storyFail', { id: a.id, n: SM[a.id].n, why: why || 'Mission échouée.' });
   }
-  function storyAbort(st) { storyFail(st, 'Mission abandonnée.'); return { ok: true }; }
+  function storyAbort(st) { storyFail(st, 'Mission abandonnée.'); st.rt.echec = null; return { ok: true }; }
+  /* Relance la dernière mission ratée à son point de passage et rapproche le joueur (ellipse). */
+  function storyRetry(st) {
+    var e = st.rt.echec; if (!e) return { ok: false, why: 'Rien à réessayer' };
+    var r = storyStart(st, e.id, e.app, e.cp); if (!r.ok) return r;
+    var a = st.story.active, s = stepsOf(SM[e.id], a)[a.i], p = s && pos(s.at || s.to, a), pp = V.playerPos(st);
+    if (p && !st.rt.inside && Math.hypot(p.x - pp.x, p.y - pp.y) > 700) {
+      A.clearPolice(st); if (s.stars) A.setWanted(st, s.stars);
+      var o = s.at && s.at.dock || s.to && s.to.dock ? V.landNear(p.x, p.y) : spotNear(st, p.x, p.y, 260, 380);
+      if (o) { V.teleport(st, o.x, o.y); st.player.grace = 2; }
+    }
+    return { ok: true };
+  }
   function storyWin(st, a) {
     var m = SM[a.id], reward = m.approaches ? m.approaches[a.app].reward : m.reward;
     cleanup(st, a); st.story.active = null;
@@ -320,13 +339,16 @@ var BetonEmpire = (function () {
     // conséquences sur le monde
     if (m.id === 'a2m4') st.turf.d.port = { g: 'joueur' };
     if (m.id === 'a2h') bourseShock(st, 'ASM', 0.75, 'Casse au Diamant Bleu : Assurances Mollet & Fils doivent rembourser. Aïe.');
+    if (m.effet) m.effet(st);
     if (m.id === 'a3h') bourseShock(st, 'DRV', 0.6, 'Le coffre du Baron vidé ! Dorval Industries s\u2019effondre en bourse.');
-    emit(st, 'storyOk', { id: m.id, n: m.n, reward: reward, outro: m.outro, final: !!m.final });
+    emit(st, 'storyOk', { id: m.id, n: m.n, reward: reward, outro: m.outros ? m.outros[st.story.flags.camp] || m.outro : m.outro, final: !!m.fin, fin: m.fin || null });
   }
   function startStep(st, a) {
     var m = SM[a.id], steps = stepsOf(m, a), s = steps[a.i], rt = st.rt, p;
-    a.ts = 0; a.d = {}; a.prog = 0;
+    a.ts = 0; a.d = {}; a.prog = 0; a.j = null; a.sub = null; a.tl = null;
     if (!s) return storyWin(st, a);
+    if (s.cp) a.cp = a.i;
+    if (s.calme || s.k === 'boss') { A.clearPolice(st); A.setWanted(st, 0); } // grand combat : la police attend dehors
     var pp = V.playerPos(st);
     switch (s.k) {
       case 'car': {
@@ -363,7 +385,9 @@ var BetonEmpire = (function () {
       case 'hold': if (s.stars) A.setWanted(st, Math.max(st.wanted.lvl, s.stars)); a.d.p = 0; break;
       case 'lose': if (s.stars) A.setWanted(st, Math.max(st.wanted.lvl, s.stars)); break;
       case 'fight': a.d.wave = 0; a.d.g = []; spawnWave(st, a, s); break;
+      default: if (ETAPES[s.k]) ETAPES[s.k].debut(st, a, s);
     }
+    if (st.story.active !== a) return;
     emit(st, 'storyStep', { label: s.label, i: a.i, n: steps.length });
   }
   function spawnWave(st, a, s) {
@@ -442,6 +466,7 @@ var BetonEmpire = (function () {
         a.d.k = k;
         var vmax = d < 320 ? 165 : d < 520 ? 80 : 0;
         steerTo(st, c, pts[k][0], pts[k][1], vmax, dt);
+        debloquer(st, c, a.d, pts, k, vmax, dt);
         if (Math.hypot(c.x - p.x, c.y - p.y) < 100) { c.drv = null; c.parked = true; nextStep(st, a); }
         break;
       }
@@ -486,6 +511,7 @@ var BetonEmpire = (function () {
         p = pos(s.at, a); a.tgt = { x: p.x, y: p.y };
         var left = 0;
         for (i = 0; i < a.d.g.length; i++) if (alive(findPed(st, a.d.g[i]))) left++;
+        if (s.calme && st.wanted.lvl > 0) A.setWanted(st, 0);
         a.left = left; a.prog = (a.d.wave - 1 + (1 - left / Math.max(1, a.d.g.length))) / (s.waves || 1);
         if (left === 0) { if (a.d.wave < (s.waves || 1)) { spawnWave(st, a, s); emit(st, 'wave', { n: a.d.wave }); } else nextStep(st, a); }
         break;
@@ -502,12 +528,14 @@ var BetonEmpire = (function () {
         if (np >= (s.props || 0) && nf >= (s.facade || 0) && w >= (s.worth || 0)) nextStep(st, a);
         break;
       }
+      default: if (ETAPES[s.k]) ETAPES[s.k].pas(st, a, s, dt);
     }
   }
   function storyText(st) {
     var a = st.story && st.story.active; if (!a) return null;
     var m = SM[a.id], s = stepsOf(m, a)[a.i]; if (!s) return null;
     var t = a.sub && s.k === 'deliver' ? a.sub : s.label;
+    if (ETAPES[s.k] && ETAPES[s.k].texte) t = ETAPES[s.k].texte(a, s, st);
     if (s.k === 'have' && a.sub) t += ' — ' + a.sub;
     if (s.k === 'stealth' || s.k === 'hold') t += ' · ' + Math.round(a.prog * 100) + ' %';
     if (s.k === 'fight') t += ' · ' + (a.left || 0) + ' restant(s)';
@@ -548,6 +576,8 @@ var BetonEmpire = (function () {
       newFare(st, j);
     } else if (act.k === 'coursier') {
       j.of = 5; newDrop(st, j, V.playerPos(st));
+    } else if (METIERS[act.k]) {
+      var err = METIERS[act.k].debut(st, act, j); if (err) return { ok: false, why: err };
     }
     st.job = j;
     emit(st, 'jobStart', { id: id, n: act.n });
@@ -574,10 +604,11 @@ var BetonEmpire = (function () {
   function jobEnd(st, ok, why) {
     var j = st.job; if (!j) return;
     if (j.riv) j.riv.forEach(function (id) { var c = findCar(st, id); if (c) { c.keep = false; c.drv = null; c.parked = true; } });
-    if (j.pid) { var p = findPed(st, j.pid); if (p) { p.keep = false; p.mode = 'return'; } }
+    if (j.pid) { var p = findPed(st, j.pid); if (p) { p.keep = false; p.mode = 'return'; p.ami = false; p.fare = false; } }
+    if (METIERS[j.k] && METIERS[j.k].fin) METIERS[j.k].fin(st, j);
     st.job = null;
     if (st.waypoint && st.waypoint.job) st.waypoint = null;
-    emit(st, ok ? 'jobOk' : 'jobFail', { id: j.id, n: AM[j.id].n, why: why || '', earned: j.earned, medal: j.medal || null, place: j.place || 0, time: j.time2 || 0 });
+    emit(st, ok ? 'jobOk' : 'jobFail', { id: j.id, n: AM[j.id].n, why: why || '', earned: j.earned, medal: j.medal || null, place: j.place || 0, time: j.time2 || 0, score: j.txt || '' });
   }
   function jobAbort(st) { jobEnd(st, st.job && st.job.earned > 0, 'Activité terminée.'); return { ok: true }; }
   function stepJob(st, dt) {
@@ -585,10 +616,12 @@ var BetonEmpire = (function () {
     var act = AM[j.id], pp = V.playerPos(st), pc = st.rt.playerCar, inCar = st.player.car && pc;
     j.t += dt;
     if (st.rt.inside) return;
-    if (act.k !== 'coursier') {
+    var met = METIERS[act.k];
+    if (act.k !== 'coursier' && !(met && met.aPied)) {
       j.out = inCar ? 0 : (j.out || 0) + dt;
-      if (j.out > (act.k === 'course' ? 8 : 15)) return jobEnd(st, j.earned > 0, 'Tu as quitté ton véhicule.');
+      if (j.out > (act.k === 'course' ? 8 : met && met.grace || 15)) return jobEnd(st, j.earned > 0, 'Tu as quitté ton véhicule.');
     }
+    if (met) return met.pas(st, act, j, dt, { pp: pp, car: inCar ? pc : null });
     if (act.k === 'course') {
       var cps = raceCps(act);
       j.tgt = cps[j.i];
@@ -610,7 +643,7 @@ var BetonEmpire = (function () {
           var md = medals(act), medal = j.t <= md.or ? 'or' : j.t <= md.argent ? 'argent' : j.t <= md.bronze ? 'bronze' : null;
           var pay = Math.round(({ or: 3000, argent: 1800, bronze: 900 }[medal] || 300) * (1 + st.level * 0.04) * (place === 1 ? 1.5 : 1) / 10) * 10;
           var b = st.side.best[j.id]; if (!b || j.t < b) st.side.best[j.id] = Math.round(j.t * 100) / 100;
-          var order = { or: 3, argent: 2, bronze: 1 }; if (medal && (order[medal] > (order[st.side.medals[j.id]] || 0))) st.side.medals[j.id] = medal;
+          noterMedaille(st, j.id, medal);
           st.money.propre += pay; j.earned = pay; j.medal = medal; j.place = place; j.time2 = Math.round(j.t * 10) / 10;
           E.addXP(st, 120 + (medal === 'or' ? 200 : 60));
           return jobEnd(st, true, 'Course terminée');
@@ -649,9 +682,12 @@ var BetonEmpire = (function () {
       }
     }
   }
+  var ORDRE_MED = { or: 3, argent: 2, bronze: 1 };
+  function noterMedaille(st, id, medal) { if (medal && ORDRE_MED[medal] > (ORDRE_MED[st.side.medals[id]] || 0)) { st.side.medals[id] = medal; return true; } return false; }
   function jobText(st) {
     var j = st.job; if (!j) return null;
     var act = AM[j.id];
+    if (METIERS[act.k]) return METIERS[act.k].texte(j, act, st);
     if (act.k === 'course') return { title: act.n, text: j.t < 0 ? 'Départ dans ' + Math.ceil(-j.t) + '…' : 'Point ' + (j.i + 1) + '/' + raceCps(act).length + ' · ' + j.t.toFixed(1).replace('.', ',') + ' s' };
     if (act.k === 'taxi') return { title: act.n + ' · ' + fmt(j.earned), text: j.stage === 0 ? 'Va chercher le client (GPS)' : 'Dépose le client · ' + Math.max(0, Math.ceil(j.time - j.t)) + ' s' };
     if (act.k === 'coursier') return { title: act.n + ' · ' + j.n + '/' + j.of, text: 'Livre la pizza · ' + Math.max(0, Math.ceil(j.time - j.t)) + ' s' };
@@ -733,21 +769,34 @@ var BetonEmpire = (function () {
   function garageCall(st, i) {
     var g = st.garage.cars[i]; if (!g) return { ok: false, why: 'Place vide' };
     if (st.rt.inside) return { ok: false, why: 'Sors d\u2019abord' };
-    var pp = V.playerPos(st), best = null;
-    for (var k = 0; k < 24 && !best; k++) {
-      var ang = k * 0.9, rr = 60 + (k % 4) * 30, x = pp.x + Math.cos(ang) * rr, y = pp.y + Math.sin(ang) * rr;
-      if (V.tileAt(x, y) !== V.ROAD) continue;
-      var o = V.pushOut(x, y, 14); if (o.hit) continue;
-      best = { x: x, y: y, a: ang + 1.57 };
-    }
-    if (!best) { var q = V.pushOut(pp.x + 40, pp.y + 40, 14); best = { x: q.x, y: q.y, a: 0 }; }
-    var rt = st.rt;
+    var best = placePres(st), rt = st.rt;
     if (rt.personal) { var old = findCar(st, rt.personal); if (old && old.drv !== 'player') old.dead = true; }
     var c = V.makeCar(st, g.type, best.x, best.y, best.a, null, { parked: true, col: g.col, cm: JSON.parse(JSON.stringify(g.cm || cmBlank())), personal: true });
     c.maxhp = V.CARS[g.type].hp * (1 + ((g.cm && g.cm.arm) || 0) * 0.25); c.hp = c.maxhp;
     rt.personal = c.id;
     emit(st, 'customs', { what: 'Livraison : ' + V.CARS[g.type].n + ' garée à côté de toi' });
     return { ok: true, id: c.id };
+  }
+  /* Véhicule guidé sans progrès depuis 5 s (coincé contre un angle) : retour discret sur son itinéraire. */
+  function debloquer(st, c, o, pts, k, vmax, dt) {
+    var p = pts[k], d = Math.hypot(p[0] - c.x, p[1] - c.y);
+    if (vmax <= 20 || o.dk !== k || d < o.dm - 25) { o.dk = k; o.dm = d; o.db = 0; return; }
+    o.db += dt; if (o.db < 5) return;
+    var q = pts[Math.max(0, k - 1)], sx = p[0] - q[0], sy = p[1] - q[1], l2 = sx * sx + sy * sy || 1;
+    var u = clamp(((c.x - q[0]) * sx + (c.y - q[1]) * sy) / l2 + 30 / Math.sqrt(l2), 0, 1);
+    c.x = q[0] + sx * u; c.y = q[1] + sy * u; if (l2 > 400) c.a = Math.atan2(sy, sx); c.v = 0; c.vs = 0; o.dm = 1e9; o.db = 0;
+  }
+  /* Bout de chaussée libre à côté du joueur, orienté dans le sens de la rue. */
+  function placePres(st) {
+    var pp = V.playerPos(st);
+    for (var k = 0; k < 60; k++) {
+      var ang = k * 0.9, rr = 60 + (k % 12) * 26, x = pp.x + Math.cos(ang) * rr, y = pp.y + Math.sin(ang) * rr;
+      if (V.tileAt(x, y) !== V.ROAD || V.pushOut(x, y, 14).hit) continue;
+      if (st.rt.cars.some(function (c) { return Math.hypot(c.x - x, c.y - y) < 46; })) continue;
+      var dansRueV = V.tileAt(x, y - 96) === V.ROAD && V.tileAt(x, y + 96) === V.ROAD;
+      return { x: x, y: y, a: dansRueV ? Math.PI / 2 : 0 };
+    }
+    var q = V.pushOut(pp.x + 40, pp.y + 40, 14); return { x: q.x, y: q.y, a: 0 };
   }
   function garageSell(st, i) {
     var g = st.garage.cars[i]; if (!g) return { ok: false, why: 'Place vide' };
@@ -796,6 +845,7 @@ var BetonEmpire = (function () {
   function sellBonus(st, d) {
     var b = st.decor ? Math.min(0.15, st.decor.prestige * 0.0028) : 0;
     if (d && st.turf && st.turf.d[d] && st.turf.d[d].g === 'joueur') b += 0.1;
+    if (st.story && st.story.flags && st.story.flags.fin === 'lagune') b += 0.05; // la ville t'aime bien
     return b;
   }
   function stepStaff(st, dt) {
@@ -1095,12 +1145,18 @@ var BetonEmpire = (function () {
     st.garage.cars.forEach(function (c) { v += V.CARS[c.type].v * 6; });
     return Math.round(v);
   }
-  function completion(st) {
-    var s = st.story.done.length / STORY.length * 40, g = st.side.gold.length / 24 * 15, races = 0, tu = 0, pr = Math.min(1, E.countProps(st) / 17) * 10;
-    ['r0', 'r1', 'r2', 'r3'].forEach(function (r) { if (st.side.medals[r] === 'or') races++; });
+  /* Détail de la progression : [nom, fait, total, poids]. Les missions de l'autre camp ne comptent pas. */
+  function progression(st) {
+    var S = st.story, camp = S.flags.camp, n = 0, tot = 0, med = 0, tu = 0;
+    STORY.forEach(function (m) { if (m.camp && m.camp !== (camp || 'lagune')) return; tot++; if (S.done.indexOf(m.id) >= 0) n++; });
+    ACTIVITIES.forEach(function (a) { if (a.medaille === false) return; med += ORDRE_MED[st.side.medals[a.id]] || 0; });
+    var nbMed = ACTIVITIES.filter(function (a) { return a.medaille !== false; }).length * 3;
     for (var d in st.turf.d) if (st.turf.d[d].g === 'joueur') tu++;
-    return Math.round(s + g + races / 4 * 15 + tu / 5 * 15 + st.decor.items.length / DECOR.length * 5 + pr);
+    var L = [['Histoire', n, tot, 36], ['Médailles', med, nbMed, 16], ['Billets dorés', st.side.gold.length, 24, 10], ['Territoires', tu, 5, 10], ['Propriétés', Math.min(17, E.countProps(st)), 17, 10], ['Décoration', st.decor.items.length, DECOR.length, 4]];
+    if (typeof BetonVie !== 'undefined' && st.vie) L = L.concat(BetonVie.progression(st));
+    return L;
   }
+  function completion(st) { var p = 0, w = 0; progression(st).forEach(function (l) { p += Math.min(1, l[1] / (l[2] || 1)) * l[3]; w += l[3]; }); return Math.floor(p / w * 100 + 1e-6); }
 
   /* ================= pas ================= */
   function step(st, dt) {
@@ -1134,6 +1190,7 @@ var BetonEmpire = (function () {
     switch (name) {
       case 'storyStart': return storyStart(st, a.id, a.app);
       case 'storyAbort': return storyAbort(st);
+      case 'storyRetry': return storyRetry(st);
       case 'jobStart': return jobStart(st, a.id);
       case 'jobAbort': return jobAbort(st);
       case 'paint': return paint(st, a.id);
@@ -1166,6 +1223,8 @@ var BetonEmpire = (function () {
     buyDecor: buyDecor, sellBonus: sellBonus, hasHome: hasHome, trade: trade, portfolio: portfolio, bourseShock: bourseShock,
     turfStart: turfStart, turfPoint: turfPoint, turfOpen: turfOpen,
     tdStart: tdStart, tdPlace: tdPlace, tdWave: tdWave, tdPathCells: tdPathCells, tdAt: tdAt, tdPathLen: tdPathLen,
-    weatherFx: weatherFx, netWorth: netWorth, completion: completion
+    weatherFx: weatherFx, netWorth: netWorth, completion: completion, progression: progression,
+    ETAPES: ETAPES, METIERS: METIERS, storyRetry: storyRetry, storyFail: storyFail, nextStep: nextStep, jobEnd: jobEnd, noterMedaille: noterMedaille,
+    outils: { spotNear: spotNear, laneNear: laneNear, renav: renav, steerTo: steerTo, findCar: findCar, findPed: findPed, alive: alive, minDist: minDist, ringPoint: ringPoint, free: free, placePres: placePres, debloquer: debloquer, clamp: clamp }
   };
 })();

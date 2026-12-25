@@ -55,6 +55,8 @@ var BetonEco = (function () {
     { id: 'pistolet', br: 'combat', kind: 'skill', n: 'Pistolet', d: 'Débloque le pistolet (munitions en boutique).', x: 2, y: 9, req: ['endurance'], sp: 2, lvl: 4, weapon: 'pistolet' },
     { id: 'visee', br: 'combat', kind: 'skill', n: 'Visée', d: 'Dégâts des armes +30 %.', x: 3, y: 9, req: ['pistolet'], sp: 2, lvl: 6, fx: { dmg: 0.3 } },
     { id: 'smg', br: 'combat', kind: 'skill', n: 'Pistolet-mitrailleur', d: 'Débloque le pistolet-mitrailleur.', x: 4, y: 9, req: ['visee'], sp: 3, lvl: 10, weapon: 'smg' },
+    { id: 'confettis', br: 'combat', kind: 'skill', n: 'Artificier de fête', d: 'Débloque le Lance-confettis : une grande gerbe qui étourdit tout un groupe.', x: 2, y: 10, req: ['endurance'], sp: 1, lvl: 3, weapon: 'confettis' },
+    { id: 'ventouses', br: 'combat', kind: 'skill', n: 'Archer du dimanche', d: 'Débloque l\u2019Arc à ventouses : silencieux, il englue piétons et voitures.', x: 3, y: 10, req: ['confettis'], sp: 2, lvl: 6, weapon: 'ventouses' },
     { id: 'peau', br: 'combat', kind: 'skill', n: 'Peau dure', d: '+40 PV maximum, récupération plus rapide.', x: 4, y: 8, req: ['batte'], sp: 2, lvl: 12, fx: { hp: 40, regen: 1 } },
     // Discrétion
     { id: 'discret1', br: 'stealth', kind: 'skill', n: 'Profil bas', d: 'La police te repère 25 % moins loin.', x: 1, y: 11, req: ['base'], sp: 1, lvl: 2, fx: { vision: 0.25 } },
@@ -315,7 +317,7 @@ var BetonEco = (function () {
     var n = NODE[id];
     if (st.research.done.indexOf(id) < 0) st.research.done.push(id);
     if (n.fx && (n.fx.gw || n.fx.gh)) applyGridSizes(st);
-    if (n.weapon) { BetonCore.emit(st, 'weapon', { w: n.weapon }); if (n.weapon === 'pistolet') st.player.ammo.pistolet += 36; if (n.weapon === 'smg') st.player.ammo.smg += 90; }
+    if (n.weapon) { BetonCore.emit(st, 'weapon', { w: n.weapon }); var don = { pistolet: 36, smg: 90, confettis: 15, ventouses: 20 }[n.weapon]; if (don) st.player.ammo[n.weapon] = (st.player.ammo[n.weapon] || 0) + don; }
     if (n.fx && n.fx.hp) st.player.hp += n.fx.hp;
     addXP(st, n.kind === 'tech' ? Math.max(30, n.cost / 50) : 40);
     BetonCore.emit(st, 'research', { id: id, name: n.n });

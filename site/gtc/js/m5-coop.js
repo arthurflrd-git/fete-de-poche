@@ -22,8 +22,8 @@ var BetonCoop = (function () {
   var COLORS = ['#FF3D8B', '#5EF0FF', '#FFD23F', '#7CFF6B'];
   var ST_KEYS = ['player', 'xp', 'xpFrac', 'level', 'sp', 'waypoint', 'missions', 'job'];
   var RT_KEYS = ['playerCar', 'inside', 'attackCd', 'hurtT', 'gps', 'gpsT'];
-  var PERSONAL = /^(hurt|busted|wasted|level|empty|arrived|nowitness|weapon|enterCar|exitCar|enterProp|leaveProp|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs)$/;
-  var ONESHOT = ['enter', 'attackPressed', 'weapon'];
+  var PERSONAL = /^(hurt|busted|wasted|level|empty|arrived|nowitness|weapon|enterCar|exitCar|enterProp|leaveProp|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs|esquive|esquiveOk|radar|repeche|accroche|pizza)$/;
+  var ONESHOT = ['enter', 'attackPressed', 'weapon', 'esquive'];
   var FAST_MS = 50, SLOW_MS = 2000, GRID_MS = 100, GUEST_TIMEOUT = 12000;
 
   function r1(v) { return Math.round(v * 10) / 10; }
@@ -62,7 +62,7 @@ var BetonCoop = (function () {
   function blankSlice(st, near, me) {
     var lv = me && me.level > 0 ? Math.min(50, me.level | 0) : 1;
     var sp = me && me.sp >= 0 ? Math.min(60, me.sp | 0) : 0;
-    var p = { x: near.x, y: near.y, a: -Math.PI / 2, hp: 100, armor: 0, weapon: 'poings', ammo: { pistolet: 0, smg: 0 }, car: null };
+    var p = { x: near.x, y: near.y, a: -Math.PI / 2, hp: 100, armor: 0, weapon: 'poings', ammo: Core.munitions({}).ammo, car: null };
     var s = { player: p, xp: me && me.xp >= 0 ? Math.min(me.xp | 0, E.xpNeed(lv) - 1) : 0, xpFrac: 0, level: lv, sp: sp, waypoint: null, missions: { offers: [], active: null, done: 0, refresh: 0 }, job: null };
     return s;
   }
@@ -127,7 +127,7 @@ var BetonCoop = (function () {
       d.who = who;
     }
   }
-  function posOf(r) { var l = r.live && r.live.playerCar; return l && r.s.player.car ? { x: l.x, y: l.y } : { x: r.s.player.x, y: r.s.player.y }; }
+  function posOf(r) { return V.ancre(r.s.player, r.live); }
   function chooseFocus(st, ids) {
     var c = coop(st), cand = [];
     for (var i = 0; i < ids.length; i++) { var r = c.players[ids[i]]; if (!r.live.inside && r.s.player.hp > 0) cand.push(ids[i]); }
@@ -201,7 +201,7 @@ var BetonCoop = (function () {
       if (ids[i] === me) continue;
       var r = c.players[ids[i]], live = c.cur === ids[i] ? st.rt : r.live, p = c.cur === ids[i] ? st.player : r.s.player;
       var pc = live.playerCar;
-      out.push({ id: ids[i], name: r.name, col: r.col, x: pc && p.car ? pc.x : p.x, y: pc && p.car ? pc.y : p.y, a: p.a, carId: pc && p.car ? pc.id : 0, inside: live.inside || '', moving: p.moving || 0, w: p.weapon, hp: p.hp });
+      out.push({ id: ids[i], name: r.name, col: r.col, x: pc && p.car ? pc.x : p.x, y: pc && p.car ? pc.y : p.y, a: p.a, carId: pc && p.car ? pc.id : 0, inside: live.inside || '', moving: p.moving || 0, w: p.weapon, hp: p.hp, r: p.roule > 0 ? r2(p.roule) : 0, ra: r2(p.ra || 0) });
     }
     return out;
   }
@@ -226,7 +226,7 @@ var BetonCoop = (function () {
       if (!r.s || !r.s.player) { delete players[id]; continue; }
       var o = V.pushOut(r.s.player.x, r.s.player.y, 8); r.s.player.x = o.x; r.s.player.y = o.y;
       if (!r.s.missions) r.s.missions = { offers: [], active: null, done: 0, refresh: 0 };
-      r.s.job = null;
+      r.s.job = null; Core.munitions(r.s.player); r.s.player.roule = 0;
     }
     swapIn(st, host);
     return st;
@@ -253,23 +253,23 @@ var BetonCoop = (function () {
 
   /* ================= instantanés ================= */
   function sliceFor(st, id) { var c = coop(st); return c.cur === id ? { s: { player: st.player, xp: st.xp, xpFrac: st.xpFrac, level: st.level, sp: st.sp, waypoint: st.waypoint, missions: st.missions, job: st.job }, live: st.rt } : c.players[id]; }
-  function storyLite(st) { var a = st.story && st.story.active; return a ? { id: a.id, i: a.i, t: r1(a.t), ts: r1(a.ts), app: a.app, tgt: a.tgt, prog: r2(a.prog || 0), tl: a.tl != null ? r1(a.tl) : null, left: a.left || 0, sub: a.sub || null, drop: a.drop || null, tcar: a.tcar || 0, mcar: a.mcar || 0, ally: a.ally || 0 } : null; }
+  function storyLite(st) { var a = st.story && st.story.active; return a ? { id: a.id, i: a.i, t: r1(a.t), ts: r1(a.ts), app: a.app, tgt: a.tgt, prog: r2(a.prog || 0), tl: a.tl != null ? r1(a.tl) : null, left: a.left || 0, sub: a.sub || null, drop: a.drop || null, tcar: a.tcar || 0, mcar: a.mcar || 0, ally: a.ally || 0, vip: a.vip || 0, j: a.j || null, objs: a.objs ? a.objs.filter(function (o) { return !o.pris; }).map(function (o) { return { k: o.k, x: Math.round(o.x), y: Math.round(o.y), h: o.h || 0 }; }) : null } : null; }
   function fastSnap(st, id, withGrid) {
     var rt = st.rt, r = sliceFor(st, id), me = r.s.player, live = r.live, pc = live.playerCar;
     var cx = pc && me.car ? pc.x : me.x, cy = pc && me.car ? pc.y : me.y, R = 1700, i;
     var cars = [], peds = [], b = [];
     for (i = 0; i < rt.cars.length; i++) {
       var c = rt.cars[i]; if (Math.abs(c.x - cx) > R || Math.abs(c.y - cy) > R) continue;
-      cars.push([c.id, c.type, c.col, r1(c.x), r1(c.y), r2(c.a), r1(c.v), c.drv || 0, c.siren ? 1 : 0, Math.round(c.hp), Math.round(c.maxhp), c.burnT != null ? r1(c.burnT) : null, c.skid ? 1 : 0, c.cm || 0, (c.brk ? 1 : 0) | (c.boost > 0 ? 2 : 0)]);
+      cars.push([c.id, c.type, c.col, r1(c.x), r1(c.y), r2(c.a), r1(c.v), c.drv || 0, c.siren ? 1 : 0, Math.round(c.hp), Math.round(c.maxhp), c.burnT != null ? r1(c.burnT) : null, c.skid ? 1 : 0, c.cm || 0, (c.brk ? 1 : 0) | (c.boost > 0 ? 2 : 0) | (c.fatigue ? 4 : 0) | (c.colle > 0 ? 8 : 0) | (c.panne ? 16 : 0), c.look || 0]);
     }
     for (i = 0; i < rt.peds.length; i++) {
       var p = rt.peds[i]; if (Math.abs(p.x - cx) > R || Math.abs(p.y - cy) > R) continue;
-      peds.push([p.id, p.kind, p.col, p.skin, r1(p.x), r1(p.y), r2(p.a || 0), p.mode, p.hostile ? 1 : 0, r1(p.vx || 0), r1(p.vy || 0), p.gang || 0, Math.round(p.hp), p.guard ? r2(p.susp || 0) : -1, p.swat ? 1 : p.fare ? 2 : 0]);
+      peds.push([p.id, p.kind, p.col, p.skin, r1(p.x), r1(p.y), r2(p.a || 0), p.mode, p.hostile ? 1 : 0, r1(p.vx || 0), r1(p.vy || 0), p.gang || 0, Math.round(p.hp), p.guard ? r2(p.susp || 0) : -1, p.swat ? 1 : p.fare ? 2 : p.ami ? 3 : 0, p.geste || p.qui || p.petit || p.patient || p.renc ? { g: p.geste, q: p.qui, p: p.petit ? 1 : 0, m: p.patient ? 1 : 0, r: p.renc || 0 } : 0]);
     }
-    for (i = 0; i < rt.bullets.length; i++) { var q = rt.bullets[i]; b.push([r1(q.x), r1(q.y), Math.round(q.vx), Math.round(q.vy), q.from]); }
+    for (i = 0; i < rt.bullets.length; i++) { var q = rt.bullets[i]; b.push([r1(q.x), r1(q.y), Math.round(q.vx), Math.round(q.vy), q.from, q.arme || 0]); }
     var snap = {
       k: 's', t: r2(st.t), clock: r2(st.clock), day: st.day, money: [Math.round(st.money.propre), Math.round(st.money.sale)],
-      w: [r2(st.wanted.lvl), st.wanted.seen ? 1 : 0], raid: st.raid, heli: rt.heli ? [r1(rt.heli.x), r1(rt.heli.y), r1(rt.heli.a)] : null,
+      w: [r2(st.wanted.lvl), st.wanted.seen ? 1 : 0, r1(st.wanted.unseen || 0)], rn: typeof BetonVie !== 'undefined' && st.vie ? BetonVie.rencLite(st) : null, raid: st.raid, heli: rt.heli ? [r1(rt.heli.x), r1(rt.heli.y), r1(rt.heli.a)] : null,
       pl: mates(st, id), cars: cars, peds: peds, b: b,
       me: { player: me, xp: r.s.xp, xpFrac: r.s.xpFrac, level: r.s.level, sp: r.s.sp, waypoint: r.s.waypoint, missions: r.s.missions, job: r.s.job || null, inside: live.inside || null, carId: pc && me.car ? pc.id : 0, gps: live.gps || null },
       res: st.research, sa: storyLite(st), wx: st.weather ? st.weather.k : 'clair', tw: st.turf ? { war: st.turf.war, atk: st.turf.atk } : null
@@ -279,7 +279,7 @@ var BetonCoop = (function () {
   }
   function slowSnap(st) {
     var story = st.story ? { done: st.story.done, flags: st.story.flags, preps: st.story.preps } : null;
-    return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null };
+    return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null, vie: st.vie || null, echec: st.rt && st.rt.echec || null };
   }
 
   /* ================= hôte ================= */
@@ -332,7 +332,7 @@ var BetonCoop = (function () {
       var i = m.i, prev = r.input || {};
       r.input = {
         mx: +i.mx || 0, my: +i.my || 0, abs: !!i.abs, sprint: !!i.sprint, hb: !!i.hb, brake: !!i.brake, attack: !!i.attack, nitro: !!i.nitro,
-        attackPressed: !!i.attackPressed || !!prev.attackPressed, enter: !!i.enter || !!prev.enter, weapon: i.weapon || prev.weapon || null,
+        attackPressed: !!i.attackPressed || !!prev.attackPressed, enter: !!i.enter || !!prev.enter, weapon: i.weapon || prev.weapon || null, esquive: !!i.esquive || !!prev.esquive,
         aim: i.aim && isFinite(i.aim.x) ? { x: +i.aim.x, y: +i.aim.y } : null, face: isFinite(i.face) ? +i.face : null, aiming: !!i.aiming
       };
       if (m.c && isFinite(m.c.x) && isFinite(m.c.y)) r.claim = { x: +m.c.x, y: +m.c.y, a: +m.c.a || 0, m: +m.c.m || 0, car: m.c.car && isFinite(m.c.car.x) ? { x: +m.c.car.x, y: +m.c.car.y, a: +m.c.car.a || 0, v: +m.c.car.v || 0 } : null };
@@ -402,6 +402,7 @@ var BetonCoop = (function () {
       if (m.story && s.story) { s.story.done = m.story.done; s.story.flags = m.story.flags; s.story.preps = m.story.preps; }
       if (m.side) s.side = m.side; if (m.garage) s.garage = m.garage; if (m.staff) s.staff = m.staff; if (m.decor) s.decor = m.decor; if (m.bourse) s.bourse = m.bourse;
       if (m.turf && s.turf) s.turf.d = m.turf;
+      if (m.vie) s.vie = m.vie; s.rt.echec = m.echec || null;
     }
     else if (m.k === 'ar') { var cb = this.pending[m.q]; delete this.pending[m.q]; if (cb) cb(m.r || {}); this.emit('actResult', m); }
     else if (m.k === 'bye') { this.emit('end', m.why || 'Partie terminée.'); }
@@ -410,10 +411,10 @@ var BetonCoop = (function () {
     var st = this.st, rt = st.rt, me = m.me;
     st.t = m.t; st.clock = m.clock; st.day = m.day;
     st.money.propre = m.money[0]; st.money.sale = m.money[1];
-    st.wanted.lvl = m.w[0]; st.wanted.seen = !!m.w[1];
+    st.wanted.lvl = m.w[0]; st.wanted.seen = !!m.w[1]; st.wanted.unseen = m.w[2] || 0; rt.renc = m.rn || null;
     st.raid = m.raid; rt.heli = m.heli ? { x: m.heli[0], y: m.heli[1], a: m.heli[2] } : null;
     if (m.res) st.research = m.res;
-    rt.bullets = m.b.map(function (q) { return { x: q[0], y: q[1], vx: q[2], vy: q[3], from: q[4], life: 0.1 }; });
+    rt.bullets = m.b.map(function (q) { return { x: q[0], y: q[1], vx: q[2], vy: q[3], from: q[4], arme: q[5] || undefined, life: 0.1 }; });
     // tranche personnelle
     st.xp = me.xp; st.xpFrac = me.xpFrac; st.level = me.level; st.sp = me.sp; st.missions = me.missions; st.job = me.job || null;
     if (st.story) st.story.active = m.sa || null;
@@ -438,13 +439,13 @@ var BetonCoop = (function () {
     // tampon d'interpolation
     this.buf.push({ at: now, cars: m.cars, peds: m.peds, pl: m.pl });
     if (this.buf.length > 4) this.buf.shift();
-    if (m.ev) for (var e = 0; e < m.ev.length; e++) rt.events.push(m.ev[e]);
+    if (m.ev) for (var e = 0; e < m.ev.length; e++) { if (m.ev[e].type === 'esquive' && m.ev[e].data && m.ev[e].data.who === this.id) continue; rt.events.push(m.ev[e]); } // ma roulade est déjà affichée
   };
   Guest.prototype.carObj = function (a, o) {
     o = o || {};
     o.id = a[0]; o.type = a[1]; o.col = a[2]; o.x = a[3]; o.y = a[4]; o.a = a[5]; o.v = a[6]; o.drv = a[7] || null; o.siren = !!a[8]; o.hp = a[9]; o.maxhp = a[10];
     o.burnT = a[11] != null ? a[11] : undefined; o.skid = !!a[12]; o.vs = o.vs || 0; o.t = o.t || 0;
-    o.cm = a[13] || null; o.brk = !!(a[14] & 1); o.boost = a[14] & 2 ? 1 : 0;
+    o.cm = a[13] || null; o.brk = !!(a[14] & 1); o.boost = a[14] & 2 ? 1 : 0; o.fatigue = !!(a[14] & 4); o.colle = a[14] & 8 ? 1 : 0; o.panne = !!(a[14] & 16); o.look = a[15] || undefined;
     return o;
   };
   function lerpA(a, b, k) { var d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; }
@@ -473,7 +474,7 @@ var BetonCoop = (function () {
     for (j = 0; j < b.peds.length; j++) {
       var pb = b.peds[j], p = oldP[pb[0]] || { t: Math.random() * 10 }, pa = prevP[pb[0]];
       p.id = pb[0]; p.kind = pb[1]; p.col = pb[2]; p.skin = pb[3]; p.a = pb[6]; p.mode = pb[7]; p.hostile = !!pb[8]; p.vx = pb[9]; p.vy = pb[10]; p.gang = pb[11] || undefined; p.hp = pb[12];
-      p.guard = pb[13] >= 0; p.susp = pb[13] >= 0 ? pb[13] : 0; p.swat = pb[14] === 1; p.fare = pb[14] === 2;
+      p.guard = pb[13] >= 0; p.susp = pb[13] >= 0 ? pb[13] : 0; p.swat = pb[14] === 1; p.fare = pb[14] === 2; p.ami = pb[14] === 3; var xp = pb[15] || {}; p.geste = xp.g; p.qui = xp.q; p.petit = !!xp.p; p.patient = !!xp.m; p.renc = xp.r || undefined;
       if (pa) { p.x = pa[4] + (pb[4] - pa[4]) * k; p.y = pa[5] + (pb[5] - pa[5]) * k; p.a = lerpA(pa[6], pb[6], k); } else { p.x = pb[4]; p.y = pb[5]; }
       peds.push(p);
     }
@@ -490,7 +491,7 @@ var BetonCoop = (function () {
     var local = {}; for (var key in input) local[key] = input[key];
     local.enter = false; local.attackPressed = false; local.attack = false; local.weapon = null;
     var left = Math.min(dt, 0.1);
-    while (left > 1e-4) { var d = Math.min(0.033, left); V.step(st, d, local, 'me'); left -= d; }
+    while (left > 1e-4) { var d = Math.min(0.033, left), cd0 = st.player.esqCd || 0; V.step(st, d, local, 'me'); if ((st.player.esqCd || 0) > cd0) this.oneshot.esquive = true; local.esquive = false; left -= d; } // une roulade lancée ici est transmise telle quelle à l'hôte
     for (var i = 0; i < st.rt.peds.length; i++) st.rt.peds[i].t = (st.rt.peds[i].t || 0) + dt;
     this.interpolate(now);
     this.sendT += dt * 1000;

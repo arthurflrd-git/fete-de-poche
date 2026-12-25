@@ -41,6 +41,7 @@ var BetonCore = (function () {
     var rt = ensureRuntime(st);
     if (rt.events.length > 300) rt.events.shift();
     rt.events.push({ type: type, data: data || {} });
+    if (typeof BetonVie !== 'undefined' && st.vie && !rt.guest) BetonVie.note(st, type, data || {});
   }
   function drain(st) { var rt = ensureRuntime(st), e = rt.events; rt.events = []; return e; }
 
@@ -49,7 +50,7 @@ var BetonCore = (function () {
     seed = (seed == null ? (Date.now() & 0x7fffffff) : seed) | 0;
     var st = {
       v: VERSION, seed: seed, rng: seed ^ 0x5bd1e995, t: 0, clock: 18 * 60 + 30, day: 1,
-      player: { x: 0, y: 0, a: 0, hp: 100, armor: 0, weapon: 'poings', ammo: { pistolet: 0, smg: 0 }, car: null },
+      player: { x: 0, y: 0, a: 0, hp: 100, armor: 0, weapon: 'poings', ammo: { pistolet: 0, smg: 0, confettis: 0, ventouses: 0 }, car: null },
       money: { propre: 2500, sale: 0 }, xp: 0, xpFrac: 0, level: 1, sp: 0,
       research: { done: ['base'], cur: null },
       props: {}, market: null,
@@ -66,6 +67,7 @@ var BetonCore = (function () {
     if (typeof BetonEco !== 'undefined') BetonEco.init(st);
     if (typeof BetonAction !== 'undefined') BetonAction.init(st);
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.init(st);
+    if (typeof BetonVie !== 'undefined') BetonVie.init(st);
     ensureRuntime(st);
     return st;
   }
@@ -107,6 +109,7 @@ var BetonCore = (function () {
     if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, input, 'me');
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, input, 'me');
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.stepMe(st, dt, input);
+    if (typeof BetonVie !== 'undefined') BetonVie.stepMe(st, dt, input);
   }
   function stepWorld(st, dt) {
     st.t += dt; st.stats.play += dt;
@@ -115,6 +118,7 @@ var BetonCore = (function () {
     if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, null, 'world');
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, null, 'world');
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.step(st, dt);
+    if (typeof BetonVie !== 'undefined') BetonVie.step(st, dt);
     if (typeof BetonEco !== 'undefined') BetonEco.step(st, dt);
     stepFactories(st, dt);
   }
@@ -143,6 +147,7 @@ var BetonCore = (function () {
       case 'skipTuto': skipTutorial(s); return { ok: true };
     }
     if (typeof BetonEmpire !== 'undefined') { var r = BetonEmpire.action(s, name, a); if (r) return r; }
+    if (typeof BetonVie !== 'undefined') { var rv = BetonVie.action(s, name, a); if (rv) return rv; }
     return { ok: false, why: '?' };
   }
 
@@ -203,8 +208,12 @@ var BetonCore = (function () {
     if (typeof BetonEco !== 'undefined') BetonEco.afterLoad(st);
     if (typeof BetonVille !== 'undefined') BetonVille.afterLoad(st);
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.afterLoad(st);
+    if (typeof BetonVie !== 'undefined') BetonVie.afterLoad(st);
+    munitions(st.player);
     return st;
   }
+  /* Anciennes sauvegardes : munitions des nouvelles armes. */
+  function munitions(p) { p.ammo = p.ammo || {}; ['pistolet', 'smg', 'confettis', 'ventouses'].forEach(function (k) { if (!(p.ammo[k] >= 0)) p.ammo[k] = 0; }); return p; }
   function save(st, storage) {
     try { (storage || localStorage).setItem(SAVE_KEY, serialize(st)); return true; } catch (e) { return false; }
   }
@@ -243,7 +252,7 @@ var BetonCore = (function () {
     SAVE_KEY: SAVE_KEY, VERSION: VERSION, TUTO: TUTO,
     rnd: R, rint: rint, pick: pick, makeRng: makeRng, fmt: fmt,
     newGame: newGame, step: step, stepMe: stepMe, stepWorld: stepWorld, applyAction: applyAction, stepFactories: stepFactories, emit: emit, drain: drain, ensureRuntime: ensureRuntime,
-    serialize: serialize, deserialize: deserialize, save: save, load: load, hasSave: hasSave, wipe: wipe,
+    munitions: munitions, serialize: serialize, deserialize: deserialize, save: save, load: load, hasSave: hasSave, wipe: wipe,
     offline: offline, startLoop: startLoop, skipTutorial: skipTutorial, tutoSet: tutoSet
   };
 })();

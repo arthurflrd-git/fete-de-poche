@@ -13,7 +13,7 @@ var BetonUI = (function () {
   var SOLO = {
     kind: 'solo',
     save: function () { return st ? Core.save(st) : false; },
-    step: function (dt, inp) { var left = dt; while (left > 1e-4) { var d = Math.min(0.033, left); Core.step(st, d, inp); inp.enter = false; inp.attackPressed = false; inp.weapon = null; left -= d; } },
+    step: function (dt, inp) { var left = dt; while (left > 1e-4) { var d = Math.min(0.033, left); Core.step(st, d, inp); inp.enter = false; inp.attackPressed = false; inp.weapon = null; inp.esquive = false; left -= d; } },
     canPause: true,
     act: null
   };
@@ -96,7 +96,7 @@ var BetonUI = (function () {
   window.addEventListener('pagehide', function () { if (st) session.save(); });
 
   /* ================= entrées ================= */
-  var keys = {}, input = {}, enterQueued = false, attackQueued = false, weaponQueued = null;
+  var keys = {}, input = {}, enterQueued = false, attackQueued = false, weaponQueued = null, esquiveQueued = false;
   var mouse = { x: 0, y: 0, down: false, t: -99 };
   var joy = { id: null, x: 0, y: 0, vx: 0, vy: 0 }, sprintBtn = false, attackBtn = false;
   document.addEventListener('keydown', function (e) {
@@ -113,7 +113,9 @@ var BetonUI = (function () {
     }
     if (anyOverlay()) { if ((k === 'tab' || k === 'm') && !$('phone').hidden) closePhone(); return; }
     keys[k] = true;
-    if (k === ' ') e.preventDefault();
+    if (k === ' ' || (e.ctrlKey && k.length === 1 && 'zqsdwaefpgh'.indexOf(k) >= 0)) e.preventDefault(); // Ctrl sert d'esquive : pas de raccourci du navigateur
+    if ((k === 'control' || k === 'x') && !e.repeat && !myCar()) esquiveQueued = true;
+    if (k === 'y' && !e.repeat) reessayer();
     if (k === 'e' || k === 'f' || k === 'enter') { if (!e.repeat) interact(); }
     if (k === 'v' && !e.repeat && en3D()) toast(G3.changerCamera(), 'info', 1200);
     if (k === 'm') openPhone('carte');
@@ -124,7 +126,7 @@ var BetonUI = (function () {
     if (k === 'h') openPhone('histoire');
     if (k === 'g') openPhone('activites');
     if (k === 'r' && !e.repeat) radioNext();
-    if (k >= '1' && k <= '4') weaponQueued = ['poings', 'batte', 'pistolet', 'smg'][+k - 1];
+    if (k >= '1' && k <= '6') weaponQueued = A.ORDRE_ARMES[+k - 1];
     if (k === ' ' && !myCar()) attackQueued = true;
   });
   document.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
@@ -203,7 +205,7 @@ var BetonUI = (function () {
     updateRadio(true);
   }
   function cycleWeapon() {
-    var m = E.mods(st), list = ['poings', 'batte', 'pistolet', 'smg'].filter(function (w) { return m.weapons[w]; });
+    var m = E.mods(st), list = A.ORDRE_ARMES.filter(function (w) { return m.weapons[w]; });
     var i = list.indexOf(st.player.weapon); weaponQueued = list[(i + 1) % list.length]; S.play('click');
   }
   function myCar() { return st && !!st.player.car; }
@@ -308,7 +310,7 @@ var BetonUI = (function () {
     if (!st) return;
     if (G3 && locked() && (anyOverlay() || fOpen)) freeMouse();
     if (!paused || !session.canPause) {
-      var inp = buildInput();
+      var inp = buildInput(); inp.esquive = esquiveQueued; esquiveQueued = false;
       if (paused) inp = { mx: 0, my: 0 };
       session.step(Math.min(dt, 0.1), inp);
       handleEvents(Core.drain(st));
@@ -328,7 +330,7 @@ var BetonUI = (function () {
   function handleEvents(evs) {
     for (var i = 0; i < evs.length; i++) {
       var e = evs[i], d = e.data;
-      if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs)$/.test(e.type)) continue;
+      if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs|radar|repeche|accroche|pizza|esquiveOk)$/.test(e.type)) continue;
       R.onEvent(st, e);
       switch (e.type) {
         case 'level': bigMsg('Niveau ' + d.level, '+1 point de compétence'); S.play('level'); dotFlag = true; break;
@@ -371,8 +373,31 @@ var BetonUI = (function () {
         case 'coop': toast(d.text, d.kind || 'info'); break;
         case 'storyStart': S.play('mission'); if (d.intro) talk(d.intro, d.n); break;
         case 'storyStep': toast(d.label, 'info', 4000); S.play('checkpoint'); break;
-        case 'storyOk': bigMsg(d.final ? 'Fin de l\u2019histoire !' : 'Mission réussie', d.n + (d.reward ? ' · +' + fmt(d.reward) : '')); S.play('level'); setTimeout(function () { if (d.outro) talk(d.outro, d.n); }, 1600); hubProgress(); break;
-        case 'storyFail': bigMsg('Mission échouée', d.why); S.play('fail'); break;
+        case 'storyOk': bigMsg(d.final ? 'Le mot de la fin' : 'Mission réussie', d.n + (d.reward ? ' · +' + fmt(d.reward) : '')); S.play(d.final ? 'victoire' : 'level'); finDialogue(d); hubProgress(); break;
+        case 'storyFail': bigMsg('Mission échouée', d.why); S.play('fail'); echecT = performance.now() + 16000; break;
+        case 'boss': bigMsg(d.n, 'Esquive ses charges, frappe quand il cale'); S.play('alert'); vibrate(60); break;
+        case 'bossCharge': S.play('alert'); break;
+        case 'bossCale': toast('Il a calé : à toi de jouer !', 'good', 1800); S.play('pschit'); break;
+        case 'bossPhase': toast('Il s’énerve… et il appelle des renforts !', 'bad', 2500); vibrate(60); break;
+        case 'bossOk': toast(d.n + ' est hors service !', 'good', 3500); S.play('boom'); break;
+        case 'photo': S.play('photo'); toast('Clic-clac ! C’est dans la boîte.', 'good', 2000); break;
+        case 'grappin': S.play('accroche'); toast('Grappin lancé !', 'good'); break;
+        case 'splash': S.play('eau'); vibrate(25); break;
+        case 'ramasse': S.play('coin'); break;
+        case 'renc': toast(d.n + ' · ' + d.text, 'info', 5000); S.play('notif'); break;
+        case 'rencDit': toast(d.text, 'info', 5000); break;
+        case 'rencOk': toast(d.text + (d.gain ? ' +' + fmt(d.gain) : ''), 'good', 5500); S.play('coin'); break;
+        case 'rencFail': if (d.text) { toast(d.text, 'info', 3500); S.play('retour'); } break;
+        case 'radar': toast('Flash ! ' + d.n + ' : ' + d.v + ' km/h' + (d.rec ? ' · record' : '') + (d.gain ? ' · +' + fmt(d.gain) : ''), d.medal ? 'good' : 'info', 3000); S.play('photo'); break;
+        case 'accroche': S.play('accroche'); break;
+        case 'pizza': S.play('swing'); break;
+        case 'repeche': toast('La vedette de secours te ramène : ' + d.n + '. Tu sens un peu l’algue.', 'info', 4500); S.play('eau'); break;
+        case 'esquive': if (d.who == null || d.who === session.me) S.play('roulade'); break;
+        case 'confettis': S.play('confettis'); break;
+        case 'tirVentouse': S.play('swing'); break;
+        case 'ventouse': S.play('pschit'); break;
+        case 'carHit': S.play('tole'); break;
+        case 'succes': succesPop(d); S.play('victoire'); break;
         case 'jobStart': toast(d.n + ' : c\u2019est parti !', 'info'); S.play('mission'); break;
         case 'jobOk': bigMsg(d.medal ? 'Médaille ' + d.medal : d.n, (d.place ? (d.place === 1 ? '1re place' : d.place + 'e place') + ' · ' + String(d.time).replace('.', ',') + ' s · ' : '') + '+' + fmt(d.earned)); S.play('level'); break;
         case 'jobFail': toast(d.n + ' : ' + d.why, 'bad', 4000); S.play('fail'); break;
@@ -457,8 +482,13 @@ var BetonUI = (function () {
       else if (jt) { bn.hidden = false; $('ban-t').textContent = jt.title; $('ban-s').textContent = jt.text; $('ban-skip').hidden = true; }
       else if (tw) { bn.hidden = false; $('ban-t').textContent = st.turf.war ? 'Guerre · ' + V.DISTRICTS[tw.d].n : 'Contre-attaque · ' + V.DISTRICTS[tw.d].n; $('ban-s').textContent = st.turf.war ? 'Vague ' + Math.max(1, tw.wave) + '/' + tw.waves + ' · ' + (tw.left || 0) + ' ennemi(s) · reste dans la zone' : (tw.spawned ? (tw.left || 0) + ' ennemi(s) à repousser' : 'Rejoins le quartier : ' + Math.ceil(tw.t) + ' s'); $('ban-skip').hidden = true; }
       else if (mt) { bn.hidden = false; $('ban-t').textContent = 'Contrat'; $('ban-s').textContent = mt; $('ban-skip').hidden = true; }
+      else if (st.rt.renc) { var re = st.rt.renc; bn.hidden = false; $('ban-t').textContent = 'Dans la rue · ' + re.n; $('ban-s').textContent = re.txt + (re.tl != null ? ' · ' + Math.max(0, Math.ceil(re.tl)) + ' s' : ''); $('ban-skip').hidden = true; }
       else bn.hidden = true;
+      bn.classList.toggle('renc', !stt && !jt && !tw && !mt && !!st.rt.renc);
+      jaugeBandeau(stt); reprise(bn, stt);
+      if (st.story && st.story.active && !anyOverlay() && !fOpen) choixCamp();
     }
+    placerHud(); alertePolice(n); epingle2D();
     updateRadio();
     var wk = st.weather ? st.weather.k : 'clair';
     $('wx').textContent = { clair: '☀', nuageux: '☁', pluie: '☂', orage: '⚡', brouillard: '≋' }[wk] || '';
@@ -790,12 +820,12 @@ var BetonUI = (function () {
   $('ph-close').onclick = function () { S.play('click'); closePhone(); };
   $('phone').addEventListener('click', function (e) { if (e.target === $('phone')) closePhone(); });
   $('ph-tabs').addEventListener('click', function (e) { var t = e.target.getAttribute('data-tab'); if (t) { phoneTab = t; S.play('click'); renderTab(); } });
-  setInterval(function () { if (st && !$('phone').hidden && (phoneTab === 'business' || phoneTab === 'marche' || phoneTab === 'contrats' || phoneTab === 'empire' || phoneTab === 'histoire')) renderTab(true); }, 1000);
+  setInterval(function () { if (st && !$('phone').hidden && (phoneTab === 'business' || phoneTab === 'marche' || phoneTab === 'contrats' || phoneTab === 'empire' || phoneTab === 'histoire' || phoneTab === 'succes')) renderTab(true); }, 1000);
 
   function renderTab(soft) {
     Array.prototype.forEach.call($('ph-tabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === phoneTab); });
     var body = $('ph-body'), scroll = body.scrollTop;
-    var fn = { carte: tabMap, histoire: tabStory, activites: tabActivities, contrats: tabContracts, business: tabBusiness, empire: tabEmpire, marche: tabMarket, recherche: tabResearch, boutique: tabShop, garage: tabGarage, options: tabOptions }[phoneTab];
+    var fn = { carte: tabMap, histoire: tabStory, activites: tabActivities, contrats: tabContracts, business: tabBusiness, empire: tabEmpire, marche: tabMarket, recherche: tabResearch, succes: tabSucces, boutique: tabShop, garage: tabGarage, options: tabOptions }[phoneTab];
     var html = fn(body);
     if (soft && body.__h === html) return;
     body.__h = html; body.innerHTML = html; body.scrollTop = scroll;
@@ -837,6 +867,7 @@ var BetonUI = (function () {
     else if (a === 'storyabort') { confirmBox('Abandonner la mission ?', 'Tu pourras la relancer plus tard.', 'Abandonner', function () { act('storyAbort'); }); return; }
     else if (a === 'job') { closePhone(); openActivity(arg); return; }
     else if (a === 'jobgps') { var jp = X.pos(X.AM[arg].start); act('waypoint', { w: { x: jp.x, y: jp.y, label: X.AM[arg].n } }); closePhone(); return; }
+    else if (a === 'radargps') { var ra = BetonVie.RADARS[+arg]; act('waypoint', { w: { x: ra.x, y: ra.y, label: 'Radar : ' + ra.n } }); closePhone(); return; }
     else if (a === 'jobabort') act('jobAbort');
     else if (a === 'turf') { r = act('turfStart', { d: arg }); if (!fail(r)) { var tp = X.turfPoint(arg); act('waypoint', { w: { x: tp.x, y: tp.y, label: 'Guerre : ' + V.DISTRICTS[arg].n } }); closePhone(); return; } }
     else if (a === 'turfmap') { mapView.turf = !mapView.turf; phoneTab = 'carte'; }
@@ -904,21 +935,93 @@ var BetonUI = (function () {
     else if (ch.hat === 'hood') { g.beginPath(); g.arc(50 * k, 46 * k, 27 * k, Math.PI * 1.05, Math.PI * 1.95); g.lineTo(50 * k, 22 * k); g.fill(); g.stroke(); }
     else if (ch.hat === 'kepi') { g.fillStyle = '#1F2A5A'; g.fillRect(30 * k, 22 * k, 40 * k, 12 * k); g.strokeRect(30 * k, 22 * k, 40 * k, 12 * k); g.fillStyle = '#FFD23F'; g.fillRect(46 * k, 25 * k, 8 * k, 6 * k); }
     else if (ch.hat === 'tophat') { g.fillStyle = '#160F24'; g.fillRect(34 * k, 8 * k, 32 * k, 22 * k); g.fillRect(26 * k, 28 * k, 48 * k, 5 * k); g.fillStyle = ch.col; g.fillRect(34 * k, 22 * k, 32 * k, 4 * k); g.fillStyle = '#E8B828'; g.beginPath(); g.arc(58 * k, 46 * k, 6 * k, 0, 7); g.stroke(); }
+    else if (ch.hat === 'marin') { g.fillStyle = '#FFF8EC'; g.beginPath(); g.ellipse(50 * k, 27 * k, 25 * k, 10 * k, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#1F3A6E'; g.fillRect(29 * k, 30 * k, 42 * k, 7 * k); g.strokeRect(29 * k, 30 * k, 42 * k, 7 * k); g.fillStyle = '#E8B828'; g.beginPath(); g.arc(50 * k, 33 * k, 3.5 * k, 0, 7); g.fill(); }
+    else if (ch.hat === 'beret') { g.fillStyle = '#5B3FA8'; g.beginPath(); g.ellipse(45 * k, 28 * k, 26 * k, 11 * k, -0.25, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(44 * k, 18 * k); g.lineTo(47 * k, 11 * k); g.stroke(); g.lineWidth = 2.5 * k; g.beginPath(); g.arc(41 * k, 46 * k, 7 * k, 0, 7); g.moveTo(66 * k, 46 * k); g.arc(59 * k, 46 * k, 7 * k, 0, 7); g.stroke(); }
+    else if (ch.hat === 'casque') { g.fillStyle = '#E8B828'; g.beginPath(); g.arc(50 * k, 37 * k, 24 * k, Math.PI, 0); g.fill(); g.stroke(); g.fillRect(22 * k, 35 * k, 56 * k, 6 * k); g.strokeRect(22 * k, 35 * k, 56 * k, 6 * k); g.fillRect(46 * k, 12 * k, 8 * k, 22 * k); g.fillStyle = '#C23A22'; g.beginPath(); g.arc(50 * k, 57 * k, 5 * k, 0, 7); g.fill(); }
     else { g.fillStyle = '#2A1B12'; g.beginPath(); g.arc(50 * k, 42 * k, 22 * k, Math.PI * 1.05, Math.PI * 1.95); g.fill(); }
     g.restore();
   }
   /* Dialogues de mission (cartes successives). */
   var talkQ = [];
-  function talk(lines, title) { talkQ = lines.slice(); talkTitle = title; nextTalk(); }
+  function talk(lines, title, apres) { talkQ = lines.slice(); talkTitle = title; talkFin = apres || null; nextTalk(); }
+  var talkFin = null;
+  function finTalk() { talkQ = []; closeDlg(); var f = talkFin; talkFin = null; if (f) f(); }
   var talkTitle = '';
   function nextTalk() {
-    if (!talkQ.length) { closeDlg(); return; }
+    if (!talkQ.length) { finTalk(); return; }
     var l = talkQ.shift(), ch = X.CAST[l[0]] || X.CAST.toi;
     openDlg('<div class="talk"><canvas data-face="' + l[0] + '" width="160" height="160"></canvas><div><small>' + esc(talkTitle || '') + '</small><b style="color:' + ch.col + '">' + esc(ch.n) + '</b><p>' + esc(l[1]) + '</p></div></div><div class="row"><button class="btn small ghost" id="tk-skip">Passer</button><button class="btn small" id="tk-next">' + (talkQ.length ? 'Suite ›' : 'OK') + '</button></div>', true);
     portrait($('dlg-card').querySelector('canvas'), l[0]);
     $('tk-next').onclick = function () { S.play('click'); nextTalk(); };
-    $('tk-skip').onclick = function () { talkQ = []; closeDlg(); };
+    $('tk-skip').onclick = finTalk;
   }
+  function finDialogue(d) { setTimeout(function () { if (mode !== 'game') return; var f = d.fin ? function () { ecranFin(d.fin); } : null; if (d.outro) talk(d.outro, d.n, f); else if (f) f(); }, 1600); }
+
+  /* ---------- compléments : jauge du bandeau, choix, reprise, fin, police, succès ---------- */
+  function creer(tag, id, cls, parent) { var e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; parent.appendChild(e); return e; }
+  var jauge = creer('div', 'ban-j', 'ban-j', $('banner')); jauge.hidden = true; jauge.innerHTML = '<small></small><i><span></span></i>';
+  function jaugeBandeau(stt) {
+    var a = stt && st.story.active, j = a && a.j; jauge.hidden = !j; if (!j) return;
+    jauge.firstChild.textContent = j.n; var b = jauge.querySelector('span'), v = Math.max(0, Math.min(1, j.v)); b.style.width = Math.round(v * 100) + '%';
+    jauge.classList.toggle('mal', !!j.mal || ((j.n !== 'Grappin' && j.n !== 'Mise au point') && v < 0.35));
+  }
+  /* Choix entre deux camps (rouvert tant qu'il n'est pas fait, y compris après un rechargement). */
+  function choixCamp() {
+    var a = st.story.active, s = X.stepsOf(X.SM[a.id], a)[a.i]; if (!s || s.k !== 'choix' || talkQ.length) return;
+    openDlg('<h2>À toi de choisir</h2><p>' + esc(s.q) + '</p><div class="appr">' + s.options.map(function (o) { return '<button class="card appr-b camp-' + o.id + '" data-choix="' + o.id + '"><b>' + esc(o.n) + '</b><p class="muted small">' + esc(o.d) + '</p></button>'; }).join('') + '</div><p class="muted small">Ce choix décide de la fin. L’autre chemin s’ouvrira ensuite.</p>', true);
+    $('dlg').classList.add('lock');
+    $('dlg-card').querySelectorAll('[data-choix]').forEach(function (b) { b.onclick = function () { S.play('click'); closeDlg(); fail(act('storyChoice', { id: b.getAttribute('data-choix') })); }; });
+  }
+  /* « Réessayer » : reprend au dernier point de passage, pendant 16 s après un échec. */
+  var echecT = 0, bRe = creer('button', 'ban-re', 'btn small', $('banner')); bRe.hidden = true;
+  function peutReprendre() { return st && st.rt.echec && !st.story.active && performance.now() < echecT; }
+  function reessayer() { if (!peutReprendre()) return; S.play('click'); echecT = 0; $('big').hidden = true; fail(act('storyRetry', {})); }
+  bRe.onclick = reessayer;
+  function reprise(bn, stt) {
+    var ok = !stt && peutReprendre(); bRe.hidden = !ok; if (!ok) return;
+    var m = X.SM[st.rt.echec.id]; bn.hidden = false; bn.classList.add('story'); $('ban-t').textContent = 'Mission ratée'; $('ban-s').textContent = m.n + (st.rt.echec.cp ? ' · reprise au dernier point de passage' : ''); bRe.textContent = 'Réessayer' + (isTouch ? '' : ' (Y)');
+  }
+  function ecranFin(camp) {
+    var F = { lagune: ['La lagune est sauvée', 'Le Bouchon flotte au milieu de la baie : on y danse le samedi. Les commerçants te font des prix, et les mouettes te laissent presque tes frites.', 'Effet durable : +5 % sur toutes tes ventes.'], parpaing: ['Le plus grand parking du monde', 'Quarante mille places, trois voitures, dont la tienne. La mer est derrière, paraît-il. Tu es riche, et tu sais où te garer.', 'Effet durable : le parking te rapporte 3 € par seconde.'] }[camp];
+    var n = Object.keys(st.story.flags.fins || {}).length;
+    openDlg('<div class="fin fin-' + camp + '"><small>Fin ' + n + ' sur 2</small><h2>' + F[0] + '</h2><p>' + F[1] + '</p><p class="price">' + F[2] + '</p><p class="muted">Jour ' + st.day + ' · réputation ' + st.level + ' · fortune ' + fmt(X.netWorth(st)) + ' · progression ' + X.completion(st) + ' %</p><p class="muted small">' + (n < 2 ? 'La ville reste ouverte, et l’autre chemin de l’acte V est maintenant jouable.' : 'Tu as vu les deux fins. La ville, elle, continue.') + '</p></div><div class="row"><button class="btn big" id="fin-ok">Continuer</button></div>', true);
+    $('fin-ok').onclick = function () { S.play('click'); closeDlg(); };
+  }
+  /* Niveau d'alerte en toutes lettres, sous la mini-carte. */
+  var alerteEl = creer('div', 'alerte', 'alerte', document.querySelector('.hud-tr')); alerteEl.hidden = true;
+  var alerteN = 0;
+  function alertePolice(n) {
+    alerteEl.hidden = !n; document.body.classList.toggle('recherche', n > 0); if (!n) { alerteN = 0; return; }
+    var p = A.policeInfo(st), t = p.arret > 0.05 ? 'Ils te tiennent : bouge !' : p.vu ? 'En vue' : 'Caché · ' + Math.ceil(p.reste) + ' s';
+    alerteEl.className = 'alerte' + (p.arret > 0.05 ? ' pris' : p.vu ? ' vu' : ''); alerteEl.innerHTML = '<b>' + esc(p.nom) + '</b><span>' + t + '</span><i><s style="width:' + Math.round((p.arret > 0.05 ? p.arret : p.vu ? 0 : p.prog) * 100) + '%"></s></i>';
+    if (n > alerteN && n > 1) toast('Alerte ' + n + ' · ' + p.desc, 'bad', 3500); alerteN = n;
+  }
+  /* Compteur, radio et invite passent sous le bandeau, quelle que soit sa hauteur (téléphone en portrait). */
+  var hudBas = -1;
+  function placerHud() { var b = $('banner'), y = b.hidden ? 0 : b.offsetTop + b.offsetHeight; if (y !== hudBas) { hudBas = y; $('hud').style.setProperty('--banb', y + 'px'); } }
+  /* Vue 2D : repère de la rencontre (la 3D a ses propres repères). */
+  var pin2 = creer('div', 'pin2', 'pin2', $('hud')); pin2.hidden = true;
+  function epingle2D() {
+    var r = st.rt.renc; if (!r || en3D() || fOpen || anyOverlay()) { pin2.hidden = true; return; }
+    var p = R.toScreen(r.x, r.y), m = 30, W = innerWidth, H = innerHeight; pin2.hidden = false; pin2.textContent = r.e ? '!' : '?';
+    pin2.style.transform = 'translate(' + Math.round(Math.max(m, Math.min(W - m, p.x))) + 'px,' + Math.round(Math.max(m, Math.min(H - m, p.y - 26))) + 'px)';
+  }
+  /* Succès débloqué : carte qui glisse, sans arrêter le jeu. */
+  var sucEl = creer('div', 'suc-pop', 'suc-pop', document.body), sucT = null; sucEl.hidden = true;
+  function succesPop(d) {
+    sucEl.innerHTML = '<i>' + COUPE + '</i><div><small>Succès ' + d.fait + '/' + d.total + '</small><b>' + esc(d.n) + '</b><span>' + esc(d.d) + ' +500 €</span></div>';
+    sucEl.hidden = false; sucEl.classList.remove('go'); void sucEl.offsetWidth; sucEl.classList.add('go'); clearTimeout(sucT); sucT = setTimeout(function () { sucEl.hidden = true; }, 4600);
+  }
+  var COUPE = '<svg viewBox="0 0 24 24"><path d="M7 3h10v2h3v3a4 4 0 0 1-3.6 4A5 5 0 0 1 13 15.6V18h3v3H8v-3h3v-2.4A5 5 0 0 1 7.6 12 4 4 0 0 1 4 8V5h3z" fill="currentColor"/></svg>';
+  (function () { var o = $('ph-tabs').querySelector('[data-tab="contrats"]'), b = document.createElement('button'); b.setAttribute('data-tab', 'succes'); b.textContent = 'Succès'; $('ph-tabs').insertBefore(b, o); })();
+  function tabSucces() {
+    var L = BetonVie, pc = X.completion(st), h = section('Progression', '<div class="card prog"><div class="prog-n"><b>' + pc + ' %</b><small>de Port-Lagune</small></div><div class="prog-l">' + X.progression(st).map(function (l) { return '<div><span>' + l[0] + '</span><div class="pbar"><i style="width:' + Math.round(Math.min(1, l[1] / l[2]) * 100) + '%"></i></div><em>' + l[1] + '/' + l[2] + '</em></div>'; }).join('') + '</div></div>');
+    h += section('Succès <small class="muted">' + L.nbSucces(st) + '/' + L.SUCCES.length + '</small>', '<div class="suc-g">' + L.SUCCES.map(function (s) {
+      var ok = st.vie.succes[s.id], v = s.v(st), sec = s.s && !ok; return '<div class="suc' + (ok ? ' ok' : '') + '"><i>' + COUPE + '</i><div><b>' + esc(sec ? 'Succès secret' : s.n) + '</b><small>' + esc(sec ? 'À découvrir en jouant.' : s.d) + '</small>' + (ok ? '<small class="ok">Jour ' + ok + '</small>' : v[1] > 1 && !sec ? '<div class="pbar"><i style="width:' + Math.round(v[0] / v[1] * 100) + '%"></i></div><small>' + (v[1] >= 1e6 ? fmt(v[0]) + ' / ' + fmt(v[1]) : v[0] + '/' + v[1]) + '</small>' : '') + '</div></div>';
+    }).join('') + '</div>');
+    return h;
+  }
+  function scoreTxt(ac, v) { return String(v).replace('.', ',') + ' ' + (ac.unite || 's'); }
   function openStory(id) {
     var m = X.SM[id], s2 = X.storyState(st, id), ch = X.CAST[m.who], html = '';
     html += '<div class="talk"><canvas data-face="' + m.who + '" width="160" height="160"></canvas><div><small>' + esc(X.ACTS[m.act]) + '</small><b>' + esc(m.n) + '</b><p class="muted">' + esc(ch.n) + ' · ' + (m.heist ? 'Casse' : m.prep ? 'Préparation' : 'Mission') + ' · réputation ' + m.lvl + '</p></div></div>';
@@ -945,6 +1048,13 @@ var BetonUI = (function () {
       html += '<p>' + (best ? 'Ton record : <b>' + String(best).replace('.', ',') + ' s</b> ' + medalTxt(st.side.medals[id]) : 'Pas encore de record.') + '</p>';
       html += '<p class="muted small">' + (ac.boat ? 'Il faut être à bord d\u2019un bateau (pontons ⚓).' : 'Il faut être au volant. Deux pilotes rivaux prennent le départ.') + '</p>';
     } else if (ac.k === 'taxi') html += '<p class="muted small">Au volant d\u2019une voiture. Courses réalisées : ' + st.side.taxi + '.</p>';
+    else if (ac.k !== 'coursier') {
+      var rec = st.side.best[id];
+      if (ac.paliers) html += '<p class="muted">Médailles : bronze ' + ac.paliers[0] + ' · argent ' + ac.paliers[1] + ' · or ' + ac.paliers[2] + ' ' + ac.unite + '</p>'; else html += '<p class="muted">Médailles selon la longueur de la tournée, tirée au départ.</p>';
+      html += '<p>' + (rec ? 'Ton record : <b>' + scoreTxt(ac, rec) + '</b> ' + medalTxt(st.side.medals[id]) : 'Pas encore de record.') + '</p>';
+      if (ac.k === 'radars') html += '<p class="muted small">Il faut être au volant. Les radars restent actifs en permanence : bronze ' + BetonVie.SEUILS.join(', argent ').replace(/, argent (\d+)$/, ', or $1') + ' km/h.</p>';
+      else html += '<p class="muted small">' + (ac.k === 'ambulance' || ac.k === 'remorquage' ? 'Le véhicule est prêté.' : 'Ton véhicule, ou un véhicule prêté si tu es à pied.') + '</p>';
+    }
     else html += '<p class="muted small">À pied, en moto ou en voiture. Pizzas livrées : ' + st.side.pizzas + '.</p>';
     html += '<div class="row"><button class="btn ghost" id="ac-close">Fermer</button><button class="btn" id="ac-go">Démarrer</button></div>';
     openDlg(html, true);
@@ -982,7 +1092,7 @@ var BetonUI = (function () {
     }
     var nx = X.nextStory(st);
     X.ACTS.forEach(function (an, i) {
-      var list = X.STORY.filter(function (m) { return m.act === i; }), done = list.filter(function (m) { return st.story.done.indexOf(m.id) >= 0; }).length;
+      var camp = st.story.flags.camp, list = X.STORY.filter(function (m) { return m.act === i && (!m.camp || m.camp === camp || st.story.flags.fin); }), done = list.filter(function (m) { return st.story.done.indexOf(m.id) >= 0; }).length;
       h += section(esc(an) + ' <small class="muted">' + done + '/' + list.length + '</small>', list.map(function (m) {
         var s2 = X.storyState(st, m.id), ch = X.CAST[m.who];
         var badge = s2 === 'done' ? '<span class="ok">Réussie</span>' : s2 === 'active' ? '<span class="tag">En cours</span>' : s2 === 'level' ? '<small class="warn">Réputation ' + m.lvl + '</small>' : s2 === 'locked' ? '<small class="muted">Verrouillée</small>' : '';
@@ -990,7 +1100,7 @@ var BetonUI = (function () {
         return '<div class="prop story-row ' + s2 + (nx && nx.id === m.id ? ' next' : '') + '"><div class="sr-l"><canvas data-face="' + m.who + '" width="64" height="64"></canvas><div><b>' + esc(m.n) + '</b><small>' + esc(ch.n) + (m.heist ? ' · CASSE' : m.prep ? ' · préparation' : '') + '</small></div></div><div class="pr">' + badge + btns + '</div></div>';
       }).join(''));
     });
-    h += section('Les personnages', '<div class="cast">' + ['mama', 'ribaud', 'zezette', 'mollet', 'baron'].map(function (k) { return '<div class="cast-i"><canvas data-face="' + k + '" width="96" height="96"></canvas><b>' + esc(X.CAST[k].n) + '</b></div>'; }).join('') + '</div>');
+    h += section('Les personnages', '<div class="cast">' + Object.keys(X.CAST).filter(function (k) { return k !== 'toi'; }).map(function (k) { return '<div class="cast-i"><canvas data-face="' + k + '" width="96" height="96"></canvas><b>' + esc(X.CAST[k].n) + '</b></div>'; }).join('') + '</div>');
     return h;
   }
   /* --- onglet Activités --- */
@@ -999,8 +1109,12 @@ var BetonUI = (function () {
     if (st.job) { var jt = X.jobText(st); h += section('En cours', '<div class="card hot"><b>' + esc(jt.title) + '</b><p>' + esc(jt.text) + '</p><button class="btn small ghost" data-act="jobabort">Arrêter</button></div>'); }
     h += section('Courses, petits boulots', X.ACTIVITIES.map(function (ac) {
       var lock = st.level < ac.lvl, best = st.side.best[ac.id];
-      return '<div class="prop"><div><b>' + esc(ac.n) + ' ' + medalTxt(st.side.medals[ac.id]) + '</b><small>' + esc(ac.d) + '</small>' + (best ? '<small>Record : ' + String(best).replace('.', ',') + ' s</small>' : '') + (lock ? '<small class="warn">Réputation ' + ac.lvl + '</small>' : '') + '</div><div class="pr"><button class="btn small ghost" data-act="jobgps" data-arg="' + ac.id + '">GPS</button><button class="btn small" data-act="job" data-arg="' + ac.id + '"' + (lock || st.job ? ' disabled' : '') + '>Voir</button></div></div>';
+      return '<div class="prop"><div><b>' + esc(ac.n) + ' ' + medalTxt(st.side.medals[ac.id]) + '</b><small>' + esc(ac.d) + '</small>' + (best ? '<small>Record : ' + scoreTxt(ac, best) + '</small>' : '') + (lock ? '<small class="warn">Réputation ' + ac.lvl + '</small>' : '') + '</div><div class="pr"><button class="btn small ghost" data-act="jobgps" data-arg="' + ac.id + '">GPS</button><button class="btn small" data-act="job" data-arg="' + ac.id + '"' + (lock || st.job ? ' disabled' : '') + '>Voir</button></div></div>';
     }).join(''));
+    h += section('Radars <small class="muted">bronze ' + BetonVie.SEUILS[0] + ' · argent ' + BetonVie.SEUILS[1] + ' · or ' + BetonVie.SEUILS[2] + ' km/h</small>', BetonVie.RADARS.map(function (r) {
+      var v = st.vie.radars[r.i]; return '<div class="prop"><div><b>' + esc(r.n) + ' ' + medalTxt(BetonVie.medailleRadar(v || 0)) + '</b><small>' + (v ? 'Record : ' + v + ' km/h' : 'Jamais flashé') + '</small></div><div class="pr"><button class="btn small ghost" data-act="radargps" data-arg="' + r.i + '">GPS</button></div></div>';
+    }).join(''));
+    var nr = st.vie.n.renc || 0; h += section('Rencontres de rue', '<div class="card"><b>' + nr + ' coup' + (nr > 1 ? 's' : '') + ' de main</b><p class="muted small">Voleurs, touristes perdus, ballons envolés… Quand la rue a besoin de toi, un bandeau violet apparaît. Rien d’obligatoire.</p></div>');
     var g = st.side.gold.length;
     h += section('Billets dorés', '<div class="card"><b>' + g + ' / 24 trouvés</b><div class="pbar"><i style="width:' + Math.round(g / 24 * 100) + '%"></i></div><p class="muted small">Des billets dorés sont cachés dans les recoins de la ville (trottoirs, parcs, quais). +500 € chacun, et une récompense secrète pour la collection complète.</p></div>');
     h += section('Radio', '<div class="row wrap">' + S.STATIONS.map(function (s2, i) { var on = S.radioInfo() && S.radioInfo().st.id === s2.id; return '<button class="btn small ' + (on ? '' : 'ghost') + '" data-act="radio" data-arg="' + i + '">' + esc(s2.n) + '</button>'; }).join('') + '<button class="btn small ghost" data-act="radio" data-arg="-1">Couper</button></div><p class="muted small">La radio joue en voiture. Touche R (PC) ou le bandeau radio pour changer de station.</p>');
@@ -1227,7 +1341,7 @@ var BetonUI = (function () {
     return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button><button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
       (session.optionsExtra ? session.optionsExtra() : '') +
       section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
-      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-4 : armes · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse en haut de l’écran pour tourner la caméra (N2O pour la nitro) ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
+      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-6 : armes · Ctrl, X ou deux appuis sur Maj : roulade (invulnérable un instant) · Y : réessayer une mission ratée · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse en haut de l’écran pour tourner la caméra (N2O pour la nitro), deux appuis rapides sur Sprint pour une roulade ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
       section('Autres jeux', '<div class="hub-slot" data-hub></div>') +
       section('Partie', '<div class="row wrap"><button class="btn small ghost" data-act="title">Écran titre</button>' + (session.kind === 'solo' ? '<button class="btn small danger" data-act="reset">Tout effacer</button>' : '') + '</div>');
   }
@@ -1265,8 +1379,23 @@ var BetonUI = (function () {
     if (d.indexOf('td') >= 0) { g.raid = { pid: 'pl1', t: 90, spawned: false, name: V.propDef('pl1').name }; act('tdStart'); var td0 = g.raid.td; [[1, 0, 'confettis'], [5, 2, 'mousse'], [2, 3, 'petards'], [9, 3, 'vigile'], [6, 6, 'confettis']].forEach(function (q) { X.tdPlace(g, q[0], q[1], q[2]); }); td0.bt = 0; for (var j5 = 0; j5 < 120; j5++) Core.step(g, 0.05, {}); Core.drain(g); openTD(); }
     if (d.indexOf('empire') >= 0) { g.turf.d.port.g = 'joueur'; g.turf.d.banlieue.g = 'joueur'; X.hire(g, 'pl1', 'gerant'); g.money.propre += 300000; E.buyProperty(g, 'vi1'); X.buyDecor(g, 'neons'); X.trade(g, 'LGT', 40); for (var j6 = 0; j6 < 40; j6++) X.step(g, 5); }
     if (d.indexOf('swat') >= 0) { var mc = V.makeCar(g, 'muscle', g.player.x, g.player.y - 40, 0, null, { col: '#FFD23F', cm: { eng: 1, grip: 1, arm: 1, nitro: 1, stripe: 1 } }); V.teleport(g, mc.x + 10, mc.y); V.enterCar(g, mc); A.setWanted(g, 5); for (var j7 = 0; j7 < 3; j7++) { var sc = A.spawnCopCar(g, 'swat'); if (sc) { sc.x = mc.x - 140 - j7 * 70; sc.y = mc.y + (j7 % 2) * 30; } } for (j7 = 0; j7 < 16; j7++) { Core.step(g, 0.05, { my: 0 }); g.player.hp = 100; } Core.drain(g); }
+    // scènes de la ville vivante : acte4-<mission>-e<étape>, renc-<type>, metier-<id>, fin-<camp>, choix, succes, radar
+    var suite = function () { g.level = 22; g.money.propre = 90000; X.STORY.forEach(function (q) { if (q.act < 3) g.story.done.push(q.id); }); V.step(g, 0.05, {}); };
+    var mm = /mission-(\w+)/.exec(d); if (mm) {
+      suite(); var M0 = X.SM[mm[1]], et = /-e(\d)/.exec(d); g.story.flags.camp = M0.camp || 'lagune'; M0.req.forEach(function (r) { g.story.done.push(r); }); var pm = X.pos(M0.at); V.teleport(g, pm.x, pm.y); X.storyStart(g, M0.id, null, et ? +et[1] : 0);
+      var s0 = X.stepsOf(M0, g.story.active)[g.story.active.i], q0 = X.pos(s0.at || s0.to, g.story.active) || V.playerPos(g), o0 = X.outils.spotNear(g, q0.x, q0.y, 100, 150, 1.2); if (s0.at && !s0.at.dock) V.teleport(g, o0.x, o0.y); g.player.a = Math.atan2(q0.y - g.player.y, q0.x - g.player.x); g.player.grace = 30; Core.drain(g);
+      if (s0.k === 'grappin') { var bt2 = V.makeCar(g, 'bateau', V.W * 32 + 230, 1700, 1.57, null); V.enterCar(g, bt2); bt2.x = V.W * 32 + 230; bt2.y = 1700; var tc = X.outils.findCar(g, g.story.active.tcar); tc.x = bt2.x + 10; tc.y = bt2.y + 150; g.story.active.d.c = 0; }
+      if (s0.k === 'filature') { var tc2 = X.outils.findCar(g, g.story.active.tcar), fl = V.makeCar(g, 'berline', tc2.x - 250, tc2.y, 0, null); V.enterCar(g, fl); fl.x = tc2.x - Math.cos(tc2.a) * 260; fl.y = tc2.y - Math.sin(tc2.a) * 260; fl.a = tc2.a; }
+      if (s0.k === 'boss') { for (var j8 = 0; j8 < 20; j8++) Core.step(g, 0.05, {}); }
+    }
+    var mr = /renc-(\w+)/.exec(d); if (mr) { V.step(g, 0.05, {}); if (mr[1] === 'defi') { var rc = V.makeCar(g, 'sport', g.player.x, g.player.y + 40, 0, null); V.enterCar(g, rc); } for (var j9 = 0; j9 < 6 && !g.rt.renc; j9++) BetonVie.lancerRenc(g, mr[1]); if (g.rt.renc) { var re0 = g.rt.renc, or = X.outils.spotNear(g, re0.x, re0.y, 60, 110); if (!g.player.car) V.teleport(g, or.x, or.y); g.player.a = Math.atan2(re0.y - g.player.y, re0.x - g.player.x); } }
+    var mj = /metier-(\w+)/.exec(d); if (mj) { suite(); var pj = X.pos(X.AM[mj[1]].start); V.teleport(g, pj.x, pj.y); if (mj[1] === 'radars') { var cr = V.makeCar(g, 'sport', pj.x, pj.y, 0, null); V.enterCar(g, cr); } fail(X.jobStart(g, mj[1])); }
+    var mf = /fin-(\w+)/.exec(d); if (mf && BetonVie.RENC) { suite(); g.story.flags.fin = mf[1]; g.story.flags.fins = {}; g.story.flags.fins[mf[1]] = 9; ecranFin(mf[1]); }
+    if (d.indexOf('succespop') >= 0) succesPop({ n: 'Bon voisin', d: 'Réussis 5 rencontres de rue.', fait: 4, total: 34 });
+    if (d.indexOf('roulade') >= 0) { for (var jr = 0; jr < 4; jr++) Core.step(g, 0.05, { mx: 1, esquive: jr === 1 }); }
+    if (d.indexOf('confettis') >= 0) { g.research.done.push('confettis', 'ventouses'); g.player.weapon = 'confettis'; g.player.ammo.confettis = 20; g.player.ammo.ventouses = 20; }
     if (d.indexOf('turfmap') >= 0) mapView.turf = true;
-    var m2 = /tel-(\w+)/.exec(d); if (m2 && (d.indexOf('empire') >= 0 || d.indexOf('histoire') >= 0)) openPhone(m2[1]);
+    var m2 = /tel-(\w+)/.exec(d); if (m2 && (d.indexOf('empire') >= 0 || d.indexOf('histoire') >= 0 || d.indexOf('mission') >= 0)) openPhone(m2[1]);
   })();
 
   return {

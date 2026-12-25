@@ -416,6 +416,10 @@ var BetonVille = (function () {
   }
   /* Physique arcade commune à toutes les voitures. */
   function drive(c, thr, steer, hb, dt, mm) {
+    if (mm) { // confort du joueur : volant progressif, direction plus douce à haute vitesse
+      c.vol = (c.vol || 0) + (steer - (c.vol || 0)) * Math.min(1, dt * (Math.abs(steer) < Math.abs(c.vol || 0) ? 14 : 10));
+      steer = c.vol * (hb ? 1 : 1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(c.v) - 170) / 230)));
+    }
     var C = CARS[c.type] || CARS.berline, vmax = C.v * (mm ? mm.v : 1), acc = C.acc * (mm ? (0.5 + mm.v * 0.5) : 1), grip = C.grip * (mm ? mm.grip : 1) * (C.boat ? 1 : WGRIP);
     if (c.boost > 0) { vmax *= 1.4; acc *= 1.9; thr = Math.max(thr, 0.6); }
     c.brk = thr < -0.05 && c.v > 10 || (hb && Math.abs(c.v) > 10);
@@ -446,7 +450,8 @@ var BetonVille = (function () {
           impact = Math.max(impact, into);
           // conserver la composante tangentielle
           vx += o.nx * into * 1.1; vy += o.ny * into * 1.1;
-          c.v = (vx * fx + vy * fy) * 0.85; c.vs = (-vx * fy + vy * fx) * 0.6;
+          // le joueur glisse le long des murs au lieu de s'y arrêter net
+          c.v = (vx * fx + vy * fy) * (c.drv === 'player' ? 0.97 - 0.12 * Math.min(1, into / 140) : 0.85); c.vs = (-vx * fy + vy * fx) * 0.6;
         }
       }
     }
@@ -467,7 +472,7 @@ var BetonVille = (function () {
   }
   function beforeSave(st) {
     var rt = st.rt, pc = rt && rt.playerCar;
-    if (pc && st.player.car) { st.player.car = { type: pc.type, col: pc.col, hp: pc.hp }; if (pc.cm) st.player.car.cm = pc.cm; st.player.x = pc.x; st.player.y = pc.y; st.player.a = pc.a; }
+    if (pc && st.player.car) { st.player.car = { type: pc.type, col: pc.col, hp: pc.hp }; if (pc.cm) st.player.car.cm = pc.cm; if (pc.look) st.player.car.look = pc.look; st.player.x = pc.x; st.player.y = pc.y; st.player.a = pc.a; }
   }
   function afterLoad(st) {
     var o = pushOut(st.player.x, st.player.y, 8);
@@ -488,7 +493,7 @@ var BetonVille = (function () {
   function nearCar(st, r) {
     var cars = st.rt.cars, best = null, bd = r || 48;
     for (var i = 0; i < cars.length; i++) {
-      var c = cars[i]; if (c.drv === 'player' || c.hp <= 0) continue;
+      var c = cars[i]; if (c.drv === 'player' || c.hp <= 0 || c.drv === 'boss' || c.drv === 'cible' || c.drv === 'remorque') continue;
       var d = Math.hypot(c.x - st.player.x, c.y - st.player.y);
       if (d < bd) { bd = d; best = c; }
     }
@@ -502,11 +507,13 @@ var BetonVille = (function () {
       if (typeof BetonAction !== 'undefined') BetonAction.crime(st, 'carjack');
     } else if (c.drv === 'cop') {
       if (typeof BetonAction !== 'undefined') BetonAction.crime(st, 'copcar');
-    } else if (typeof BetonAction !== 'undefined') BetonAction.crime(st, c.type === 'police' ? 'copcar' : 'steal');
-    c.drv = 'player'; c.nav = null; c.parked = false; c.siren = false;
+    } else if (typeof BetonAction !== 'undefined' && !c.pris && !c.personal && !c.pret) BetonAction.crime(st, c.type === 'police' ? 'copcar' : 'steal');
+    c.drv = 'player'; c.pris = true; c.nav = null; c.parked = false; c.siren = false;
     rt.playerCar = c;
     st.player.car = { type: c.type, col: c.col, hp: c.hp };
     if (c.cm) st.player.car.cm = c.cm;
+    if (c.look) st.player.car.look = c.look;
+    st.player.roule = 0; st.player.nauf = 0;
     BetonCore.emit(st, 'enterCar', { type: c.type });
     return true;
   }
@@ -556,6 +563,16 @@ var BetonVille = (function () {
     if (!st.rt.inside) return;
     st.rt.inside = null;
     BetonCore.emit(st, 'leaveProp', {});
+  }
+  /* Durée de la roulade : le joueur est invulnérable tant que st.player.roule > 0. */
+  var ROULE = 0.35;
+  function repecher(st, c) {
+    var dk = city().docks, best = dk[0], bd = 1e9;
+    dk.forEach(function (d) { var k = Math.hypot(d.x - c.x, d.y - c.y); if (k < bd) { bd = k; best = d; } });
+    st.player.nauf = 0; c.dead = true; c.keep = false;
+    c.drv = null; st.rt.playerCar = null; st.player.car = null;
+    var l = landNear(best.x, best.y) || city().spawn; st.player.x = l.x; st.player.y = l.y;
+    BetonCore.emit(st, 'repeche', { n: best.n });
   }
   function teleport(st, x, y) {
     if (st.player.car && !exitCar(st)) { st.rt.playerCar.drv = null; st.rt.playerCar = null; st.player.car = null; }
@@ -619,11 +636,12 @@ var BetonVille = (function () {
     if (nav.next >= 0 && nav.next !== nav.d && dist < 110) target = 55;
     if (Math.abs(diff) > 0.6) target = Math.min(target, 50);
     // obstacle devant
-    var fx = Math.cos(c.a), fy = Math.sin(c.a), rt = st.rt, block = false;
+    var fx = Math.cos(c.a), fy = Math.sin(c.a), rt = st.rt, block = false, gene = 0;
+    var evite = c.evite > 0; if (evite) c.evite -= dt; // contournement en cours : il ne freine qu'au dernier moment
     for (var i = 0; i < rt.cars.length && !block; i++) {
       var o = rt.cars[i]; if (o === c) continue;
       var ox = o.x - c.x, oy = o.y - c.y, fw = ox * fx + oy * fy, lat = Math.abs(-ox * fy + oy * fx);
-      if (fw > 0 && fw < 58 && lat < 18) block = true;
+      if (fw > 0 && fw < (evite ? 34 : 58) && lat < (evite ? 11 : 18)) { block = true; gene = -ox * fy + oy * fx; }
     }
     if (!block && !st.rt.inside && !st.player.car) {
       var px = st.player.x - c.x, py = st.player.y - c.y, pf = px * fx + py * fy, pl = Math.abs(-px * fy + py * fx);
@@ -632,8 +650,20 @@ var BetonVille = (function () {
     if (block) target = 0;
     var thr = c.v < target ? 0.7 : (c.v > target + 15 ? -0.8 : 0);
     if (target === 0 && c.v < 8) thr = 0;
-    drive(c, thr, Math.max(-1, Math.min(1, diff * 2.4)), target === 0 && c.v < 20, dt);
-    if (block) c.stuck = (c.stuck || 0) + dt; else c.stuck = 0;
+    var vir = diff * 2.4;
+    if (evite) {
+      if (c.evR > 0) { c.evR -= dt; thr = -0.7; target = 1; vir = -angDiff(c.evA, c.a) * 2; } // recule droit pour se donner de la place
+      else { // se décale d'une voie, puis longe l'obstacle parallèlement à la rue
+        var dec = (-(c.x - c.evX) * Math.sin(c.evA) + (c.y - c.evY) * Math.cos(c.evA)) * c.evC;
+        vir = angDiff(c.evA + c.evC * Math.max(-0.4, Math.min(0.8, (34 - dec) / 24)), c.a) * 3;
+        if (!block) { target = 75; thr = c.v < 75 ? 0.7 : 0; }
+      }
+    }
+    drive(c, thr, Math.max(-1, Math.min(1, vir)), target === 0 && c.v < 20 && !(c.pousse > 0), dt);
+    if (c.pousse > 0) c.pousse -= dt;
+    if (block) c.stuck = (c.stuck || 0) + dt; else if (!evite) c.stuck = 0;
+    // bloqué trop longtemps : il recule un peu puis double par le côté libre
+    if (block && !evite && c.stuck > 1.8 + (c.id % 4) * 0.5) { c.evite = 4.6; c.evR = 1.1; c.evX = c.x; c.evY = c.y; c.evA = Math.round(c.a / (Math.PI / 2)) * (Math.PI / 2); c.evC = gene > 3 ? -1 : gene < -3 ? 1 : -1; }
   }
   function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
 
@@ -692,22 +722,37 @@ var BetonVille = (function () {
     var peds = st.rt.peds;
     for (var i = 0; i < peds.length; i++) {
       var p = peds[i];
-      if (p.kind !== 'civ' || p.mode === 'ko') continue;
+      if (p.kind !== 'civ' || p.mode === 'ko' || p.ami || p.fare) continue;
       if (Math.hypot(p.x - x, p.y - y) < r) { p.mode = 'flee'; p.fear = 3 + BetonCore.rnd(st) * 3; p.fx = x; p.fy = y; }
     }
   }
 
   /* ---------- collisions voitures ↔ voitures / piétons ---------- */
+  function masse(c) { var C = CARS[c.type] || CARS.berline; return C.len * C.wid * (C.boat ? 1.2 : 1); }
   function collideCars(st) {
     var cars = st.rt.cars;
     for (var i = 0; i < cars.length; i++) for (var j = i + 1; j < cars.length; j++) {
       var a = cars[i], b = cars[j], ra = carRadius(a), rb = carRadius(b);
+      if (a.drv === 'remorque' || b.drv === 'remorque') continue;
       var dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, rr = ra * 0.8 + rb * 0.8;
       if (d2 >= rr * rr || d2 < 0.01) continue;
-      var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, push = (rr - d) / 2;
-      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
-      var va = a.v, vb = b.v, rel = Math.abs(va - vb * Math.cos(b.a - a.a));
-      a.v = va * 0.55 + vb * 0.2; b.v = vb * 0.55 + va * 0.2;
+      var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ma = masse(a), mb = masse(b), push = rr - d;
+      var pa = mb / (ma + mb), pb = ma / (ma + mb);
+      a.x -= nx * push * pa; a.y -= ny * push * pa; b.x += nx * push * pb; b.y += ny * push * pb;
+      // choc le long de la ligne des centres : chacun encaisse selon sa masse, sans perdre son élan de côté
+      var fa = [Math.cos(a.a), Math.sin(a.a)], fb = [Math.cos(b.a), Math.sin(b.a)];
+      var rel = (a.v * fa[0] - (a.vs || 0) * fa[1]) * nx + (a.v * fa[1] + (a.vs || 0) * fa[0]) * ny - (b.v * fb[0] - (b.vs || 0) * fb[1]) * nx - (b.v * fb[1] + (b.vs || 0) * fb[0]) * ny;
+      if (rel > 0) {
+        var ia = -rel * 1.1 * pa, ib = rel * 1.1 * pb;
+        a.v += ia * (nx * fa[0] + ny * fa[1]); a.vs = (a.vs || 0) + ia * (-nx * fa[1] + ny * fa[0]) * 0.6;
+        b.v += ib * (nx * fb[0] + ny * fb[1]); b.vs = (b.vs || 0) + ib * (-nx * fb[1] + ny * fb[0]) * 0.6;
+      }
+      // une voiture presque arrêtée glisse hors du chemin du joueur
+      var jo = a.drv === 'player' ? a : b.drv === 'player' ? b : null, au = jo === a ? b : a;
+      if (jo && Math.abs(jo.v) > 0.5 && Math.abs(au.v) < 90 && au.drv !== 'boss') {
+        var sens = jo.v > 0 ? 1 : -1, jx = Math.cos(jo.a) * sens, jy = Math.sin(jo.a) * sens, ax = au.x - jo.x, ay = au.y - jo.y;
+        if (ax * jx + ay * jy > 0) { au.pousse = 0.5; var cote = -ax * jy + ay * jx >= 0 ? 1 : -1, gl = 1.1 * Math.max(0.75, Math.min(1.4, masse(jo) / masse(au))); au.x += -jy * cote * gl; au.y += jx * cote * gl; }
+      }
       if (rel > 90) {
         var dmg = (rel - 90) * 0.08;
         a.hp = Math.max(0, a.hp - dmg); b.hp = Math.max(0, b.hp - dmg);
@@ -724,7 +769,7 @@ var BetonVille = (function () {
     var sp = Math.abs(c.v); if (sp < 45) return;
     var peds = st.rt.peds, R = BetonCore.rnd, r = carRadius(c) + 6, fx = Math.cos(c.a), fy = Math.sin(c.a);
     for (var i = 0; i < peds.length; i++) {
-      var p = peds[i]; if (p.mode === 'ko') continue;
+      var p = peds[i]; if (p.mode === 'ko' || p.ami || p.fare) continue;
       var dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
       // esquive anticipée
       if (d < r + 40 && d > r && p.mode !== 'dodge' && p.kind === 'civ' && dx * fx + dy * fy > 0 && !p.triedDodge) {
@@ -753,7 +798,12 @@ var BetonVille = (function () {
     if (phase !== 'me') stepWorld(st, dt);
   }
   /* positions de tous les joueurs (coop) ou du seul joueur (solo) */
-  function anchors(st) { return st.rt.anchors && st.rt.anchors.length ? st.rt.anchors : [playerPos(st)]; }
+  function anchors(st) { return st.rt.anchors && st.rt.anchors.length ? st.rt.anchors : [ancre(st.player, st.rt)]; }
+  /* Repère complet d'un joueur : position, direction, en voiture ?, à l'intérieur ?, en mer ? */
+  function ancre(pl, live) {
+    var pc = pl.car && live && live.playerCar;
+    return { x: pc ? pc.x : pl.x, y: pc ? pc.y : pl.y, a: pc ? pc.a : pl.a, car: !!pc, dedans: !!(live && live.inside), mer: !!(pc && (CARS[pc.type] || {}).boat) };
+  }
   function distAll(st, x, y) { var a = anchors(st), b = 1e9; for (var i = 0; i < a.length; i++) b = Math.min(b, Math.hypot(a[i].x - x, a[i].y - y)); return b; }
   function stepMe(st, dt, input) {
     var rt = st.rt, pl = st.player;
@@ -761,7 +811,7 @@ var BetonVille = (function () {
     // voiture du joueur (après chargement)
     if (pl.car && !rt.playerCar) {
       var pc = makeCar(st, pl.car.type, pl.x, pl.y, pl.a, 'player');
-      pc.col = pl.car.col || pc.col; pc.hp = pl.car.hp != null ? pl.car.hp : pc.hp;
+      pc.col = pl.car.col || pc.col; pc.hp = pl.car.hp != null ? pl.car.hp : pc.hp; pc.pris = true; if (pl.car.look) pc.look = pl.car.look;
       if (pl.car.cm) pc.cm = pl.car.cm;
       rt.playerCar = pc;
     }
@@ -776,8 +826,10 @@ var BetonVille = (function () {
         var c = rt.playerCar, thr, steer;
         if (input.abs && ml > 0.15) { // joystick : direction absolue
           var want = Math.atan2(my, mx), diff = angDiff(want, c.a);
-          if (Math.abs(diff) > 2.3 && c.v < 40) { thr = -ml; steer = -Math.sign(diff); }
-          else { thr = ml * (Math.abs(diff) > 1.7 ? 0.3 : 1); steer = Math.max(-1, Math.min(1, diff * 2)); }
+          if (Math.abs(diff) > 2.3 && c.v < 40) { // recule ; au-delà d'une seconde, la marche arrière devient un demi-tour
+            c.recul = (c.recul || 0) + dt; thr = -ml; steer = c.recul > 1.1 ? Math.sign(diff) : -Math.sign(diff);
+          }
+          else { if (c.v > 5) c.recul = 0; thr = ml * (Math.abs(diff) > 1.7 ? 0.3 : 1); steer = Math.max(-1, Math.min(1, diff * 2)); }
           if (c.v < -5) steer = -steer;
         } else { thr = -(input.my || 0); steer = input.mx || 0; if (input.brake) thr = -1; }
         // nitro (améliorations du garage)
@@ -786,15 +838,36 @@ var BetonVille = (function () {
           if (input.nitro && c.n2o > 0.05 && c.v > 40) { c.boost = 1; c.n2o = Math.max(0, c.n2o - dt * 0.35); }
           else { c.boost = 0; c.n2o = Math.min(1, c.n2o + dt * 0.08); }
         } else c.boost = 0;
+        // aide à la trajectoire : volant lâché dans une rue, la voiture se remet doucement droite
+        if (Math.abs(steer) < 0.12 && !input.hb && c.v > 90 && !(CARS[c.type] || {}).boat && tileAt(c.x, c.y) === ROAD) {
+          var axe = Math.round(c.a / (Math.PI / 2)) * (Math.PI / 2), ec = axe - c.a;
+          if (Math.abs(ec) < 0.2) c.a += ec * Math.min(1, dt * 2.2);
+        }
         drive(c, thr, steer, !!input.hb, dt, carMods(st, c));
         carWalls(st, c);
         pl.x = c.x; pl.y = c.y; pl.a = c.a;
         pl.car.hp = c.hp;
         if (c.hp <= 0 && !c.burnT) { c.burnT = 4; BetonCore.emit(st, 'carDead', { x: c.x, y: c.y }); exitCar(st); }
+        // bateau en panne au large : la vedette de secours ramène au ponton (jamais bloqué)
+        else if (c.hp <= 0 && pl.car && (CARS[c.type] || {}).boat) { pl.nauf = (pl.nauf || 0) + dt; if (pl.nauf > 3) repecher(st, c); }
       } else {
         var spd = input.sprint ? 185 : 115;
+        // esquive : touche dédiée, ou deux appuis rapprochés sur Sprint
+        var esq = !!input.esquive;
+        if (input.sprint && !pl.spOn) { if (pl.tapT > 0) esq = true; pl.tapT = 0.32; }
+        pl.spOn = !!input.sprint; pl.tapT = Math.max(0, (pl.tapT || 0) - dt); pl.esqCd = Math.max(0, (pl.esqCd || 0) - dt);
+        if (esq && pl.esqCd <= 0) {
+          var ea = ml > 0.1 ? Math.atan2(my, mx) : pl.a;
+          pl.roule = ROULE; pl.ra = ea; pl.esqCd = 0.85; if (rt.arrest) rt.arrest *= 0.25;
+          BetonCore.emit(st, 'esquive', { x: pl.x, y: pl.y, a: ea });
+        }
+        if (pl.roule > 0) {
+          pl.roule = Math.max(0, pl.roule - dt);
+          mx = Math.cos(pl.ra); my = Math.sin(pl.ra); ml = 1; spd = 160 + 170 * (pl.roule / ROULE);
+        }
         pl.x += mx * spd * dt; pl.y += my * spd * dt;
-        if (input.aiming && input.face != null) pl.a = input.face;
+        if (pl.roule > 0) pl.a = pl.ra;
+        else if (input.aiming && input.face != null) pl.a = input.face;
         else if (ml > 0.1) pl.a = Math.atan2(my, mx);
         var o = pushOut(pl.x, pl.y, 8); pl.x = o.x; pl.y = o.y;
         pl.moving = ml > 0.1 ? ml * (input.sprint ? 1.6 : 1) : 0;
@@ -816,15 +889,18 @@ var BetonVille = (function () {
       var car = rt.cars[i];
       car.t += dt;
       if (car.burnT) car.burnT -= dt;
-      if (car.drv === 'npc') { stepNpcCar(st, car, dt); carWalls(st, car); if (car.stuck > 6) car.dead = true; }
-      else if (car.drv === null) { drive(car, 0, 0, true, dt); carWalls(st, car); }
-      if ((car.drv === 'npc' || car.drv === 'player' || car.drv === 'cop' || car.drv === 'ally' || car.drv === 'racer') && !(CARS[car.type] || {}).boat) carHitsPeds(st, car);
+      if (car.drv === 'npc') { stepNpcCar(st, car, dt); carWalls(st, car); if (car.stuck > 8 && distAll(st, car.x, car.y) > 620 || car.stuck > 18) car.dead = true; }
+      else if (car.drv === null) { if (car.pousse > 0) car.pousse -= dt; drive(car, 0, 0, !(car.pousse > 0), dt); carWalls(st, car); }
+      if ((car.drv === 'npc' || car.drv === 'player' || car.drv === 'cop' || car.drv === 'ally' || car.drv === 'racer' || car.drv === 'boss') && !(CARS[car.type] || {}).boat) carHitsPeds(st, car);
     }
     collideCars(st);
     // piétons civils (les flics et gangs sont gérés par le module 4)
     for (i = 0; i < rt.peds.length; i++) {
       var p = rt.peds[i];
-      if (p.kind === 'civ' || (p.kind === 'gang' && !p.hostile) || p.mode === 'ko') stepCiv(st, p, dt);
+      if (p.kind === 'civ' || (p.kind === 'gang' && !p.hostile) || p.mode === 'ko') {
+        if (p.mode === 'etourdi') { p.t += dt; p.etourdi -= dt; if (p.etourdi <= 0) p.mode = p.guard ? 'guard' : 'flee'; continue; }
+        stepCiv(st, p, dt);
+      }
     }
     // population autour du joueur
     rt.spawnT -= dt;
@@ -879,7 +955,7 @@ var BetonVille = (function () {
   }
 
   return {
-    T: T, P: P, NB: NB, W: W, H: H, ROAD: ROAD, WALK: WALK, GRASS: GRASS, BUILD: BUILD, WATER: WATER, PLAZA: PLAZA,
+    ROULE: ROULE, T: T, P: P, NB: NB, W: W, H: H, ROAD: ROAD, WALK: WALK, GRASS: GRASS, BUILD: BUILD, WATER: WATER, PLAZA: PLAZA,
     DISTRICTS: DISTRICTS, DLIST: DLIST, CARS: CARS, PLACES: PLACES,
     city: city, tileAt: tileAt, solidTile: solidTile, districtAt: districtAt, pushOut: pushOut, los: los,
     flowField: flowField, flowStep: flowStep, route: route, light: light, ringPos: ringPos,
@@ -887,6 +963,6 @@ var BetonVille = (function () {
     initState: initState, beforeSave: beforeSave, afterLoad: afterLoad, propDef: propDef, playerPos: playerPos,
     nearPlace: nearPlace, nearCar: nearCar, enterCar: enterCar, exitCar: exitCar, enterProperty: enterProperty, leaveProperty: leaveProperty,
     teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
-    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, anchors: anchors, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext
+    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext
   };
 })();

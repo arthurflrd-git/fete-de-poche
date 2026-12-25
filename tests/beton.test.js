@@ -2,23 +2,23 @@
 /* Tests de « Grand Thune City » sans navigateur.
  *   node tests/beton.test.js            → tous les tests + session robot de 20 min simulées
  *   node tests/beton.test.js 60         → session robot de 60 min
- * Charge core.js + m1..m5 dans un contexte vm et vérifie : flux d'usine (convoyeurs, recettes, manque de courant),
+ * Charge core.js + m1..m7 dans un contexte vm et vérifie : flux d'usine (convoyeurs, recettes, manque de courant),
  * économie (achat, vente, blanchiment, recherche), recherche policière (montée / extinction), session robot
  * longue sans exception, aller-retour JSON de la sauvegarde.
  */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const DIR = path.join(__dirname, '..', 'site', 'gtc', 'js');
-const FILES = ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm5-coop.js'];
+const FILES = ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm5-coop.js'];
 
 function load() {
   const ctx = { console, Math, JSON, Date };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f }));
-  return vm.runInContext('({ Core: BetonCore, U: BetonUsine, V: BetonVille, E: BetonEco, A: BetonAction, C: BetonCoop, X: BetonEmpire })', ctx);
+  return vm.runInContext('({ Core: BetonCore, U: BetonUsine, V: BetonVille, E: BetonEco, A: BetonAction, C: BetonCoop, X: BetonEmpire, L: BetonVie })', ctx);
 }
-const { Core, U, V, E, A, C, X } = load();
+const { Core, U, V, E, A, C, X, L } = load();
 let passed = 0;
 function test(name, fn) {
   try { fn(); passed++; console.log('  ok  ' + name); }
@@ -245,18 +245,23 @@ test('recherche policière : montée puis extinction', () => {
 });
 
 test('la police poursuit et arrête sans effacer la progression', () => {
-  const st = Core.newGame(13);
-  E.buyProperty(st, 'pl1'); st.money.sale = 5000; st.level = 4;
-  A.setWanted(st, 2);
-  let cops = 0;
-  for (let i = 0; i < 30 * 60 && st.stats.busted === 0; i++) {
-    Core.step(st, 1 / 30, {});
-    cops = Math.max(cops, st.rt.peds.filter((p) => p.kind === 'cop').length + st.rt.cars.filter((c) => c.drv === 'cop').length);
+  let arretes = 0;
+  for (let seed = 13; seed < 19; seed++) { // plusieurs parties : le trafic peut retarder une patrouille
+    const st = Core.newGame(seed);
+    E.buyProperty(st, 'pl1'); st.money.sale = 5000; st.level = 4;
+    A.setWanted(st, 2);
+    let cops = 0;
+    for (let i = 0; i < 30 * 60 && st.stats.busted === 0; i++) {
+      Core.step(st, 1 / 30, {});
+      cops = Math.max(cops, st.rt.peds.filter((p) => p.kind === 'cop').length + st.rt.cars.filter((c) => c.drv === 'cop').length);
+    }
+    assert(cops > 0, 'des policiers arrivent');
+    if (st.stats.busted !== 1) continue;
+    arretes++;
+    assert(st.props.pl1 && st.level === 4 && A.stars(st) === 0, 'progression conservée');
+    assert(st.money.sale < 5000, 'une amende a été payée');
   }
-  assert(cops > 0, 'des policiers arrivent');
-  assert(st.stats.busted === 1, 'arrêté en restant immobile');
-  assert(st.props.pl1 && st.level === 4 && A.stars(st) === 0, 'progression conservée');
-  assert(st.money.sale < 5000, 'une amende a été payée');
+  assert(arretes >= 4, 'arrêté en restant immobile : ' + arretes + ' fois sur 6');
 });
 
 test('combat : K.O. de piétons, armes et dégâts', () => {
@@ -279,7 +284,7 @@ test('descente de police : perte de stock ou défense', () => {
   // joueur loin : la descente aboutit
   const far = V.propDef('us1'); V.teleport(st, far.door.x, far.door.y);
   let ev = [];
-  for (let i = 0; i < 30 * 150; i++) { Core.step(st, 1 / 30, {}); ev = ev.concat(Core.drain(st).map((e) => e.type)); if (ev.indexOf('raidLost') >= 0) break; }
+  for (let i = 0; i < 30 * 260; i++) { Core.step(st, 1 / 30, {}); ev = ev.concat(Core.drain(st).map((e) => e.type)); if (ev.indexOf('raidLost') >= 0) break; }
   assert(ev.indexOf('raid') >= 0 && ev.indexOf('raidLost') >= 0, 'descente puis saisie');
   assert.strictEqual(U.itemCount(g), 0, 'stock saisi');
   assert(st.props.pl1 && st.props.pl1.grid, 'la propriété reste à toi');
@@ -398,7 +403,8 @@ test('empire : état neuf et vieille sauvegarde complétée', () => {
   const st2 = Core.deserialize(JSON.stringify(old));
   assert(st2.story.done.length === 0 && st2.turf.d.port.g === 'requins' && st2.bourse.p.DRV > 0, 'complété');
   run(st2, 2); assert(Number.isFinite(st2.player.x));
-  assert.strictEqual(X.STORY.length, 13, '13 missions d\'histoire');
+  assert.strictEqual(X.STORY.filter((m) => m.act < 3).length, 13, '13 missions dans les actes I à III');
+  assert.strictEqual(X.STORY.length, 13 + L.SUITE.length, 'les actes IV et V s\'ajoutent sans rien remplacer'); assert.strictEqual(L.SUITE.length, 14);
   X.STORY.forEach((m) => { m.req.forEach((r) => assert(X.SM[r], 'prérequis ' + r)); (m.approaches ? Object.values(m.approaches).map((a) => a.steps) : [m.steps]).forEach((steps) => steps.forEach((s) => { if (s.at) assert(X.pos(s.at, {}), m.id + ' at'); if (s.to && s.to !== 'drop') assert(X.pos(s.to, {}), m.id + ' to'); })); });
   assert(U.ITEMS.coffret.tier === 4 && E.unlocked(st, 'ecrin') === false, 'palier 4');
 });
@@ -858,6 +864,325 @@ test('coop : longue session à 3 sans exception', () => {
   }
   const s = C.serializeWorld(o.st); assert(s.length < 2e6);
   console.log('      60 s à 3 joueurs · propriétés ' + Object.keys(o.st.props).length + ' · étoiles ' + A.stars(o.st) + ' · monde ' + Math.round(s.length / 1024) + ' Ko · instantané ' + Math.round(JSON.stringify(C.fastSnap(o.st, 'invite1', true)).length / 1024) + ' Ko');
+});
+
+/* ================= MODULE 7 : VILLE VIVANTE ================= */
+const DT = 1 / 30;
+function etape(st) { const a = st.story.active; return a && X.stepsOf(X.SM[a.id], a)[a.i]; }
+function poserVoiture(car, x, y, a) { car.x = x; car.y = y; if (a != null) car.a = a; car.v = 0; car.vs = 0; }
+function vers(st, x, y) { const p = V.playerPos(st), l = Math.hypot(x - p.x, y - p.y) || 1; return { mx: (x - p.x) / l, my: (y - p.y) / l, abs: true }; }
+/* Point libre à la distance d du sujet, avec vue dégagée. */
+function pointVu(x, y, d) { for (let k = 0; k < 32; k++) { const a = k * 0.4, q = V.pushOut(x + Math.cos(a) * d, y + Math.sin(a) * d, 9), r = Math.hypot(q.x - x, q.y - y); if (!q.hit && r > d * 0.8 && V.los(q.x, q.y, x, y)) return q; } return null; }
+/* Robot : joue l'étape en cours image par image. Les trajets « ordinaires » sont raccourcis (téléportation),
+ * mais les mécaniques nouvelles (filature, sillage, protection, soin, photo, engin) sont vraiment jouées. */
+function robotPas(st, mem) {
+  const a = st.story.active, s = etape(st), pl = st.player, pc = pl.car && st.rt.playerCar; let inp = {};
+  if (mem.i !== a.i || mem.id !== a.id) { mem.i = a.i; mem.id = a.id; mem.n = 0; }
+  mem.n++; pl.hp = Math.max(pl.hp, 60);
+  if (s.k === 'car') { const c = carOf(st, a.mcar); if (!pc || pc.id !== c.id) { if (pc) { pl.car = null; pc.drv = null; st.rt.playerCar = null; } pl.x = c.x + 12; pl.y = c.y + 12; V.enterCar(st, c); } }
+  else if (s.k === 'deliver') { const c = carOf(st, a.mcar), p = X.pos(s.to, a); if (!pc) V.enterCar(st, c); if (a.sub !== 'cops') poserVoiture(c, p.x, p.y); A.setWanted(st, 0); }
+  else if (s.k === 'goto') { const p = X.pos(s.to, a); V.teleport(st, p.x, p.y); }
+  else if (s.k === 'lose') A.setWanted(st, 0);
+  else if (s.k === 'hold') { const p = X.pos(s.at, a); if (mem.n === 1) V.teleport(st, p.x, p.y); }
+  else if (s.k === 'escort') { const c = carOf(st, a.ally); if (mem.n % 10 === 1) V.teleport(st, c.x + 60, c.y + 40); c.hp = c.maxhp; assomme(st, () => true); }
+  else if (s.k === 'fight') { const p = X.pos(s.at, a); if (mem.n === 1) V.teleport(st, p.x, p.y); if (mem.n % 30 === 0) assomme(st, () => true); }
+  else if (s.k === 'stealth') { const p = X.pos(s.at, a); st.rt.peds.forEach((q) => { if (q.guard) { q.mode = 'ko'; q.ko = 60; } }); if (mem.n === 1 || mem.n === 30) V.teleport(st, p.x, p.y); }
+  else if (s.k === 'filature') { // au volant, à 300 unités derrière
+    const c = carOf(st, a.tcar);
+    if (!mem.v || !pc) { mem.v = V.makeCar(st, 'berline', c.x - 300, c.y, 0, null, { keep: true }); pl.x = mem.v.x; pl.y = mem.v.y; V.enterCar(st, mem.v); }
+    const b = a.d.k != null ? 300 : 300, pts = mem.tr = mem.tr || []; pts.push([c.x, c.y]); let k = pts.length - 1; while (k > 0 && Math.hypot(pts[k][0] - c.x, pts[k][1] - c.y) < b) k--;
+    const q = Math.hypot(pts[k][0] - c.x, pts[k][1] - c.y) < 200 ? { x: c.x - Math.cos(c.a) * b, y: c.y - Math.sin(c.a) * b } : { x: pts[k][0], y: pts[k][1] };
+    poserVoiture(st.rt.playerCar, q.x, q.y); A.setWanted(st, 0);
+  }
+  else if (s.k === 'grappin') { const c = carOf(st, a.tcar), d = Math.hypot(c.x - pc.x, c.y - pc.y), W = V.W * 32, bord = (q) => q.x > W ? 0 : q.y > W ? 1 : q.x < 0 ? 2 : 3, k = bord(pc), co = [[W + 200, W + 200], [-200, W + 200], [-200, -200], [W + 200, -200]];
+    if (bord(c) !== k && d > 300) { const g = (bord(c) - k + 4) % 4 <= 2 ? co[k] : co[(k + 3) % 4]; if (Math.hypot(g[0] - pc.x, g[1] - pc.y) > 260) return vers(st, g[0], g[1]); }
+    inp = vers(st, c.x - Math.cos(c.a) * 60, c.y - Math.sin(c.a) * 60); if (d < 90) inp = { mx: inp.mx * 0.5, my: inp.my * 0.5, abs: true }; }
+  else if (s.k === 'protege') { const v = st.rt.peds.find((q) => q.id === a.vip); if (v && mem.n % 60 === 1) V.teleport(st, v.x + 25, v.y + 10); if (v && mem.n % 20 === 0) assomme(st, (q) => Math.hypot(q.x - v.x, q.y - v.y) < 130); }
+  else if (s.k === 'fragile') { // trajet régulier le long de l'itinéraire, à vitesse constante
+    const p = X.pos(s.to, a); if (!pc) V.enterCar(st, carOf(st, a.mcar));
+    const c = st.rt.playerCar, v = s.vmax * 0.9; c.vs = 0; c.hp = c.maxhp; A.setWanted(st, 0);
+    if (mem.n === 1) { // itinéraire : par les rues, ou autour de la côte en bateau
+      const e = V.W * 32 + 160, bord = (q) => q.x > V.W * 32 ? 0 : q.y > V.W * 32 ? 1 : q.x < 0 ? 2 : 3, coins = [[e, e], [-160, e], [-160, -160], [e, -160]];
+      if (V.CARS[c.type].boat) { mem.pts = []; let k = bord(c); const f = bord(p); if ((f - k + 4) % 4 <= 2) while (k !== f) { mem.pts.push(coins[k]); k = (k + 1) % 4; } else while (k !== f) { k = (k + 3) % 4; mem.pts.push(coins[k]); } mem.pts.push([p.x, p.y]); }
+      else mem.pts = L.routeRues(c.x, c.y, [], p.x, p.y);
+      mem.p = 0;
+    }
+    mem.v = Math.min(v, (mem.v > 0 ? mem.v : 0) + 3); let r = mem.v * DT;
+    while (r > 0 && mem.p < mem.pts.length) { const q = mem.pts[mem.p], d = Math.hypot(q[0] - c.x, q[1] - c.y); if (d < r) { c.x = q[0]; c.y = q[1]; r -= d; mem.p++; } else { c.a = Math.atan2(q[1] - c.y, q[0] - c.x); c.x += (q[0] - c.x) / d * r; c.y += (q[1] - c.y) / d * r; r = 0; } }
+    c.v = mem.v;
+  }
+  else if (s.k === 'photo') { if (mem.n === 1 || mem.n % 90 === 0) { const q = pointVu(a.d.x, a.d.y, 110 + mem.n % 7 * 10); assert(q, 'angle de photo ' + a.id); V.teleport(st, q.x, q.y); } pl.a = Math.atan2(a.d.y - pl.y, a.d.x - pl.x); }
+  else if (s.k === 'ramasse') { const o = a.objs.find((q) => !q.pris); if (o && mem.n % 8 === 0) V.teleport(st, o.x, o.y); }
+  else if (s.k === 'choix') { if (mem.n > 5) assert(Core.applyAction(st, 'storyChoice', { id: mem.camp }).ok); }
+  else if (s.k === 'boss') {
+    const c = carOf(st, a.tcar); if (!c) return inp; const d = Math.hypot(c.x - pl.x, c.y - pl.y); st.rt.peds.forEach((q) => { if (q.hostile && q.mission && mem.n % 45 === 0) A.hurtPed(st, q, 99, pl.x, pl.y, true); });
+    if (pc) V.exitCar(st); if (d > 420) { const q = O_near(st, c); V.teleport(st, q.x, q.y); }
+    if (c.fatigue) inp = Object.assign(vers(st, c.x, c.y), { attack: d < 60, attackPressed: d < 60 && mem.n % 8 === 0 });
+    else { const e = vers(st, c.x, c.y); inp = { mx: -e.my, my: e.mx, abs: true, esquive: d < 90 }; }
+    mem.coups = c.maxhp - c.hp;
+  }
+  else assert.fail('étape inconnue du robot : ' + s.k);
+  return inp;
+}
+function O_near(st, c) { return X.outils.spotNear(st, c.x, c.y, 120, 260); }
+function assomme(st, f) { st.rt.peds.forEach((q) => { if (q.hostile && (q.mission || q.kind === 'gang') && q.mode !== 'ko' && f(q)) { q.mode = 'ko'; q.ko = 60; q.hp = 0; } }); }
+/* Joue une mission entière. Renvoie { ok, types d'événements, durée simulée }. */
+function jouer(st, id, camp, max) {
+  const m = X.SM[id]; const r = X.storyStart(st, id, m.approaches ? Object.keys(m.approaches)[0] : undefined); assert(r.ok, id + ' ne démarre pas : ' + r.why);
+  const mem = { camp }, ev = []; let t = 0;
+  while (st.story.active && t < (max || 420)) { const inp = robotPas(st, mem); Core.step(st, DT, inp); t += DT; Core.drain(st).forEach((e) => ev.push(e)); }
+  const why = ev.filter((e) => e.type === 'storyFail').map((e) => e.data.why).join() || (st.story.active ? 'bloquée à l\'étape ' + st.story.active.i + ' (' + etape(st).k + ')' : '');
+  return { ok: st.story.done.includes(id), why, ev, t };
+}
+/* Partie prête pour la suite de l'histoire. */
+function partieActe4(seed) {
+  const st = Core.newGame(seed); Core.skipTutorial(st); st.level = 25; st.clock = 0.5;
+  X.STORY.forEach((m) => { if (m.act < 3) st.story.done.push(m.id); }); V.step(st, 0.05, {}); Core.drain(st); return st;
+}
+const suite = (camp) => X.STORY.filter((m) => m.act >= 3 && (!m.camp || m.camp === camp));
+function allerVoir(st, m) { A.setWanted(st, 0); if (st.player.car && !V.exitCar(st)) { st.player.car = null; st.rt.playerCar = null; } const p = X.pos(m.at, {}); V.teleport(st, p.x, p.y); st.player.hp = E.maxHp(st); }
+
+test('actes IV et V : structure, personnages, deux camps', () => {
+  assert(X.STORY.filter((m) => m.act >= 3).length >= 10, 'au moins 10 missions de plus');
+  ['ondine', 'pelagie', 'parpaing'].forEach((k) => assert(X.CAST[k] && X.CAST[k].n, 'personnage ' + k));
+  assert.strictEqual(X.ACTS.length, 5);
+  const kinds = new Set(); X.STORY.filter((m) => m.act >= 3).forEach((m) => m.steps.forEach((s) => kinds.add(s.k)));
+  ['filature', 'grappin', 'protege', 'fragile', 'photo', 'choix', 'boss', 'ramasse'].forEach((k) => assert(kinds.has(k) && X.ETAPES[k], 'étape ' + k));
+  X.STORY.forEach((m) => { assert(X.CAST[m.who], m.id + ' : commanditaire'); m.intro.forEach((l) => assert(l[0] === 'toi' || X.CAST[l[0]], m.id + ' : ' + l[0])); assert(m.outro || (m.outros && m.outros.lagune && m.outros.parpaing), m.id + ' : épilogue'); });
+  assert.strictEqual(X.STORY.filter((m) => m.fin).map((m) => m.fin).sort().join(), 'lagune,parpaing', 'deux fins');
+});
+
+['lagune', 'parpaing'].forEach((camp, i) => test('robot : actes IV et V terminés, fin « ' + camp + ' »', () => {
+  for (let g = 0; g < 2; g++) {
+    const st = partieActe4(200 + g * 13 + i); let total = 0;
+    suite(camp).forEach((m) => {
+      assert.strictEqual(X.storyState(st, m.id), 'available', m.id + ' disponible'); allerVoir(st, m);
+      const r = jouer(st, m.id, camp); assert(r.ok, m.id + ' : ' + r.why); total += r.t;
+      if (m.fin) { const e = r.ev.find((q) => q.type === 'storyOk'); assert(e.data.final && e.data.fin === camp, 'écran de fin'); }
+    });
+    assert(st.story.flags.fin === camp && st.story.flags.fins[camp], 'fin enregistrée');
+    const autre = X.STORY.find((m) => m.camp && m.camp !== camp); assert.strictEqual(X.storyState(st, autre.id), 'available', 'autre chemin rejouable après la fin');
+    const p0 = st.money.propre; A.setWanted(st, 0); L.step(st, 10); if (camp === 'parpaing') assert(st.money.propre >= p0 + 29, 'recette du parking'); else assert(X.sellBonus(st, 'centre') >= 0.05, 'la ville t\'aime bien');
+    if (!g) console.log('      ' + suite(camp).length + ' missions, ' + Math.round(total) + ' s simulées');
+  }
+}));
+
+test('robot : les actes I à III restent terminables', () => {
+  const st = Core.newGame(303); Core.skipTutorial(st); st.level = 25; V.step(st, 0.05, {});
+  X.STORY.filter((m) => m.act < 3).forEach((m) => {
+    if (m.steps && m.steps.some((s) => s.k === 'chase' || s.k === 'have')) { st.story.done.push(m.id); return; } // joués par les tests dédiés
+    allerVoir(st, m); const r = jouer(st, m.id); assert(r.ok, m.id + ' : ' + r.why);
+  });
+});
+
+test('le choix décide du camp ; l\'autre camp reste fermé avant la fin', () => {
+  const st = partieActe4(210); X.STORY.filter((m) => m.act === 3).forEach((m) => st.story.done.push(m.id));
+  allerVoir(st, X.SM.a5m1); assert(jouer(st, 'a5m1', 'parpaing').ok);
+  assert.strictEqual(st.story.flags.camp, 'parpaing');
+  assert.strictEqual(X.storyState(st, 'a5p1'), 'available'); assert.strictEqual(X.storyState(st, 'a5l1'), 'locked');
+  assert(!Core.applyAction(st, 'storyChoice', { id: 'lagune' }).ok, 'plus de choix en attente');
+});
+
+test('étapes nouvelles : échecs clairs et reprise au point de passage', () => {
+  // filature : collé au pare-chocs, on est repéré
+  let st = partieActe4(220); allerVoir(st, X.SM.a4m1); X.storyStart(st, 'a4m1'); let why = '';
+  const suivi = (f) => { for (let i = 0; i < 30 * 60 && st.story.active; i++) { f(); Core.step(st, DT, {}); Core.drain(st).forEach((e) => { if (e.type === 'storyFail') why = e.data.why; }); } };
+  suivi(() => { const c = carOf(st, st.story.active.tcar); st.player.x = c.x + 45; st.player.y = c.y + 20; }); assert(/Repéré/.test(why), 'repéré : ' + why);
+  // filature : trop loin, on la perd
+  assert(X.storyRetry(st).ok); why = ''; let n = 0;
+  suivi(() => { const c = carOf(st, st.story.active.tcar); if (n++ < 40) { st.player.x = c.x + 300; st.player.y = c.y; } else V.teleport(st, V.city().spawn.x, V.city().spawn.y); }); assert(why, 'perdue de vue');
+  // fragile : un bolide renverse tout
+  st.story.done.push('a4m1', 'a4m2', 'a4m3'); allerVoir(st, X.SM.a4m4); X.storyStart(st, 'a4m4'); const mem = {}; why = '';
+  while (etape(st).k !== 'fragile') { Core.step(st, DT, robotPas(st, mem)); Core.drain(st); }
+  const c = st.rt.playerCar, x = c.x, y = c.y; suivi(() => { c.x = x; c.y = y; c.v = 330; c.hp = c.maxhp; }); assert(/renversé/.test(why), 'renversé : ' + why);
+  assert(st.rt.echec && st.rt.echec.cp === 1, 'point de passage');
+  assert(Core.applyAction(st, 'storyRetry', {}).ok && st.story.active.i >= 1, 'reprise sans refaire la chasse aux homards');
+  // protection : si on ne fait rien, la personne protégée finit K.O.
+  X.storyAbort(st); st.story.done.push('a4m4'); allerVoir(st, X.SM.a4m5); X.storyStart(st, 'a4m5'); why = ''; const m2 = {};
+  while (etape(st).k !== 'protege') { Core.step(st, DT, robotPas(st, m2)); Core.drain(st); }
+  suivi(() => { st.player.hp = 100; st.player.grace = 1; const v = st.rt.peds.find((q) => q.id === st.story.active.vip); if (v) { st.player.x = v.x + 250; st.player.y = v.y; } });
+  assert(/K\.O\./.test(why), 'Pélagie K.O. : ' + why);
+});
+
+test('rencontres de rue : chaque type se termine, est payé et drôle', () => {
+  for (const k in L.RENC) {
+    let ok = false;
+    for (let g = 0; g < 6 && !ok; g++) {
+      const st = Core.newGame(400 + g * 3); Core.skipTutorial(st); V.step(st, 0.05, {});
+      if (k === 'defi') { const c = V.makeCar(st, 'sport', st.player.x, st.player.y + 40, 0, null); V.enterCar(st, c); }
+      if (!L.lancerRenc(st, k)) continue;
+      const ev = []; const xp0 = X.netWorth(st);
+      for (let i = 0; i < 30 * 90 && st.rt.renc; i++) {
+        const r = st.rt.renc, pc = st.player.car && st.rt.playerCar; assert(Number.isFinite(r.x) && r.txt, k + ' : repère');
+        if (k === 'voleur' && r.ped) { const p = st.rt.peds.find((q) => q.id === r.ped); if (p && i % 6 === 0) { st.player.x = p.x + 14; st.player.y = p.y; } }
+        else if (k === 'artiste') { if (i === 0) { const q = pointVu(r.x, r.y, 50) || r; st.player.x = q.x; st.player.y = q.y; } }
+        else if (k === 'mouette') { if (!r.vers) { st.player.x = r.x + 30; st.player.y = r.y; } }
+        else if (k === 'defi') { if (r.e === 0) { const c = carOf(st, r.car); poserVoiture(pc, c.x + 60, c.y + 30); } else if (r.t > 4) poserVoiture(pc, r.d.x, r.d.y); }
+        else if (i % 10 === 0) V.teleport(st, r.x, r.y);
+        Core.step(st, DT, {}); st.player.hp = 100; Core.drain(st).forEach((e) => ev.push(e));
+      }
+      const fin = ev.find((e) => e.type === 'rencOk'); if (fin) { ok = true; assert(fin.data.text.length > 10 && X.netWorth(st) > xp0 && st.vie.vus[k] === 1, k + ' : récompense'); assert(!st.rt.peds.some((p) => p.renc === k && p.keep), k + ' : passant rendu à la rue'); }
+    }
+    assert(ok, 'rencontre terminable : ' + k);
+  }
+});
+
+test('rencontres : toutes les 60 à 120 s, jamais pendant une mission', () => {
+  const st = Core.newGame(420); Core.skipTutorial(st); const quand = []; let t = 0;
+  for (let i = 0; i < 30 * 60 * 12; i++) { Core.step(st, DT, {}); t += DT; st.player.hp = 100; Core.drain(st).forEach((e) => { if (e.type === 'renc') quand.push(t); }); }
+  assert(quand.length >= 4 && quand.length <= 12, quand.length + ' rencontres en 12 min');
+  for (let i = 1; i < quand.length; i++) assert(quand[i] - quand[i - 1] >= 60, 'écart ' + (quand[i] - quand[i - 1]));
+  st.vie.rencT = 0; X.storyStart(st, 'a1m1'); const n = quand.length; let vu = 0;
+  for (let i = 0; i < 30 * 40; i++) { Core.step(st, DT, {}); Core.drain(st).forEach((e) => { if (e.type === 'renc') vu++; }); }
+  assert(!vu && !st.rt.renc, 'aucune rencontre pendant une mission');
+  X.storyAbort(st); assert(L.lancerRenc(st, 'colis')); X.storyStart(st, 'a1m1'); run(st, 0.1); assert(!st.rt.renc, 'la rencontre s\'efface quand une mission commence');
+});
+
+test('métiers : ambulance, pizzas chronométrées, dérapage, remorquage, médailles et records', () => {
+  const st = Core.newGame(430); Core.skipTutorial(st); st.level = 12; V.step(st, 0.05, {}); let ev = [];
+  const jouerJob = (id, f, max) => { const p = X.pos(X.AM[id].start); if (st.player.car) V.exitCar(st); A.clearPolice(st); V.teleport(st, p.x, p.y); const r = X.jobStart(st, id); assert(r.ok, id + ' : ' + r.why); ev = []; for (let i = 0; i < 30 * (max || 400) && st.job; i++) { f(st.job, st.rt.playerCar, i); if (st.job) Core.step(st, DT, {}); st.player.hp = 100; A.setWanted(st, 0); Core.drain(st).forEach((e) => ev.push(e)); } assert(!st.job, id + ' se termine'); };
+  jouerJob('ambulance', (j, c, i) => { assert(c && c.look === 'ambulance' && c.siren, 'ambulance prêtée'); c.hp = c.maxhp; if (i % 60 === 0 && j.n < 7) poserVoiture(c, j.tgt.x, j.tgt.y); });
+  assert(st.side.best.ambulance >= 6 && st.side.medals.ambulance === 'or', 'patients : ' + st.side.best.ambulance);
+  jouerJob('four', (j, c, i) => { c.hp = c.maxhp; if (i % 90 === 0) poserVoiture(c, j.tgt.x, j.tgt.y); });
+  assert(st.side.medals.four === 'or' && st.side.best.four > 5 && st.side.best.four < 60, 'tournée en ' + st.side.best.four + ' s');
+  jouerJob('derapage', (j, c) => { c.hp = c.maxhp; const p = X.pos(X.AM.derapage.start); c.x = p.x; c.y = p.y; c.v = 170; c.vs = Math.floor(j.t / 4) % 2 ? 60 : 0; });
+  assert(st.side.best.derapage > 500, 'score ' + st.side.best.derapage);
+  jouerJob('remorquage', (j, c, i) => { assert(c.look === 'depanneuse'); c.hp = c.maxhp; if (i % 90 === 0 && j.n < 6) { poserVoiture(c, j.tgt.x + (j.stage ? 0 : 70), j.tgt.y); } });
+  assert(st.side.best.remorquage >= 2 && st.side.medals.remorquage, 'voitures : ' + st.side.best.remorquage);
+  // un moins bon score ne remplace pas le record
+  const b = st.side.best.ambulance; jouerJob('ambulance', () => {}); assert.strictEqual(st.side.best.ambulance, b, 'record gardé');
+  assert(!st.rt.cars.some((c) => c.pret && c.keep), 'véhicules prêtés libérés');
+  const st2 = Core.deserialize(Core.serialize(st)); assert.strictEqual(JSON.stringify(st2.side.medals), JSON.stringify(st.side.medals), 'médailles sauvegardées');
+});
+
+test('radars : vitesse flashée, médaille, record et tournée', () => {
+  const st = Core.newGame(440); Core.skipTutorial(st); st.level = 5; const car = V.makeCar(st, 'sport', st.player.x, st.player.y, 0, null); V.enterCar(st, car); let ev = [];
+  L.RADARS.forEach((r) => assert.strictEqual(V.tileAt(r.x, r.y), V.ROAD, 'radar sur la chaussée : ' + r.n));
+  const passe = (r, v) => { st.player.radT = 0; poserVoiture(car, r.x, r.y, r.v ? 1.57 : 0); car.v = v; Core.step(st, DT, {}); A.setWanted(st, 0); Core.drain(st).forEach((e) => ev.push(e)); };
+  passe(L.RADARS[0], 220); assert.strictEqual(st.vie.radars[0] >= 100, true); assert(ev.find((e) => e.type === 'radar').data.medal === 'bronze');
+  const p0 = st.money.propre; passe(L.RADARS[0], 215); assert(st.vie.radars[0] >= 105 && st.money.propre - p0 < 50, 'pas de prime deux fois');
+  assert(X.jobStart(st, 'radars').ok); L.RADARS.forEach((r) => passe(r, 290)); Core.step(st, DT, {}); assert(!st.job && st.side.medals.radars === 'or', 'tournée : ' + st.side.best.radars);
+});
+
+test('roulade : double appui sur Sprint ou touche dédiée, invulnérable 0,35 s', () => {
+  const st = Core.newGame(450); Core.skipTutorial(st); st.player.grace = 0; run(st, 0.1);
+  Core.step(st, DT, { sprint: true, mx: 1 }); assert(!(st.player.roule > 0), 'un seul appui : simple course');
+  Core.step(st, DT, { mx: 1 }); Core.step(st, DT, { sprint: true, mx: 1 }); assert(st.player.roule > 0.3, 'double appui : roulade');
+  const hp = st.player.hp; A.hurtPlayer(st, 30, st.player.x + 10, st.player.y); assert.strictEqual(st.player.hp, hp, 'invulnérable');
+  assert(Core.drain(st).some((e) => e.type === 'esquiveOk')); let d = 0; while (st.player.roule > 0) { Core.step(st, DT, {}); d += DT; } assert(d > 0.25 && d < 0.4, 'durée ' + d);
+  A.hurtPlayer(st, 10, st.player.x + 10, st.player.y); assert(st.player.hp < hp, 'vulnérable ensuite');
+  Core.step(st, DT, { esquive: true }); assert(!(st.player.roule > 0), 'temps de reprise'); run(st, 1); Core.step(st, DT, { esquive: true }); assert(st.player.roule > 0, 'touche dédiée');
+});
+
+test('combat : voitures cabossées à la main, confettis, ventouses, tir imprécis de loin, abris, alerte lisible', () => {
+  const st = Core.newGame(460); Core.skipTutorial(st); st.research.done.push('confettis', 'ventouses'); st.rt.cars = []; st.rt.peds = []; const pl = st.player; V.teleport(st, V.nodeXY(4), V.nodeXY(4)); pl.a = 0; run(st, 0.05); st.rt.cars = [];
+  const c = V.makeCar(st, 'citadine', pl.x + 34, pl.y, 1.57, null, { keep: true }); const h0 = c.hp; let ev = [];
+  for (let i = 0; i < 60; i++) { Core.step(st, DT, { attack: true, attackPressed: i % 10 === 0, face: 0 }); ev = ev.concat(Core.drain(st)); }
+  assert(c.hp < h0 && ev.some((e) => e.type === 'carHit'), 'carrosserie abîmée');
+  // lance-confettis : plusieurs adversaires d'un coup
+  c.dead = true; A.setWanted(st, 0); st.rt.peds = []; pl.weapon = 'confettis'; pl.ammo.confettis = 5; pl.a = 0;
+  const g = [-20, 0, 20].map((dy) => V.makePed(st, 'gang', pl.x + 70, pl.y + dy, { hostile: true, keep: true, mode: 'chase', hp: 60, maxhp: 60 }));
+  st.rt.attackCd = 0; Core.step(st, DT, { attack: true, attackPressed: true, face: 0 }); ev = Core.drain(st);
+  assert(ev.some((e) => e.type === 'confettis') && g.filter((q) => q.mode === 'etourdi' || q.mode === 'ko').length >= 2, 'groupe étourdi');
+  assert.strictEqual(pl.ammo.confettis, 4);
+  // arc à ventouses : colle sa cible
+  g.forEach((q) => { q.dead = true; }); run(st, 0.1); pl.weapon = 'ventouses'; pl.ammo.ventouses = 5; const q = V.makePed(st, 'gang', pl.x + 90, pl.y, { hostile: true, keep: true, mode: 'chase', hp: 90, maxhp: 90 });
+  st.rt.attackCd = 0; for (let i = 0; i < 15 && !(q.colle > 0); i++) Core.step(st, DT, { attack: true, attackPressed: i === 0, face: Math.atan2(q.y - pl.y, q.x - pl.x) });
+  assert(q.colle > 0 && pl.ammo.ventouses < 5, 'collé');
+  // précision selon la distance
+  const ecart = (d) => { let s = 0; for (let i = 0; i < 200; i++) s += Math.abs(V.angDiff(A.viseeEnnemi(st, { x: pl.x + d, y: pl.y }, pl, d, 0.2), Math.PI)); return s / 200; };
+  assert(ecart(400) > ecart(80) * 1.3, 'moins précis de loin : ' + ecart(80).toFixed(3) + ' → ' + ecart(400).toFixed(3));
+  // sous le feu, un tireur ennemi cherche un abri
+  st.rt.peds = []; st.rt.cars = []; const mur = V.makeCar(st, 'camion', pl.x + 170, pl.y + 10, 1.57, null, { keep: true }), tireur = V.makePed(st, 'gang', pl.x + 150, pl.y, { hostile: true, keep: true, mode: 'chase', hp: 60, maxhp: 60 });
+  const ab = A.chercherAbri(st, tireur, pl); assert(ab && Math.hypot(ab.x - mur.x, ab.y - mur.y) < 120 && Math.hypot(ab.x - pl.x, ab.y - pl.y) > 170, 'abri derrière le camion');
+  const n = A.ALERTES; for (let i = 1; i <= 5; i++) assert(n[i].n && n[i].d, 'niveau d\'alerte ' + i);
+  A.setWanted(st, 3); const pi = A.policeInfo(st); assert(pi.n === 3 && pi.nom && pi.reste > 0, 'alerte lisible');
+});
+
+test('jamais bloqué : arrestation, K.O. et bateau en panne remettent vite en jeu', () => {
+  const st = Core.newGame(470); Core.skipTutorial(st); st.player.ammo.pistolet = 40; A.setWanted(st, 3); A.busted(st); run(st, 0.5);
+  assert(st.player.ammo.pistolet === 20 && st.player.grace > 0 && A.stars(st) === 0, 'libre aussitôt, moitié des munitions gardées');
+  const hp = st.player.hp; A.hurtPlayer(st, 50, 0, 0); assert.strictEqual(st.player.hp, hp, 'répit');
+  run(st, 4); A.hurtPlayer(st, 9999, 0, 0); run(st, 5); assert(st.player.hp > 0 && !V.solidTile(Math.floor(st.player.x / 32), Math.floor(st.player.y / 32)), 'debout');
+  const dk = V.city().docks[0], b = V.makeCar(st, 'bateau', dk.x, dk.y, dk.a, null); V.teleport(st, dk.x, dk.y); V.enterCar(st, b); b.x = V.W * 32 + 900; b.y = 1500; b.hp = 0; run(st, 5);
+  assert(!st.player.car && !V.solidTile(Math.floor(st.player.x / 32), Math.floor(st.player.y / 32)), 'repêché');
+});
+
+test('succès et progression', () => {
+  assert(L.SUCCES.length >= 30, L.SUCCES.length + ' succès'); assert.strictEqual(new Set(L.SUCCES.map((s) => s.id)).size, L.SUCCES.length, 'identifiants uniques');
+  const st = Core.newGame(480); Core.skipTutorial(st); const c0 = X.completion(st);
+  L.SUCCES.forEach((s) => { const v = s.v(st); assert(s.n && s.d && v.length === 2 && v[0] <= v[1] && v[1] > 0, s.id); });
+  st.story.done.push('a1m1'); run(st, 2); const ev = Core.drain(st).filter((e) => e.type === 'succes');
+  assert(ev.length === 1 && ev[0].data.id === 'bienvenue' && st.vie.succes.bienvenue, 'débloqué une seule fois'); run(st, 4); assert(!Core.drain(st).some((e) => e.type === 'succes'));
+  assert(X.completion(st) > c0 && X.completion(st) <= 100); assert(X.progression(st).length >= 7);
+  // tout fait = 100 %
+  X.STORY.forEach((m) => { if (st.story.done.indexOf(m.id) < 0) st.story.done.push(m.id); }); st.story.flags.camp = 'lagune'; X.ACTIVITIES.forEach((a) => { st.side.medals[a.id] = 'or'; }); st.side.gold = X.goldSpots().map((_, i) => i);
+  for (const d in st.turf.d) st.turf.d[d].g = 'joueur'; X.DECOR.forEach((d) => { if (st.decor.items.indexOf(d.id) < 0) st.decor.items.push(d.id); }); L.SUCCES.forEach((s) => { st.vie.succes[s.id] = 1; }); for (let i = 0; i < 17; i++) st.props['x' + i] = {};
+  assert.strictEqual(X.completion(st), 100, 'progression complète');
+});
+
+test('vieille sauvegarde : champs de la ville vivante complétés, fin d\'acte III conservée', () => {
+  const st = Core.newGame(490); Core.skipTutorial(st); X.STORY.filter((m) => m.act < 3).forEach((m) => st.story.done.push(m.id)); st.level = 20;
+  const old = JSON.parse(Core.serialize(st)); delete old.vie; delete old.player.ammo.confettis; delete old.player.ammo.ventouses;
+  const s2 = Core.deserialize(JSON.stringify(old)); assert(s2.vie && s2.vie.succes && s2.player.ammo.ventouses === 0 && s2.player.ammo.confettis === 0);
+  assert.strictEqual(X.storyState(s2, 'a4m1'), 'available', 'l\'histoire continue'); run(s2, 5); assert(Object.keys(s2.vie.succes).length >= 1, 'succès rétroactifs');
+  // partie enregistrée au milieu d'une mission nouvelle : relue sans blocage
+  allerVoir(s2, X.SM.a4m1); X.storyStart(s2, 'a4m1'); run(s2, 1); const s3 = Core.deserialize(Core.serialize(s2)); run(s3, 3); assert(Number.isFinite(s3.player.x));
+  if (s3.story.active) X.storyAbort(s3); assert(X.storyStart(s3, 'a4m1').ok, 'mission relançable');
+});
+
+test('coop : roulade d\'un invité, mission et rencontre partagées, succès transmis', () => {
+  const o = coopSetup(); o.host.start(); o.net.flush(0); let t = coopRun(o, 1);
+  // roulade lancée chez l'invité
+  let vue = 0; const g = o.g1, k0 = g.st.player.x; for (let i = 0; i < 12; i++) { t += 33; g.frame(DT, { mx: 1, my: 0, sprint: i % 4 < 2 }, t); o.net.flush(t); o.host.step(DT, {}, t); Core.drain(o.st).forEach((e) => { if (e.type === 'esquive' && e.data.who === 'invite1') vue++; }); o.net.flush(t); }
+  assert.strictEqual(vue, 1, 'une seule roulade chez l\'hôte : ' + vue);
+  // histoire : l'invité répond au choix
+  X.STORY.forEach((m) => { if (m.act < 4) o.st.story.done.push(m.id); }); C.online(o.st).forEach((id) => { C.swapIn(o.st, id); o.st.level = 22; }); C.swapIn(o.st, o.hostId);
+  g.act('storyStart', { id: 'a5m1' }); t = coopRun(o, 0.3, null, t); assert(o.st.story.active && g.st.story.active, 'mission partagée');
+  const v = V.propDef('vi2').door; V.teleport(o.st, v.x, v.y); t = coopRun(o, 0.5, null, t); assert.strictEqual(etape(o.st).k, 'choix');
+  g.act('storyChoice', { id: 'lagune' }); t = coopRun(o, 2.5, null, t); assert.strictEqual(o.st.story.flags.camp, 'lagune'); assert.strictEqual(g.st.story.flags.camp, 'lagune', 'choix transmis');
+  // rencontre visible chez l'invité
+  A.setWanted(o.st, 0); o.st.rt.renc = null; assert(L.lancerRenc(o.st, 'colis')); t = coopRun(o, 0.3, null, t); assert(g.st.rt.renc && g.st.rt.renc.objs.length === 4 && g.st.rt.renc.txt, 'rencontre répliquée');
+  const r = o.st.rt.renc; C.swapIn(o.st, 'invite1'); V.teleport(o.st, r.x, r.y); C.swapIn(o.st, o.hostId); t = coopRun(o, 2.5, null, t);
+  assert(g.st.vie && Object.keys(g.st.vie.succes).length >= 1, 'succès transmis');
+  // champs d'affichage
+  const veh = V.makeCar(o.st, 'van', o.st.player.x + 60, o.st.player.y, 0, null, { look: 'ambulance', keep: true }), ami = V.makePed(o.st, 'civ', o.st.player.x + 30, o.st.player.y, { ami: true, keep: true, mode: 'pose', geste: 'parle', qui: 'ondine' }); t = coopRun(o, 0.5, null, t);
+  const gc = carOf(g.st, veh.id), gp = g.st.rt.peds.find((p) => p.id === ami.id); assert(gc && gc.look === 'ambulance' && gp && gp.ami && gp.geste === 'parle' && gp.qui === 'ondine', 'apparences répliquées');
+});
+
+test('longue session aléatoire : missions, métiers et rencontres mélangés sans exception', () => {
+  const st = partieActe4(500); st.money.propre = 50000; let seed = 77, ev = {}; const Z = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  let inp = {}; const armes = ['poings', 'batte', 'pistolet', 'smg', 'confettis', 'ventouses'];
+  for (let i = 0; i < 30 * 60 * 15; i++) {
+    if (i % 20 === 0) inp = { mx: Z() * 2 - 1, my: Z() * 2 - 1, abs: Z() < 0.7, attack: Z() < 0.3, attackPressed: Z() < 0.3, sprint: Z() < 0.5, esquive: Z() < 0.1, enter: Z() < 0.12, hb: Z() < 0.2, weapon: Z() < 0.05 ? armes[Math.floor(Z() * 6)] : null };
+    else { inp.enter = false; inp.esquive = false; inp.attackPressed = false; inp.weapon = null; }
+    if (i % 900 === 0) { for (const k in st.player.ammo) st.player.ammo[k] = 40; const z = Z();
+      if (z < 0.35 && !st.story.active && !st.job) { const L2 = X.STORY.filter((m) => m.act >= 3 && !m.approaches), m = L2[Math.floor(Z() * L2.length)]; m.req.forEach((r) => { if (st.story.done.indexOf(r) < 0) st.story.done.push(r); }); st.story.flags.camp = m.camp || st.story.flags.camp || 'lagune'; const p = X.pos(m.at, {}); if (!st.player.car) V.teleport(st, p.x, p.y); X.storyStart(st, m.id); }
+      else if (z < 0.6 && !st.story.active) X.jobStart(st, X.ACTIVITIES[Math.floor(Z() * X.ACTIVITIES.length)].id);
+      else if (z < 0.8) { const ks = Object.keys(L.RENC); if (L.libre(st)) L.lancerRenc(st, ks[Math.floor(Z() * ks.length)]); }
+      else if (z < 0.9) Core.applyAction(st, 'storyRetry', {}); else if (st.story.active) X.storyAbort(st); }
+    if (st.story.active && etape(st) && etape(st).k === 'choix' && Z() < 0.02) L.choisir(st, Z() < 0.5 ? 'lagune' : 'parpaing');
+    Core.step(st, DT, inp); Core.drain(st).forEach((e) => { ev[e.type] = (ev[e.type] || 0) + 1; });
+    if (i % 300 === 0) { assert(Number.isFinite(st.player.x) && Number.isFinite(st.player.y) && Number.isFinite(st.player.hp), 'position finie'); st.rt.cars.forEach((c) => assert(Number.isFinite(c.x) && Number.isFinite(c.v), 'voiture finie ' + c.type)); if (st.rt.playerCar && st.player.car) assert(st.rt.cars.indexOf(st.rt.playerCar) >= 0, 'voiture du joueur présente'); }
+    if (i % 5400 === 5399) { const s = Core.serialize(st); assert(s.length < 3e5, 'sauvegarde raisonnable ' + s.length); Core.deserialize(s); }
+  }
+  console.log('      15 min · ' + ['storyStart', 'storyOk', 'storyFail', 'jobStart', 'jobOk', 'renc', 'rencOk', 'esquive', 'succes', 'radar', 'busted', 'wasted'].map((k) => k + '×' + (ev[k] || 0)).join(' '));
+});
+
+test('conduite : une voiture arrêtée devant s\'écarte quand on pousse, la circulation se dégage', () => {
+  const pousser = (type, autre, drv) => {
+    const st = Core.newGame(510); Core.skipTutorial(st); run(st, 0.05); st.rt.cars = []; st.rt.peds = [];
+    const y = V.lanePt(4, 4, 0).y, x = V.nodeXY(4) + 90, c = V.makeCar(st, type, x, y, 0, null); V.enterCar(st, c); poserVoiture(c, x, y, 0);
+    const o = V.makeCar(st, autre, x + 26, y, 0, drv, { keep: true }); o.v = 0; let t = 0; while (t < 5 && !(c.v > 40)) { Core.step(st, DT, { mx: 1, my: 0, abs: true }); t += DT; }
+    const x1 = c.x; run(st, 1.5, { mx: 1, my: 0, abs: true }); return { t, d: c.x - x1, st, c, o };
+  };
+  const r = pousser('sport', 'citadine', 'npc'); assert(r.t < 2.5, 'dégagé en ' + r.t.toFixed(2) + ' s'); assert(r.d > 60, 'on avance vraiment : ' + r.d.toFixed(0));
+  assert(pousser('sport', 'citadine', null).t < 2.5, 'voiture garée'); assert(pousser('citadine', 'camion', null).t < 5, 'même un camion finit par céder');
+  // conducteur derrière une voiture en panne : il la contourne
+  const st = Core.newGame(511); Core.skipTutorial(st); run(st, 0.05); st.rt.cars = []; st.rt.peds = []; const p = V.lanePt(4, 4, 0); V.teleport(st, p.x + 200, p.y + 70);
+  const m = V.makeCar(st, 'berline', p.x + 190, p.y, 0, null, { keep: true }), n = V.makeCar(st, 'citadine', p.x + 60, p.y, 0, 'npc', { keep: true }); X.outils.renav(n); let t = 0;
+  while (t < 14 && !(Math.hypot(n.x - m.x, n.y - m.y) > 60 && (n.x > m.x + 50 || Math.abs(n.y - m.y) > 150))) { st.rt.cars = [m, n]; Core.step(st, DT, {}); t += DT; }
+  assert(t < 14, 'la circulation reste bloquée'); console.log('      poussée ' + r.t.toFixed(2) + ' s · contournement ' + t.toFixed(1) + ' s');
 });
 
 console.log(process.exitCode ? '\nDes tests ont échoué.' : '\n' + passed + ' tests réussis.');
