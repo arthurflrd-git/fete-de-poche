@@ -16,6 +16,7 @@ const J = path.join(T, 'jeux'), specs = fs.existsSync(J) ? fs.readdirSync(J).fil
 if (!only.length) {
   jobs.push(['soirée entière', ['run.js', 'soiree']], ['socle', ['run.js', 'socle']]);
   ['carre', 'portes', 'beton'].forEach((n) => jobs.push([n, [n + '.test.js']]));
+  fs.readdirSync(T).filter((f) => /^gtc-.*\.test\.js$/.test(f)).forEach((f) => jobs.push([f, [f]]));
 }
 specs.filter((f) => !only.length || only.indexOf(f.replace('.test.js', '')) >= 0).forEach((f) => jobs.push(['jeux/' + f, [path.join('jeux', f)]]));
 Core.order.filter((id) => !only.length || only.indexOf(id) >= 0).forEach((id) => jobs.push(['parties ' + id, ['run.js', id]]));

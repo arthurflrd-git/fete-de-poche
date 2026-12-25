@@ -7,7 +7,7 @@ var GTC3D = (function () {
   var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
   var base = {}, k; for (k in BetonRender) base[k] = BetonRender[k];
   var V = BetonVille, T = V.T;
-  var ORDRE = ['ciel', 'monde', 'mobilier', 'vehicules', 'persos', 'effets', 'reperes'];
+  var ORDRE = ['ciel', 'monde', 'mobilier', 'vehicules', 'persos', 'effets', 'reperes', 'cinema'];
   var G = { parties: {}, pret: false, actif: false, voulu: true, erreur: null };
   var THREE, renderer, scene, camera, cv3, cvo, W = 1, H = 1, insts = [], ctx = null, haut = null;
   var OPT = { vue: '3d', gfx: 'auto', sens: 1 };
