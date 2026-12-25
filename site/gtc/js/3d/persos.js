@@ -14,7 +14,7 @@ GTC3D.parties.persos = function (ctx) {
     0, 13.75, -1.78, 0, 10.95, -1.78, 0, 8.45, -1.78, 0, 13.75, 1.78, 0, 10.95, 1.78, 0, 8.45, 1.78,
     0, 9.1, -0.88, 0, 4.95, -0.88, 0, 0.95, -0.88, 0, 9.1, 0.88, 0, 4.95, 0.88, 0, 0.95, 0.88, 0, 0, 0];
   /* teintes : 0 à 9 = palette de la personne, 10 et plus = couleurs fixes (voir le programme de la carte graphique) */
-  var PEAU = 0, HAUT = 1, HAUT2 = 2, JEAN = 3, CHAUS = 4, SEMEL = 5, CHEV = 6, ACC = 7, IRIS = 8, OEIL = 9, BLANC = 10, NOIR = 11, METAL = 12, BOIS = 13, OR = 14, VERRE = 15, ECRAN = 16;
+  var PEAU = 0, HAUT = 1, HAUT2 = 2, JEAN = 3, CHAUS = 4, SEMEL = 5, CHEV = 6, ACC = 7, IRIS = 8, OEIL = 9, BLANC = 10, NOIR = 11, METAL = 12, BOIS = 13, OR = 14, VERRE = 15, ECRAN = 16, ROUGE = 17;
 
   function borne(v, a, b) { return v < a ? a : v > b ? b : v; }
   function doux(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
@@ -218,7 +218,7 @@ GTC3D.parties.persos = function (ctx) {
   }
   function hanche(p) { return function (s) { return function (c, d) { return [BAS, s < 0 ? CUG : CUD, borne(p + c * 0.12 + d * s * 0.05, 0, 1)]; }; }; }
   function jambes(g, court) {
-    tube(g, [{ y: 10.55, f: 0.98, r: 0.95, l: 1.36, e: 2.4, b: BAS, c: VEN, w: 0.5 }, { y: 10, f: 1.04, r: 1.1, l: 1.5, e: 2.4, b: BAS, c: VEN, w: 0.2 }, { y: 9.2, f: 1.06, r: 1.28, l: 1.6, e: 2.4, b: BAS }, { y: 8.5, x: -0.03, f: 0.98, r: 1.24, l: 1.55, e: 2.4, b: BAS }, { y: 7.95, x: -0.05, f: 0.62, r: 0.85, l: 1.2, b: BAS, o: 0.92, bosse: -0.15 }], 14, JEAN, { haut: 1 });
+    tube(g, [{ y: 10.55, f: 0.98, r: 0.95, l: 1.36, e: 2.4, b: BAS, c: VEN, w: 0.5 }, { y: 10, f: 1.04, r: 1.1, l: 1.5, e: 2.4, b: BAS, c: VEN, w: 0.2 }, { y: 9.2, f: 1.06, r: 1.28, l: 1.6, e: 2.4, b: BAS }, { y: 8.5, x: -0.02, f: 0.98, r: 1.2, l: 1.5, e: 2.4, b: BAS }, { y: 7.85, x: -0.04, f: 0.84, r: 1.06, l: 0.72, e: 2.4, b: BAS }, { y: 7.85, x: -0.04, f: 0.84, r: 1.06, l: 0.72, e: 2.4, b: BAS, o: 0.95, bosse: -0.12 }], 14, JEAN, { haut: 1 }); // dernier anneau doublé : le dessous n'assombrit plus l'entrejambe
     [-1, 1].forEach(function (s) {
       var C = s < 0 ? CUG : CUD, T = s < 0 ? TIG : TID, z = s * 0.88, P = s < 0 ? PIG : PID, h = hanche(0.3)(s), h2 = hanche(0.72)(s);
       var haut = [{ y: 9.3, z: s * 0.8, f: 0.96, r: 1.16, l: 0.76, poids: h, o: 0.95 }, { y: 8.4, z: s * 0.84, f: 0.98, r: 1.12, l: 0.78, poids: h2, o: 0.95 }, { y: 7.5, z: z, x: 0.01, f: 0.93, r: 0.97, l: 0.77, b: C }];
@@ -299,6 +299,10 @@ GTC3D.parties.persos = function (ctx) {
     bonnet: function (g) { nuque(g); calotte(g, [[0, 0.42], [1.2, 0.34], [1.6, 0.22], [2.3, 0], [PI, -0.12]], function (az, el) { return 0.22 + 0.16 * Math.sin(el) + 0.02 * Math.sin(az * 12) + (el < 0.62 - Math.abs(az > PI ? az - 2 * PI : az) * 0.13 ? 0.07 : 0); }, ACC, 24, 6); },
     capuche: function (g) { calotte(g, [[0, 0.7], [0.5, 0.52], [0.85, 0.1], [1.05, -0.4], [1.3, -0.85], [PI, -0.95]], function (az, el) { return 0.42 + 0.16 * Math.max(0, -Math.cos(az)) + 0.05 * Math.sin(el); }, HAUT, 20, 8); tube(g, [{ y: 15.3, x: -0.35, f: 0.9, r: 0.95, l: 1.05, b: TET, c: POI, w: 0.5 }, { y: 14.7, x: -0.35, f: 1.05, r: 1.05, l: 1.35, b: POI, o: 0.9 }, { y: 14.3, x: -0.3, f: 0.9, r: 1, l: 1.4, b: POI, o: 0.8 }], 12, HAUT); },
     turban: function (g) { calotte(g, [[0, 0.4], [1, 0.3], [1.6, 0.12], [2.3, -0.1], [PI, -0.2]], function (az, el) { return 0.38 + 0.3 * Math.sin(Math.max(0, el)) + 0.07 * Math.sin(el * 16 + az * 1.5); }, ACC, 20, 9); bille(g, 0.75, 18.1, 0, 0.5, 0.42, 0.55, 8, 6, TET, HAUT2, 1); [-1, 1].forEach(function (s) { bille(g, 0.02, 15.95, s * 1.06, 0.12, 0.2, 0.12, 6, 5, TET, OR, 1); }); },
+    chantier: function (g) { // casque de chantier doré, visière courte et nervure
+      nuque(g); calotte(g, [[0, 0.36], [1.2, 0.34], [1.8, 0.28], [PI, 0.14]], function (az, el) { return 0.34 + 0.12 * Math.sin(el); }, ACC, 18, 6);
+      tube(g, [{ y: 17, x: 0.05, f: 1.75, r: 1.5, l: 1.42, e: 2.2, b: TET, q: -0.06, o: 0.6 }, { y: 17.14, x: 0.05, f: 1.78, r: 1.52, l: 1.44, e: 2.2, b: TET, q: -0.06 }, { y: 17.3, x: 0.05, f: 1.3, r: 1.42, l: 1.2, b: TET }], 16, ACC, { bas: 1 }); boite(g, 0.05, 18.35, 0, 1.7, 0.36, 0.34, TET, ACC, 1.2); boite(g, 1.32, 17.6, 0, 0.16, 0.5, 0.55, TET, HAUT2);
+    },
     hautdeforme: function (g) { nuque(g); tube(g, [{ y: 17.1, x: 0, f: 0.9, l: 0.85, b: TET, o: 0.6 }, { y: 17.12, x: 0, f: 1.85, r: 1.85, l: 1.6, b: TET, o: 0.8 }, { y: 17.24, x: 0, f: 1.88, r: 1.88, l: 1.62, b: TET }, { y: 17.26, x: 0, f: 1.22, r: 1.27, l: 1.08, b: TET, s: OR }, { y: 17.7, x: 0, f: 1.2, r: 1.25, l: 1.06, b: TET, s: ACC }, { y: 19.5, x: 0, f: 1.3, r: 1.34, l: 1.16, b: TET, bosse: 0.04 }], 16, ACC, { haut: 1 }); }
   };
 
@@ -336,8 +340,50 @@ GTC3D.parties.persos = function (ctx) {
       tubeX(g, [{ x: -1.5, h: 0.55, u: 0.3, d: 0.34, l: 0.24 }, { x: -1.35, h: 0.55, u: 0.38, d: 0.42, l: 0.29 }, { x: 1.7, h: 0.55, u: 0.36, d: 0.36, l: 0.28 }, { x: 2.5, h: 0.55, u: 0.28, d: 0.26, l: 0.22 }, { x: 2.6, h: 0.56, u: 0.13, d: 0.13, l: 0.13 }, { x: 3.5, h: 0.56, u: 0.13, d: 0.13, l: 0.13 }].map(function (a) { a.b = ARM; a.e = 3; return a; }), 10, METAL, { bas: 1, haut: 1 });
       boite(g, -0.1, -0.25, 0, 0.52, 1.2, 0.32, ARM, NOIR, 1.4, -0.2); boite(g, 1, -0.55, 0, 0.55, 1.7, 0.26, ARM, NOIR, 1.7, 0.22); boite(g, 2.05, 0, 0, 0.34, 0.75, 0.3, ARM, NOIR, 1.4);
       boite(g, -2.35, 0.62, 0, 1.8, 0.16, 0.16, ARM, METAL); boite(g, -3.2, 0.25, 0, 0.2, 1.1, 0.34, ARM, NOIR, 1.4); boite(g, 0.4, 1.02, 0, 1.3, 0.16, 0.24, ARM, NOIR, 1.6); boite(g, 1.2, 0.6, 0.3, 0.9, 0.16, 0.04, ARM, ACC);
-    }
+    },
+    canon: function (g) { // lance-confettis : gros tube rayé, pavillon évasé, réservoir rond rempli de papiers
+      tubeX(g, [[-2.1, 0.5], [-1.95, 0.66], [-0.6, 0.68, OR], [-0.35, 0.72, HAUT], [0.7, 0.72, BLANC], [1.2, 0.72, HAUT], [1.7, 0.72, BLANC], [2.2, 0.74, HAUT], [2.9, 0.86, OR], [3.5, 1.3], [3.75, 1.42]].map(function (q) { return { x: q[0], h: 0.7, u: q[1], d: q[1], l: q[1], b: ARM, s: q[2] }; }), 12, METAL, { bas: 1 });
+      tubeX(g, [{ x: 3.75, h: 0.7, u: 1.42, d: 1.42, l: 1.42, b: ARM, o: 0.9 }, { x: 3.4, h: 0.7, u: 1.05, d: 1.05, l: 1.05, b: ARM, o: 0.5 }, { x: 2.2, h: 0.7, u: 0.5, d: 0.5, l: 0.5, b: ARM, o: 0.25 }], 12, OR, { haut: 1 });
+      bille(g, -0.7, 1.95, 0, 0.92, 0.86, 0.86, 10, 7, ARM, ECRAN, 0.9); boite(g, -0.7, 1.3, 0, 0.6, 0.5, 0.6, ARM, NOIR);
+      [[0.5, 0.5, 0.5, OR], [-0.5, 0.35, 0.75, HAUT], [0.15, 0.75, -0.5, BLANC], [-0.2, 0.1, -0.92, HAUT], [0.75, 0, 0.55, BLANC], [-0.75, 0.55, -0.35, OR]].forEach(function (q, i) { boite(g, -0.7 + q[0] * 0.88, 1.95 + q[1] * 0.86, q[2] * 0.83, 0.34, 0.28, 0.28, ARM, q[3], 1.1, i); });
+      boite(g, -0.1, -0.35, 0, 0.55, 1.4, 0.36, ARM, NOIR, 1.4, -0.2); boite(g, 1.95, -0.3, 0, 0.5, 0.9, 0.4, ARM, NOIR, 1.4); boite(g, -2.5, 0.5, 0, 0.9, 0.5, 0.36, ARM, BOIS); boite(g, -3, 0.35, 0, 0.3, 1.5, 0.46, ARM, BOIS);
+    },
+    arc: function (g) { branches(g); tube(g, [{ y: -4.3, x: -1.05, f: 0.05, l: 0.05, b: ARM }, { y: 4.3, x: -1.05, f: 0.05, l: 0.05, b: ARM }], 4, BLANC); },
+    arctendu: function (g) { // la corde et la flèche suivent la main droite
+      branches(g); var C = [0.3, 7.25, 1.72], i, a, b, c, d, k;
+      [-1, 1].forEach(function (s) { a = []; b = []; for (i = 0; i < 4; i++) { c = Math.cos(i * PI / 2) * 0.05; d = Math.sin(i * PI / 2) * 0.05; a.push(g.pt(-1.05 + c, s * 4.3, d, ARM, ARM, 0, BLANC)); b.push(g.pt(C[0] + c, C[1], C[2] + d, MND, MND, 0, BLANC)); } for (i = 0; i < 4; i++) { k = (i + 1) % 4; g.tri(a[i], b[i], a[k]); g.tri(a[k], b[i], b[k]); g.tri(a[i], a[k], b[i]); g.tri(a[k], b[k], b[i]); } });
+      a = []; b = []; for (i = 0; i < 6; i++) { c = Math.cos(i * PI / 3) * 0.13; d = Math.sin(i * PI / 3) * 0.13; a.push(g.pt(2.6, c, d, ARM, ARM, 0, BOIS)); b.push(g.pt(C[0] + c, C[1], C[2] + d, MND, MND, 0, BOIS)); } for (i = 0; i < 6; i++) { k = (i + 1) % 6; g.tri(a[i], a[k], b[i]); g.tri(a[k], b[k], b[i]); g.tri(a[i], b[i], a[k]); g.tri(a[k], b[i], b[k]); }
+      tubeX(g, [{ x: 2.4, h: 0, u: 0.16, d: 0.16, l: 0.16, b: ARM }, { x: 2.8, h: 0, u: 0.3, d: 0.3, l: 0.3, b: ARM }, { x: 3.4, h: 0, u: 0.85, d: 0.85, l: 0.85, b: ARM }, { x: 3.5, h: 0, u: 0.88, d: 0.88, l: 0.88, b: ARM, bosse: -0.4 }], 10, ROUGE, { bas: 1, haut: 1 });
+    },
+    /* gestes : l'objet suit le pseudo-os « arme », placé par la pose */
+    plan: function (g) { // grande carte dépliée, dessinée des deux côtés ; face lue vers -X
+      var L = 6.4, H = 4.4, N = 4, i, j, s, P = [], nx = 12, ny = 8;
+      function quoi(u, v) { // rues, parc, lagune
+        if (v < 0.22 + 0.1 * Math.sin(u * 7)) return ECRAN; if (Math.abs(u - 0.3) < 0.04 || Math.abs(v - 0.55) < 0.05 || Math.abs(u - 0.72) < 0.04) return OR; if (u > 0.4 && u < 0.62 && v > 0.62 && v < 0.9) return IRIS; if (Math.abs(u - 0.86) < 0.05 && Math.abs(v - 0.8) < 0.07) return ACC; return BLANC;
+      }
+      for (s = 0; s < 2; s++) for (i = 0; i < nx; i++) for (j = 0; j < ny; j++) { P = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(function (q) { var u = q[0] / nx, v = q[1] / ny, pl = u * N, f = pl - Math.floor(pl), z = Math.floor(pl) % 2 ? 1 - f : f; return g.pt((z - 0.5) * 0.7 + (s ? 0.03 : -0.03), (v - 0.5) * H, (u - 0.5) * L, ARM, ARM, 0, s ? BLANC : quoi((i + 0.5) / nx, (j + 0.5) / ny), Math.floor((i + 0.5) / nx * N) % 2 ? 0.82 : 1); }); g.tri(P[0], P[1], P[2], !s); g.tri(P[0], P[2], P[3], !s); }
+    },
+    butin: function (g) { // gros sac noué du voleur
+      tube(g, [{ y: -3, f: 1.1, l: 1.2, b: ARM, o: 0.7, bosse: -0.2 }, { y: -2.5, f: 1.9, l: 2, b: ARM, o: 0.8 }, { y: -1.2, f: 2.3, l: 2.5, b: ARM }, { y: 0.2, f: 1.9, l: 2.1, b: ARM }, { y: 1.3, f: 1, l: 1.1, b: ARM }, { y: 1.8, f: 0.46, l: 0.46, b: ARM, s: OR }, { y: 2.15, f: 0.46, l: 0.46, b: ARM, s: BOIS }, { y: 3, f: 1.05, l: 1, b: ARM, o: 0.9, bosse: -0.6 }], 12, BOIS, { bas: 1, haut: 1 });
+      boite(g, -2.05, -1, 0.5, 0.5, 1.5, 1.6, ARM, ACC, 1.2, 0.1); boite(g, -1.5, -2, -1.2, 0.9, 1.1, 1.1, ARM, JEAN, 1.6, -0.2);
+    },
+    guitare: function (g) { // manche vers +X, table vers +Z
+      function disque(x, z, rx, ry, slot, o) { var k = g.pt(x, 0, z, ARM, ARM, 0, slot, o), r = [], i; for (i = 0; i < 14; i++) r.push(g.pt(x + Math.cos(i / 14 * 2 * PI) * rx, Math.sin(i / 14 * 2 * PI) * ry, z, ARM, ARM, 0, slot, o)); for (i = 0; i < 14; i++) g.tri(k, r[i], r[(i + 1) % 14], z < 0); }
+      function caisse(x, rx, ry) { var i, a = [], b = []; for (i = 0; i < 14; i++) { var c = x + Math.cos(i / 14 * 2 * PI) * rx, d = Math.sin(i / 14 * 2 * PI) * ry; a.push(g.pt(c, d, -0.5, ARM, ARM, 0, BOIS, 0.6)); b.push(g.pt(c, d, 0.5, ARM, ARM, 0, BOIS, 0.6)); } for (i = 0; i < 14; i++) { var k = (i + 1) % 14; g.tri(a[i], a[k], b[i]); g.tri(a[k], b[k], b[i]); } disque(x, 0.5, rx, ry, BOIS, 1.9); disque(x, -0.5, rx, ry, BOIS, 0.8); }
+      caisse(-1.1, 1.75, 1.95); caisse(1.1, 1.35, 1.45); disque(0.45, 0.53, 0.58, 0.58, NOIR); boite(g, -1.5, 0, 0.58, 0.3, 1.3, 0.16, ARM, NOIR);
+      boite(g, 4.6, 0, 0.42, 5, 0.52, 0.3, ARM, NOIR, 1.6); boite(g, 7.5, 0, 0.36, 1.2, 0.95, 0.26, ARM, BOIS, 0.8); [-0.15, 0, 0.15].forEach(function (y) { boite(g, 2.8, y, 0.62, 8.6, 0.035, 0.03, ARM, BLANC); });
+      [-1, 1].forEach(function (s) { boite(g, 7.3, s * 0.6, 0.36, 0.22, 0.3, 0.2, ARM, METAL, 2); boite(g, 7.8, s * 0.6, 0.36, 0.22, 0.3, 0.2, ARM, METAL, 2); });
+    },
+    part: function (g) { // part de pizza, pointe vers +X
+      var h = 0.16, T = [[1.5, 0], [-1, 1], [-1, -1]], a = T.map(function (q) { return g.pt(q[0], h, q[1], ARM, ARM, 0, OR, 1.15); }), b = T.map(function (q) { return g.pt(q[0], -h, q[1], ARM, ARM, 0, BOIS, 1.2); }); g.tri(a[0], a[2], a[1]); g.tri(b[0], b[1], b[2]);
+      [[0, 1], [1, 2], [2, 0]].forEach(function (e) { g.triExt(a[e[0]], a[e[1]], b[e[0]], 0, 0, 0); g.triExt(a[e[1]], b[e[1]], b[e[0]], 0, 0, 0); });
+      boite(g, -1.1, 0.06, 0, 0.46, 0.5, 2.3, ARM, BOIS, 1.5); [[0.5, 0.1], [-0.3, 0.45], [-0.45, -0.4]].forEach(function (q) { boite(g, q[0], h + 0.05, q[1], 0.46, 0.1, 0.46, ARM, ROUGE, 1.1, 0); });
+    },
+    baguettes: function (g) { [[MNG, -1], [MND, 1]].forEach(function (q) { tubeX(g, [{ x: -0.4, h: 7.3, u: 0.12, d: 0.12, l: 0.12, z: q[1] * 1.7, b: q[0] }, { x: 3.6, h: 7.3, u: 0.1, d: 0.1, l: 0.1, z: q[1] * 1.7, b: q[0], s: BLANC }, { x: 3.65, h: 7.3, u: 0.42, d: 0.42, l: 0.42, z: q[1] * 1.7, b: q[0] }, { x: 4.3, h: 7.3, u: 0.42, d: 0.42, l: 0.42, z: q[1] * 1.7, b: q[0], bosse: 0.12 }], 7, BOIS, { bas: 1, haut: 1 }); }); }
   };
+  function branches(g) { // arc à double courbure, poignée au centre, flèches vers +X
+    tube(g, [[-4.6, -0.45, 0.12], [-4.3, -1.05, 0.13], [-3.6, -0.85, 0.17], [-2.2, 0.05, 0.22, HAUT], [-1, 0.32, 0.26, NOIR], [-0.6, 0.2, 0.3], [0.6, 0.2, 0.3, HAUT], [1, 0.32, 0.26, BOIS], [2.2, 0.05, 0.22], [3.6, -0.85, 0.17], [4.3, -1.05, 0.13], [4.6, -0.45, 0.12]].map(function (q) { return { y: q[0], x: q[1], f: q[2], l: q[2] * 1.3, b: ARM, s: q[3] }; }), 7, BOIS, { bas: 1, haut: 1 });
+  }
   /* ---------- silhouette légère : au loin et pour toutes les ombres ---------- */
   function faireSimple() {
     var g = new Geo();
@@ -363,7 +409,7 @@ GTC3D.parties.persos = function (ctx) {
     m.onBeforeCompile = function (sh) {
       sh.uniforms.tOs = { value: tex };
       sh.vertexShader = TETE_V + 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec3 vInfo;\n' +
-        'vec4 fixe(float s) { return s < 10.5 ? vec4(0.62, 0.6, 0.56, 0.6) : s < 11.5 ? vec4(0.016, 0.016, 0.02, 0.5) : s < 12.5 ? vec4(0.06, 0.065, 0.08, 0.3) : s < 13.5 ? vec4(0.3, 0.14, 0.05, 0.55) : s < 14.5 ? vec4(0.62, 0.36, 0.06, 0.3) : s < 15.5 ? vec4(0.012, 0.02, 0.035, 0.12) : vec4(0.35, 0.62, 0.8, 0.4); }\n' + sh.vertexShader
+        'vec4 fixe(float s) { return s < 10.5 ? vec4(0.62, 0.6, 0.56, 0.6) : s < 11.5 ? vec4(0.016, 0.016, 0.02, 0.5) : s < 12.5 ? vec4(0.06, 0.065, 0.08, 0.3) : s < 13.5 ? vec4(0.3, 0.14, 0.05, 0.55) : s < 14.5 ? vec4(0.62, 0.36, 0.06, 0.3) : s < 15.5 ? vec4(0.012, 0.02, 0.035, 0.12) : s < 16.5 ? vec4(0.35, 0.62, 0.8, 0.4) : vec4(0.48, 0.02, 0.025, 0.35); }\n' + sh.vertexShader
         .replace('#include <beginnormal_vertex>', 'os(); vec3 objectNormal = normalize(vec3(dot(mA.xyz, normal), dot(mB.xyz, normal), dot(mC.xyz, normal)));')
         .replace('#include <begin_vertex>', PLACE +
           'vec4 pl0 = lire(54.0), pl1 = lire(55.0), pl2 = lire(56.0); float sl = aTon.x; vec4 cl = sl > 9.5 ? fixe(sl) : vec4(lire(54.0 + sl).rgb, sl < 0.5 ? 0.62 : sl < 3.5 ? 0.88 : sl < 5.5 ? 0.6 : sl < 7.5 ? 0.7 : 0.25);\n' +
@@ -418,6 +464,15 @@ GTC3D.parties.persos = function (ctx) {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.name = 'persos-contact'; scene.add(m); return m;
   })();
 
+  /* balles des jongleurs : positions calculées avec la pose */
+  var MAXB = 12, nB = 0, ballesM = (function () {
+    var m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), MAXB), c = new THREE.Color(), i; for (i = 0; i < MAXB; i++) m.setColorAt(i, c.set(['#D0263A', '#E0A81E', '#1F8FB8'][i % 3]).convertSRGBToLinear());
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.visible = false; m.name = 'persos-balles'; scene.add(m); return m;
+  })(), ba = ballesM.instanceMatrix.array;
+  function balle(x, y, z, r) { // (x, y, z) dans le repère de la poitrine
+    if (nB >= MAXB) return; var k = nB++ * 16, T = POI * 12; ba[k] = ba[k + 5] = ba[k + 10] = r; ba[k + 15] = 1; ba[k + 12] = M[T] * x + M[T + 1] * y + M[T + 2] * z + M[T + 3]; ba[k + 13] = M[T + 4] * x + M[T + 5] * y + M[T + 6] * z + M[T + 7]; ba[k + 14] = M[T + 8] * x + M[T + 9] * y + M[T + 10] * z + M[T + 11];
+  }
+
   /* ================= apparence stable ================= */
   var teintes = {}, tmpC = new THREE.Color();
   function lin(hex) { // couleur linéaire, claire adoucie pour éviter la surexposition ; gardée en mémoire
@@ -455,6 +510,17 @@ GTC3D.parties.persos = function (ctx) {
     else if (genre === 'zezette') { A.haut = 'veste'; A.coiffe = 'capuche'; cheveux = '#235A66'; sec = '#1D2230'; jean = '#1D2230'; A.objs.push('lunettes', 'sacoche'); A.h = 0.93; A.gros = 0.94; A.fem = true; }
     else if (genre === 'mollet') { A.haut = 'chemise'; A.coiffe = 'kepi'; haut = '#5B5344'; sec = '#A9BBD0'; acc = '#152238'; jean = '#3A3A44'; A.gros = 1.12; A.ven = 1.15; A.fem = false; }
     else if (genre === 'baron') { A.haut = 'veste'; A.coiffe = 'hautdeforme'; haut = '#2A1C36'; sec = '#D0A03A'; acc = '#1B1424'; cheveux = '#9A9690'; jean = '#1E1A28'; chaus = '#111216'; A.h = 1.02; A.gros = 1.05; A.fem = false; }
+    else if (genre === 'ondine') { A.haut = 'veste'; A.coiffe = 'kepi'; cheveux = '#2E1D14'; haut = '#1C6E68'; sec = '#D8D2C4'; acc = '#C9C4BA'; jean = '#1C2A44'; chaus = '#22222A'; A.h = 0.99; A.gros = 1; A.fem = true; }
+    else if (genre === 'pelagie') { A.haut = 'veste'; A.coiffe = 'bonnet'; cheveux = '#74321C'; acc = '#6B2F8A'; sec = '#D8D2C4'; jean = '#2A2B34'; A.objs.push('lunettes', 'sacoche'); A.h = 0.94; A.gros = 0.95; A.fem = true; }
+    else if (genre === 'parpaing') { A.haut = 'veste'; A.coiffe = 'chantier'; acc = '#C98A1E'; cheveux = '#4A2D1A'; sec = '#20242E'; jean = '#3A3A44'; chaus = '#5A3620'; A.h = 1.02; A.gros = 1.14; A.epa = 1.02; A.fem = true; }
+    else if (genre === 'mime') { peau = '#D8D6D2'; A.haut = 'veste'; A.motif = 1; haut = '#C9C7C2'; sec = '#15161C'; jean = '#15161C'; chaus = '#111216'; sem = '#111216'; A.haut = 'tshirt'; A.coiffe = 'bonnet'; acc = '#A11D2C'; cheveux = '#17110F'; A.gros = 0.94; A.ven = 0.95; }
+    else if (genre === 'voleur') { A.haut = 'tshirt'; A.motif = 1; haut = '#1C1D26'; sec = '#B9B4AA'; jean = '#1B1C24'; acc = '#15161C'; A.coiffe = 'bonnet'; A.objs.push('foulard'); chaus = '#22222A'; A.gros = 0.98; A.ven = 1; }
+    else if (genre === 'touriste') { A.haut = 'chemise'; A.motif = 2; sec = '#E3C04B'; A.bas = 'short'; jean = '#7C6A4E'; A.coiffe = 'chapeau'; acc = '#B08D55'; A.objs.push('lunettes', 'sacoche'); chaus = '#5A3620'; A.gros = 1.16; A.ven = 1.14; A.fem = false; }
+    else if (genre === 'mamie') { A.haut = 'robe'; A.bas = 'short'; jean = haut; A.motif = choix([2, 7]); sec = '#D8D2C4'; A.coiffe = choix(['chignon', 'volume']); cheveux = choix(['#9A9690', '#B5AFB8', '#8E86A0']); acc = '#A8507A'; A.objs.push('lunettes'); A.h = 0.88; A.gros = 1.16; A.ven = 1.1; A.han = 1.1; A.epa = 0.9; A.fem = true; }
+    else if (genre === 'musicien') { A.haut = 'uniforme'; A.coiffe = 'kepi'; haut = '#B8283A'; sec = '#C9962E'; acc = '#B8283A'; jean = '#C4C0B4'; chaus = '#111216'; sem = '#0E0F13'; A.gros = Math.min(A.gros, 1.12); }
+    else if (genre === 'enfant') { // tête plus grande, membres courts
+      A.haut = 'tshirt'; A.bas = 'short'; A.motif = 1; sec = '#D8D2C4'; jean = choix(SHORTS); A.coiffe = choix(['casquette', 'volume', 'court']); acc = '#A8322F'; A.objs.push('sacdos'); A.h = 0.66; A.gros = 1.02; A.epa = 0.9; A.han = 0.98; A.ven = 1; A.mem = 1.02; A.tet = 1.36;
+    }
     else { // passants
       var r = alea(); A.coiffe = fem ? choix(['long', 'chignon', 'carre', 'tresses', 'volume', 'chapeau', 'long', 'court']) : choix(['court', 'degrade', 'casquette', 'volume', 'bonnet', 'chapeau', 'court', 'tresses']);
       if (fem) A.haut = r < 0.34 ? 'robe' : r < 0.6 ? 'tshirt' : r < 0.8 ? 'veste' : 'chemise'; else A.haut = r < 0.42 ? 'tshirt' : r < 0.74 ? 'chemise' : 'veste';
@@ -505,7 +571,7 @@ GTC3D.parties.persos = function (ctx) {
   var P = {
     px: 0, py: 0, pz: 0, pr: 0, pl: 0, pt: 0, tr: 0, tl: 0, tt: 0, hr: 0, hl: 0, ht: 0,
     dx: 0, dy: 0, dz: 0, da: 0, db: 0, dc: 0, gx: 0, gy: 0, gz: 0, ga: 0, gb: 0, gc: 0,
-    ex: 0, ey: 0, ez: 0, ep: 0, el: 0, fx: 0, fy: 0, fz: 0, fp: 0, fl: 0, kd: 0, kg: 0,
+    ex: 0, ey: 0, ez: 0, ep: 0, el: 0, fx: 0, fy: 0, fz: 0, fp: 0, fl: 0, kd: 0, kg: 0, lib: 0,
     wx: 1, wy: 0, wz: 0, deux: 0, dl: 0, inc: 0, haut: 0, av: 0
   }; // e* = pied droit, f* = pied gauche ; d*, g* = mains ; *a *b *c = direction du coude
   function mD(k, x, y, z, a, b, c) { if (k <= 0) return; P.dx += (x - P.dx) * k; P.dy += (y - P.dy) * k; P.dz += (z - P.dz) * k; P.da += (a - P.da) * k; P.db += (b - P.db) * k; P.dc += (c - P.dc) * k; }
@@ -539,6 +605,7 @@ GTC3D.parties.persos = function (ctx) {
   function calculer(E, A, o, dt, t) {
     var v = E.v, m = doux(v / 11), r = doux((v - 58) / 55), sp = doux((v - 125) / 60), C = table(TC, v), S = Math.min(table(TS, v), C * 0.62), duty = S / C, ph = E.ph, w2 = 2 * PI * ph, s = Math.sin(t * 1.7 + E.r * 9), s2 = Math.sin(t * 0.53 + E.r * 20), g = E.g;
     var larg = 1.78 * A.epa, rx = E.dm, cx = Math.cos(rx), sx = Math.sin(rx), k, a, q;
+    ACCES.on = ACCES.main = 0;
     /* repos */
     P.px = 0; P.py = -0.1 + s * 0.025; P.pz = s2 * 0.16; P.pr = 0; P.pl = s2 * 0.03; P.pt = 0; P.tr = 0.02 - s * 0.012; P.tl = -s2 * 0.035; P.tt = s2 * 0.05; P.hr = -0.03 + s * 0.01; P.hl = 0; P.ht = 0; P.kd = 0.12; P.kg = 0.12;
     P.ex = -0.2; P.ey = 0; P.ez = 1.06; P.ep = 0; P.el = 0.16; P.fx = 0.28; P.fy = 0; P.fz = -1.06; P.fp = 0; P.fl = 0.16; P.inc = 0; P.haut = 0; P.av = 0; P.deux = 0; P.dl = 0; P.wx = 0.5; P.wy = -0.8; P.wz = 0;
@@ -576,17 +643,27 @@ GTC3D.parties.persos = function (ctx) {
     }
     /* esquive : plongeon de côté, bras écartés */
     if (g.esq > 0.001) { k = g.esq; P.tr -= 0.4 * k; P.py += (-1.5 + Math.sin(borne(E.esqT / 0.5, 0, 1) * PI) * 2) * k; mD(k, 2.4, 14.6, 4.2, -0.6, -0.3, 0.7); mG(k, 2.1, 15.4, -4.2, -0.6, -0.3, -0.7); pieds(k * 0.7, -4.2, 1, 0.9, -0.8, 3.4, 0.2, -0.9, 0.2); }
+    /* étourdi : genoux mous, bras qui cherchent l'équilibre, tête qui tourne */
+    if (g.etour > 0.001) {
+      k = g.etour; q = t * 5.2 + E.r * 9; a = Math.sin(q); P.py -= (0.75 + 0.25 * Math.sin(q * 2)) * k; P.pz += a * 0.55 * k; P.pl += a * 0.12 * k; torse(k, -0.1 + Math.cos(q) * 0.14, a * 0.2, Math.sin(q * 0.5) * 0.3); tete(k, 0.16 * Math.cos(q + 1), 0.34 * Math.sin(q + 1), 0.3 * Math.sin(q * 0.5 + 2));
+      mD(k, 1.4 + Math.cos(q) * 0.9, 12.6 + a * 1.5, 4.7, -0.5, -0.7, 0.4); mG(k, 1.4 - Math.cos(q) * 0.9, 12.6 - a * 1.5, -4.7, -0.5, -0.7, -0.4); pieds(k, -0.7, 0, 1.35, 0, 0.8, 0, -1.35, 0); P.kd = P.kg = 0.1;
+    }
+    if (g.geste > 0.001) gestes(E, g.geste, m, t, s, larg);
     /* arme portée au repos */
-    var arm = E.arme;
+    var arm = E.arme, deuxM = arm === 3 || arm === 4;
     if (arm === 1) { k = g.arme; mD(k, 1.7 + P.dx * 0.12, 12.35, larg + 0.45, -0.7, -1, 0.5); arme(1, -0.55, 0.82, -0.02); }
     else if (arm === 2) { arme(1, 0.28 + 0.4 * r, -0.95 + 0.35 * r, -0.12); mD(g.arme * (1 - m) * 0.8, 0.9, 9.1, larg + 0.35, -1, 0, 0.5); }
-    else if (arm === 3) { mD(g.arme, 1.5 + P.dx * 0.1, 11.35, 1.75, -0.8, -0.4, 0.9); arme(1, 0.72, -0.38, -0.58); P.deux = g.arme; P.dl = 1.95; }
+    else if (deuxM) { mD(g.arme, 1.5 + P.dx * 0.1, arm === 4 ? 10.9 : 11.35, 1.75, -0.8, -0.4, 0.9); arme(1, 0.72, arm === 4 ? 0.12 : -0.38, -0.58); P.deux = g.arme; P.dl = 1.95; }
+    else if (arm === 5) { mG(g.arme * (1 - m * 0.4), 1.5, 9.6, -larg - 0.75, -0.9, -0.1, -0.7); arme(1, 0.9, -0.42, 0.1); }
     /* visée */
     if (g.vise > 0.001 && arm > 1) {
       k = g.vise; q = E.recul; P.hr = mel(P.hr, -0.02, k); P.ht = mel(P.ht, 0, k); P.pr *= 1 - k; P.pt *= 1 - k; P.pl *= 1 - k * 0.7; P.py -= 0.35 * k; P.dl = arm === 2 ? 0.05 : 1.95;
       if (m < 0.99) { a = k * (1 - m); pieds(a, -1.5, 0, 1.15, 0, 1.35, 0, -1.05, 0); P.el = 0.45 * a; P.fl = 0.05 * a; }
+      if (arm === 5) { // archer : épaule gauche en avant, corde tirée jusqu'à la joue ; la main s'ouvre au départ de la flèche
+        torse(k, -0.02, 0, -0.95); mGt(k, -0.95, 6.1 - q * 0.3, 14.1, -0.55, -0.1, -0.6, -1); mDt(k, -0.95, 0.55 - q * 1.3, 14.75 + q * 0.2, 0.75 + q * 0.6, -1, 0.15, 0.5); arme(k, 0.58, 0.02, -0.81); P.ht += 0.95 * k; P.hl = 0.06 * k; P.deux = 0;
+      } else
       if (arm === 2) { torse(k, -0.05 + q * 0.07, 0, 0.1); mD(k, 4.35 - q * 0.9, 14.35 + q * 0.75, 0.32, -0.15, -0.8, 0.9); arme(k, 1, q * 0.35, -0.02); P.ht -= 0.1 * k; P.deux = mel(P.deux, 1, k); P.ga = mel(P.ga, 0, k); }
-      else { torse(k, -0.09 + q * 0.03, 0, -0.42); mD(k, 1.95 - q * 0.35, 13.55 + q * 0.12, 1.15, -0.4, -0.7, 0.9); arme(k, 0.905, q * 0.03, -0.425); P.ht += 0.42 * k; P.hl = 0.1 * k; P.deux = mel(P.deux, 1, k); }
+      else { torse(k, -0.09 + q * (arm === 4 ? 0.16 : 0.03), 0, -0.42); mD(k, 1.95 - q * (arm === 4 ? 1.1 : 0.35), (arm === 4 ? 11.5 : 13.55) + q * 0.12, 1.15, -0.4, -0.7, 0.9); arme(k, 0.905, q * 0.03, -0.425); P.ht += 0.42 * k; P.hl = 0.1 * k; P.deux = mel(P.deux, 1, k); }
     } else if (arm > 1 && E.recul > 0.01) P.dy += E.recul * 0.4;
     /* poings : garde puis coups enchaînés */
     if (g.combat > 0.001) { k = g.combat; mD(k, 2.4, 13.9 + s * 0.05, 0.95, -0.4, -1, 0.5); mG(k, 3, 14 + s * 0.05, -0.85, -0.4, -1, -0.5); torse(k * (1 - r), -0.12, 0, -0.18); P.py -= 0.4 * k; a = k * (1 - m); pieds(a, -1.5, 0, 1.05, 0, 1.4, 0, -0.95, 0); P.el = 0.5 * a; }
@@ -613,6 +690,8 @@ GTC3D.parties.persos = function (ctx) {
     } else if (o.assis === 2) { // assis au volant du bateau
       P.px = P.pz = P.pt = P.pl = 0; P.pr = 0.12; torse(1, -0.02, 0, 0); tete(1, 0, 0, P.ht * 0.7); mD(1, 4.1, 3.9, 1.35, -0.3, -1, 0.7); mG(1, 4.1, 3.9, -1.35, -0.3, -1, -0.7); pieds(1, 4.9, 7.6, 1.1, 0.12, 4.6, 7.6, -1.1, 0.12); P.kd = P.kg = 0.2; P.py = 1.3;
     } else if (o.assis === 3) { torse(1, -0.06, 0, 0); P.pt = 0; mD(1, 3.6, 11.9, 1.15, -0.4, -1, 0.7); mG(1, 3.6, 11.9, -1.15, -0.4, -1, -0.7); pieds(1, -0.3, 0, 1.35, 0, 0.5, 0, -1.35, 0); P.py = -0.35; }
+    else if (o.assis === 4) { P.pt = 0; pieds(1, -0.4, 0, 1.25, 0, 0.5, 0, -1.25, 0); P.py = -0.3 + Math.abs(Math.sin(t * 4.2 + E.r)) * 0.3; } // debout sur un plateau, en rythme
+    else if (o.assis === 5) { P.px = P.pz = P.pt = 0; P.pl = s2 * 0.04; P.pr = 0.08; torse(1, -0.04 + s * 0.02, s2 * 0.05, 0); tete(1, 0, s2 * 0.08, Math.sin(t * 0.7 + E.r * 9) * 0.6); mD(1, 3.3, 2.3, 1.2, -0.3, -0.6, 1); mG(1, 3.3, 2.3, -1.2, -0.3, -0.6, -1); pieds(1, 3.9, 7.4, 0.8, 0, 3.8, 7.4, -0.8, 0); P.kd = P.kg = 0.05; P.py = 1.3; } // banquette, mains sur les genoux
     /* chute, au sol, relevé */
     if (E.sol > 0.001) {
       q = E.sol; var dos = E.koSens, lev2 = E.releve ? Math.sin(PI * q) : 0; a = E.releve ? doux((q - 0.3) / 0.65) : q * q; k = E.releve ? doux(q * 1.4) : doux(q * 1.6);
@@ -622,17 +701,27 @@ GTC3D.parties.persos = function (ctx) {
       if (E.releve && lev2 > 0) { a = lev2 * (1 - a); P.py -= 4.6 * a; torse(a, -0.75, 0, 0.1); pieds(a, -1.9, 0.9, 1.1, -0.9, 1.9, 0, -1.1, 0); mD(a, 3.6, 10.2, 1.7, -0.5, 0.2, 1); mG(a, 3.4, 10.4, -1.5, -0.5, 0.2, -1); tete(a, 0.25, 0, 0); P.px -= 0.9 * a; } else P.py -= 1.6 * Math.sin(PI * q);
     }
 
+    /* roulade : le corps se met en boule et fait un tour complet vers l'avant, puis se redresse */
+    var rou1 = 0, pvx = 0, pvy = 0, b;
+    if (E.roT > 0) {
+      q = Math.min(1, E.roT / 0.35); rou1 = doux(q / 0.16) * (1 - doux((E.roT - 0.35) / 0.17)); k = rou1; P.inc = q < 1 ? -2 * PI * (q + 0.07 * Math.sin(2 * PI * q)) : 0;
+      P.px = mel(P.px, -0.5, k); P.pz *= 1 - k; P.pt *= 1 - k; P.pl *= 1 - k; P.py = mel(P.py, -4.5, k); P.pr = mel(P.pr, -0.55, k); torse(k, -1.35, 0, 0); tete(k, -0.75, 0, 0); P.hl *= 1 - k; P.av *= 1 - k; P.deux *= 1 - k;
+      a = doux((q - 0.1) / 0.2) * doux((1.05 - q) / 0.3); // bras lancés vers le sol, puis serrés sur les tibias
+      mD(k, mel(3.6, 3.3, a), mel(13.6, 9.9, a), 1.6, -0.2, -0.2, 1); mG(k, mel(3.6, 3.3, a), mel(13.6, 9.9, a), -1.6, -0.2, -0.2, -1); b = 1.9 * doux((q - 0.06) / 0.2) * doux((1 - q) / 0.22); pieds(k, 0.7, 0.15 + b, 0.85, -0.3 * b, 0.5, 0.15 + b, -0.85, -0.3 * b); P.kd = mel(P.kd, 0.18, k); P.kg = mel(P.kg, 0.18, k);
+      pvx = 0.9; pvy = 5.4;
+    }
+
     /* ----- os ----- */
-    var hh = A.h, ca = Math.cos(E.a), sa = Math.sin(E.a), Z = RAC * 12, ci = Math.cos(P.inc + o.tan), si = Math.sin(P.inc + o.tan), cr = Math.cos(o.rou), sr = Math.sin(o.rou), dec = P.av + (P.inc > 0 ? 1 : -1) * Math.abs(Math.sin(P.inc)) * 4.5;
+    var sg2 = o.assis === 1 || o.assis === 2 || o.assis === 5, hh = A.h, ca = Math.cos(E.a), sa = Math.sin(E.a), Z = RAC * 12, ci = Math.cos(P.inc + o.tan), si = Math.sin(P.inc + o.tan), cr = Math.cos(o.rou), sr = Math.sin(o.rou), dec = E.roT > 0 ? P.av - (pvx * ci - pvy * si - pvx) * rou1 : P.av + (P.inc > 0 ? 1 : -1) * Math.abs(Math.sin(P.inc)) * 4.5;
     var X0 = E.x + ca * dec * hh, Z0 = E.y + sa * dec * hh, Y0 = E.h + P.haut * hh; // racine : cap a, puis bascule de la chute
     M[Z] = ca * ci * hh; M[Z + 1] = (-ca * si * cr - sa * sr) * hh; M[Z + 2] = (ca * si * sr - sa * cr) * hh; M[Z + 3] = X0; M[Z + 4] = si * hh; M[Z + 5] = ci * cr * hh; M[Z + 6] = -ci * sr * hh; M[Z + 7] = Y0;
     M[Z + 8] = sa * ci * hh; M[Z + 9] = (-sa * si * cr + ca * sr) * hh; M[Z + 10] = (sa * si * sr + ca * cr) * hh; M[Z + 11] = Z0;
-    var by = 9.3 + P.py; if (o.assis === 1 || o.assis === 2) by = P.py; // assis : le bassin est posé au point donné
+    var by = 9.3 + P.py; if (sg2) by = P.py; // assis : le bassin est posé au point donné
     osE(BAS, RAC, P.px, by, P.pz, P.pt - rx * 0.6, P.pl, P.pr);
     osE(VEN, BAS, 0, 1.2, 0, (P.tt - P.pt) * 0.45 + rx * 0.3, P.tl * 0.5, P.tr * 0.5); osE(POI, VEN, 0, 1.7, 0, (P.tt - P.pt) * 0.55 + rx * 0.3, P.tl * 0.5, P.tr * 0.5);
     osE(COU, POI, -0.1, 2.5, 0, P.ht * 0.35, P.hl * 0.4, P.hr * 0.4 - P.tr * 0.35); osE(TET, COU, 0.1, 0.7, 0, P.ht * 0.65, P.hl * 0.6, P.hr * 0.6 - P.tr * 0.35);
     /* jambes : depuis le bassin tourné, cibles dans le repère de la racine */
-    var B = BAS * 12, i3, hx, hy, hz, lx, lz, dy0 = o.assis === 1 || o.assis === 2 ? -9.3 + 0.95 : 0.95;
+    var B = BAS * 12, i3, hx, hy, hz, lx, lz, dy0 = sg2 ? -9.3 + 0.95 : 0.95;
     for (i3 = -1; i3 <= 1; i3 += 2) {
       var hl = i3 * 0.88 * A.han, wx = M[B] * 0 + M[B + 1] * -0.2 + M[B + 2] * hl + M[B + 3] - X0, wy = M[B + 5] * -0.2 + M[B + 6] * hl + M[B + 7] - Y0, wz = M[B + 9] * -0.2 + M[B + 10] * hl + M[B + 11] - Z0;
       hx = (wx * M[Z] + wy * M[Z + 4] + wz * M[Z + 8]) / (hh * hh); hy = (wx * M[Z + 1] + wy * M[Z + 5] + wz * M[Z + 9]) / (hh * hh); hz = (wx * M[Z + 2] + wy * M[Z + 6] + wz * M[Z + 10]) / (hh * hh);
@@ -641,20 +730,65 @@ GTC3D.parties.persos = function (ctx) {
       var i4 = i3 > 0 ? 3 : 0; membre(RAC, CUG + i4, TIG + i4, hx, hy, hz, lx, fy + dy0, lz, 4.15, 4, cx - kn * sx, 0.12, sx + kn * cx, 1);
       osE(PIG + i4, RAC, bout.x, bout.y, bout.z, -rx - fl, 0, fp);
     }
-    if (o.assis === 1 || o.assis === 2) { // cibles des mains : du véhicule vers la poitrine
+    if (sg2) { // cibles des mains : du véhicule vers la poitrine
       var pd = B6, T = POI * 12;
       pd[0] = P.dx; pd[1] = P.dy; pd[2] = P.dz; pd[3] = P.gx; pd[4] = P.gy; pd[5] = P.gz;
       for (i3 = 0; i3 < 6; i3 += 3) { hx = pd[i3] / hh; hy = pd[i3 + 1] / hh; hz = pd[i3 + 2] / hh; wx = M[Z] * hx + M[Z + 1] * hy + M[Z + 2] * hz + M[Z + 3] - M[T + 3]; wy = M[Z + 4] * hx + M[Z + 5] * hy + M[Z + 6] * hz + M[Z + 7] - M[T + 7]; wz = M[Z + 8] * hx + M[Z + 9] * hy + M[Z + 10] * hz + M[Z + 11] - M[T + 11];
         lx = (wx * M[T] + wy * M[T + 4] + wz * M[T + 8]) / (hh * hh); fy = (wx * M[T + 1] + wy * M[T + 5] + wz * M[T + 9]) / (hh * hh) + 12.2; lz = (wx * M[T + 2] + wy * M[T + 6] + wz * M[T + 10]) / (hh * hh); if (i3) { P.gx = lx; P.gy = fy; P.gz = lz; } else { P.dx = lx; P.dy = fy; P.dz = lz; } }
     }
     /* bras et arme : repère de la poitrine */
-    membre(POI, BRD, AVD, 0, 1.55, larg, P.dx, P.dy - 12.2, P.dz, 2.8, 2.5, P.da, P.db, P.dc, -1); osD(MND, POI, bout.x, bout.y, bout.z, bout.dx, bout.dy, bout.dz, bout.hx, bout.hy, bout.hz);
-    if (arm) {
+    membre(POI, BRD, AVD, 0, 1.55, larg, P.dx, P.dy - 12.2, P.dz, 2.8, 2.5, P.da, P.db, P.dc, -1); osD(MND, POI, bout.x, bout.y, bout.z, bout.dx, bout.dy, bout.dz, bout.hx, bout.hy, bout.hz); handD[0] = bout.x + bout.dx * 1.2; handD[1] = bout.y + bout.dy * 1.2; handD[2] = bout.z + bout.dz * 1.2;
+    if (arm && arm < 5) {
       var gx = bout.x + bout.dx * 0.85, gy = bout.y + bout.dy * 0.85, gz = bout.z + bout.dz * 0.85, l = Math.sqrt(P.wx * P.wx + P.wy * P.wy + P.wz * P.wz) || 1, ax = P.wx / l, ay = P.wy / l, az = P.wz / l, ux = -ay * 0.6, uy = 1, zx = -az * uy, zy = az * ux, zz = ax * uy - ay * ux; l = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1; zx /= l; zy /= l; zz /= l;
       var vx = zy * az - zz * ay, vy = zz * ax - zx * az, vz = zx * ay - zy * ax; poserM(ARM, POI, gx, gy, gz, ax, ay, az, vx, vy, vz, zx, zy, zz);
-      if (P.deux > 0.001) mG(P.deux, gx + ax * P.dl - vx * (arm === 3 ? 0.55 : 0.1) - 0.45, gy + ay * P.dl - vy * (arm === 3 ? 0.55 : 0.1) - (arm === 3 ? -0.3 : 0.1) + 12.2, gz + az * P.dl - (arm === 2 ? 0.45 : 0.25), -0.2, -1, -0.8);
+      if (P.deux > 0.001) mG(P.deux, gx + ax * P.dl - vx * (deuxM ? 0.55 : 0.1) - 0.45, gy + ay * P.dl - vy * (deuxM ? 0.55 : 0.1) - (deuxM ? -0.3 : 0.1) + 12.2, gz + az * P.dl - (arm === 2 ? 0.45 : 0.25), -0.2, -1, -0.8);
     }
     membre(POI, BRG, AVG, 0, 1.55, -larg, P.gx, P.gy - 12.2, P.gz, 2.8, 2.5, P.ga, P.gb, P.gc, -1); osD(MNG, POI, bout.x, bout.y, bout.z, bout.dx, bout.dy, bout.dz, bout.hx, bout.hy, bout.hz);
+    if (arm === 5) { // l'arc est dans la main gauche
+      l = Math.sqrt(P.wx * P.wx + P.wy * P.wy + P.wz * P.wz) || 1; ax = P.wx / l; ay = P.wy / l; az = P.wz / l; zx = -az; zz = ax; l = Math.sqrt(zx * zx + zz * zz) || 1; zx /= l; zz /= l;
+      poserM(ARM, POI, bout.x + bout.dx * 0.9, bout.y + bout.dy * 0.9, bout.z + bout.dz * 0.9, ax, ay, az, -zz * ay, zz * ax - zx * az, zx * ay, zx, 0, zz);
+    } else if (!arm && ACCES.on) { k = ACCES.t; if (ACCES.main) { gx = 1.1; poserM(ARM, POI, handD[0] + k[0], handD[1] + k[1], handD[2] + k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9], k[10], k[11]); } else poserM(ARM, POI, k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9], k[10], k[11]); }
+    if (rou1 > 0) { // contact exact avec le sol : le point le plus bas du corps touche, sans jamais passer dessous
+      a = 1e9; for (k = 0; k < BOULE.length; k += 5) { q = BOULE[k] * 12; l = M[q + 4] * BOULE[k + 1] + M[q + 5] * BOULE[k + 2] + M[q + 6] * BOULE[k + 3] + M[q + 7] - BOULE[k + 4] * hh; if (l < a) a = l; }
+      a = E.h + 0.08 - a; if (a < 0) a *= rou1; for (k = 7; k < 19 * 12; k += 12) M[k] += a;
+    }
+  }
+  /* corps en boule : os, point local, rayon */
+  var BOULE = [TET, 0.1, 1.25, 0, 1.62, TET, -0.3, 0.3, 0, 1.1, POI, -0.25, 1.4, 0, 1.25, POI, -0.1, 0.2, 0, 1.3, VEN, -0.05, 0.4, 0, 1.15, BAS, -0.1, -0.2, 0, 1.4, TIG, 0.1, 0, 0, 0.7, TID, 0.1, 0, 0, 0.7, AVG, 0, 0, 0, 0.55, AVD, 0, 0, 0, 0.55, MNG, 0.1, -1.1, 0, 0.35, MND, 0.1, -1.1, 0, 0.35, PIG, -0.8, -0.6, 0, 0.35, PIG, 2, -0.65, 0, 0.3, PID, -0.8, -0.6, 0, 0.35, PID, 2, -0.65, 0, 0.3];
+
+  /* ---------- gestes de rue : pose, et place de l'accessoire dans le repère de la poitrine ---------- */
+  var ACCES = { on: 0, main: 0, t: new Float64Array(12) }, handD = [0, 0, 0];
+  function acces(x, y, z, xx, xy, xz, zx, zy, zz) { // axes X et Z donnés ; Y déduit
+    var l = Math.sqrt(xx * xx + xy * xy + xz * xz), T = ACCES.t; xx /= l; xy /= l; xz /= l; l = zx * xx + zy * xy + zz * xz; zx -= l * xx; zy -= l * xy; zz -= l * xz; l = Math.sqrt(zx * zx + zy * zy + zz * zz); zx /= l; zy /= l; zz /= l;
+    T[0] = x; T[1] = y; T[2] = z; T[3] = xx; T[4] = xy; T[5] = xz; T[6] = zy * xz - zz * xy; T[7] = zz * xx - zx * xz; T[8] = zx * xy - zy * xx; T[9] = zx; T[10] = zy; T[11] = zz; ACCES.on = 1;
+  }
+  function gestes(E, k, m, t, s, larg) {
+    var G2 = E.gesteK, u, a, b, c, i;
+    if (G2 === 'parle') { // les mains accompagnent la parole, avec de courtes pauses
+      u = t * 1.25 + E.r * 20; a = doux(Math.sin(u) * 2 + 0.6); b = doux(Math.sin(u * 0.63 + 2) * 2 + 0.4); c = Math.sin(t * 6.3 + E.r * 9); k *= 1 - m;
+      mD(k, mel(1.7, 3.5, a), mel(10.8, 13.3 + c * 0.35, a), mel(1.4, 2.5, a), -0.5, -1, 0.6); mG(k, mel(1.7, 3.3, b), mel(10.8, 12.9 - c * 0.4, b), mel(-1.4, -2.7, b), -0.5, -1, -0.6); tete(k, Math.sin(t * 4.1 + E.r * 7) * 0.09, Math.sin(u * 0.8) * 0.1, Math.sin(u * 0.5) * 0.22); torse(k, -0.03, 0, (a - b) * 0.14);
+    } else if (G2 === 'appelle') { // grands signes au-dessus de la tête, petits sauts
+      u = t * 7.5 + E.r * 9; a = Math.sin(u); k *= 1 - m * 0.6; mD(k, 0.7 + a * 0.3, 18.7, 2.3 + a * 1.9, 0, 0.1, 1); b = doux(Math.sin(t * 0.9 + E.r * 9) * 3); mG(k, mel(1.9, 0.7, b), mel(15.9, 18.6, b), mel(-0.9, -2.3 + a * 1.9, b), -0.2, -0.4, -1); P.py += Math.abs(Math.sin(u * 0.5)) * 0.35 * k; i = Math.abs(Math.sin(u * 0.5)); P.ey += i * 0.32 * k; P.fy += i * 0.32 * k; tete(k, 0.12, a * 0.06, 0);
+    } else if (G2 === 'mange') {
+      u = (t * 0.42 + E.r) % 1; a = doux(u / 0.16) * (1 - doux((u - 0.36) / 0.16)); b = a > 0.9 ? 0 : 1; mD(k, mel(2.9, 1.95, a), mel(11.9, 15.25, a), mel(1.7, 0.75, a), -0.2, -1, 0.9); mG(k, 1.9, 11.1, -1.1, -0.3, -0.8, -1); tete(k, -0.16 * a + 0.045 * b * Math.sin(t * 13), 0, -0.1 * a); c = mel(0.55, 0.12, a); ACCES.main = 1; acces(0.1 - a * 0.25, 0.25, -0.75, -0.75, c, -0.5, 0.45, 0.1, -0.7);
+    } else if (G2 === 'plan') { // il tourne sa carte, encore à l'envers
+      u = (t * 0.13 + E.r) % 1; a = doux((u - 0.4) / 0.1) - doux((u - 0.9) / 0.1); b = Math.sin(t * 0.9 + E.r * 9) * 0.12; mD(k, 3.15, 13.1 + s * 0.05, 2.75, -0.2, -1, 0.7); mG(k, 3.15, 13.1 + s * 0.05, -2.75, -0.2, -1, -0.7); tete(k, -0.2 + 0.05 * Math.sin(t * 1.9), Math.sin(PI * a) * 0.4, Math.sin(t * 1.1 + E.r * 5) * 0.3); P.tr -= 0.03 * k;
+      c = a * PI; acces(3.75, 14.1 - 12.2, 0, 0.92, -0.38, 0, 0.38 * Math.sin(c), 0.92 * Math.sin(c), Math.cos(c) + b * 0);
+    } else if (G2 === 'sac') { // butin sur l'épaule
+      a = Math.sin(E.ph * 4 * PI) * 0.3 * m; mD(k, 1.5, 14.6, 2.1, -0.1, -1, 0.9); P.tr -= 0.12 * k; P.pr -= 0.03 * k; P.ht += Math.sin(t * 1.4 + E.r * 9) * 0.5 * k; acces(-2.7, 0.4 + a, 1.5, 0.9, 0.35, 0, 0, 0.12, 1);
+    } else if (G2 === 'guitare') {
+      u = t * 8.4 + E.r * 9; a = Math.sin(u); mD(k, 2.5, 10.75 + a * 0.75, 0.95 + a * 0.2, -0.6, 0.1, 1); b = Math.floor(t * 1.05) % 3; mG(k, 2.05, 11.35 + b * 0.16, -3.1 - b * 0.4, -0.7, -1, -0.3); torse(k, -0.03, Math.sin(t * 2.1) * 0.05, 0.1); tete(k, -0.14 + 0.1 * Math.sin(u * 0.5), 0.1, 0.24); P.py += 0.12 * Math.sin(t * 4.2) * k; acces(1.75, -1.6, 0.75, 0.16, 0.36, -0.92, 1, 0.12, 0.2);
+    } else if (G2 === 'tambour') { u = t * 8.4 + E.r * 9; a = Math.max(0, Math.sin(u)); b = Math.max(0, -Math.sin(u)); mD(k, 3.1, 11.2 + a * 2.6, 1.5, -0.7, -0.6, 1); mG(k, 3.1, 11.2 + b * 2.6, -1.5, -0.7, -0.6, -1); tete(k, 0.08 * Math.sin(u), 0, Math.sin(t * 1.1) * 0.4);
+    } else if (G2 === 'mime') { // murs invisibles, puis corde à tirer
+      u = (t * 0.11 + E.r) % 1; if (u < 0.66) { c = Math.floor(t * 1.15 + E.r * 9); a = doux((t * 1.15 + E.r * 9 - c) * 2.6); i = c % 4; b = i === 0 ? 0 : i === 1 ? 1 : i === 2 ? 0 : -1; var b0 = i === 0 ? -1 : i === 1 ? 0 : i === 2 ? 1 : 0; b = mel(b0, b, a); c = Math.sin(PI * a) * 0.9;
+        mD(k, 4.2 - c * 0.8, 14.3 + b * 1.6, 1.8 + b * 0.8, -0.2, -1, 0.8); mG(k, 4.2 - c * 0.8, 14.3 - b * 1.6, -1.8 + b * 0.8, -0.2, -1, -0.8); tete(k, 0.05, b * 0.2, b * 0.3); torse(k, -0.1, b * 0.06, b * 0.12); }
+      else { a = Math.sin(t * 3.2); torse(k, 0.16 + a * 0.12, 0, -0.35); P.px -= 0.5 * k; mG(k, 4.5 + a * 0.6, 12.6, -0.5, -0.3, -0.6, -1); mD(k, 2.3 + a * 1.1, 12.3, 0.5, -0.6, -0.3, 1); pieds(k, -1.9, 0, 1.1, 0, 1.6, 0, -1, 0); tete(k, 0.1, 0, 0.3); }
+    } else if (G2 === 'jongle') { // cascade à trois balles
+      u = t * 1.55 + E.r; for (i = 0; i < 2; i++) { a = (u * 1.5 + i * 0.5) % 1; b = Math.sin(a * 2 * PI); c = Math.cos(a * 2 * PI); if (i) mG(k, 3.1, 11.5 + b * 0.7, -1.7 - c * 0.5, -0.8, -0.6, -1); else mD(k, 3.1, 11.5 + b * 0.7, 1.7 + c * 0.5, -0.8, -0.6, 1); } tete(k, 0.26, Math.sin(t * 2.4) * 0.05, 0); P.py += 0.1 * Math.sin(u * 3 * 2 * PI) * k;
+    }
+  }
+  function jongler(E) { // après le calcul des os
+    var u = E.jT * 1.55 + E.r; for (var i = 0; i < 3; i++) { var a = (u + i / 3) * 1.0, n = Math.floor(a), f = a - n, sens = n % 2 ? 1 : -1, v, z; if (f < 0.72) { v = f / 0.72; z = sens * mel(1.35, -1.9, v); balle(3.5, 0.1 + 26 * v * (1 - v), z, 0.62); } else { v = (f - 0.72) / 0.28; z = -sens * mel(1.9, 1.35, v); balle(3.5, 0.1 - Math.sin(v * PI) * 0.5, z, 0.62); } }
   }
 
   function echelles(A, poing) {
@@ -674,12 +808,12 @@ GTC3D.parties.persos = function (ctx) {
 
   /* ================= suivi des personnes ================= */
   var etats = {}, actifs = [], nA = 0, image = 0, n = 0, menage = 0, camM = ctx.camera.matrixWorldInverse.elements, ct = tacheM.instanceMatrix.array;
-  var OPT = { assis: 0, arme: 0, vise: 0, h: 0, tan: 0, rou: 0 }, SEUIL = 700, Eme = null, K = { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0 };
+  var OPT = { assis: 0, arme: 0, vise: 0, h: 0, tan: 0, rou: 0 }, SEUIL = 700, Eme = null, K = { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 };
   function etat(id, genre, p, x, y, a) {
     var E = etats[id];
     if (!E || E.genre !== genre || E.app.col !== p.col || (p.skin && E.app.skin !== p.skin)) {
       var A = apparence(id, genre, p); semer(id + 'r');
-      E = etats[id] = { id: id, genre: genre, app: A, x: x, y: y, h: ctx.solY(x, y), a: a, va: 0, v: 0, ph: alea(), r: alea(), dm: 0, arr: false, reg: 0, regH: 0, regT: 0, regC: 0, vu: 0, arme: 0, recul: 0, tirT: 0, coup: -1, coupK: 0, nCoup: 0, combT: 0, touche: 0, sensT: 1, sol: 0, koSens: 1, releve: false, esqT: 0, pose: 0, clin: alea() * 4, neuf: true, g: { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0 } };
+      E = etats[id] = { id: id, genre: genre, app: A, x: x, y: y, h: ctx.solY(x, y), a: a, va: 0, v: 0, ph: alea(), r: alea(), dm: 0, arr: false, reg: 0, regH: 0, regT: 0, regC: 0, vu: 0, arme: 0, recul: 0, tirT: 0, coup: -1, coupK: 0, nCoup: 0, combT: 0, touche: 0, sensT: 1, sol: 0, koSens: 1, releve: false, esqT: 0, pose: 0, clin: alea() * 4, neuf: true, roT: 0, roV: 0, gesteK: '', jT: 0, g: { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 } };
       if (p.kind === 'civ') E.pose = alea() < 0.45 ? 1 : alea() < 0.4 ? 2 : 0;
     }
     return E;
@@ -692,6 +826,9 @@ GTC3D.parties.persos = function (ctx) {
     var mx = x - E.x, my = y - E.y, dist = Math.sqrt(mx * mx + my * my), saut = dist > 60 || E.neuf; E.neuf = false; E.x = x; E.y = y;
     if (saut) { E.v = 0; E.a = a; E.h = o.assis ? o.h : ctx.solY(x, y); E.dm = 0; dist = 0; }
     if (dt > 0) {
+      if (genre === 'joueur' || genre === 'mate') { // roulade : démarre avec la simulation, se termine à son rythme
+        q = p.roule || p.r || 0; if (q > E.roV + 0.04) { E.roT = Math.max(0.001, 0.35 - q); E.a = a = p.ra || a; } else if (E.roT > 0) { E.roT += dt; if (E.roT > 0.52) E.roT = 0; } E.roV = q; if (o.assis || p.mode === 'ko') E.roT = 0;
+      }
       var ko = p.mode === 'ko', da = V.angDiff(a, E.a), va; k = Math.min(1, dt * (o.assis ? 1e3 : genre === 'joueur' ? 16 : 10)); va = da * k; if (!ko) { E.a += va; if (E.a > PI) E.a -= 2 * PI; else if (E.a < -PI) E.a += 2 * PI; } E.va += (borne(va / dt, -6, 6) - E.va) * Math.min(1, dt * 6);
       E.h += ((o.assis ? o.h : ctx.solY(x, y)) - E.h) * (o.assis ? 1 : Math.min(1, dt * 14));
       /* vitesse réelle mesurée, sens du déplacement par rapport au corps */
@@ -711,8 +848,9 @@ GTC3D.parties.persos = function (ctx) {
       if (o.vise || ko) { q = 0; k = 0; } E.reg += (q - E.reg) * Math.min(1, dt * 5); E.regH += (k - E.regH) * Math.min(1, dt * 5);
       /* poids des gestes, tous fondus */
       E.arme = o.arme; var civ = p.kind === 'civ', calme = civ && !ko && (p.mode === 'ring' || p.mode === 'return' || p.mode === 'wait');
-      K.tel = calme && A.tel && !p.fare && (A.tel !== 3 || E.v < 3) ? 1 : 0; K.appel = p.fare && E.v < 4 && !ko ? 1 : 0; K.garde = p.guard && !ko ? 1 : 0; K.fuite = civ && p.mode === 'flee' ? 1 : 0; K.esq = p.mode === 'dodge' ? 1 : 0; K.vise = !ko && o.arme > 1 && (o.vise || E.tirT > 0) ? 1 : 0; K.combat = !ko && o.arme === 0 && E.combT > 0 ? 1 : 0; K.arme = o.arme && !ko ? 1 : 0;
-      for (q in K) { E.g[q] += (K[q] - E.g[q]) * Math.min(1, dt * (q === 'vise' ? 16 : q === 'esq' ? 14 : 8)); if (E.g[q] < 0.002) E.g[q] = 0; }
+      K.tel = calme && A.tel && !p.fare && (A.tel !== 3 || E.v < 3) ? 1 : 0; K.appel = p.fare && E.v < 4 && !ko ? 1 : 0; K.garde = p.guard && !ko ? 1 : 0; K.fuite = civ && p.mode === 'flee' ? 1 : 0; K.esq = p.mode === 'dodge' ? 1 : 0; K.vise = !ko && o.arme > 1 && (o.vise || E.tirT > 0) ? 1 : 0; K.combat = !ko && o.arme === 0 && E.combT > 0 ? 1 : 0; K.arme = o.arme && !ko ? 1 : 0; K.etour = !ko && (p.mode === 'etourdi' || p.etourdi > 0) ? 1 : 0;
+      if (p.geste && !E.gesteK) E.gesteK = p.geste; K.geste = p.geste && p.geste === E.gesteK && !ko && !K.etour && !o.arme && (p.mode === 'pose' || !p.mode || p.mode === 'wait') ? 1 : 0; if (E.g.geste === 0 && !K.geste) E.gesteK = ''; E.jT += dt;
+      for (q in K) { E.g[q] += (K[q] - E.g[q]) * Math.min(1, dt * (q === 'vise' || q === 'etour' ? 16 : q === 'esq' ? 14 : 8)); if (E.g[q] < 0.002) E.g[q] = 0; }
     }
     /* visible à l'écran ? */
     var hy = E.h + 9, ez = camM[2] * x + camM[6] * hy + camM[10] * y + camM[14], ex = camM[0] * x + camM[4] * hy + camM[8] * y + camM[12], ey = camM[1] * x + camM[5] * hy + camM[9] * y + camM[13], prof = -ez;
@@ -722,24 +860,25 @@ GTC3D.parties.persos = function (ctx) {
     ajouter(0, rg);
     if (vis && proche && fondu > 0) {
       ajouter(1, rg); ajouter(A.ih, rg); ajouter(A.ib, rg); ajouter(A.ic, rg); if (dcam < 420) for (k = 0; k < A.objs.length; k++) ajouter(A.objs[k], rg);
-      if (E.g.tel > 0.3 && dcam < 420) ajouter(iTel, rg); if (E.arme && E.g.arme > 0.4) ajouter(iArme[E.arme], rg);
+      if (E.g.tel > 0.3 && dcam < 420) ajouter(iTel, rg); if (E.arme && E.g.arme > 0.4) ajouter(E.arme === 5 && E.g.vise > 0.55 && E.recul < 0.25 ? iTendu : iArme[E.arme], rg);
+      if (E.g.geste > 0.5 && !E.arme && dcam < 560) { k = GACC[E.gesteK]; if (k != null) ajouter(k, rg); if (E.gesteK === 'jongle') jongler(E); }
     }
     if (vis && !o.assis && dcam < 900) { // tache de contact
       k = nT++ * 16; q = 8.6 + E.sol * 8; ct[k] = q; ct[k + 10] = q * (1 - E.sol * 0.3); ct[k + 5] = ct[k + 15] = 1; ct[k + 12] = x; ct[k + 13] = E.h + 0.14; ct[k + 14] = y; }
     return E;
   }
-  var iTel = IDX.tel, iArme = [0, IDX.batte, IDX.pistolet, IDX.smg], NARME = { poings: 0, batte: 1, pistolet: 2, smg: 3 }, tanX = 1, tanY = 1, nT = 0, MOI = { kind: 'joueur', col: '#FF3D8B', skin: '#E0AC69', mode: '' }, contacts = [], contactT = 0, POSES = { moto: 1, volant: 2, debout: 3 };
+  var iTel = IDX.tel, iArme = [0, IDX.batte, IDX.pistolet, IDX.smg, IDX.canon, IDX.arc], iTendu = IDX.arctendu, NARME = { poings: 0, batte: 1, pistolet: 2, smg: 3, confettis: 4, ventouses: 5 }, GACC = { plan: IDX.plan, sac: IDX.butin, guitare: IDX.guitare, mange: IDX.part, tambour: IDX.baguettes }, QUI = { mama: 1, ribaud: 1, zezette: 1, mollet: 1, baron: 1, ondine: 1, pelagie: 1, parpaing: 1 }, tanX = 1, tanY = 1, nT = 0, MOI = { kind: 'joueur', col: '#FF3D8B', skin: '#E0AC69', mode: '' }, contacts = [], contactT = 0, ROLES = { mime: 1, voleur: 1, touriste: 1 }, POSES = { moto: 1, volant: 2, debout: 3, libre: 4, banc: 5 };
   function rang(o, assis, arme, vise, h) { o.assis = assis; o.arme = arme; o.vise = vise; o.h = h; o.tan = o.rou = 0; return o; }
 
   function maj(vue) {
     var st = vue.st, i, p, o; if (!st) return; var rt = st.rt, cam = ctx.camera, moi = st.player;
-    image++; n = nT = nA = 0; for (i = 0; i < pieces.length; i++) pieces[i].n = 0;
-    tanY = Math.tan(cam.fov * PI / 360); tanX = tanY * cam.aspect; MOI.col = rt.myCol || '#FF3D8B'; Eme = null;
+    image++; n = nT = nA = nB = 0; for (i = 0; i < pieces.length; i++) pieces[i].n = 0;
+    tanY = Math.tan(cam.fov * PI / 360); tanX = tanY * cam.aspect; MOI.col = rt.myCol || '#FF3D8B'; MOI.roule = moi.car ? 0 : moi.roule || 0; MOI.ra = moi.ra; Eme = null;
     if (!vue.demo && !rt.inside && !moi.car) { i = NARME[moi.weapon] || 0; Eme = placer(vue, 'moi', 'joueur', MOI, moi.x, moi.y, moi.a, rang(OPT, 0, i, i > 1 && ctx.cam.viseOn ? 1 : 0, 0)); }
     var mates = rt.mates || []; for (i = 0; i < mates.length; i++) { p = mates[i]; if (!p.inside && !p.carId) placer(vue, 'm' + (p.id == null ? i : p.id), 'mate', p, p.x, p.y, p.a || 0, rang(OPT, 0, NARME[p.w] || 0, 0, 0)); }
     /* pilotes visibles, donnés par la partie « vehicules » */
     var ve = ctx.partie('vehicules'), li = ve && ve.assises ? ve.assises(vue) : null;
-    if (li) for (i = 0; i < li.length; i++) { o = li[i]; if (!o) continue; var j = o.joueur || (moi.car && rt.playerCar && Math.abs(o.x - rt.playerCar.x) + Math.abs(o.y - rt.playerCar.y) < 14 && !o.passager); if (j && vue.capot) continue; rang(OPT, POSES[o.pose] || 2, 0, 0, o.h); OPT.tan = o.tangage || 0; OPT.rou = o.roulis || 0; placer(vue, j ? 'moi-pilote' : 'v' + (o.id == null ? i : o.id), j ? 'moi' : o.drv === 'cop' ? 'cop' : o.pose === 'moto' ? 'motard' : 'passant', j ? MOI : o, o.x, o.y, o.a, OPT); }
+    if (li) for (i = 0; i < li.length; i++) { o = li[i]; if (!o) continue; var j = o.joueur || (moi.car && rt.playerCar && Math.abs(o.x - rt.playerCar.x) + Math.abs(o.y - rt.playerCar.y) < 14 && !o.passager); if (j && vue.capot) continue; rang(OPT, POSES[o.pose] || 2, 0, 0, o.h); OPT.tan = o.tangage || 0; OPT.rou = o.roulis || 0; placer(vue, j ? 'moi-pilote' : 'v' + (o.id == null ? i : o.id), j ? 'moi' : o.drv === 'cop' ? 'cop' : o.genre ? o.genre : o.pose === 'moto' ? 'motard' : 'passant', j ? MOI : o, o.x, o.y, o.a, OPT); }
     /* personnages de l'histoire, debout à leur point de rendez-vous */
     contactT -= vue.dt; if (contactT <= 0 && typeof BetonEmpire !== 'undefined' && st.story) {
       contactT = 1; contacts = st.story.active || vue.demo ? [] : BetonEmpire.availableStories(st).map(function (m) { var q = BetonEmpire.pos(m.at), c = BetonEmpire.CAST[m.who]; return { id: 'h' + m.who, genre: m.who, kind: 'histoire', mode: 'wait', col: c.col, skin: c.skin, x: q.x + 13, y: q.y - 6, a: 0 }; });
@@ -747,11 +886,13 @@ GTC3D.parties.persos = function (ctx) {
     for (i = 0; i < contacts.length; i++) { p = contacts[i]; if (Math.abs(moi.x - p.x) + Math.abs(moi.y - p.y) < 220) p.a = Math.atan2(moi.y - p.y, moi.x - p.x); placer(vue, p.id, p.genre, p, p.x, p.y, p.a, rang(OPT, 0, 0, 0, 0)); }
     var ps = rt.peds, rech = st.wanted ? st.wanted.lvl : 0;
     for (i = 0; i < ps.length; i++) {
-      p = ps[i]; var ge = p.swat ? 'swat' : p.kind === 'cop' ? 'cop' : p.guard ? 'guard' : p.kind === 'gang' ? 'gang' : 'passant', ar = p.swat ? 3 : p.kind === 'cop' ? (rech >= 3 || p.raid ? 2 : 0) : p.kind === 'gang' && p.hostile ? 2 : p.arme ? NARME[p.arme] || 0 : 0;
+      p = ps[i]; var ge = p.swat ? 'swat' : p.kind === 'cop' ? 'cop' : p.guard ? 'guard' : p.kind === 'gang' ? 'gang' : p.petit ? 'enfant' : QUI[p.qui] ? p.qui : p.geste === 'mime' ? 'mime' : p.geste === 'sac' ? 'voleur' : p.geste === 'plan' ? 'touriste' : 'passant', ar = p.swat ? 3 : p.kind === 'cop' ? (rech >= 3 || p.raid ? 2 : 0) : p.kind === 'gang' && p.hostile ? 2 : p.arme ? NARME[p.arme] || 0 : 0;
+      if (ge === 'passant' && etats[p.id] && ROLES[etats[p.id].genre]) ge = etats[p.id].genre; // la tenue reste quand le geste s'arrête
       if (ge === 'gang' && etats[p.id] && etats[p.id].genre === 'guard') ge = 'guard'; // un gardien alerté garde sa tenue
       placer(vue, p.id, ge, p, p.x, p.y, p.a || 0, rang(OPT, 0, ar, p.vise ? 1 : 0, 0));
     }
     for (i = 0; i < pieces.length; i++) { p = pieces[i]; p.m.visible = p.n > 0; p.g.instanceCount = p.n; if (p.n) { p.r.updateRange.count = p.n; p.r.needsUpdate = true; } }
+    ballesM.count = nB; ballesM.visible = nB > 0; if (nB) ballesM.instanceMatrix.needsUpdate = true;
     if (n) tex.needsUpdate = true; tacheM.count = nT; tacheM.visible = nT > 0; tacheM.material.opacity = ctx.q.ombres ? 0.6 : 1; tacheM.instanceMatrix.needsUpdate = true;
     if (++menage > 90) { menage = 0; for (var id in etats) if (image - etats[id].vu > 60) delete etats[id]; }
   }
@@ -764,7 +905,7 @@ GTC3D.parties.persos = function (ctx) {
   function evenement(st, e) {
     var k = e.type, E; e = e.data || e;
     if (k === 'swing') { E = trouver(e.x, e.y, 20); if (E) { E.coup = 0; E.coupK = e.w === 'batte' ? 4 : E.nCoup++ % 4; E.combT = 1.6; E.a = e.a; } }
-    else if (k === 'shot') { E = trouver(e.x, e.y, 16, null, e.a); if (E) { E.recul = Math.min(1.3, E.recul + (E.arme === 3 ? 0.5 : 1)); E.tirT = E.genre === 'joueur' ? 0.9 : 1.6; } }
+    else if (k === 'shot' || k === 'tirVentouse' || k === 'confettis') { E = trouver(e.x, e.y, 16, null, e.a); if (E) { E.recul = Math.min(1.3, E.recul + (E.arme === 3 ? 0.5 : 1)); E.tirT = E.arme === 5 ? 1.5 : E.genre === 'joueur' ? 0.9 : 1.6; } }
     else if (k === 'hit') { E = trouver(e.x, e.y, 14, Eme); if (E) { E.touche = 1; E.sensT = 1; if (Eme && Math.abs(V.angDiff(Math.atan2(Eme.y - E.y, Eme.x - E.x), E.a)) > PI / 2) E.sensT = -1; } }
     else if (k === 'hurt') { E = etats.moi; if (E) { E.touche = Math.min(1, 0.4 + (e.dmg || 5) * 0.05); E.sensT = e.fx != null && Math.abs(V.angDiff(Math.atan2(e.fy - E.y, e.fx - E.x), E.a)) > PI / 2 ? -1 : 1; } }
     else if (k === 'wasted') { E = etats.moi; if (E) { E.sol = 1; E.releve = true; E.koSens = 1; } } // se relève devant l'hôpital

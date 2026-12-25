@@ -34,6 +34,7 @@ var BetonVille = (function () {
   };
   /* météo (module empire) : adhérence globale */
   var WGRIP = 1;
+  var TOLE = 0.45; // la voiture du joueur encaisse mieux les chocs : une poursuite dure, sans finir à pied au bout de dix secondes
   function setGrip(g) { WGRIP = g > 0 ? g : 1; }
   var CAR_COLS = ['#FF4F9A', '#2EC4B6', '#FFD23F', '#F25F5C', '#3A86FF', '#F7F7F2', '#8338EC', '#FB8B24', '#06D6A0', '#222831'];
   var SHIRTS = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#A06CD5', '#F7FFF7', '#FF9F1C', '#2EC4B6', '#E71D36', '#5BC0EB', '#9BC53D'];
@@ -457,7 +458,7 @@ var BetonVille = (function () {
     }
     if (impact > 70) {
       var dmg = (impact - 70) * 0.12;
-      if (c.drv === 'player' && typeof BetonEco !== 'undefined') dmg /= (1 + BetonEco.mods(st).carHp + (c.cm ? c.cm.arm * 0.35 : 0));
+      if (c.drv === 'player' && typeof BetonEco !== 'undefined') dmg *= TOLE / (1 + BetonEco.mods(st).carHp + (c.cm ? c.cm.arm * 0.35 : 0));
       c.hp = Math.max(0, c.hp - dmg);
       if (c.drv === 'player') BetonCore.emit(st, 'crash', { x: c.x, y: c.y, f: Math.min(1, impact / 300) });
     }
@@ -566,9 +567,25 @@ var BetonVille = (function () {
   }
   /* Durée de la roulade : le joueur est invulnérable tant que st.player.roule > 0. */
   var ROULE = 0.35;
-  function repecher(st, c) {
+  function pontonProche(x, y) {
     var dk = city().docks, best = dk[0], bd = 1e9;
-    dk.forEach(function (d) { var k = Math.hypot(d.x - c.x, d.y - c.y); if (k < bd) { bd = k; best = d; } });
+    dk.forEach(function (d) { var k = Math.hypot(d.x - x, d.y - y); if (k < bd) { bd = k; best = d; } });
+    return best;
+  }
+  /* Une place à pied, sur la terre ferme : en pleine mer, le ponton le plus proche. */
+  function aTerre(x, y) {
+    var o = pushOut(x, y, 8), tx = Math.floor(o.x / T), ty = Math.floor(o.y / T);
+    if (tx >= 0 && ty >= 0 && tx < W && ty < H && !solidTile(tx, ty)) return o;
+    var b = pontonProche(x, y); return landNear(x, y) || landNear(b.x, b.y) || city().spawn;
+  }
+  /* Quitter son véhicule quoi qu'il arrive (départ d'un joueur coop) : au large, exitCar refuse. */
+  function lacherVehicule(st) {
+    if (!st.player.car || exitCar(st)) return;
+    var c = st.rt.playerCar, l; if (!c) return;
+    l = aTerre(c.x, c.y); c.drv = null; c.parked = true; c.v = 0; st.rt.playerCar = null; st.player.car = null; st.player.x = l.x; st.player.y = l.y;
+  }
+  function repecher(st, c) {
+    var best = pontonProche(c.x, c.y);
     st.player.nauf = 0; c.dead = true; c.keep = false;
     c.drv = null; st.rt.playerCar = null; st.player.car = null;
     var l = landNear(best.x, best.y) || city().spawn; st.player.x = l.x; st.player.y = l.y;
@@ -739,9 +756,11 @@ var BetonVille = (function () {
       var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ma = masse(a), mb = masse(b), push = rr - d;
       var pa = mb / (ma + mb), pb = ma / (ma + mb);
       a.x -= nx * push * pa; a.y -= ny * push * pa; b.x += nx * push * pb; b.y += ny * push * pb;
+      var jo0 = a.drv === 'player' ? a : b.drv === 'player' ? b : null;
       // choc le long de la ligne des centres : chacun encaisse selon sa masse, sans perdre son élan de côté
       var fa = [Math.cos(a.a), Math.sin(a.a)], fb = [Math.cos(b.a), Math.sin(b.a)];
       var rel = (a.v * fa[0] - (a.vs || 0) * fa[1]) * nx + (a.v * fa[1] + (a.vs || 0) * fa[0]) * ny - (b.v * fb[0] - (b.vs || 0) * fb[1]) * nx - (b.v * fb[1] + (b.vs || 0) * fb[0]) * ny;
+      var elan = jo0 === a ? a.v * (fa[0] * nx + fa[1] * ny) : jo0 === b ? -b.v * (fb[0] * nx + fb[1] * ny) : 0; // part du joueur dans le choc, avant le rebond
       if (rel > 0) {
         var ia = -rel * 1.1 * pa, ib = rel * 1.1 * pb;
         a.v += ia * (nx * fa[0] + ny * fa[1]); a.vs = (a.vs || 0) + ia * (-nx * fa[1] + ny * fa[0]) * 0.6;
@@ -755,11 +774,11 @@ var BetonVille = (function () {
       }
       if (rel > 90) {
         var dmg = (rel - 90) * 0.08;
-        a.hp = Math.max(0, a.hp - dmg); b.hp = Math.max(0, b.hp - dmg);
+        a.hp = Math.max(0, a.hp - dmg * (a.drv === 'player' ? TOLE : 1)); b.hp = Math.max(0, b.hp - dmg * (b.drv === 'player' ? TOLE : 1));
         if (a.drv === 'player' || b.drv === 'player') {
           BetonCore.emit(st, 'crash', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, f: Math.min(1, rel / 300) });
           var other = a.drv === 'player' ? b : a;
-          if (other.drv === 'cop' && typeof BetonAction !== 'undefined') BetonAction.crime(st, 'ram');
+          if (other.drv === 'cop' && elan > rel * 0.5 && typeof BetonAction !== 'undefined') BetonAction.crime(st, 'ram');
           if (other.drv === 'npc') { other.nav = null; other.drv = 'npc'; other.angry = 3; }
         }
       }
@@ -963,6 +982,6 @@ var BetonVille = (function () {
     initState: initState, beforeSave: beforeSave, afterLoad: afterLoad, propDef: propDef, playerPos: playerPos,
     nearPlace: nearPlace, nearCar: nearCar, enterCar: enterCar, exitCar: exitCar, enterProperty: enterProperty, leaveProperty: leaveProperty,
     teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
-    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext
+    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, aTerre: aTerre, lacherVehicule: lacherVehicule, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext
   };
 })();

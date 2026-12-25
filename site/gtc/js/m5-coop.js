@@ -97,7 +97,7 @@ var BetonCoop = (function () {
       var taken = false; for (var k in c.players) if (k !== id && c.players[k].online && c.players[k].col === r.col) taken = true;
       if (taken) r.col = freeColor(st);
       r.s.player.car = null; // la voiture n'a pas survécu au départ : le perso revient à pied, au même endroit
-      var q = V.pushOut(r.s.player.x, r.s.player.y, 8); r.s.player.x = q.x; r.s.player.y = q.y;
+      var q = V.aTerre(r.s.player.x, r.s.player.y); r.s.player.x = q.x; r.s.player.y = q.y;
     }
     r.input = {}; r.claim = null; r.seen = Date.now();
     swapIn(st, id); if (st.player.hp <= 0) st.player.hp = E.maxHp(st);
@@ -109,7 +109,7 @@ var BetonCoop = (function () {
     var c = coop(st), r = c.players[id]; if (!r || !r.online || id === c.host) return;
     var keep = c.cur === id ? c.host : c.cur;
     swapIn(st, id);
-    if (st.player.car) V.exitCar(st);
+    V.lacherVehicule(st);
     st.rt.inside = null;
     sync(st);
     r.online = false; r.input = {}; r.claim = null;
@@ -224,7 +224,7 @@ var BetonCoop = (function () {
     for (var id in players) {
       var r = players[id]; r.online = id === host; r.live = freshLive(); r.input = {}; r.claim = null;
       if (!r.s || !r.s.player) { delete players[id]; continue; }
-      var o = V.pushOut(r.s.player.x, r.s.player.y, 8); r.s.player.x = o.x; r.s.player.y = o.y;
+      var o = id === host ? V.pushOut(r.s.player.x, r.s.player.y, 8) : V.aTerre(r.s.player.x, r.s.player.y); r.s.player.x = o.x; r.s.player.y = o.y;
       if (!r.s.missions) r.s.missions = { offers: [], active: null, done: 0, refresh: 0 };
       r.s.job = null; Core.munitions(r.s.player); r.s.player.roule = 0;
     }
@@ -429,7 +429,7 @@ var BetonCoop = (function () {
     // voiture
     if (me.carId && !pl.car) {
       var sc = null; for (var i = 0; i < m.cars.length; i++) if (m.cars[i][0] === me.carId) sc = m.cars[i];
-      if (sc) { var car = this.carObj(sc, null); car.drv = 'player'; rt.playerCar = car; pl.car = { type: car.type, col: car.col, hp: car.hp }; pl.x = car.x; pl.y = car.y; pl.a = car.a; this.myCarId = me.carId; }
+      if (sc) { var car = this.carObj(sc, null); car.drv = 'player'; rt.playerCar = car; pl.car = { type: car.type, col: car.col, hp: car.hp }; if (car.look) pl.car.look = car.look; pl.x = car.x; pl.y = car.y; pl.a = car.a; this.myCarId = me.carId; }
     } else if (!me.carId && pl.car) { pl.car = null; rt.playerCar = null; pl.x = sp.x; pl.y = sp.y; this.myCarId = 0; }
     if (pl.car && rt.playerCar) {
       for (var j = 0; j < m.cars.length; j++) if (m.cars[j][0] === me.carId) { var s2 = m.cars[j]; rt.playerCar.hp = s2[9]; pl.car.hp = s2[9]; if (Math.hypot(s2[3] - rt.playerCar.x, s2[4] - rt.playerCar.y) > 260) { rt.playerCar.x = s2[3]; rt.playerCar.y = s2[4]; rt.playerCar.a = s2[5]; } }

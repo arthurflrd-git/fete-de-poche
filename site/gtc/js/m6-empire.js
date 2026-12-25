@@ -353,19 +353,19 @@ var BetonEmpire = (function () {
     switch (s.k) {
       case 'car': {
         p = pos(s.at, a);
-        var c = V.makeCar(st, s.car, p.x, p.y, p.a || 0, null, { keep: true, mission: true, parked: true, col: s.col || '#FFD23F' });
+        var c = V.makeCar(st, s.car, p.x, p.y, p.a || 0, null, { keep: true, mission: true, parked: true, col: s.col || '#FFD23F', look: s.look });
         a.mcar = c.id; a.ents.push(c.id); break;
       }
       case 'chase': {
         var ln = laneNear(st, pp.x, pp.y, 420, 760) || { x: pp.x + 400, y: pp.y, a: 0, nav: null };
-        var tc = V.makeCar(st, s.car, ln.x, ln.y, ln.a, 'npc', { keep: true, mission: true, flee: true, col: s.col || '#8E2DE2' });
+        var tc = V.makeCar(st, s.car, ln.x, ln.y, ln.a, 'npc', { keep: true, mission: true, flee: true, col: s.col || '#8E2DE2', look: s.look });
         tc.hp = tc.maxhp = s.hp || 100; tc.nav = ln.nav; tc.cruise = 200; tc.v = 120;
         if (!tc.nav) renav(tc);
         a.tcar = tc.id; a.ents.push(tc.id); break;
       }
       case 'escort': {
         p = pos(s.at, a);
-        var ac = V.makeCar(st, s.car, p.x, p.y, p.a || 0, 'ally', { keep: true, mission: true, col: s.col || '#FF8A3D' });
+        var ac = V.makeCar(st, s.car, p.x, p.y, p.a || 0, 'ally', { keep: true, mission: true, col: s.col || '#FF8A3D', look: s.look });
         ac.hp = ac.maxhp = 320;
         var to = pos(s.to, a), rtp = V.route(p.x, p.y, to.x, to.y);
         a.ally = ac.id; a.ents.push(ac.id); a.d.pts = rtp.pts.map(function (q) { return [Math.round(q.x), Math.round(q.y)]; }); a.d.k = 1; a.d.far = 0; a.d.gang = false;
@@ -553,7 +553,7 @@ var BetonEmpire = (function () {
     return act.cps.map(function (n) { return { x: V.nodeXY(n[0]), y: V.nodeXY(n[1]) }; });
   }
   function raceLen(act) { var s = pos(act.start), cps = raceCps(act), L = 0, px = s.x, py = s.y; cps.forEach(function (c) { L += Math.abs(c.x - px) + Math.abs(c.y - py); px = c.x; py = c.y; }); return L; }
-  function medals(act) { var L = raceLen(act), k = act.boat ? 1.08 : 1; return { or: L / (300 * k), argent: L / (245 * k), bronze: L / (195 * k) }; }
+  function medals(act) { var L = raceLen(act), k = act.boat ? 1.08 : 1; return { or: L / (300 * k), argent: L / (225 * k), bronze: L / (160 * k) }; }
   function jobStart(st, id) {
     var act = AM[id]; if (!act) return { ok: false, why: 'Activité inconnue' };
     if (st.job) return { ok: false, why: 'Termine d\u2019abord ton activité en cours' };
@@ -610,6 +610,12 @@ var BetonEmpire = (function () {
     if (st.waypoint && st.waypoint.job) st.waypoint = null;
     emit(st, ok ? 'jobOk' : 'jobFail', { id: j.id, n: AM[j.id].n, why: why || '', earned: j.earned, medal: j.medal || null, place: j.place || 0, time: j.time2 || 0, score: j.txt || '' });
   }
+  /* Rivaux à la portée du joueur : ils lèvent le pied quand ils sont loin devant, forcent un peu s'ils sont derrière. */
+  function allure(cps, rc, j, pp) {
+    function reste(i, x, y) { var L = Math.hypot(cps[i].x - x, cps[i].y - y); for (var k = i + 1; k < cps.length; k++) L += Math.hypot(cps[k].x - cps[k - 1].x, cps[k].y - cps[k - 1].y); return L; }
+    var av = reste(j.i, pp.x, pp.y) - reste(Math.min(rc.ri, cps.length - 1), rc.x, rc.y); // > 0 : le rival mène
+    return av > 0 ? Math.max(0.42, 1 - av / 750) : Math.min(1.08, 1 - av / 6000);
+  }
   function jobAbort(st) { jobEnd(st, st.job && st.job.earned > 0, 'Activité terminée.'); return { ok: true }; }
   function stepJob(st, dt) {
     var j = st.job; if (!j) return;
@@ -630,7 +636,7 @@ var BetonEmpire = (function () {
         var rc = findCar(st, j.riv[r]); if (!rc || rc.drv !== 'racer') continue;
         if (j.t < 0) { V.drive(rc, 0, 0, true, dt); continue; }
         if (rc.done) { V.drive(rc, 0, 0, true, dt); continue; }
-        var cp = cps[rc.ri], nx = cps[rc.ri + 1], dcp = Math.hypot(cp.x - rc.x, cp.y - rc.y), vm = V.CARS[rc.type].v * (r ? 0.8 : 0.86);
+        var cp = cps[rc.ri], nx = cps[rc.ri + 1], dcp = Math.hypot(cp.x - rc.x, cp.y - rc.y), vm = Math.min(V.CARS[rc.type].v * (r ? 0.8 : 0.86), V.CARS[(inCar || rc).type].v * (r ? 0.58 : 0.8)) * allure(cps, rc, j, pp);
         if (nx && dcp < 170) { var turn = Math.abs(V.angDiff(Math.atan2(nx.y - cp.y, nx.x - cp.x), Math.atan2(cp.y - rc.y, cp.x - rc.x))); if (turn > 0.5) vm = Math.min(vm, 120); }
         steerTo(st, rc, cp.x, cp.y, vm, dt);
         if (dcp < 80) { rc.ri++; if (rc.ri >= cps.length) { rc.done = j.t; } }

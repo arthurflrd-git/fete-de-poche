@@ -153,14 +153,20 @@ var BetonCore = (function () {
 
   /* ---------- tutoriel des 5 premières minutes ---------- */
   var TUTO = [
-    { id: 'goto', title: 'Ta première planque', text: 'Suis le GPS jusqu\u2019à la planque à vendre (icône €) et entre dedans.' },
-    { id: 'buy', title: 'Achète la planque', text: 'Approche-toi de la porte et achète l\u2019Arrière-boutique pour 1\u202F000\u00A0€.' },
-    { id: 'enter', title: 'Entre dans ta planque', text: 'Appuie sur ENTRER devant la porte pour ouvrir la grille d\u2019usine.' },
-    { id: 'chain', title: 'Monte ta première chaîne', text: 'Pose une Imprimante et un Quai d\u2019expédition sur les cases qui clignotent, puis relie-les avec des convoyeurs.' },
+    { id: 'goto', title: 'Ta première planque', text: 'Suis le chemin rose jusqu\u2019à la planque à vendre.',
+      clavier: 'Suis le chemin rose. ZQSD ou flèches : marcher, Maj : courir, souris : regarder (clique d\u2019abord dans la ville).', tactile: 'Suis le chemin rose. Joystick à gauche : marcher. Glisse à droite : regarder.' },
+    { id: 'buy', title: 'Achète la planque', text: 'Approche-toi de la porte et achète l\u2019Arrière-boutique pour 1\u202F000\u00A0€.',
+      clavier: 'Devant la porte, appuie sur E et achète l\u2019Arrière-boutique pour 1\u202F000\u00A0€.', tactile: 'Devant la porte, touche « Acheter » : l\u2019Arrière-boutique coûte 1\u202F000\u00A0€.' },
+    { id: 'enter', title: 'Entre dans ta planque', text: 'Entre par la porte pour ouvrir la grille d\u2019usine.',
+      clavier: 'Devant la porte, appuie sur E pour ouvrir ta grille d\u2019usine.', tactile: 'Devant la porte, touche « Entrer » pour ouvrir ta grille d\u2019usine.' },
+    { id: 'chain', title: 'Monte ta première chaîne', text: 'Choisis l\u2019Imprimante, puis le Quai d\u2019expédition, et pose-les sur leurs cases en pointillés. Relie le tout avec des convoyeurs.' },
     { id: 'sale', title: 'Première vente', text: 'Attends que la chaîne tourne : papier + encre → liasses → vente. L\u2019argent gagné est « sale ».' },
-    { id: 'launder', title: 'Blanchis ton argent', text: 'Ouvre le téléphone → Business et blanchis un peu d\u2019argent sale (frais élevés au début).' },
-    { id: 'steal', title: 'Emprunte une voiture', text: 'Sors, approche-toi d\u2019une voiture et appuie sur ENTRER pour la prendre. Attention, ça se voit…' },
-    { id: 'lose', title: 'Sème la police !', text: 'Casse la ligne de vue des flics (rues, ruelles, planque) et attends que les étoiles s\u2019éteignent.' },
+    { id: 'launder', title: 'Blanchis ton argent', text: 'Sors dans la rue, puis ouvre Téléphone → Business pour blanchir un peu d\u2019argent sale.',
+      clavier: 'Reviens dans la rue (E), puis appuie sur B pour blanchir un peu d\u2019argent sale.', tactile: 'Reviens dans la rue, puis touche le téléphone → Business pour blanchir un peu d\u2019argent sale.' },
+    { id: 'steal', title: 'Emprunte une voiture', text: 'Approche-toi d\u2019une voiture et monte dedans. Attention, ça se voit…',
+      clavier: 'Dans la rue, approche-toi d\u2019une voiture et appuie sur E. Attention, ça se voit…', tactile: 'Dans la rue, approche-toi d\u2019une voiture et touche « Monter ». Attention, ça se voit…' },
+    { id: 'lose', title: 'Sème la police !', text: 'Tourne aux coins de rue pour que la police te perde de vue, puis attends que les étoiles s\u2019éteignent.',
+      clavier: 'Z : accélérer, S : freiner, Espace : frein à main. Tourne aux coins de rue, puis attends que les étoiles s\u2019éteignent.', tactile: 'Le joystick fait rouler et tourner, vers le bas il freine. Tourne aux coins de rue et attends que les étoiles s\u2019éteignent.' },
     { id: 'end', title: 'La ville est à toi', text: 'Contrats, recherche, nouvelles propriétés : bâtis ton empire. Bonne chance !' }
   ];
   function tutoSet(st, i) { st.tuto.step = i; st.tuto.t = 0; emit(st, 'tuto', { step: i }); }

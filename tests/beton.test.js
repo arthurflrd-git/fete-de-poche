@@ -1185,4 +1185,58 @@ test('conduite : une voiture arrêtée devant s\'écarte quand on pousse, la cir
   assert(t < 14, 'la circulation reste bloquée'); console.log('      poussée ' + r.t.toFixed(2) + ' s · contournement ' + t.toFixed(1) + ' s');
 });
 
+test('coop : un invité qui part en pleine mer laisse un bateau libre et revient sur la terre ferme', () => {
+  const w = C.newWorld(9, { id: 'h', name: 'Lulu' }); C.addPlayer(w, 'i', 'Zoé', { level: 3 }); for (let i = 0; i < 30; i++) C.step(w, DT, {});
+  C.swapIn(w, 'i'); const b = V.makeCar(w, 'bateau', 0, 0, 0, null); V.enterCar(w, b); b.x = V.W * 32 + 500; b.y = 1500; C.step(w, DT, {}); C.swapIn(w, 'h');
+  const sec = (p) => V.aTerre(p.x, p.y).x === p.x && p.x < V.W * 32;
+  const enMer = C.serializeWorld(w); C.removePlayer(w, 'i'); assert.strictEqual(w.rt.cars.filter((c) => c.drv === 'player').length, 0, 'bateau fantôme');
+  const r = C.addPlayer(w, 'i', 'Zoé', {}); C.sync(w); assert(sec(r.s.player), 'à terre au retour'); assert.strictEqual(r.s.player.car, null);
+  assert(sec(C.deserializeWorld(enMer).coop.players.i.s.player), 'à terre après rechargement');
+});
+
+test('police : se faire percuter n\'aggrave pas la recherche, foncer dessus oui ; la voiture tient quelques chocs', () => {
+  const choc = (vj, vp) => {
+    const st = Core.newGame(5); Core.skipTutorial(st); Core.step(st, DT, {}); st.rt.cars = []; st.rt.peds = []; const p = V.lanePt(3, 4, 0);
+    const c = V.makeCar(st, 'berline', p.x + 200, p.y, 0, null, { keep: true }); V.enterCar(st, c); poserVoiture(c, p.x + 200, p.y, vj < 0 ? Math.PI : 0);
+    const q = V.makeCar(st, 'police', p.x + 120, p.y, 0, 'cop', { keep: true }); c.v = Math.abs(vj); q.v = vp; A.setWanted(st, 1); let t = 0; const ev = [];
+    while (t < 0.6) { Core.step(st, DT, {}); Core.drain(st).forEach((e) => ev.push(e.type)); t += DT; }
+    assert(ev.includes('crash'), 'choc attendu'); return { w: st.wanted.lvl, hp: c.hp / c.maxhp };
+  };
+  assert(choc(0, 300).w <= 1.001, 'percuté à l\'arrêt'); assert(choc(-300, 0).w > 1.3, 'le joueur fonce sur la police'); assert(choc(0, 300).hp > 0.88, 'tôle solide');
+});
+
+test('habillages de mission : créés, gardés au volant, en sauvegarde, à la reprise et chez l\'invité', () => {
+  let n = 0;
+  X.STORY.forEach((m) => { const listes = m.approaches ? Object.keys(m.approaches).map((k) => [k, m.approaches[k].steps || m.steps]) : [[undefined, m.steps]];
+    listes.forEach(([app, steps]) => (steps || []).forEach((s, i) => {
+      if (!s.look) return; n++;
+      const st = Core.newGame(600 + n); Core.skipTutorial(st); st.level = 40; Core.step(st, DT, {}); st.story.done = X.STORY.filter((q) => q.id !== m.id).map((q) => q.id); if (m.camp) st.story.flags.camp = m.camp;
+      const r = X.storyStart(st, m.id, app, i); assert(r.ok, m.id + ' : ' + r.why); assert.strictEqual(st.story.active.i, i, m.id + ' étape ' + i);
+      const c = st.rt.cars.find((q) => q.look === s.look); assert(c && c.type === s.car, m.id + ' étape ' + i + ' (' + s.k + ') sans son habillage ' + s.look);
+      if (s.k !== 'car') return;
+      const o = V.landNear(c.x, c.y) || V.pushOut(c.x + 40, c.y, 8); st.player.x = o.x; st.player.y = o.y; V.enterCar(st, c); Core.step(st, DT, {}); assert.strictEqual(st.player.car.look, s.look);
+      const b = Core.deserialize(Core.serialize(st)); Core.step(b, DT, {}); assert.strictEqual(b.rt.playerCar.look, s.look, m.id + ' après rechargement');
+    })); });
+  assert(n >= 7, n + ' habillages parcourus');
+  const o = coopSetup(); o.host.start(); o.net.flush(0); const t = coopRun(o, 0.5), pl = o.st.coop.players.invite1.s.player, c = V.makeCar(o.st, 'van', pl.x + 30, pl.y, 0, null, { keep: true, parked: true, look: 'aquarium' });
+  const t2 = coopRun(o, 0.5, null, t); assert(o.g1.st.rt.cars.some((q) => q.id === c.id && q.look === 'aquarium'), 'vu par l\'invité');
+  C.swapIn(o.st, 'invite1'); V.enterCar(o.st, c); C.swapIn(o.st, o.hostId); coopRun(o, 0.6, null, t2); const g = o.g1.st; assert(g.player.car && g.player.car.look === 'aquarium' && g.rt.playerCar.look === 'aquarium', 'au volant chez l\'invité');
+});
+
+test('ennemis : un tireur caché derrière un mur contourne au lieu de rester planté', () => {
+  let st, e = null;
+  for (let g = 1; g < 40 && !e; g++) { // un coin de bâtiment entre les deux, chacun sur le trottoir
+    st = Core.newGame(1); Core.skipTutorial(st); run(st, 1); st.rt.peds = []; st.rt.cars = []; const pl = st.player, l = V.ringPos(g % 7, 3, g * 23), o = V.pushOut(l.x, l.y, 8); pl.x = o.x; pl.y = o.y;
+    for (let k = 0; k < 48 && !e; k++) { const x = pl.x + Math.cos(k * 0.13) * 112, y = pl.y + Math.sin(k * 0.13) * 112; if (!V.solidTile(Math.floor(x / 32), Math.floor(y / 32)) && !V.pushOut(x, y, 8).hit && !V.los(pl.x, pl.y, x, y)) e = V.makePed(st, 'gang', x, y, { mode: 'chase', hostile: true, mission: true, spd: 95, hp: 40, maxhp: 40 }); }
+  }
+  const pl = st.player;
+  assert(e, 'place derrière un mur'); let vu = false; for (let t = 0; t < 12 && !vu; t += DT) { pl.hp = 100; Core.step(st, DT, {}); vu = V.los(pl.x, pl.y, e.x, e.y); } assert(vu, 'il ne vient jamais');
+});
+
+test('course : les rivaux restent à la portée d\'une voiture ordinaire', () => {
+  const st = Core.newGame(3); Core.skipTutorial(st); run(st, 0.1); const act = X.ACTIVITIES.find((a) => a.id === 'r0'), p = X.pos(act.start), c = V.makeCar(st, 'citadine', p.x, p.y, -Math.PI / 2, null, { keep: true }); V.enterCar(st, c); assert(X.jobStart(st, 'r0').ok);
+  const riv = st.job.riv.map((id) => carOf(st, id)); let t = 0; while (st.job && t < 40) { poserVoiture(c, p.x, p.y, 0); Core.step(st, DT, {}); t += DT; } // le joueur reste au départ
+  assert(st.job && riv.every((r) => !r.done), 'au départ arrêté 37 s, la course n\'est pas déjà finie');
+});
+
 console.log(process.exitCode ? '\nDes tests ont échoué.' : '\n' + passed + ' tests réussis.');

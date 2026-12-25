@@ -173,7 +173,7 @@ var BetonVie = (function () {
   PT.filature = {
     debut: function (st, a, s) {
       var p = X.pos(s.at, a), t = X.pos(s.to, a);
-      var c = V.makeCar(st, s.car || 'luxe', p.x, p.y, p.a || 0, 'cible', { keep: true, mission: true, col: s.col || '#E07B2A' });
+      var c = V.makeCar(st, s.car || 'luxe', p.x, p.y, p.a || 0, 'cible', { keep: true, mission: true, col: s.col || '#E07B2A', look: s.look });
       c.hp = c.maxhp = 600; a.tcar = c.id; a.ents.push(c.id);
       a.d.pts = routeRues(p.x, p.y, s.par, t.x, t.y); a.d.s = 0; a.d.l = 0; a.d.go = false;
     },
@@ -208,7 +208,7 @@ var BetonVie = (function () {
       var bord = [[W + 8 * T, null], [null, W + 8 * T], [-8 * T, null], [null, -8 * T]][k], c0 = L[k];
       var x = bord[0] != null ? bord[0] : pp.x, y = bord[1] != null ? bord[1] : pp.y, a0 = Math.atan2(c0[1] - y, c0[0] - x);
       if (Math.hypot(c0[0] - x, c0[1] - y) > 460) { x += Math.cos(a0) * 330; y += Math.sin(a0) * 330; }
-      var c = V.makeCar(st, s.car || 'bateau', x, y, a0, 'cible', { keep: true, mission: true, col: s.col || '#E07B2A' });
+      var c = V.makeCar(st, s.car || 'bateau', x, y, a0, 'cible', { keep: true, mission: true, col: s.col || '#E07B2A', look: s.look });
       c.hp = c.maxhp = 420; a.tcar = c.id; a.ents.push(c.id); a.d.c = k; a.d.p = 0; a.d.l = 0;
     },
     pas: function (st, a, s, dt) {

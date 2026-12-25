@@ -6,7 +6,9 @@ var BetonUI = (function () {
   var Core = BetonCore, U = BetonUsine, V = BetonVille, E = BetonEco, A = BetonAction, R = BetonRender, FR = BetonUsineRender, S = BetonAudio, X = BetonEmpire;
   var $ = function (id) { return document.getElementById(id); };
   var fmt = Core.fmt;
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  /* Pas de « ? » ou de « ! » seul en début de ligne : espace insécable, comme en typographie française. */
+  function typo(s) { return String(s).replace(/ ([?!:;»€])/g, '\u00A0$1').replace(/« /g, '«\u00A0'); }
+  function esc(s) { return typo(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   var st = null, demo = null, mode = 'title', paused = false, isTouch = false;
   /* Session : solo par défaut ; la coop (coop.js) fournit un autre objet avec les mêmes méthodes. */
@@ -35,7 +37,7 @@ var BetonUI = (function () {
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
   window.addEventListener('touchstart', function () { setTouch(true); S.unlock(); }, { passive: true });
   window.addEventListener('pointerdown', function () { S.unlock(); });
-  function setTouch(v) { if (isTouch === v) return; isTouch = v; document.body.classList.toggle('touch', v); R.setPerf(v); }
+  function setTouch(v) { if (isTouch === v) return; isTouch = v; document.body.classList.toggle('touch', v); R.setPerf(v); if (st && !st.tuto.done) showTuto(); }
 
   function makeDemo() {
     demo = Core.newGame(99); demo.tuto.done = true; demo.clock = 19 * 60 + 10;
@@ -108,7 +110,7 @@ var BetonUI = (function () {
     if (k === 'tab') e.preventDefault();
     if (mode !== 'game') return;
     setTouch(false);
-    if (fOpen) { factoryKey(k, e); return; }
+    if (fOpen && !anyOverlay()) { factoryKey(k, e); return; }
     if (k === 'escape') {
       if (performance.now() - lockT < 300) return; // Échap vient de libérer la souris : la pause est déjà ouverte
       if ($('dlg').hidden === false) closeDlg(); else if (!$('phone').hidden) closePhone(); else if (!$('pause').hidden) closePause(); else openPause();
@@ -116,9 +118,10 @@ var BetonUI = (function () {
     }
     if (anyOverlay()) { if ((k === 'tab' || k === 'm') && !$('phone').hidden) closePhone(); return; }
     keys[k] = true;
-    if (k === ' ' || (e.ctrlKey && k.length === 1 && 'zqsdwaefpgh'.indexOf(k) >= 0)) e.preventDefault(); // Ctrl sert d'esquive : pas de raccourci du navigateur
+    if (k === ' ' || k === 'enter' || (e.ctrlKey && k.length === 1 && 'zqsdwaefpgh'.indexOf(k) >= 0)) e.preventDefault(); // Ctrl sert d'esquive : pas de raccourci du navigateur
     if ((k === 'control' || k === 'x') && !e.repeat && !myCar()) esquiveQueued = true;
     if (k === 'y' && !e.repeat) reessayer();
+    if ('njk'.indexOf(k) >= 0 && !e.repeat) toucheAlerte(k);
     if (k === 'e' || k === 'f' || k === 'enter') { if (!e.repeat) interact(); }
     if (k === 'v' && !e.repeat && en3D()) toast(G3.changerCamera(), 'info', 1200);
     if (k === 'm') openPhone('carte');
@@ -133,9 +136,11 @@ var BetonUI = (function () {
     if (k === ' ' && !myCar()) attackQueued = true;
   });
   document.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
-  window.addEventListener('blur', function () { keys = {}; mouse.down = false; });
+  window.addEventListener('blur', function () { keys = {}; mouse.down = viseBtn = sprintBtn = attackBtn = nitroBtn = false; joy.id = regard.id = null; joy.vx = joy.vy = 0; $('joy').hidden = true; });
+  // Ctrl (roulade) + W, avancer sur un clavier QWERTY, fermerait l'onglet : le navigateur demande confirmation
+  window.addEventListener('beforeunload', function (e) { if (mode === 'game' && keys.control && keys.w) { keys = {}; e.preventDefault(); e.returnValue = ''; } });
   /* Vue 3D : la souris capturée tourne la caméra ; sans capture possible, on tourne en glissant. */
-  var lockT = -999, lockWanted = false, lockKo = false, viseBtn = false, regard = { id: null, x: 0, y: 0 };
+  var lockT = -999, lockWanted = false, lockKo = false, lockRate = 0, captif = false, viseBtn = false, regard = { id: null, x: 0, y: 0 };
   function locked() { return document.pointerLockElement === cityCv; }
   function lockMouse() {
     if (lockKo || locked() || !cityCv.requestPointerLock) return false;
@@ -144,16 +149,17 @@ var BetonUI = (function () {
     return true;
   }
   function freeMouse() { lockWanted = false; if (locked()) document.exitPointerLock(); }
-  document.addEventListener('pointerlockerror', function () { lockKo = true; lockWanted = false; });
+  /* Un refus isolé est normal (Chrome l'impose juste après Échap) : on ne renonce qu'après trois refus sans aucune réussite. */
+  document.addEventListener('pointerlockerror', function () { lockWanted = false; if (lockRate >= 0 && ++lockRate >= 3) lockKo = true; });
   document.addEventListener('pointerlockchange', function () {
-    if (locked()) return;
+    if (locked()) { lockRate = -1; return; }
     mouse.down = false; viseBtn = false;
-    if (lockWanted) { lockWanted = false; lockT = performance.now(); if (mode === 'game' && !anyOverlay() && !fOpen) openPause(); }
+    if (lockWanted) { lockWanted = false; captif = true; lockT = performance.now(); if (mode === 'game' && !anyOverlay() && !fOpen) openPause(); }
   });
   cityCv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('mousemove', function (e) {
     if (!en3D() || mode !== 'game' || isTouch) return;
-    if (locked() || (mouse.down && e.target === cityCv)) G3.regarder(e.movementX || 0, e.movementY || 0);
+    if (locked() || ((mouse.down || viseBtn) && e.target === cityCv)) G3.regarder(e.movementX || 0, e.movementY || 0);
   });
   // tactile : glisser hors du joystick et des boutons tourne la caméra
   cityCv.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || regard.id !== null || !en3D()) return; regard.id = e.pointerId; regard.x = e.clientX; regard.y = e.clientY; });
@@ -191,6 +197,7 @@ var BetonUI = (function () {
   function joyEnd(e) { if (e.pointerId !== joy.id) return; joy.id = null; joy.vx = joy.vy = 0; jv.hidden = true; }
   jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
   function holdBtn(el, on, off) {
+    el.addEventListener('touchend', function (e) { e.preventDefault(); }, { passive: false }); // sinon le « clic » qui suit referme la fenêtre que le bouton vient d'ouvrir
     el.addEventListener('pointerdown', function (e) { e.preventDefault(); el.classList.add('on'); on(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ } });
     var up = function () { el.classList.remove('on'); if (off) off(); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
@@ -269,15 +276,16 @@ var BetonUI = (function () {
   function context() {
     if (!st || st.rt.inside) return null;
     var ec = empireContext(); if (ec) return ec;
-    var pl = V.nearPlace(st, myCar() ? 70 : 52);
+    var pl = V.nearPlace(st, myCar() ? 70 : 52), va = !myCar() && V.nearCar(st), pj = V.playerPos(st);
+    if (pl && va && (!st.tuto.done && st.tuto.step === 6 || Math.hypot(va.x - pj.x, va.y - pj.y) < Math.hypot(pl.door.x - pj.x, pl.door.y - pj.y))) pl = null; // garée devant une porte : le plus proche l'emporte (la voiture d'abord si le tutoriel la demande)
     if (pl && (E.PTYPES[pl.type] || pl.type === 'hopital' || pl.type === 'police')) {
       if (st.props[pl.id]) return { kind: 'place', place: pl, label: E.PTYPES[pl.type].grid ? 'Entrer' : 'Gérer', text: pl.name };
       if (E.PTYPES[pl.type]) return { kind: 'place', place: pl, label: 'Acheter', text: pl.name + ' — ' + fmt(E.propPrice(st, pl.id)) };
       return { kind: 'place', place: pl, label: pl.type === 'hopital' ? 'Soins' : 'Guichet', text: pl.name };
     }
     if (myCar()) return { kind: 'car', label: 'Sortir', text: 'Descendre de voiture' };
-    var c = V.nearCar(st);
-    if (c) return { kind: 'car', label: c.drv ? 'Voler' : 'Monter', text: (c.drv === 'npc' ? 'Voler la ' : 'Monter dans la ') + V.CARS[c.type].n };
+    var c = va;
+    if (c) return { kind: 'car', label: c.drv ? 'Voler' : 'Monter', text: V.CARS[c.type].n };
     return null;
   }
   function interact() {
@@ -299,8 +307,17 @@ var BetonUI = (function () {
   function applyAction(s, name, a) { return Core.applyAction(s, name, a); }
 
   /* ================= boucle ================= */
-  var hudT = 0, sonInfo = {};
+  var hudT = 0, sonInfo = {}, imageT = 0;
+  /* En coop, onglet caché ou fenêtre recouverte : plus d'images, mais la partie des autres doit continuer.
+     Un petit minuteur à part (un Worker n'est pas ralenti par le navigateur) prend alors le relais. */
+  function relais() {
+    var now = performance.now(), dt = now - imageT; if (session.kind === 'solo' || mode !== 'game' || !st || dt < 180) { relais.t = now; return; }
+    dt = Math.min(0.1, (now - (relais.t || now)) / 1000); relais.t = now;
+    if (dt > 0) { session.step(dt, { mx: 0, my: 0 }); if (st) handleEvents(Core.drain(st)); }
+  }
+  try { new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},50)'], { type: 'text/javascript' }))).onmessage = relais; } catch (e) { setInterval(relais, 50); }
   Core.startLoop(function (dt) {
+    imageT = performance.now();
     if (mode === 'title') {
       demo.demoT += dt;
       var tt = demo.demoT * 0.05, cx = V.city().W * 16;
@@ -311,7 +328,8 @@ var BetonUI = (function () {
       return;
     }
     if (!st) return;
-    if (G3 && locked() && (anyOverlay() || fOpen)) freeMouse();
+    if (locked() && (anyOverlay() || fOpen)) { captif = true; freeMouse(); }
+    else if (captif && !anyOverlay() && !fOpen) { captif = false; if (en3D() && !isTouch) lockMouse(); } // fenêtre refermée : la souris reprend la caméra
     if (!paused || !session.canPause) {
       var inp = buildInput(); inp.esquive = esquiveQueued; esquiveQueued = false;
       if (paused) inp = { mx: 0, my: 0 };
@@ -346,7 +364,7 @@ var BetonUI = (function () {
         case 'stars': S.play('star'); if (d.up && d.n === 1) toast('La police te recherche !', 'bad'); break;
         case 'clear': toast('Police semée. Tranquille… pour l’instant.', 'good'); S.play('clear'); break;
         case 'busted': bigMsg('Arrêté', 'Amende et caution : ' + fmt(d.fee)); S.play('bad'); break;
-        case 'wasted': bigMsg('K.O.', 'Réveil à ' + d.where + ' · frais : ' + fmt(d.fee)); S.play('bad'); break;
+        case 'wasted': bigMsg('K.O.', 'Réveil : ' + d.where + ' · frais : ' + fmt(d.fee)); S.play('bad'); break;
         case 'raid': toast('Descente de police imminente : ' + d.name + ' ! Défends-la ou paie.', 'bad', 6000); S.play('bad'); break;
         case 'raidFight': toast('Les flics débarquent à ' + d.name + ' : mets-les K.O. !', 'bad'); break;
         case 'raidWon': closeTD(); toast('Descente repoussée à ' + d.name + ' ! (+250 XP)', 'good'); S.play('clear'); break;
@@ -435,6 +453,7 @@ var BetonUI = (function () {
   function vibrate(ms) { try { if (navigator.vibrate && isTouch) navigator.vibrate(ms); } catch (e) { /* ignoré */ } }
 
   /* ================= HUD ================= */
+  function tch(k) { return isTouch ? '' : ' (' + k + ')'; } // rappel de la touche sur un bouton
   var deltaT = 0, starEls = $('stars').children, dotFlag = false;
   function updateHudFast() {
     var pl = st.player, mh = E.maxHp(st);
@@ -474,13 +493,14 @@ var BetonUI = (function () {
     if (de.textContent !== dn) { de.textContent = dn; de.classList.remove('show'); void de.offsetWidth; de.classList.add('show'); }
     var c = context(), pr = $('prompt'), te = $('t-enter');
     if (c && !anyOverlay() && !fOpen) {
-      pr.hidden = false; pr.innerHTML = (isTouch ? '' : '<kbd>E</kbd> ') + '<b>' + esc(c.label) + '</b> · ' + esc(c.text);
+      pr.hidden = c.kind === 'car' && myCar() && Math.abs(st.rt.playerCar.v) > 50; // en roulant, la route reste dégagée
+      pr.innerHTML = (isTouch ? '' : '<kbd>E</kbd> ') + '<b>' + esc(c.label) + '</b> · ' + esc(c.text);
       te.textContent = c.label; te.classList.add('hot');
     } else { pr.hidden = true; te.textContent = myCar() ? 'Sortir' : 'Entrer'; te.classList.remove('hot'); }
     $('t-sprint').textContent = myCar() ? 'Frein' : 'Sprint';
     var w = A.WEAPONS[st.player.weapon] || A.WEAPONS.poings, ammo = w.ammo ? ' · ' + (st.player.ammo[w.ammo] || 0) : '';
     $('weapon-chip').textContent = w.n + ammo;
-    $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 5);
+    $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 6);
     if (st.tuto.done) {
       var stt = X.storyText(st), jt = X.jobText(st), mt = A.missionText(st), tw = st.turf && (st.turf.war || st.turf.atk);
       var bn = $('banner');
@@ -503,8 +523,8 @@ var BetonUI = (function () {
     var al = $('alert');
     if (st.raid) {
       var r = st.raid, html = '<b>Descente : ' + esc(r.name) + '</b><span>' + Math.ceil(r.t) + ' s' + (r.spawned ? ' · ' + (r.left || 0) + ' agent(s) restants' : '') + '</span>';
-      if (r.td) html = '<b>Défense : ' + esc(r.name) + '</b><span>Vague ' + Math.min(X.WAVES.length, r.td.wave + 1) + '/' + X.WAVES.length + ' · ' + r.td.lives + ' ♥</span><div><button class="btn small" data-act="tdopen">Plan de défense</button></div>';
-      else if (!r.spawned) html += '<div><button class="btn small" data-act="tdgo">Défendre (plan)</button><button class="btn small ghost" data-act="raidgo">Y aller</button><button class="btn small ghost" data-act="raidpay">Payer ' + fmt(A.raidBribe(st)) + '</button></div>';
+      if (r.td) html = '<b>Défense : ' + esc(r.name) + '</b><span>Vague ' + Math.min(X.WAVES.length, r.td.wave + 1) + '/' + X.WAVES.length + ' · ' + r.td.lives + ' ♥</span><div><button class="btn small" data-act="tdopen" data-k="n">Plan de défense' + tch('N') + '</button></div>';
+      else if (!r.spawned) html += '<div><button class="btn small" data-act="tdgo" data-k="n">Défendre' + tch('N') + '</button><button class="btn small ghost" data-act="raidgo" data-k="j">Y aller' + tch('J') + '</button><button class="btn small ghost" data-act="raidpay" data-k="k">Payer ' + fmt(A.raidBribe(st)) + tch('K') + '</button></div>';
       al.hidden = false; if (al.__h !== html) { al.innerHTML = html; al.__h = html; }
     } else al.hidden = true;
     $('phone-dot').hidden = !(st.sp > 0 || dotFlag);
@@ -512,30 +532,39 @@ var BetonUI = (function () {
   }
   $('alert').addEventListener('click', function (e) {
     var a = e.target.getAttribute && e.target.getAttribute('data-act');
+    alerteAction(a);
+  });
+  /* Les mêmes choix au clavier (la souris est capturée en 3D) : N défendre, J y aller, K payer. */
+  function toucheAlerte(k) { var b = $('alert').hidden ? null : $('alert').querySelector('[data-k="' + k + '"]'); if (b) alerteAction(b.getAttribute('data-act')); }
+  function alerteAction(a) {
     if (a === 'raidgo' && st.raid) { var d = V.propDef(st.raid.pid); act('waypoint', { w: { x: d.door.x, y: d.door.y, label: d.name } }); S.play('click'); }
     if (a === 'tdgo') { var rr = act('tdStart'); if (!fail(rr)) openTD(); }
     if (a === 'tdopen') openTD();
     if (a === 'raidpay') { var r = act('payRaid'); if (r && r.ok === false) { toast('Pas assez d’argent.', 'bad'); S.play('error'); } else S.play('coin'); }
-  });
+  }
   function showTuto() {
     if (!st) return;
-    if (st.tuto.done) { $('banner').hidden = true; return; }
+    if (st.tuto.done) { $('banner').hidden = true; if (fOpen) $('f-hint').classList.remove('show'); return; }
     var s = Core.TUTO[st.tuto.step]; if (!s) return;
-    $('banner').hidden = false; $('ban-t').textContent = 'Tuto ' + (st.tuto.step + 1) + '/' + Core.TUTO.length + ' · ' + s.title; $('ban-s').textContent = s.text;
+    $('banner').hidden = false; $('ban-t').textContent = 'Tuto ' + (st.tuto.step + 1) + '/' + Core.TUTO.length + ' · ' + s.title; $('ban-s').textContent = typo(texteTuto(s));
     $('ban-skip').hidden = false;
+    if (fOpen) aideUsine();
   }
-  $('ban-skip').onclick = function () { confirmBox('Passer le tutoriel ?', 'Tu pourras toujours tout découvrir seul.', 'Passer', function () { act('skipTuto'); $('banner').hidden = true; }); };
+  /* Consignes selon l'appareil : touches du clavier ou boutons tactiles. */
+  function texteTuto(s) { return (isTouch ? s.tactile : s.clavier) || s.text; }
+  $('ban-skip').onclick = $('p-tuto').onclick = function () { closePause(); confirmBox('Passer le tutoriel ?', 'Tu pourras le revoir dans Téléphone → Options.', 'Passer', function () { act('skipTuto'); $('banner').hidden = true; }); };
 
   /* ================= notifications ================= */
   function toast(msg, kind, ms) {
     var box = $('toasts'), el = document.createElement('div');
-    el.className = 'toast ' + (kind || 'info'); el.textContent = msg;
+    el.className = 'toast ' + (kind || 'info'); el.textContent = typo(msg);
     box.appendChild(el);
     while (box.children.length > 4) box.removeChild(box.firstChild);
     setTimeout(function () { el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }, ms || 3200);
   }
   var bigT = null;
   function bigMsg(t, s) {
+    $('toasts').textContent = ''; // les consignes précédentes ne recouvrent pas l'annonce
     var b = $('big'); b.querySelector('b').textContent = t; b.querySelector('span').textContent = s || '';
     b.hidden = false; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
     clearTimeout(bigT); bigT = setTimeout(function () { b.hidden = true; }, 2600);
@@ -544,18 +573,19 @@ var BetonUI = (function () {
   /* ================= superpositions ================= */
   function anyOverlay() { return !$('phone').hidden || !$('pause').hidden || !$('dlg').hidden || !$('td').hidden; }
   var dlgPauses = false;
-  function syncPause() { paused = !$('phone').hidden || !$('pause').hidden || (!$('dlg').hidden && dlgPauses); if (paused && session.canPause) S.stopLoops(); }
+  function syncPause() { document.body.classList.toggle('fenetre', !$('dlg').hidden); paused = !$('phone').hidden || !$('pause').hidden || (!$('dlg').hidden && dlgPauses); if (paused && session.canPause) S.stopLoops(); }
   function closeAll() { closePhone(); closePause(); closeDlg(); closeTD(); if (fOpen) closeFactory(); }
-  function openPause() { if (!st) return; $('pause').hidden = false; $('pause-sum').textContent = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st) + ' · Jour ' + st.day + (session.kind !== 'solo' ? ' · le monde continue de tourner' : ''); session.save(); syncPause(); }
+  function openPause() { if (!st) return; $('pause').hidden = false; $('p-tuto').hidden = !!st.tuto.done; $('pause-sum').textContent = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st) + ' · Jour ' + st.day + (session.kind !== 'solo' ? ' · le monde continue de tourner' : ''); session.save(); syncPause(); }
   function closePause() { $('pause').hidden = true; syncPause(); }
   $('btn-pause').onclick = function () { S.play('click'); openPause(); };
   $('p-resume').onclick = function () { S.play('click'); closePause(); };
   $('p-phone').onclick = function () { closePause(); openPhone(); };
   $('p-quit').onclick = function () { quitToTitle(); };
 
-  function openDlg(html, pauses) { $('dlg-card').innerHTML = html; $('dlg').hidden = false; dlgPauses = !!pauses; syncPause(); }
+  var dlgT = 0;
+  function openDlg(html, pauses) { dlgT = performance.now(); $('dlg-card').innerHTML = html; $('dlg').hidden = false; dlgPauses = !!pauses; syncPause(); }
   function closeDlg() { $('dlg').hidden = true; $('dlg').classList.remove('top'); $('dlg').classList.remove('lock'); syncPause(); }
-  $('dlg').addEventListener('click', function (e) { if (e.target === $('dlg') && !$('dlg').classList.contains('lock')) closeDlg(); });
+  $('dlg').addEventListener('click', function (e) { if (e.target === $('dlg') && !$('dlg').classList.contains('lock') && performance.now() - dlgT > 350) closeDlg(); });
   function confirmBox(title, text, ok, fn) {
     openDlg('<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row"><button class="btn ghost" id="cf-no">Annuler</button><button class="btn" id="cf-ok">' + esc(ok) + '</button></div>', true);
     $('cf-no').onclick = closeDlg;
@@ -615,7 +645,8 @@ var BetonUI = (function () {
     var d = V.propDef(pid), p = st.props[pid];
     $('f-name').textContent = d.name; $('f-sub').textContent = E.PTYPES[p.type].n + ' · ' + p.grid.w + '×' + p.grid.h;
     buildTools(); closePanel();
-    if (p.grid.hints && p.grid.hints.length) fHint('Pose les machines sur les cases qui clignotent. Astuce : glisse pour tracer des convoyeurs.');
+    if (!st.tuto.done) aideUsine();
+    else if (p.grid.hints && p.grid.hints.length) fHint('Pose les machines sur les cases qui clignotent. Astuce : glisse pour tracer des convoyeurs.');
     else fHint(isTouch ? 'Choisis une machine en bas puis touche une case. Glisse pour tracer des convoyeurs.' : 'Choisis une machine puis clique. Glisse pour tracer des convoyeurs. R : tourner, X : démolir.');
   }
   function closeFactory() {
@@ -627,7 +658,9 @@ var BetonUI = (function () {
   }
   $('f-back').onclick = function () { S.play('door'); closeFactory(); };
   var hintT = null;
-  function fHint(t) { var h = $('f-hint'); h.textContent = t; h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(function () { h.classList.remove('show'); }, 6000); }
+  function fHint(t) { var h = $('f-hint'); h.textContent = t; h.classList.add('show'); clearTimeout(hintT); hintT = setTimeout(function () { if (fOpen && st && !st.tuto.done) aideUsine(); else h.classList.remove('show'); }, 6000); }
+  /* Pendant le tutoriel, la consigne reste affichée dans l'usine (le bandeau de la rue y est caché). */
+  function aideUsine() { var s = Core.TUTO[st.tuto.step]; clearTimeout(hintT); $('f-hint').textContent = s ? typo(texteTuto(s)) : ''; $('f-hint').classList.toggle('show', !!s); }
 
   function toolList() {
     return [{ t: null, n: 'Choisir', cost: null }, { t: 'delete', n: 'Démolir', cost: null }].concat(U.ORDER.map(function (t) { return { t: t, n: U.MACHINES[t].n, cost: U.MACHINES[t].cost }; }));
@@ -750,7 +783,7 @@ var BetonUI = (function () {
     if (fv.tool === 'delete') { deleteAt(c); return; }
     if (fv.tool && !cur) {
       var res = act('build', { pid: fOpen, x: c.x, y: c.y, t: fv.tool, r: fv.rot });
-      if (!res || res.ok !== false) { S.play('place'); if (!isBelt(fv.tool) && U.MACHINES[fv.tool].cat !== 'pow') { fv.sel = c; panelT = 0; } }
+      if (!res || res.ok !== false) { S.play('place'); if (st.tuto.done && (fv.tool === 'quai' || (U.MACHINES[fv.tool].rec || []).length > 1)) { fv.sel = c; panelT = 0; } } // un réglage à choisir : la fiche s'ouvre ; sinon elle cacherait les cases suivantes
       else { toast(res.why, 'bad'); S.play('error'); }
       return;
     }
@@ -830,7 +863,7 @@ var BetonUI = (function () {
   setInterval(function () { if (st && !$('phone').hidden && (phoneTab === 'business' || phoneTab === 'marche' || phoneTab === 'contrats' || phoneTab === 'empire' || phoneTab === 'histoire' || phoneTab === 'succes')) renderTab(true); }, 1000);
 
   function renderTab(soft) {
-    Array.prototype.forEach.call($('ph-tabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === phoneTab); });
+    Array.prototype.forEach.call($('ph-tabs').children, function (b) { var on = b.getAttribute('data-tab') === phoneTab; if (on && !b.classList.contains('on')) setTimeout(function () { b.scrollIntoView({ block: 'nearest', inline: 'center' }); }, 0); b.classList.toggle('on', on); });
     var body = $('ph-body'), scroll = body.scrollTop;
     var fn = { carte: tabMap, histoire: tabStory, activites: tabActivities, contrats: tabContracts, business: tabBusiness, empire: tabEmpire, marche: tabMarket, recherche: tabResearch, succes: tabSucces, boutique: tabShop, garage: tabGarage, options: tabOptions }[phoneTab];
     var html = fn(body);
@@ -1018,7 +1051,7 @@ var BetonUI = (function () {
   var sucEl = creer('div', 'suc-pop', 'suc-pop', document.body), sucT = null; sucEl.hidden = true;
   function succesPop(d) {
     sucEl.innerHTML = '<i>' + COUPE + '</i><div><small>Succès ' + d.fait + '/' + d.total + '</small><b>' + esc(d.n) + '</b><span>' + esc(d.d) + ' +500 €</span></div>';
-    sucEl.hidden = false; sucEl.classList.remove('go'); void sucEl.offsetWidth; sucEl.classList.add('go'); clearTimeout(sucT); sucT = setTimeout(function () { sucEl.hidden = true; }, 4600);
+    sucEl.hidden = false; document.body.classList.add('avec-suc'); sucEl.classList.remove('go'); void sucEl.offsetWidth; sucEl.classList.add('go'); clearTimeout(sucT); sucT = setTimeout(function () { sucEl.hidden = true; document.body.classList.remove('avec-suc'); }, 4600);
   }
   var COUPE = '<svg viewBox="0 0 24 24"><path d="M7 3h10v2h3v3a4 4 0 0 1-3.6 4A5 5 0 0 1 13 15.6V18h3v3H8v-3h3v-2.4A5 5 0 0 1 7.6 12 4 4 0 0 1 4 8V5h3z" fill="currentColor"/></svg>';
   (function () { var o = $('ph-tabs').querySelector('[data-tab="contrats"]'), b = document.createElement('button'); b.setAttribute('data-tab', 'succes'); b.textContent = 'Succès'; $('ph-tabs').insertBefore(b, o); })();
@@ -1349,7 +1382,7 @@ var BetonUI = (function () {
     return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button>' + VOLS.map(function (v) { return '<button class="btn small ghost" data-act="vol" data-arg="' + v[0] + '">' + v[2] + ' : ' + Math.round((OPTS[v[0]] == null ? 1 : OPTS[v[0]]) * 100) + ' %</button>'; }).join('') + '<button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
       (session.optionsExtra ? session.optionsExtra() : '') +
       section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
-      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-6 : armes · Ctrl, X ou deux appuis sur Maj : roulade (invulnérable un instant) · Y : réessayer une mission ratée · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse en haut de l’écran pour tourner la caméra (N2O pour la nitro), deux appuis rapides sur Sprint pour une roulade ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
+      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-6 : armes · X, Ctrl ou deux appuis sur Maj : roulade (invulnérable un instant) · Y : réessayer une mission ratée · N, J, K : répondre à une descente de police · Échap : pause et souris libre. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse à droite ou en haut de l’écran pour tourner la caméra, N2O pour la nitro, deux appuis rapides sur Sprint pour une roulade ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
       section('Autres jeux', '<div class="hub-slot" data-hub></div>') +
       section('Partie', '<div class="row wrap"><button class="btn small ghost" data-act="title">Écran titre</button>' + (session.kind === 'solo' ? '<button class="btn small danger" data-act="reset">Tout effacer</button>' : '') + '</div>');
   }

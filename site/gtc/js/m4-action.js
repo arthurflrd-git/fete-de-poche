@@ -80,7 +80,7 @@ var BetonAction = (function () {
     if (rt.inside || pl.grace > 0) return;
     if (pl.roule > 0 && !pl.car) { BetonCore.emit(st, 'esquiveOk', { x: pl.x, y: pl.y }); return; }
     if (pl.car && rt.playerCar) {
-      var c = rt.playerCar; c.hp = Math.max(0, c.hp - dmg * 0.6 / (1 + mods(st).carHp));
+      var c = rt.playerCar; c.hp = Math.max(0, c.hp - dmg * 0.4 / (1 + mods(st).carHp));
       if (c.hp <= 0 && !c.burnT) { c.burnT = 4; BetonCore.emit(st, 'carDead', { x: c.x, y: c.y }); V().exitCar(st); pl.hp -= 15; }
       return;
     }
@@ -522,7 +522,8 @@ var BetonAction = (function () {
   }
   function stepHunter(st, p, dt, target, direct, keepDist) {
     var rt = st.rt, dx = target.x - p.x, dy = target.y - p.y, d = Math.hypot(dx, dy), tx = target.x, ty = target.y;
-    if (!(direct && V().los(p.x, p.y, target.x, target.y)) && rt.ff) {
+    direct = direct && V().los(p.x, p.y, target.x, target.y); // derrière un mur, il contourne au lieu de rester planté à bonne distance
+    if (!direct && rt.ff) {
       var f = V().flowStep(rt.ff, p.x, p.y, 2); if (f) { tx = f.x; ty = f.y; }
     }
     var mx = tx - p.x, my = ty - p.y, ml = Math.hypot(mx, my) || 1, sp = (p.spd || 120) * (p.colle > 0 ? 0.45 : 1);

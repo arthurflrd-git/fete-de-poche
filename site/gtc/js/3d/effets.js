@@ -1,6 +1,7 @@
 /* Grand Thune City 3D — partie « effets » : particules, balles traçantes, explosions, traces au sol, textes flottants.
- * Réserve fixe : aucune création d'objet pendant le jeu. 5 appels de dessin au plus :
- *   2 Points (fondu normal, additif), 1 lot de traits (étincelles, balles, gouttes), 1 lot de traces au sol, 1 lot de débris.
+ * Réserve fixe : aucune création d'objet pendant le jeu. 6 appels de dessin au plus :
+ *   2 Points (fondu normal, additif), 1 lot de traits (étincelles, balles, gouttes), 1 lot de traces au sol, 1 lot de débris,
+ *   plus 1 lot de flèches à ventouse seulement quand il y en a.
  * Les couleurs des shaders sont écrites directement en sRGB (pas de courbe de tons) : néons francs de jour comme de nuit.
  * Fournit : texte(x, y, txt, col, h), particule({ x, y, h, vx, vy, vh, vie, taille, col, type }), eclat(x, y, h, col, force),
  *           explosion(x, y, col), dessinerTextes(g) (appelée par « reperes » après l'effacement de l'overlay).
@@ -225,6 +226,37 @@ GTC3D.parties.effets = function (ctx) {
     deb.visible = dVifs > 0; deb.instanceMatrix.needsUpdate = true;
   }
 
+  /* ---------- flèches à ventouse : en vol, puis collées à leur cible ---------- */
+  var NF = 28, fl = (function () {
+    var P = [], NO = [], C = [], ROU = [0.55, 0.02, 0.05], BOIS = [0.42, 0.2, 0.07], PLU = [0.05, 0.42, 0.5];
+    function cone(x0, r0, x1, r1, nb, c) { var G = new THREE.CylinderBufferGeometry(r1, r0, x1 - x0, nb, 1, false).toNonIndexed(), p, q, k; G.rotateZ(-Math.PI / 2); G.translate((x0 + x1) / 2, 0, 0); p = G.attributes.position.array; q = G.attributes.normal.array; for (k = 0; k < p.length; k += 3) { P.push(p[k], p[k + 1], p[k + 2]); NO.push(q[k], q[k + 1], q[k + 2]); C.push(c[0], c[1], c[2]); } G.dispose(); }
+    cone(-10.5, 0.26, -1, 0.26, 6, BOIS); cone(-1.7, 0.4, -0.8, 0.5, 10, ROU); cone(-0.9, 0.5, 0, 1.75, 12, ROU);
+    for (var k = 0; k < 3; k++) { var a = k * PI2 / 3, y = Math.cos(a), z = Math.sin(a); [[1, 0, 1, 2], [-1, 0, 2, 1]].forEach(function (s) { [[-10.6, 0.2], [-7.2, 0.2], [-8.6, 1.5], [-10.6, 0.2], [-8.6, 1.5], [-11.4, 1.5]].forEach(function (q, j, T) { var t = s[0] > 0 ? j : [0, 2, 1, 3, 5, 4][j]; q = T[t]; P.push(q[0], y * q[1], z * q[1]); NO.push(0, -z * s[0], y * s[0]); C.push(PLU[0], PLU[1], PLU[2]); }); }); }
+    var G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(NO, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    var m = new THREE.InstancedMesh(G, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), NF); m.frustumCulled = false; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m;
+  })(), nF = 0, FC = [], fTour = 0, tirX = 0, tirY = 0, tirA = 0;
+  for (var fi = 0; fi < 16; fi++) FC.push({ id: null, ped: false, a: 0, b: 0, h: 0, cap: 0, t: 0, o: null });
+  function fleche(x, h, y, cap, tang, roul) { if (nF >= NF) return; dO.position.set(x, h, y); dO.rotation.set(roul || 0, -cap, tang, 'YZX'); dO.scale.setScalar(1); dO.updateMatrix(); fl.setMatrixAt(nF++, dO.matrix); }
+  function trouver(st, f) { var T = f.ped ? st.rt.peds : st.rt.cars, i; if (f.o && f.o.id === f.id && T.indexOf(f.o) >= 0) return f.o; for (i = 0; i < T.length; i++) if (T[i].id === f.id) return (f.o = T[i]); return null; }
+  function coller(st, d) { // la ventouse s'accroche au bord de la cible, dans le sens du tir
+    var f = FC[fTour], o, C, k, dx, dy, ca, sa, a, b; f.id = d.ped != null ? d.ped : d.car; f.ped = d.ped != null; f.o = null; o = trouver(st, f); if (!o) { f.id = null; return; }
+    fTour = (fTour + 1) % FC.length; dx = d.x - tirX; dy = d.y - tirY; k = Math.hypot(dx, dy); if (k > 500 || k < 1) { dx = Math.cos(tirA); dy = Math.sin(tirA); } else { dx /= k; dy /= k; }
+    ca = Math.cos(o.a); sa = Math.sin(o.a); a = (d.x - o.x) * ca + (d.y - o.y) * sa; b = -(d.x - o.x) * sa + (d.y - o.y) * ca; var ua = dx * ca + dy * sa, ub = -dx * sa + dy * ca;
+    if (f.ped) { a = -ua * 2.3; b = -ub * 2.3; f.h = o.petit ? 8 : 12; } else { C = V.CARS[o.type] || V.CARS.berline; for (k = 0; k < 40 && Math.abs(a) < C.len * 0.49 && Math.abs(b) < C.wid * 0.46; k++) { a -= ua; b -= ub; } f.h = C.boat ? 5 : C.moto ? 9 : 7.5; }
+    f.a = a; f.b = b; f.cap = Math.atan2(ub, ua); f.t = 0;
+  }
+  function fleches(st, dt) {
+    var i, o, f, p, bl = st.rt.bullets, ca, sa; nF = 0;
+    for (i = 0; i < bl.length; i++) if (bl[i].arme === 'ventouse') { p = bl[i]; fleche(p.x, 12.6, p.y, Math.atan2(p.vy, p.vx), 0, temps * 14); }
+    for (i = 0; i < FC.length; i++) {
+      f = FC[i]; if (f.id == null) continue; o = trouver(st, f); f.t += dt; if (!o || f.t > 4.3 || f.t > 0.5 && !(o.colle > 0)) { if (o) gerbe(ET, o.x, o.y, sommet(o.x, o.y) + f.h + 4, 2, '#FF6B7A', 26, 0.5, 3); f.id = null; continue; }
+      ca = Math.cos(o.a); sa = Math.sin(o.a); p = Math.exp(-f.t * 4) * 0.34; if (Math.abs(o.x - vx0) > 700 || Math.abs(o.y - vy0) > 700) continue;
+      fleche(o.x + ca * f.a - sa * f.b, (V.CARS[o.type] && V.CARS[o.type].boat ? MER : sommet(o.x, o.y)) + f.h, o.y + sa * f.a + ca * f.b, o.a + f.cap + Math.sin(f.t * 44) * p, -0.12 + Math.cos(f.t * 51) * p, 0.4);
+    }
+    fl.count = nF; fl.visible = nF > 0; if (nF) fl.instanceMatrix.needsUpdate = true;
+  }
+  function flechee(id, ped) { for (var i = 0; i < FC.length; i++) if (FC[i].id === id && FC[i].ped === ped) return true; return false; }
+
   /* ---------- lumière unique (toujours présente : pas de recompilation des matériaux) ---------- */
   var lampe = new THREE.PointLight(0xffa050, 0, 460, 2); lampe.castShadow = false; lampe.position.set(0, -400, 0); scene.add(lampe);
   var L = { t: 0, d: 1, f: 0 };
@@ -318,6 +350,17 @@ GTC3D.parties.effets = function (ctx) {
       case 'bossCale': gerbe(FU, d.x, d.y, 20, 12, '#C9C2CC', 40, 1.6, 13, 70); for (i = 0; i < 6; i++) naitre(ET, d.x, d.y, 30, (R() - 0.5) * 70, (R() - 0.5) * 70, 34 + R() * 30, 1.2, 7, '#FFD23F'); break;
       case 'bossPhase': eclat(d.x, d.y, 22, '#FF8A3D', 2); gerbe(BO, d.x, d.y, 18, 10, '#FFFFFF', 70, 0.7, 20, 80); debris(d.x, d.y, 18, 7, '#C9D6E3', 140); secouer(7 * pres(d.x, d.y, 700)); break;
       case 'bossOk': fete(d.x, d.y, 60); break;
+      // armes de fête et tôle froissée
+      case 'confettis':
+        h = sommet(d.x, d.y) + 13; p = d.range || 170; for (i = 0; i < 74 * dens; i++) { var u = (R() + R() - 1) * (d.cone || 0.62), s = p * 1.75 * (0.25 + R() * 0.85); naitre(CO, d.x + Math.cos(d.a) * 5, d.y + Math.sin(d.a) * 5, h, Math.cos(d.a + u) * s, Math.sin(d.a + u) * s, 14 + R() * 74, 1.3 + R() * 1.1, 3.4 + R() * 2.4, CONF[i % 4]); }
+        naitre(FL, d.x + Math.cos(d.a) * 8, d.y + Math.sin(d.a) * 8, h, 0, 0, 0, 0.07, 26, '#FFE9A0'); naitre(LU, d.x, d.y, h, 0, 0, 0, 0.13, 50, '#FF9AC4'); for (i = 0; i < 5; i++) naitre(PO, d.x + Math.cos(d.a) * 7, d.y + Math.sin(d.a) * 7, h, Math.cos(d.a) * (30 + i * 22) + (R() - 0.5) * 20, Math.sin(d.a) * (30 + i * 22) + (R() - 0.5) * 20, 6, 0.6, 7, '#F2EAF0'); secouer(2.4 * pres(d.x, d.y, 400)); break;
+      case 'koConfettis': fete(d.x, d.y, 26); for (i = 0; i < 4; i++) naitre(ET, d.x, d.y, sommet(d.x, d.y) + 18, (R() - 0.5) * 60, (R() - 0.5) * 60, 40 + R() * 30, 1, 5.5, '#FFD23F'); break;
+      case 'tirVentouse': tirX = d.x; tirY = d.y; tirA = d.a; h = sommet(d.x, d.y) + 13; for (i = 0; i < 3; i++) naitre(PO, d.x, d.y, h, Math.cos(d.a) * 40 * i, Math.sin(d.a) * 40 * i, 3, 0.3, 3, '#F2EAF0'); break;
+      case 'ventouse': coller(st, d); h = sommet(d.x, d.y) + 12; naitre(IM, d.x, d.y, h, 0, 0, 0, 0.1, 13, '#FFFFFF'); gerbe(ET, d.x, d.y, h, 4, '#FF6B7A', 44, 0.6, 3.6); texte(d.x, d.y, 'Plop !', '#FF9AA6'); break;
+      case 'carHit': // éclats sortis de la tôle, du côté de celui qui frappe
+        var cx = d.x, cy = d.y, o = null; for (i = 0; i < st.rt.cars.length; i++) if (st.rt.cars[i].id === d.id) o = st.rt.cars[i];
+        if (o) { var C = V.CARS[o.type] || V.CARS.berline, ca = Math.cos(o.a), sa = Math.sin(o.a), ux = vx0 - cx, uy = vy0 - cy, ul = Math.hypot(ux, uy) || 1; for (i = 0; i < 50 && Math.abs((cx - o.x) * ca + (cy - o.y) * sa) < C.len * 0.52 && Math.abs((cy - o.y) * ca - (cx - o.x) * sa) < C.wid * 0.56; i++) { cx += ux / ul; cy += uy / ul; } }
+        h = sommet(cx, cy) + 9; gerbe(E, cx, cy, h, 12, '#FFE3A0', 150, 0.42, 0.55); naitre(IM, cx, cy, h, 0, 0, 0, 0.09, 13, '#FFF1D0'); naitre(PO, cx, cy, h, 0, 0, 10, 0.5, 6, '#C9BFB4'); if (R() < 0.6) debris(cx, cy, h, 1, '#B9C2CC', 70); break;
     }
   }
 
@@ -344,7 +387,10 @@ GTC3D.parties.effets = function (ctx) {
         if (humide > 0.22 && v > 70 && c.hp > 0) for (k = combien(dt * Math.min(60, v * 0.2) * humide * dens * (c.drv === 'player' ? 1 : 0.4)); k > 0; k--) { s = C.moto ? 0 : (R() < 0.5 ? -1 : 1); x = c.x - ca * C.len * 0.38 - sa * s * C.wid * 0.42; y = c.y - sa * C.len * 0.38 + ca * s * C.wid * 0.42; if (R() < 0.45) naitre(GO, x, y, h + 2, ca * c.v * 0.35 - sa * s * 30 * R(), sa * c.v * 0.35 + ca * s * 30 * R(), 26 + R() * 34, 0.4, 0.55, '#CFE6FF'); else naitre(BR, x, y, h + 3, ca * c.v * 0.4, sa * c.v * 0.4, 12 + R() * 14, 0.5 + R() * 0.35, 8, '#DCE8F4'); }
         else if (v > 90 && h > 1 && V.tileAt(c.x, c.y) === 3) for (k = combien(dt * 16 * dens); k > 0; k--) naitre(PO, c.x - ca * C.len * 0.4 + (R() - 0.5) * C.wid, c.y - sa * C.len * 0.4 + (R() - 0.5) * C.wid, h + 2, ca * c.v * 0.12, sa * c.v * 0.12, 8, 0.8, 8, '#A08A5E');
       }
-      if (c.hp < c.maxhp * 0.35 || c.burnT > 0) { // capot qui fume, puis épave en feu
+      if (c.colle > 0 && !flechee(c.id, false)) for (k = combien(dt * 26 * dens); k > 0; k--) { w = (R() - 0.5) * C.wid; s = (R() - 0.2) * C.len * 0.6; naitre(CO, c.x + ca * s - sa * w, c.y + sa * s + ca * w, sommet(c.x, c.y) + 15 + R() * 5, c.v * ca * 0.3 + (R() - 0.5) * 40, c.v * sa * 0.3 + (R() - 0.5) * 40, 12 + R() * 30, 1.1, 3.6, CONF[(R() * 4) | 0]); }
+      if (c.panne && c.hp > 0) { // moteur chaud : bouffées de vapeur blanche au-dessus du capot ouvert
+        w = 0.55 + 0.45 * Math.sin(temps * 1.7 + (c.id % 7)); for (k = combien(dt * (4 + 15 * w) * dens); k > 0; k--) { s = C.len * (0.26 + R() * 0.12); x = (R() - 0.5) * C.wid * 0.4; naitre(FU, c.x + ca * s - sa * x, c.y + sa * s + ca * x, sommet(c.x, c.y) + 11, (R() - 0.5) * 9 + 4, (R() - 0.5) * 9, 20 + R() * 22, 1.1 + R() * 0.7, 4 + R() * 4, '#E4EAEC'); }
+      } else if (c.hp < c.maxhp * 0.35 || c.burnT > 0) { // capot qui fume, puis épave en feu
         h = (C.boat ? MER : solY(c.x, c.y)); var mort = c.hp <= 0, brule = c.burnT > 0;
         for (k = combien(dt * (brule ? 15 : mort ? 5 : 8) * dens); k > 0; k--) naitre(FU, c.x + ca * (mort ? (R() - 0.5) * C.len * 0.5 : C.len * 0.3) + (R() - 0.5) * 6, c.y + sa * (mort ? (R() - 0.5) * C.len * 0.5 : C.len * 0.3) + (R() - 0.5) * 6, h + 12, c.v * ca * 0.3 + (R() - 0.5) * 10, c.v * sa * 0.3 + (R() - 0.5) * 10, 16 + R() * 14, mort ? 2.6 + R() : 1.3, mort ? 13 + R() * 9 : 6 + R() * 4, mort ? '#2A2530' : c.hp < c.maxhp * 0.18 ? '#5B5560' : '#A7A0AE');
         if (brule || mort) {
@@ -386,8 +432,10 @@ GTC3D.parties.effets = function (ctx) {
     }
     // étoiles qui tournent au-dessus des K.O.
     var ps = st.rt.peds; for (i = 0; i < ps.length; i++) if (ps[i].mode === 'ko' && Math.abs(ps[i].x - vx0) < 380 && Math.abs(ps[i].y - vy0) < 380) for (k = 0; k < 3; k++) { a = temps * 3.4 + k * 2.094 + i; point(N, ps[i].x + Math.cos(a) * 8, sommet(ps[i].x, ps[i].y) + 13 + Math.sin(temps * 2.3 + k) * 1.2, ps[i].y + Math.sin(a) * 8, 2, Math.sin(a) * 0.5, 1, 0.8, 0.22, 1, 4, 1); }
+    // spirale d'étoiles, plus haute, au-dessus des étourdis encore debout
+    for (i = 0; i < ps.length; i++) if (ps[i].mode === 'etourdi' && Math.abs(ps[i].x - vx0) < 380 && Math.abs(ps[i].y - vy0) < 380) { g = sommet(ps[i].x, ps[i].y) + (ps[i].petit ? 14.5 : 20.5); for (k = 0; k < 4; k++) { a = temps * 5 + k * 1.571 + i; r = 4.4 + k * 0.5; point(N, ps[i].x + Math.cos(a) * r, g + k * 0.55 + Math.sin(temps * 3 + k) * 0.6, ps[i].y + Math.sin(a) * r, 2, a, k % 2 ? 0.62 : 1, k % 2 ? 0.95 : 0.82, k % 2 ? 1 : 0.24, 1, 3.4, 1); } }
     // balles traçantes
-    var bl = st.rt.bullets; for (i = 0; i < bl.length; i++) { var o = bl[i]; trait(o.x, 12.4, o.y, o.x - o.vx * 0.042, 12.4, o.y - o.vy * 0.042, 1.05, 1, 1, o.from === 'player' ? 0.82 : 0.5, o.from === 'player' ? 0.35 : 0.3); }
+    var bl = st.rt.bullets; for (i = 0; i < bl.length; i++) { var o = bl[i]; if (o.arme === 'ventouse') continue; trait(o.x, 12.4, o.y, o.x - o.vx * 0.042, 12.4, o.y - o.vy * 0.042, 1.05, 1, 1, o.from === 'player' ? 0.82 : 0.5, o.from === 'player' ? 0.35 : 0.3); }
     var ech = ctx.renderer.domElement.height * 0.5 * camera.projectionMatrix.elements[5];
     for (i = 0; i < 2; i++) { var c = bacs[i]; c.m.visible = c.n > 0; c.g.setDrawRange(0, c.n); if (c.n) { envoyer(c.aP, c.n); envoyer(c.aC, c.n); envoyer(c.aR, c.n); } c.u.uE.value = ech; }
     tr.m.visible = tr.n > 0; tr.g.instanceCount = tr.n; if (tr.n) { envoyer(tr.aA, tr.n); envoyer(tr.aB, tr.n); envoyer(tr.aC, tr.n); }
@@ -397,7 +445,7 @@ GTC3D.parties.effets = function (ctx) {
     }
     sol.u.uT.value = temps; sol.u.uL.value = 1 - dk * 0.5;
   }
-  function montrer(v) { bacs[0].m.visible = bacs[1].m.visible = tr.m.visible = sol.m.visible = v; if (!v) { deb.visible = false; lampe.intensity = 0; } }
+  function montrer(v) { bacs[0].m.visible = bacs[1].m.visible = tr.m.visible = sol.m.visible = v; if (!v) { deb.visible = fl.visible = false; lampe.intensity = 0; } }
 
   function maj(vue) {
     var st = vue.st, dt = Math.min(0.06, vue.dt || 0);
@@ -409,7 +457,7 @@ GTC3D.parties.effets = function (ctx) {
       L.t = Math.max(0, L.t - dt); lampe.intensity = L.t > 0 ? L.f * (L.t / L.d) * (0.85 + R() * 0.3) : 0;
       for (var i = 0; i < txt.length; i++) if (txt[i].vie > 0) { txt[i].vie -= dt; txt[i].h += dt * (txt[i].vie > 1.1 ? 22 : 8); }
     }
-    peindre(st, vue.lum);
+    fleches(st, dt); peindre(st, vue.lum);
   }
   function qualite(q) { dens = [0.45, 0.75, 1][q.niveau]; }
   if (ctx.q) qualite(ctx.q);
