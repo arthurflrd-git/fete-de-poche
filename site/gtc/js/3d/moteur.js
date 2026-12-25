@@ -51,11 +51,30 @@ var GTC3D = (function () {
   }
 
   /* ---------- caméra ---------- */
-  var C = { yaw: -Math.PI / 2, pitch: 0.24, dist: 80, mode: 0, libre: 0, vise: 0, viseOn: false, x: 0, y: 0, h: 20, fov: 62, dClip: 80, init: false, rec: 0 };
+  var C = { ex: 0, ey: 0, yaw: -Math.PI / 2, pitch: 0.24, dist: 80, mode: 0, libre: 0, vise: 0, viseOn: false, x: 0, y: 0, h: 20, fov: 62, dClip: 80, init: false, rec: 0 };
   function angD(a, b) { return V.angDiff(a, b); }
   function regarder(dx, dy) { C.yaw += dx * 0.0032 * OPT.sens; C.pitch = Math.max(-0.22, Math.min(1.15, C.pitch + dy * 0.0026 * OPT.sens)); C.libre = 1.6; }
   function changerCamera() { C.mode = (C.mode + 1) % 3; return ['Caméra proche', 'Caméra éloignée', 'Caméra capot'][C.mode]; }
   var tmpV, tmpL;
+  /* Recul possible derrière un point avant de toucher un mur. */
+  function recul(ox, oy, oh, yaw, pitch, dist) {
+    var fx = Math.cos(yaw), fy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    for (var s = 6; s <= dist + 4; s += 5) {
+      var bx = ox - fx * cp * s, by = oy - fy * cp * s, bh = oh + sp * s;
+      var m = bh > 24 ? 12 : 4; // stores et enseignes dépassent des façades au-dessus des têtes
+      if (hauteurTuile(bx, by) + 2 > bh || hauteurTuile(bx - fy * m, by + fx * m) + 2 > bh || hauteurTuile(bx + fy * m, by - fx * m) + 2 > bh) return Math.max(8, s - 7);
+    }
+    return dist;
+  }
+  /* Dos au mur : angle le plus proche qui laisse assez de place à la caméra. */
+  function degager(x, y, h, yaw, dist) {
+    var best = recul(x, y, h, yaw, C.pitch, dist), by = yaw; if (best > dist * 0.62) return yaw;
+    for (var i = 1; i <= 10; i++) for (var s = -1; s <= 1; s += 2) {
+      var ya = yaw + s * i * 0.28, l = recul(x, y, h, ya, C.pitch, dist);
+      if (l > dist * 0.85) return ya; if (l > best + 6) { best = l; by = ya; }
+    }
+    return by;
+  }
   function majCamera(st, dt, demo) {
     var portrait = H > W;
     if (demo) {
@@ -65,7 +84,7 @@ var GTC3D = (function () {
       if (camera.fov !== 55) { camera.fov = portrait ? 72 : 55; camera.updateProjectionMatrix(); }
       C.init = false; ctx.vue.capot = false; return;
     }
-    var pc = st.player.car && st.rt.playerCar, px = pc ? pc.x : st.player.x, py = pc ? pc.y : st.player.y;
+    var neuf = !C.init, pc = st.player.car && st.rt.playerCar, px = pc ? pc.x : st.player.x, py = pc ? pc.y : st.player.y;
     var bateau = pc && V.CARS[pc.type].boat, k = Math.min(1, dt * 14);
     if (!C.init || Math.hypot(px - C.x, py - C.y) > 260) { C.x = px; C.y = py; C.yaw = pc ? pc.a : st.player.a; C.h = 0; C.init = true; C.libre = 0; C.pitch = 0.22; }
     C.x += (px - C.x) * (pc ? Math.min(1, dt * 22) : k); C.y += (py - C.y) * (pc ? Math.min(1, dt * 22) : k);
@@ -99,15 +118,20 @@ var GTC3D = (function () {
       camera.lookAt(camera.position.x + Math.cos(yy) * 100, camera.position.y - 4, camera.position.z + Math.sin(yy) * 100); return;
     }
     var ep = pc ? 0 : 7 + C.vise * 5, ox = C.x - fy * ep, oy = C.y + fx * ep, oh = C.h + piv; // légèrement par-dessus l'épaule
-    if (hauteurTuile(ox, oy) > oh) { ox = C.x; oy = C.y; }
-    var libre = dist; // recule jusqu'au premier mur
-    for (var s = 6; s <= dist + 4; s += 5) {
-      var bx = ox - fx * cp * s, by = oy - fy * cp * s, bh = oh + sp * s;
-      if (hauteurTuile(bx, by) + 2 > bh || hauteurTuile(bx - fy * 4, by + fx * 4) + 2 > bh || hauteurTuile(bx + fy * 4, by - fx * 4) + 2 > bh) { libre = Math.max(8, s - 7); break; }
+    if (!pc) { // près d'un mur : l'épaule libre, et un point de vue écarté de la façade
+      if (hauteurTuile(C.x - fy * 24, C.y + fx * 24) > oh) { ox = C.x + fy * ep; oy = C.y - fx * ep; }
+      var ec = V.pushOut(ox, oy, 21); if (neuf) { C.ex = ec.x - C.x; C.ey = ec.y - C.y; }
+      C.ex += (ec.x - C.x - C.ex) * Math.min(1, dt * 6); C.ey += (ec.y - C.y - C.ey) * Math.min(1, dt * 6);
+      ox = C.x + C.ex; oy = C.y + C.ey;
     }
+    if (hauteurTuile(ox, oy) > oh) { ox = C.x; oy = C.y; }
+    if (neuf) { C.yaw = degager(ox, oy, oh, C.yaw, dist); fx = Math.cos(C.yaw); fy = Math.sin(C.yaw); }
+    else if (C.libre <= 0 && !C.viseOn && !pc && C.dClip < dist * 0.5) C.yaw += angD(degager(ox, oy, oh, C.yaw, dist), C.yaw) * Math.min(1, dt * 2.2);
+    var libre = recul(ox, oy, oh, C.yaw, C.pitch, dist);
     C.dClip += (libre - C.dClip) * (libre < C.dClip ? 1 : Math.min(1, dt * 3.5));
-    var D = C.dClip, sol = C.h + 3;
-    camera.position.set(ox - fx * cp * D + jx, Math.max(sol, oh + sp * D) + jy, oy - fy * cp * D + jx);
+    if (neuf) C.dClip = libre;
+    var D = C.dClip, sol = C.h + 3, serre = pc ? 0 : Math.max(0, 1 - (D - 8) / 22) * 15; // à l'étroit : par-dessus la tête
+    camera.position.set(ox - fx * cp * D + jx, Math.max(sol, oh + sp * D + serre) + jy, oy - fy * cp * D + jx);
     var av = pc ? 34 : 26; // on regarde un peu devant et au-dessus : le personnage est dans le bas de l'image
     camera.lookAt(ox + fx * av, oh + (pc ? 5 : 3) - sp * av * 0.9, oy + fy * av);
   }
