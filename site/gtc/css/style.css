@@ -469,3 +469,9 @@ body.touch .radio-chip span { display: none; }
 @media (max-height: 500px) { body.touch .speedo { top: auto; bottom: calc(8px + var(--sab)); left: 50%; transform: translateX(-50%); } body.touch .radio-chip { top: calc(var(--sat) + 124px); } }
 .clock { white-space: nowrap; }
 @media (max-height: 500px) { body.touch .speedo { top: calc(var(--sat) + 128px); bottom: auto; left: calc(10px + var(--sal)); transform: none; } body.touch .radio-chip { left: calc(10px + var(--sal)); right: auto; top: calc(var(--sat) + 172px); } }
+
+/* ---------- vue 3D ---------- */
+.viseur { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none !important; border-radius: 50%; border: 2px solid rgba(255, 248, 236, .8); box-shadow: 0 0 0 1px rgba(22, 15, 36, .6), inset 0 0 0 1px rgba(22, 15, 36, .4); }
+.viseur::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #FFF8EC; }
+.viseur.ok { border-color: #FF3D8B; }
+.viseur.ok::after { background: #FF3D8B; }

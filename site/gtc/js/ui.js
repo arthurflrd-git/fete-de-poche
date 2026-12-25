@@ -18,7 +18,9 @@ var BetonUI = (function () {
     act: null
   };
   var session = SOLO;
-  var OPTS = { sound: true, shake: true, name: '' };
+  var OPTS = { sound: true, shake: true, name: '', vue: '3d', gfx: 'auto', sens: 1 };
+  var G3 = typeof GTC3D !== 'undefined' ? GTC3D : null;
+  function en3D() { return !!(G3 && G3.is3D()); }
   try { var o = JSON.parse(localStorage.getItem('beton.opts') || '{}'); for (var k in o) OPTS[k] = o[k]; } catch (e) { /* stockage indisponible */ }
   function saveOpts() { try { localStorage.setItem('beton.opts', JSON.stringify(OPTS)); } catch (e) { /* ignoré */ } }
   S.setOn(OPTS.sound);
@@ -105,6 +107,7 @@ var BetonUI = (function () {
     setTouch(false);
     if (fOpen) { factoryKey(k, e); return; }
     if (k === 'escape') {
+      if (performance.now() - lockT < 300) return; // Échap vient de libérer la souris : la pause est déjà ouverte
       if ($('dlg').hidden === false) closeDlg(); else if (!$('phone').hidden) closePhone(); else if (!$('pause').hidden) closePause(); else openPause();
       return;
     }
@@ -112,6 +115,7 @@ var BetonUI = (function () {
     keys[k] = true;
     if (k === ' ') e.preventDefault();
     if (k === 'e' || k === 'f' || k === 'enter') { if (!e.repeat) interact(); }
+    if (k === 'v' && !e.repeat && en3D()) toast(G3.changerCamera(), 'info', 1200);
     if (k === 'm') openPhone('carte');
     if (k === 'tab' || k === 'p') openPhone(null);
     if (k === 't') openPhone('recherche');
@@ -125,9 +129,42 @@ var BetonUI = (function () {
   });
   document.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', function () { keys = {}; mouse.down = false; });
+  /* Vue 3D : la souris capturée tourne la caméra ; sans capture possible, on tourne en glissant. */
+  var lockT = -999, lockWanted = false, lockKo = false, viseBtn = false, regard = { id: null, x: 0, y: 0 };
+  function locked() { return document.pointerLockElement === cityCv; }
+  function lockMouse() {
+    if (lockKo || locked() || !cityCv.requestPointerLock) return false;
+    lockWanted = true;
+    try { var pr = cityCv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () { lockWanted = false; }); } catch (e) { lockKo = true; lockWanted = false; return false; }
+    return true;
+  }
+  function freeMouse() { lockWanted = false; if (locked()) document.exitPointerLock(); }
+  document.addEventListener('pointerlockerror', function () { lockKo = true; lockWanted = false; });
+  document.addEventListener('pointerlockchange', function () {
+    if (locked()) return;
+    mouse.down = false; viseBtn = false;
+    if (lockWanted) { lockWanted = false; lockT = performance.now(); if (mode === 'game' && !anyOverlay() && !fOpen) openPause(); }
+  });
+  cityCv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('mousemove', function (e) {
+    if (!en3D() || mode !== 'game' || isTouch) return;
+    if (locked() || (mouse.down && e.target === cityCv)) G3.regarder(e.movementX || 0, e.movementY || 0);
+  });
+  // tactile : glisser hors du joystick et des boutons tourne la caméra
+  cityCv.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || regard.id !== null || !en3D()) return; regard.id = e.pointerId; regard.x = e.clientX; regard.y = e.clientY; });
+  window.addEventListener('pointermove', function (e) { if (e.pointerId !== regard.id) return; G3.regarder((e.clientX - regard.x) * 2.1, (e.clientY - regard.y) * 1.8); regard.x = e.clientX; regard.y = e.clientY; });
+  function finRegard(e) { if (e.pointerId === regard.id) regard.id = null; }
+  window.addEventListener('pointerup', finRegard); window.addEventListener('pointercancel', finRegard);
   cityCv.addEventListener('mousemove', function (e) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); });
-  cityCv.addEventListener('mousedown', function (e) { if (mode !== 'game' || e.button !== 0 || isTouch) return; mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); attackQueued = true; });
-  window.addEventListener('mouseup', function () { mouse.down = false; });
+  cityCv.addEventListener('mousedown', function (e) {
+    if (mode !== 'game' || isTouch) return;
+    if (en3D()) {
+      if (e.button === 2) viseBtn = true;
+      if (!locked() && lockMouse()) return; // le premier clic capture seulement la souris
+    }
+    if (e.button !== 0) return; mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); attackQueued = true;
+  });
+  window.addEventListener('mouseup', function (e) { if (e.button === 2) viseBtn = false; else mouse.down = false; });
 
   // joystick virtuel
   var jz = $('joy-zone'), jv = $('joy'), jk = $('joy-k');
@@ -179,6 +216,15 @@ var BetonUI = (function () {
     if (keys.d || keys.arrowright) mx += 1;
     var inCar = myCar(), useJoy = joy.id !== null;
     if (useJoy) { mx = joy.vx; my = joy.vy; }
+    var trois = en3D(), avant = 0;
+    if (trois && !inCar) { // à pied : « haut » = vers le fond de l'image
+      var l3 = Math.min(1, Math.hypot(mx, my));
+      if (l3 > 0.01) { avant = Math.atan2(my, mx) + G3.camera.yaw + Math.PI / 2; mx = Math.cos(avant) * l3; my = Math.sin(avant) * l3; }
+    } else if (trois && useJoy) { // au volant : gaz automatiques dès qu'on touche le joystick, vers le bas = freiner puis reculer
+      var gaz = my > 0.55 ? -my : Math.max(0.55, Math.min(1, Math.hypot(mx, my) * 1.15));
+      if (Math.hypot(mx, my) < 0.12) gaz = 0;
+      my = -gaz; mx = Math.sign(mx) * Math.pow(Math.abs(mx), 1.4); useJoy = false;
+    }
     input = { mx: mx, my: my, abs: useJoy };
     input.sprint = !!keys.shift || sprintBtn;
     input.hb = inCar && (!!keys[' '] || sprintBtn);
@@ -188,7 +234,16 @@ var BetonUI = (function () {
     input.enter = enterQueued; enterQueued = false;
     input.weapon = weaponQueued; weaponQueued = null;
     input.aim = null; input.aiming = false;
-    if (!isTouch && !inCar && performance.now() - mouse.t < 2500) {
+    if (trois) {
+      var feu = !!(A.WEAPONS[st.player.weapon] || {}).ammo, tire = input.attack || input.attackPressed;
+      G3.viseur(viseBtn && !inCar);
+      if (!isTouch && !inCar && (viseBtn || (feu && tire))) {
+        var vs = G3.viser(st); input.face = viseBtn ? vs.a : null; input.aiming = viseBtn;
+        if (tire) input.aim = { x: vs.x, y: vs.y };
+        $('viseur').classList.toggle('ok', vs.verrou);
+      }
+      $('viseur').hidden = isTouch || inCar || !(viseBtn || feu);
+    } else if (!isTouch && !inCar && performance.now() - mouse.t < 2500) {
       var w = R.toWorld(mouse.x, mouse.y);
       if (mouse.down || input.attackPressed) input.aim = { x: w.x, y: w.y };
       input.face = Math.atan2(w.y - st.player.y, w.x - st.player.x); input.aiming = true;
@@ -251,6 +306,7 @@ var BetonUI = (function () {
       return;
     }
     if (!st) return;
+    if (G3 && locked() && (anyOverlay() || fOpen)) freeMouse();
     if (!paused || !session.canPause) {
       var inp = buildInput();
       if (paused) inp = { mx: 0, my: 0 };
@@ -766,6 +822,10 @@ var BetonUI = (function () {
     else if (a === 'cleargps') act('waypoint', { w: null });
     else if (a === 'sound') toggleSound();
     else if (a === 'shake') { OPTS.shake = !OPTS.shake; st.settings.shake = OPTS.shake; saveOpts(); }
+    else if (a === 'vue') { OPTS.vue = OPTS.vue === '2d' ? '3d' : '2d'; saveOpts(); G3.reglerVue(OPTS.vue); }
+    else if (a === 'camera') toast(en3D() ? G3.changerCamera() : 'Disponible en vue 3D', 'info', 1500);
+    else if (a === 'gfx') { var gl = ['auto', 'bas', 'moyen', 'haut']; OPTS.gfx = gl[(gl.indexOf(OPTS.gfx) + 1) % 4]; saveOpts(); G3.reglerGfx(OPTS.gfx); }
+    else if (a === 'sens') { OPTS.sens = OPTS.sens === 1 ? 1.6 : OPTS.sens === 1.6 ? 0.6 : 1; G3.opt.sens = OPTS.sens; saveOpts(); }
     else if (a === 'save') { var ok = session.save(); toast(ok ? 'Partie sauvegardée.' : 'Sauvegarde impossible (stockage plein ou navigation privée).', ok ? 'good' : 'bad'); }
     else if (a === 'reset') { confirmBox('Tout recommencer ?', 'Ta progression solo sera effacée définitivement.', 'Effacer', function () { Core.wipe(); closePhone(); startGame(Core.newGame()); }); return; }
     else if (a === 'tuto') { st.tuto = { step: 0, done: false, t: 0 }; showTuto(); closePhone(); }
@@ -1164,10 +1224,10 @@ var BetonUI = (function () {
   /* --- options --- */
   function tabOptions() {
     var s = st.stats;
-    return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button><button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button><button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
+    return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button><button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
       (session.optionsExtra ? session.optionsExtra() : '') +
       section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
-      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · clic : tirer vers la souris · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-4 : armes · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite (N2O pour la nitro) ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
+      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-4 : armes · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse en haut de l’écran pour tourner la caméra (N2O pour la nitro) ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
       section('Autres jeux', '<div class="hub-slot" data-hub></div>') +
       section('Partie', '<div class="row wrap"><button class="btn small ghost" data-act="title">Écran titre</button>' + (session.kind === 'solo' ? '<button class="btn small danger" data-act="reset">Tout effacer</button>' : '') + '</div>');
   }
@@ -1177,6 +1237,7 @@ var BetonUI = (function () {
     var q = /[?&]dev=([\w-]+)/.exec(location.search); if (!q) return;
     var d = q[1], g = Core.newGame(5);
     if (d.indexOf('touch') >= 0) setTouch(true);
+    if (G3) lockKo = true;
     if (d !== 'tuto') Core.skipTutorial(g);
     if (d.indexOf('nuit') >= 0) g.clock = 22 * 60;
     if (d.indexOf('usine') >= 0 || d.indexOf('tel') >= 0 || d.indexOf('td') >= 0 || d.indexOf('empire') >= 0) {
