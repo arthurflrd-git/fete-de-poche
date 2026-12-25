@@ -40,3 +40,16 @@ Piège r128 : deux `InstancedMesh` qui partagent un matériau doivent être tous
 
 ## Vérifier
 `node tools/photo-gtc.js jeu --at 2,5` (options en tête du fichier), regarder les images, puis `node tests/beton.test.js`.
+
+## Troisième vague : une ville plus grande et plus vivante
+Tout reste original (noms, lieux, engins, personnages, dialogues, musiques). Anciennes sauvegardes lisibles, coop conservée, aucune fonctionnalité retirée.
+
+| Chantier | Contenu | Fichiers |
+|---|---|---|
+| Large | île accessible par la mer et les airs, engin volant, tremplins et cascades | `m8-large.js` (nouveau), `m2-ville.js` (tuiles, collisions, `drive`), `m4-action.js`, `3d/monde.js`, `3d/ciel.js`, `3d/vehicules.js`, `3d/moteur.js` (caméra de vol) |
+| Rue | circulation qui respecte feux et priorités, passants qui traversent et vivent leur journée | `m9-rue.js` (nouveau), `m2-ville.js` (seulement `spawnTraffic`, `chooseNext`, `stepNpcCar`, `spawnPed`, `stepCiv`), `3d/mobilier.js`, `3d/effets.js` |
+| Scène | plans de caméra des missions, garde-robe, mode photo | `m10-scene.js` (nouveau), `3d/cinema.js` (nouveau), `m6-empire.js`, `m7-ville-vivante.js`, `3d/persos.js`, `ui.js`, `style.css` |
+| Usine | grille d'usine et plan de défense en 3D | `3d/usine.js` (nouveau), `render-usine.js`, fonctions usine et défense de `ui.js` |
+
+Fichier partagé (`m2-ville.js`, `ui.js`, `index.html`, `m5-coop.js`, `moteur.js`, tests) : modifications courtes et ciblées, relire juste avant d'écrire, ne jamais réécrire le fichier entier. Chaque chantier a son propre fichier de tests `tests/gtc-<chantier>.test.js`.
+Fluidité à conserver sur GT 710 : 53 images/s ou plus en moyen, scène course.
