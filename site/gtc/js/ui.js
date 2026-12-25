@@ -24,6 +24,9 @@ var BetonUI = (function () {
   try { var o = JSON.parse(localStorage.getItem('beton.opts') || '{}'); for (var k in o) OPTS[k] = o[k]; } catch (e) { /* stockage indisponible */ }
   function saveOpts() { try { localStorage.setItem('beton.opts', JSON.stringify(OPTS)); } catch (e) { /* ignoré */ } }
   S.setOn(OPTS.sound);
+  var VOLS = [['volMusique', 'musique', 'Musique'], ['volEffets', 'effets', 'Effets'], ['volAmbiance', 'ambiance', 'Ambiance']];
+  function reglerVolumes() { VOLS.forEach(function (v) { S.setVolume(v[1], OPTS[v[0]] == null ? 1 : OPTS[v[0]]); }); }
+  reglerVolumes(); S.titre(true);
 
   /* ================= démarrage ================= */
   var cityCv = $('city');
@@ -81,7 +84,7 @@ var BetonUI = (function () {
     document.body.classList.remove('coop');
     $('hud').hidden = true; $('title').hidden = false; $('title').classList.add('show');
     refreshTitle();
-    S.stopLoops();
+    S.stopLoops(); S.titre(true);
   }
 
   /* ================= sauvegarde & hub ================= */
@@ -296,7 +299,7 @@ var BetonUI = (function () {
   function applyAction(s, name, a) { return Core.applyAction(s, name, a); }
 
   /* ================= boucle ================= */
-  var hudT = 0;
+  var hudT = 0, sonInfo = {};
   Core.startLoop(function (dt) {
     if (mode === 'title') {
       demo.demoT += dt;
@@ -321,7 +324,11 @@ var BetonUI = (function () {
     updateHudFast();
     if (hudT <= 0) { hudT = 0.12; updateHud(); }
     if (!$('phone').hidden && phoneTab === 'carte') drawPhoneMap();
-    S.loops(paused ? 0 : A.stars(st), st.rt.playerCar ? st.rt.playerCar.v : 0, !paused && myCar() && !fOpen);
+    var pcS = myCar() ? st.rt.playerCar : null, ppS = V.playerPos(st), sonI = sonInfo;
+    sonI.type = pcS ? pcS.type : null; sonI.skid = !!(pcS && pcS.skid); sonI.boost = !!(pcS && pcS.boost > 0); sonI.freine = !!(pcS && pcS.brk);
+    sonI.nuit = Math.min(1, V.light(st.clock).dark / 0.55); sonI.pluie = st.weather ? X.weatherFx(st).rain || 0 : 0; sonI.x = ppS.x; sonI.y = ppS.y;
+    sonI.heli = !!st.rt.heli; sonI.pause = paused; sonI.interieur = !!st.rt.inside || !!fOpen;
+    S.loops(paused ? 0 : A.stars(st), pcS ? pcS.v : 0, !paused && !!pcS && !fOpen, sonI);
   });
 
   /* ================= événements de jeu ================= */
@@ -855,6 +862,7 @@ var BetonUI = (function () {
     else if (a === 'vue') { OPTS.vue = OPTS.vue === '2d' ? '3d' : '2d'; saveOpts(); G3.reglerVue(OPTS.vue); }
     else if (a === 'camera') toast(en3D() ? G3.changerCamera() : 'Disponible en vue 3D', 'info', 1500);
     else if (a === 'gfx') { var gl = ['auto', 'bas', 'moyen', 'haut']; OPTS.gfx = gl[(gl.indexOf(OPTS.gfx) + 1) % 4]; saveOpts(); G3.reglerGfx(OPTS.gfx); }
+    else if (a === 'vol') { var vo = OPTS[arg] == null ? 1 : OPTS[arg]; OPTS[arg] = vo > 0.75 ? 0.5 : vo > 0.25 ? 0 : 1; saveOpts(); reglerVolumes(); }
     else if (a === 'sens') { OPTS.sens = OPTS.sens === 1 ? 1.6 : OPTS.sens === 1.6 ? 0.6 : 1; G3.opt.sens = OPTS.sens; saveOpts(); }
     else if (a === 'save') { var ok = session.save(); toast(ok ? 'Partie sauvegardée.' : 'Sauvegarde impossible (stockage plein ou navigation privée).', ok ? 'good' : 'bad'); }
     else if (a === 'reset') { confirmBox('Tout recommencer ?', 'Ta progression solo sera effacée définitivement.', 'Effacer', function () { Core.wipe(); closePhone(); startGame(Core.newGame()); }); return; }
@@ -943,9 +951,9 @@ var BetonUI = (function () {
   }
   /* Dialogues de mission (cartes successives). */
   var talkQ = [];
-  function talk(lines, title, apres) { talkQ = lines.slice(); talkTitle = title; talkFin = apres || null; nextTalk(); }
+  function talk(lines, title, apres) { talkQ = lines.slice(); talkTitle = title; talkFin = apres || null; S.duck(true); nextTalk(); }
   var talkFin = null;
-  function finTalk() { talkQ = []; closeDlg(); var f = talkFin; talkFin = null; if (f) f(); }
+  function finTalk() { talkQ = []; S.duck(false); closeDlg(); var f = talkFin; talkFin = null; if (f) f(); }
   var talkTitle = '';
   function nextTalk() {
     if (!talkQ.length) { finTalk(); return; }
@@ -1338,7 +1346,7 @@ var BetonUI = (function () {
   /* --- options --- */
   function tabOptions() {
     var s = st.stats;
-    return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button><button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
+    return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button>' + VOLS.map(function (v) { return '<button class="btn small ghost" data-act="vol" data-arg="' + v[0] + '">' + v[2] + ' : ' + Math.round((OPTS[v[0]] == null ? 1 : OPTS[v[0]]) * 100) + ' %</button>'; }).join('') + '<button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
       (session.optionsExtra ? session.optionsExtra() : '') +
       section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
       section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-6 : armes · Ctrl, X ou deux appuis sur Maj : roulade (invulnérable un instant) · Y : réessayer une mission ratée · Échap : pause. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse en haut de l’écran pour tourner la caméra (N2O pour la nitro), deux appuis rapides sur Sprint pour une roulade ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +

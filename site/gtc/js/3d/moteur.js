@@ -120,7 +120,7 @@ var GTC3D = (function () {
     var ep = pc ? 0 : 7 + C.vise * 5, ox = C.x - fy * ep, oy = C.y + fx * ep, oh = C.h + piv; // légèrement par-dessus l'épaule
     if (!pc) { // près d'un mur : l'épaule libre, et un point de vue écarté de la façade
       if (hauteurTuile(C.x - fy * 24, C.y + fx * 24) > oh) { ox = C.x + fy * ep; oy = C.y - fx * ep; }
-      var ec = V.pushOut(ox, oy, 21); if (neuf) { C.ex = ec.x - C.x; C.ey = ec.y - C.y; }
+      var ec = V.pushOut(ox, oy, 29); if (neuf) { C.ex = ec.x - C.x; C.ey = ec.y - C.y; }
       C.ex += (ec.x - C.x - C.ex) * Math.min(1, dt * 6); C.ey += (ec.y - C.y - C.ey) * Math.min(1, dt * 6);
       ox = C.x + C.ex; oy = C.y + C.ey;
     }
