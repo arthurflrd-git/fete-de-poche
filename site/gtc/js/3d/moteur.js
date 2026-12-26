@@ -261,8 +261,9 @@ var GTC3D = (function () {
     CH.tache('démarrage', demarrer(), { fin: function () { mesure.repos = maintenant() + 3000; G.pret = true; G.actif = OPT.vue === '3d'; C.init = false; montrer(); } });
   }
   /* ---------- construction par étapes (voir chantier.js) : une partie est une fonction, ou un générateur qui rend souvent la main ---------- */
-  var CH = null, fige = false, vu = null, etapes = 0; // vu : point autour duquel construire d'abord
-  function foyer() { var s = G.sujet; return s ? { x: s.x, y: s.y } : vu && V.region().id === (vu.region || BetonRegions.DEFAUT) ? vu.player.car && vu.rt.playerCar || vu.player : V.city().spawn; }
+  var CH = null, fige = false, vu = null, titre = false, etapes = 0; // vu : partie affichée ; titre : écran titre, qui filme d'autres quartiers
+  /* Point autour duquel construire d'abord : le joueur, ou le sujet filmé sur l'écran titre. Un plan filmé en partie se passe toujours près du joueur. */
+  function foyer() { var s = titre && G.sujet; return s ? { x: s.x, y: s.y } : vu && V.region().id === (vu.region || BetonRegions.DEFAUT) ? vu.player.car && vu.rt.playerCar || vu.player : V.city().spawn; }
   function* demarrer() {
     if (!G.parties.ciel) secours(); plan(); yield;
     for (var i = 0; i < AVANT.length; i++) yield* partie(AVANT[i]);
@@ -404,7 +405,7 @@ var GTC3D = (function () {
   function lancer() { return enCours || (enCours = charger().then(monter).catch(function (e) { enCours = null; G.erreur = e; console.warn('3D indisponible, vue de dessus conservée : ' + e.message); })); }
   BetonRender.resize = function () { base.resize(); redim(); };
   BetonRender.draw = function (st, dt, opts) {
-    vu = st; var demo = opts && opts.demo;
+    vu = st; var demo = titre = !!(opts && opts.demo);
     if (!on()) { // vue de dessus : au choix, ou en attendant la 3D (en partie, l'écran de chargement couvre tout)
       var c = G.charge(); if (demo || c == null) base.draw(st, dt, opts);
       if (!CH && !demo) enPlan = true; if (CH && !G.pret && OPT.vue === '3d' && !perdue()) CH.avancer(demo ? partTravaux(24, 70) : c == null ? 6 : partTravaux(40, 90)); return;
