@@ -1,6 +1,6 @@
 # Norme graphique de Grand Thune City
 
-Standard visuel des futurs quartiers, Vice Bay en premier. Code : `site/gtc/js/3d/norme.js`. Zone d'essai : les deux îlots de la laverie et du bureau de change, à Port-Lagune (`ZN` dans `3d/monde.js`). Comparer : `?norme=0` donne l'ancien rendu partout. Images : `docs/norme/`.
+Standard visuel des futurs quartiers, Costa Lumbre en premier. Code : `site/gtc/js/3d/norme.js`. Zone d'essai : les deux îlots de la laverie et du bureau de change, à Port-Lagune (`ZN` dans `3d/monde.js`). Comparer : `?norme=0` donne l'ancien rendu partout. Images : `docs/norme/`.
 
 ## Audit de départ
 | Défaut | Effet | Réponse | Coût |

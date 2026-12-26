@@ -1,6 +1,6 @@
 # Grand Thune City : feuille de route après l'étape 3
 
-Proposition du 26 décembre 2026, à valider. Elle réunit quatre études indépendantes, faites en lecture seule : [optimisation 3D](etudes/1-optimisation-3d.md), [monde ouvert](etudes/2-monde-ouvert.md), [économie](etudes/3-economie.md), [direction artistique](etudes/4-direction-artistique.md). Beaucoup de leurs chiffres sont des estimations : chaque étape commence par une mesure.
+Proposition du 26 décembre 2026 ; décisions en bas de page. Elle réunit quatre études indépendantes, faites en lecture seule : [optimisation 3D](etudes/1-optimisation-3d.md), [monde ouvert](etudes/2-monde-ouvert.md), [économie](etudes/3-economie.md), [direction artistique](etudes/4-direction-artistique.md). Beaucoup de leurs chiffres sont des estimations : chaque étape commence par une mesure.
 
 ## Ordre proposé
 
@@ -33,11 +33,13 @@ Vérifiés dans le code :
 2. **Bourse** : les cours reviennent toujours vers le même prix, sans limite d'achat. L'étude calcule une mise multipliée par 2,3 en une heure, sans risque.
 3. **Livreur** : il vend au meilleur prix sans jamais faire baisser le cours.
 
-Les points 2 et 3 changent l'équilibre des parties en cours : rien ne sera touché sans accord. Si c'est oui, dans une livraison à part, avant l'étape 6.
+Les points 2 et 3 changent l'équilibre des parties en cours : chantier à part, juste après l'étape 4.
 
-## Décisions à prendre
+## Décisions prises (26 décembre 2026)
 
-1. **Nom de la région.** « Vice Bay » est trop proche d'un jeu connu. Conseillé : **Palétuve**. Autres pistes : Santalba, Corallune, Isolune, Costa Lumbre. Vérification sérieuse avant publication.
-2. **Époque.** Une ville « restée en 1980 » (conseillé, simple), ou un vrai saut dans le temps.
-3. **Bourse et livreur** : les rééquilibrer ou les laisser.
-4. **Un vrai téléphone** : aucun essai n'a encore été fait. C'est la plus grande inconnue, et le seul essai que les outils ne remplacent pas.
+1. **Noms de travail.** Jeu : Grand Thune City (GTC). Région : **Costa Lumbre**. Grande métropole : **San Aurelio**. Une recherche simple sur internet n'a trouvé ni jeu ni marque de ces noms ; ce n'est pas une vérification juridique, à faire avant de les montrer dans le jeu.
+2. **Époque.** La première région est ancrée dans les années 1980, sans voyage dans le temps pour l'instant. Rien ne doit enfermer GTC dans cette décennie : l'époque et le style sont des données de la région, pour pouvoir accueillir d'autres décennies, plusieurs générations et un futur cyberpunk.
+3. **Bourse et livreur.** Rééquilibrage accepté, dans un chantier à part : après l'étape 4, avant toute nouvelle source importante de revenus. Sauvegardes gardées, argent déjà gagné gardé, pas de gain sans limite ou sans risque, simulations automatiques, changements écrits précisément.
+4. **Vrai téléphone.** Il ne bloque pas l'étape 4, qui prépare un moyen simple de l'essayer. À faire avant les prochaines grandes étapes.
+5. **Mission `il3`.** Elle échoue de temps en temps pendant les essais, depuis avant l'étape 1 : anomalie connue, laissée telle quelle.
+6. **Publication.** Autorisée au fur et à mesure, une fois chaque étape vérifiée.

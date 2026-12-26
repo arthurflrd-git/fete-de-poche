@@ -1,27 +1,27 @@
 # Historique
 
-## Grand Thune City : sécurisation technique (branche `gtc-vice-bay`, pas encore publiée)
+## Grand Thune City : sécurisation technique (publié le 26 décembre 2026)
 
 - three.js, PeerJS, qrcodejs et les polices sont servis par le site, mêmes versions, licences jointes. Seule la mise en relation de la coopération passe encore par internet.
 - Le code des règles est relu automatiquement par TypeScript, sans conversion : `npm run types`.
 - La page utilise environ deux fois moins de mémoire vive. Mêmes images, même jeu, mêmes sauvegardes.
 - Mode d'emploi et mesures : `docs/TECHNIQUE.md`. Essais : `tests/gtc-lib.test.js`, `tests/gtc-types.test.js`, `tests/gtc-local.e2e.js`, `tests/gtc-memoire.e2e.js`.
 
-## Grand Thune City : chargement progressif (branche `gtc-vice-bay`, pas encore publiée)
+## Grand Thune City : chargement progressif (publié le 26 décembre 2026)
 
 - La ville se construit par morceaux, le quartier du joueur d'abord ; la page ne se fige plus au démarrage.
 - On joue plus tôt, le reste arrive en jouant. Même ville, mêmes images.
 - Changer de qualité ne fige plus le jeu : un court écran de chargement s'affiche.
 - Mode d'emploi et mesures : `docs/CHARGEMENT.md`. Essais : `tests/gtc-chargement.test.js`, `tests/gtc-chargement.e2e.js`.
 
-## Grand Thune City : système de régions (branche `gtc-vice-bay`, pas encore publiée)
+## Grand Thune City : système de régions (publié le 26 décembre 2026)
 
 - Port-Lagune devient la première région d'un jeu qui peut en avoir plusieurs ; rien ne change à l'écran.
 - Une seule région en mémoire, chargée et libérée proprement. Voyages prévus par autoroute, tunnel, train ou ferry.
 - Les anciennes sauvegardes s'ouvrent telles quelles ; la région est maintenant notée dans la partie.
 - Mode d'emploi : `docs/REGIONS.md`. Essais : `tests/gtc-regions.test.js`, `tests/gtc-regions.e2e.js`.
 
-## Grand Thune City : norme graphique réaliste (branche `gtc-vice-bay`, pas encore publiée)
+## Grand Thune City : norme graphique réaliste (publié le 26 décembre 2026)
 
 - Essai sur deux îlots de Port-Lagune (laverie, bureau de change) : façades en relief et usées, vitrines à vraie profondeur, bitume et trottoirs patinés, enseignes sobres, couleurs moins saturées.
 - Dans cette zone, les objets géants des toits (machine à laver, pièces d'or) laissent place à des toits ordinaires.

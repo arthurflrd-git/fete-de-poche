@@ -7,7 +7,7 @@ Les chemins courts partent de `site/gtc/js/`. **[Lu]** = vu dans le code. **[Est
 ## Résumé
 1. La base est saine : registre, voyage, sauvegarde et coop acceptent déjà une deuxième région.
 2. Une nouvelle ville reste prisonnière de trois choses : le quadrillage, les noms de quartiers de Port-Lagune dans la 3D et le son, et des contenus « oui/non » aux coordonnées fixes.
-3. Avant Vice Bay, il faut cinq petits chantiers, pas une refonte.
+3. Avant Costa Lumbre, il faut cinq petits chantiers, pas une refonte.
 4. « Des dizaines de villes » complètes n'est pas réaliste. Viser 2 ou 3 villes complètes, 4 à 6 villes-étapes, et le reste en noms sur la carte.
 5. En coop, garder le groupe ensemble. Des joueurs dans des régions différentes demanderaient de réécrire le moteur.
 
@@ -31,7 +31,7 @@ Les chemins courts partent de `site/gtc/js/`. **[Lu]** = vu dans le code. **[Est
 | Le `genre` d'un quartier est ignoré par la 3D et le son | `3d/monde.js:609,665-667`, `3d/mobilier.js:452-514`, `audio.js:860-887` | teinte absente, erreur probable |
 | Décor lié à Port-Lagune | parc au bloc 3,3 (`monde.js:679`, `mobilier.js:504`), avenue 4 et bord 8 (`mobilier.js:452`), boutiques par identifiant (`monde.js:869-872`) | décor non réutilisable tel quel |
 | Systèmes « oui/non » à contenu unique | territoires `m6-empire.js:193,209,1044` ; billets `m6-empire.js:777-790` ; marchés et concerts `m9-rue.js:306,329` | les activer ailleurs prend les points de Port-Lagune |
-| Bandes choisies par le genre du quartier | `m2-ville.js:561-563` | les Requins apparaîtraient à Vice Bay |
+| Bandes choisies par le genre du quartier | `m2-ville.js:561-563` | les Requins apparaîtraient à Costa Lumbre |
 | Île unique, à l'est, quartier nommé `ile` | `m2-ville.js:61,95,182`, `m8-large.js:16-19` | pas un modèle d'archipel |
 | GPS entre régions : liens directs seulement | `m11-voyage.js:25` | insuffisant dès trois régions |
 | Fiche d'un lieu lointain : reconstruit toute la ville | `m2-ville.js:328-331` | bloque le chargement à la demande |
@@ -73,7 +73,7 @@ style({ id: 'cote-80', vehicules: {/* poids */}, tenues: [], enseignes: 'neon-80
 
 - **Identifiants** : préfixe de région (`vb_`), jamais renommés, jamais réutilisés. Prendre un code neutre dès maintenant : l'identifiant reste, seul le nom affiché change.
 - **Époques** : `style` appartient à la région, avec une version possible plus tard dans `regions[id].ep`. Les identifiants de lieux ne changent pas d'une époque à l'autre.
-- **À trancher par la personne** : Port-Lagune vend cryptos et NFT (`m3-eco.js:81`), Vice Bay est en 1980. Deux choix : une ville « restée en 1980 », ou un vrai saut dans le temps. Je conseille le premier pour commencer.
+- **À trancher par la personne** : Port-Lagune vend cryptos et NFT (`m3-eco.js:81`), Costa Lumbre est en 1980. Deux choix : une ville « restée en 1980 », ou un vrai saut dans le temps. Je conseille le premier pour commencer.
 
 **Chargement à la demande**
 - `deserialize` et `V.city()` sont immédiats (`core.js:246`, `m2-ville.js:39`). Il faut donc lire la région de la sauvegarde, charger ses fichiers, puis ouvrir la partie.
@@ -155,9 +155,9 @@ L'hôte devrait simuler 2 à 4 rues complètes [Estimé]. C'est non, sauf rééc
 | 4 | Rues coupées : une seule fonction `ouverte(i, j, d)` | moyen | moyen | `m2`, `m4`, `m6`, `m7`, `m9`, `render.js` | région d'essai trouée : aucune voiture bloquée |
 | 5 | Catalogue séparé du plan et du décor (sans chargement différé) | moyen | moyen | `regions.js`, `port-lagune.js`, `m2`, `index.html` | empreinte `1cacc2d57b66` inchangée |
 
-**Puis** : petit quartier de Vice Bay (4 à 6 blocs) relié par ferry, avec ses systèmes optionnels éteints.
+**Puis** : petit quartier de Costa Lumbre (4 à 6 blocs) relié par ferry, avec ses systèmes optionnels éteints.
 
-**Avant de publier Vice Bay complète** : 6. chargement à la demande (moyen, risque moyen) ; 7. systèmes décrits en données par région (moyen).
+**Avant de publier Costa Lumbre complète** : 6. chargement à la demande (moyen, risque moyen) ; 7. systèmes décrits en données par région (moyen).
 
 **Peut attendre** : graphe de rues courbes, carte des États, GPS à plusieurs liens, avion, métro, `rattraper`, époques changeantes, IndexedDB, export de sauvegarde. Ce dernier est peu coûteux et utile sur iPhone.
 
@@ -165,11 +165,11 @@ L'hôte devrait simuler 2 à 4 rues complètes [Estimé]. C'est non, sauf rééc
 - Refaire le moteur de rues avant d'avoir une deuxième ville jouable.
 - Copier `monde.js` (202 Ko) pour chaque ville.
 - Changer l'ordre des tirages, les identifiants ou le plan de Port-Lagune.
-- Activer « territoires » ou « radars » à Vice Bay avant l'étape 7.
+- Activer « territoires » ou « radars » à Costa Lumbre avant l'étape 7.
 - Annoncer des dizaines de villes aux joueurs.
 
 ## Liens avec les autres chantiers
-- **Optimisation 3D** : conflit direct sur `monde.js`, `mobilier.js`, `moteur.js`. Un seul chantier à la fois sur ces fichiers. Vice Bay a besoin de pièces de bâtiments communes, extraites de `monde.js`.
+- **Optimisation 3D** : conflit direct sur `monde.js`, `mobilier.js`, `moteur.js`. Un seul chantier à la fois sur ces fichiers. Costa Lumbre a besoin de pièces de bâtiments communes, extraites de `monde.js`.
 - **Économie** : fixer ensemble `regions[id].com`, les types de lieux et `rattraper`. `st.props` reste la source des propriétés. Envoyer les stocks par changements, pas toutes les 2 s.
 - **Direction artistique** : elle remplit `style` ; ce rapport n'en fixe que la forme.
 - **Étape 3 en cours** : attendre sa fin avant les étapes 2 à 5.

@@ -155,7 +155,7 @@ st.com = { v:1, rng:123,
 ## Dépendances et conflits
 - **Multi-régions** : identifiants uniques et fiches par région. Le marché grossit avec chaque quartier visité et part toutes les 2 s en coop. `bestDistrict` ne regarde que la région en cours (`m3-eco.js:210-214`) : l'usine d'une autre ville vend donc ici. Décider aussi qui résume les usines lointaines.
 - **Optimisation 3D** : l'intérieur doit suspendre la ville et libérer ses textures. L'étape 2 dépend de ce budget et de la première personne à pied.
-- **Direction artistique** : le plan et les meubles viennent d'elle. L'étape 1 peut avancer sans. À trancher : la supérette de Port-Lagune, ou l'épicerie de Vice Bay prévue par la vision. La même fiche sert aux deux.
+- **Direction artistique** : le plan et les meubles viennent d'elle. L'étape 1 peut avancer sans. À trancher : la supérette de Port-Lagune, ou l'épicerie de Costa Lumbre prévue par la vision. La même fiche sert aux deux.
 - **Travail en cours** : `ui.js`, `m2-ville.js`, `m5-coop.js` et `core.js` sont les points de collision. Attendre la fin de l'étape 3 actuelle.
 
 ## Incertitudes

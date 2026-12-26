@@ -5,10 +5,10 @@ Où va le jeu, et dans quel ordre. Le contrat technique de la 3D reste `docs/202
 ## Cap
 Une simulation de vie criminelle et d'empire en ville ouverte, crédible mais arcade : plusieurs régions et villes, vue à la première ou à la troisième personne, commerces visitables, un empire qui passe d'une génération à l'autre, des années 1970 à 2080 (futur cyberpunk, mégacorporations).
 
-Le jeu reste original : ni nom, ni lieu, ni personnage, ni mission, ni interface, ni musique d'un jeu existant, ni marque réelle. « Vice Bay » est le nom de travail de la première région.
+Le jeu reste original : ni nom, ni lieu, ni personnage, ni mission, ni interface, ni musique d'un jeu existant, ni marque réelle. « Costa Lumbre » (grande métropole : San Aurelio) est le nom de travail de la première région.
 
 ## Image
-- Viser le réalisme : proportions, matériaux usés, lumière naturelle, couleurs moins saturées. Première référence : un quartier commerçant populaire de Vice Bay dans les années 1980, à l'architecture inspirée de Miami.
+- Viser le réalisme : proportions, matériaux usés, lumière naturelle, couleurs moins saturées. Première référence : un quartier commerçant populaire de Costa Lumbre dans les années 1980, à l'architecture inspirée de Miami.
 - Limite connue : le jeu tourne dans un navigateur, sur téléphone et sur GeForce GT 710. Le photoréalisme complet n'y est pas atteignable ; on s'en approche par paliers de qualité, sans perdre la fluidité (53 images/s ou plus en moyen sur GT 710).
 
 ## Ce qui existe déjà
@@ -29,10 +29,10 @@ Le jeu reste original : ni nom, ni lieu, ni personnage, ni mission, ni interface
 - Intérieur séparé de la rue : la ville n'est plus dessinée quand on est dedans, ce qui laisse de la marge pour le détail.
 
 ## Étapes
-1. **Rue de référence** : un petit quartier de Vice Bay dans les années 1980, une épicerie complète, la vue à la première personne à pied.
+1. **Rue de référence** : un petit quartier de Costa Lumbre dans les années 1980, une épicerie complète, la vue à la première personne à pied.
 2. **Commerces modulaires** : laverie, restaurant, bar, salon de coiffure, garage ; ceux de Port-Lagune s'ouvrent aussi.
 3. **Exploitation** : achat, employés, horaires, stocks, clients, reliés au blanchiment existant.
-4. **Vice Bay complète** : quartiers, trafic, missions, concession et discothèque.
+4. **Costa Lumbre complète** : quartiers, trafic, missions, concession et discothèque.
 5. **Époques et générations** : passage du temps, héritage de l'empire.
 6. **Autres villes et États**, puis le futur cyberpunk.
 

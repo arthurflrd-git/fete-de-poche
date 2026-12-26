@@ -117,9 +117,9 @@ Le n° 12 vient après le n° 2 et seulement si la mémoire bloque encore. Garde
 - **Étape 3** : les n° 2, 3 et 5 touchent `moteur.js`, `chantier.js`, `monde.js`. Attendre sa fin.
 - **Multi-régions** : le n° 10 est un préalable à toute ville avec `flux`. L'horizon et l'île sont écrits pour Port-Lagune. Séparer d'abord atlas communs et atlas de région.
 - **Commerces** : scène séparée, comme l'usine ; intérieur libéré à la sortie ; un atlas de meubles partagé, pas un par commerce. Mêmes lampes que la rue, sinon une seconde série de programmes.
-- **Direction artistique** : le plus gros risque de dépassement. Le réalisme doit venir des teintes, de l'usure commune et des formes. Pour Vice Bay, remplacer des styles, pas les ajouter. Néons en émission et halos.
+- **Direction artistique** : le plus gros risque de dépassement. Le réalisme doit venir des teintes, de l'usure commune et des formes. Pour Costa Lumbre, remplacer des styles, pas les ajouter. Néons en émission et halos.
 
-**Ordre conseillé** : fin de l'étape 3 → 1 → 2, 3, 4 → 5 → essai sur vrais téléphones → 6, 7, 8 → 9, 10 avant Vice Bay complète → 12 si nécessaire.
+**Ordre conseillé** : fin de l'étape 3 → 1 → 2, 3, 4 → 5 → essai sur vrais téléphones → 6, 7, 8 → 9, 10 avant Costa Lumbre complète → 12 si nécessaire.
 
 ## Incertitudes
 - Aucun vrai téléphone essayé : les limites iOS citées sont des témoignages, et la chauffe est inconnue.

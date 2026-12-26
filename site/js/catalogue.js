@@ -137,7 +137,7 @@
   var byId = {}; GAMES.forEach(function (g) { byId[g.id] = g; });
   var MODES = { solo: 'Chacun pour soi', coop: 'Coopération', equipes: 'Deux équipes', bluff: 'Rôles secrets', mixte: 'Un contre tous' };
   var Catalogue = {
-    VERSION: '202612260748',
+    VERSION: '202612261652',
     CATS: {
       chaos: { id: 'chaos', n: 'Chaos', ico: '🌪️', c: '#FF8A3D', desc: 'Courses, arènes et gamelles' },
       defi: { id: 'defi', n: 'Défi', ico: '🎯', c: '#3A86FF', desc: 'Adresse, vitesse et rivalité' },
