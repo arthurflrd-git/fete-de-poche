@@ -1,0 +1,58 @@
+[
+ {
+  "fichier": "three-r128/three.min.js",
+  "nom": "three.js",
+  "version": "r128",
+  "licence": "MIT",
+  "source": "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+  "sha512": "dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ=="
+ },
+ {
+  "fichier": "peerjs-1.5.4/peerjs.min.js",
+  "nom": "PeerJS",
+  "version": "1.5.4",
+  "licence": "MIT",
+  "source": "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+  "sha512": "iFU+yF1keEaLDC9HEwPfLMSRaS0unBHE14GEgx6pQKJXjp5v0tvX8xpfp2lgJ62XEjbYp/M5C3CAmej/PWXMyA=="
+ },
+ {
+  "fichier": "qrcodejs-1.0.0/qrcode.min.js",
+  "nom": "qrcodejs",
+  "version": "1.0.0",
+  "licence": "MIT",
+  "source": "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js",
+  "sha512": "CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+ },
+ {
+  "fichier": "polices/bungee-latin.woff2",
+  "nom": "Bungee",
+  "version": "v17",
+  "licence": "OFL-1.1",
+  "source": "https://fonts.gstatic.com/s/bungee/v17/N0bU2SZBIuF2PU_0DXR1.woff2",
+  "sha512": "es1jLmrdaKNI/rFTQ+KMRpHcp9XUBvnbVynWyHNZsEATwSjbwQdQFHRHk3h3pVJpQ9VRKUCTpslDZtJ779n8fQ=="
+ },
+ {
+  "fichier": "polices/bungee-latin-ext.woff2",
+  "nom": "Bungee",
+  "version": "v17",
+  "licence": "OFL-1.1",
+  "source": "https://fonts.gstatic.com/s/bungee/v17/N0bU2SZBIuF2PU_0A3R1Gd8.woff2",
+  "sha512": "PvFofXsbskJqFMjSN3b7ahcu5DbcKoWVQqt0p1ObDEtBwc0bVjKFEIbNXgsi6COKs9wNz2v7DdNd1ghzPA88ww=="
+ },
+ {
+  "fichier": "polices/rubik-latin.woff2",
+  "nom": "Rubik",
+  "version": "v31",
+  "licence": "OFL-1.1",
+  "source": "https://fonts.gstatic.com/s/rubik/v31/iJWKBXyIfDnIV7nBrXw.woff2",
+  "sha512": "2eU+47ze3gll2w/mLeG1t41ZutK8L78a4++RUuWIPP/baUo2//0A68xxqv8sS1hjDICHgelmIxzk/BA7Yt8AKg=="
+ },
+ {
+  "fichier": "polices/rubik-latin-ext.woff2",
+  "nom": "Rubik",
+  "version": "v31",
+  "licence": "OFL-1.1",
+  "source": "https://fonts.gstatic.com/s/rubik/v31/iJWKBXyIfDnIV7nPrXyi0A.woff2",
+  "sha512": "Uub0d5G3y1raj3Ume7LrWr4/am9RkuecyVronZADoGb2ZVqMCAreoWOWHRSYvK+YJgs0eyAs4WFbAEHkbminLA=="
+ }
+]

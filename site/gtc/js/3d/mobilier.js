@@ -101,7 +101,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
       }
       mips.push({ data: nv, width: m, height: m }); n = m;
     }
-    var t = new THREE.DataTexture(niv, FN, FN, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; t.needsUpdate = true; return t;
+    var t = new THREE.DataTexture(niv, FN, FN, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; t.needsUpdate = true; t.jetable = true; return t;
   }
 
   /* Atlas du mobilier : blanc uni, panneaux, affiches inventées, enseignes. */
@@ -151,7 +151,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
     g.fillStyle = '#fff'; g.fillRect(896, 640, 64, 154); g.fillStyle = '#6f6f6f'; g.fillRect(896, 640, 64, 8); g.fillRect(896, 786, 64, 8); rond(928, 684, 18, '#ffe9a0'); g.lineWidth = 6; g.strokeStyle = '#777'; for (i = 0; i < 4; i++) { g.beginPath(); for (k = 0; k <= 16; k++) g.lineTo(898 + k * 3.75, 716 + i * 13 + Math.sin(k * 0.8 + i) * 4); g.stroke(); } txt('GTC', 928, 772, 20, '#555', 56);
     // roche
     g.fillStyle = '#8d8578'; g.fillRect(256, 768, 256, 256); for (i = 0; i < 260; i++) { g.fillStyle = 'rgba(' + (alea() < 0.5 ? '40,36,34' : '210,200,184') + ',' + entre(0.05, 0.22).toFixed(2) + ')'; g.save(); g.beginPath(); g.rect(256, 768, 256, 256); g.clip(); g.translate(256 + alea() * 256, 768 + alea() * 256); g.rotate(alea() * 3); g.fillRect(0, 0, entre(6, 46), entre(3, 16)); g.restore(); }
-    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; return t;
+    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; t.jetable = true; return t;
   }
   var tFeuille = atlasFeuilles(); yield; var tObjet = atlasObjets(); yield;
 

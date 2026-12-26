@@ -13,7 +13,7 @@ Le site contient aussi trois jeux solo : `carre/` (Carré), `portes/` (Mille Por
 ## Lancer en local
 
 ```sh
-npm install              # seulement pour les photos et le test réseau (Chrome doit être installé)
+npm install              # seulement pour les photos, les tests dans Chrome (à installer) et `npm run types`
 python -m http.server 8760 --directory site
 ```
 
@@ -24,7 +24,7 @@ python -m http.server 8760 --directory site
 
 ## Architecture
 
-HTML, CSS et JavaScript simples, sans compilation. three.js r128, PeerJS 1.5.4 et qrcodejs viennent de cdnjs.
+HTML, CSS et JavaScript simples, sans compilation. three.js r128, PeerJS 1.5.4 et qrcodejs viennent de cdnjs, sauf pour Grand Thune City qui a ses copies dans `site/lib/` ([docs/TECHNIQUE.md](docs/TECHNIQUE.md)).
 
 | Fichier (`site/`) | Rôle |
 |---|---|
@@ -54,6 +54,7 @@ node tests/tout.js --part 1/3      # un tiers des suites, pour les lancer sépar
 node tests/botlevels.js golf 24    # un robot fort bat-il un robot faible ?
 node tests/reseau.e2e.js           # vraie partie WebRTC entre plusieurs téléphones simulés (Chrome)
 node tests/reseau.e2e.js --jeux golf,mime --fin   # parties entières accélérées à 4 téléphones ; --spect ajoute un spectateur
+npm run types                      # Grand Thune City : relecture du code par TypeScript
 node tests/endurance.e2e.js        # tous les jeux à la suite sur un téléphone : erreurs et mémoire
 node tools/photo.js golf --moi --at 8,30   # photos d'un téléphone ; --paysage --petit --intro --bots 7
 ```

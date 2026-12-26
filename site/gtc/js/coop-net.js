@@ -22,6 +22,7 @@ var BetonNet = (function () {
   function send(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) { /* liaison fermée */ } }
 
   /* Hôte : h = { onReady(code), onConnect(key), onMessage(key, msg), onClose(key), onError(text) } */
+  /** @param {EcouteHote} h @param {number=} tries */
   function host(h, tries) {
     tries = tries || 0;
     if (!available()) { h.onError('Module réseau indisponible (pas de connexion internet ?).'); return null; }
@@ -52,9 +53,10 @@ var BetonNet = (function () {
   }
 
   /* Invité : h = { onOpen(), onMessage(msg), onClose(), onError(text) } */
+  /** @param {string} code @param {EcouteInvite} h */
   function join(code, h) {
     if (!available()) { h.onError('Module réseau indisponible (pas de connexion internet ?).'); return null; }
-    var peer = new window.Peer(OPTS), conn = null, opened = false, dead = false;
+    var peer = new window.Peer(OPTS), /** @type {any} */ conn = null, opened = false, dead = false;
     var timer = setTimeout(function () { if (!opened && !dead) { h.onError('L\u2019hôte ne répond pas. Vérifie le code.'); api.destroy(); } }, 12000);
     var api = {
       send: function (msg) { send(conn, msg); },

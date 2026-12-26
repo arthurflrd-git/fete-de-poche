@@ -16,8 +16,11 @@ var BetonCore = (function () {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   function makeRng(seed) { var o = { rng: seed | 0 }; return function () { return rnd(o); }; }
+  /** @param {Partie} st */
   function R(st) { return rnd(st); }
+  /** @param {Partie} st */
   function rint(st, a, b) { return a + Math.floor(rnd(st) * (b - a + 1)); }
+  /** @param {Partie} st */
   function pick(st, arr) { return arr[Math.floor(rnd(st) * arr.length)]; }
 
   function fmt(n) {
@@ -28,6 +31,7 @@ var BetonCore = (function () {
   }
 
   /* ---------- runtime transitoire (non sauvegardé) ---------- */
+  /** @param {Partie} st */
   function ensureRuntime(st) {
     if (st.rt) return st.rt;
     st.rt = {
@@ -37,19 +41,22 @@ var BetonCore = (function () {
     };
     return st.rt;
   }
+  /** @param {Partie} st @param {any=} data */
   function emit(st, type, data) {
     var rt = ensureRuntime(st);
     if (rt.events.length > 300) rt.events.shift();
     rt.events.push({ type: type, data: data || {} });
     if (typeof BetonVie !== 'undefined' && st.vie && !rt.guest) BetonVie.note(st, type, data || {});
   }
+  /** @param {Partie} st */
   function drain(st) { var rt = ensureRuntime(st), e = rt.events; rt.events = []; return e; }
 
   /* ---------- partie neuve ---------- */
   /* region : où la partie commence (absent : Port-Lagune). */
+  /** @param {number=} seed @param {string=} region */
   function newGame(seed, region) {
     seed = (seed == null ? (Date.now() & 0x7fffffff) : seed) | 0;
-    var st = {
+    var st = /** @type {Partie} */ (/** @type {any} */ ({
       v: VERSION, seed: seed, rng: seed ^ 0x5bd1e995, t: 0, clock: 18 * 60 + 30, day: 1,
       player: { x: 0, y: 0, a: 0, hp: 100, armor: 0, weapon: 'poings', ammo: { pistolet: 0, smg: 0, confettis: 0, ventouses: 0 }, car: null },
       money: { propre: 2500, sale: 0 }, xp: 0, xpFrac: 0, level: 1, sp: 0,
@@ -63,7 +70,7 @@ var BetonCore = (function () {
       stats: { sold: 0, earned: 0, laundered: 0, crimes: 0, busted: 0, ko: 0, missions: 0, play: 0, made: 0 },
       settings: { sound: true, shake: true },
       region: region || 'port-lagune', savedAt: Date.now()
-    };
+    }));
     suivre(st);
     if (typeof BetonVille !== 'undefined') BetonVille.initState(st);
     if (typeof BetonEco !== 'undefined') BetonEco.init(st);
@@ -77,6 +84,7 @@ var BetonCore = (function () {
   }
 
   /* ---------- usines : propriété ouverte à pleine cadence, les autres par paquets de 0,25 s ---------- */
+  /** @param {Partie} st @param {number} dt */
   function stepFactories(st, dt) {
     var rt = ensureRuntime(st);
     if (typeof BetonUsine === 'undefined' || typeof BetonEco === 'undefined') return;
@@ -99,6 +107,7 @@ var BetonCore = (function () {
   }
 
   /* ---------- pas principal ---------- */
+  /** @param {Partie} st @param {number} dt @param {Commandes} input */
   function step(st, dt, input) {
     ensureRuntime(st);
     if (!(dt > 0)) return;
@@ -110,16 +119,19 @@ var BetonCore = (function () {
   }
   /* Morceaux du pas, réutilisés par la coop : le joueur courant, puis le monde partagé. */
   /* Une seule région en mémoire : avant de toucher à une partie, le moteur se place dans la sienne. */
+  /** @param {Partie} st */
   function suivre(st) { if (typeof BetonVille !== 'undefined') BetonVille.suivre(st); }
+  /** @param {Partie} st @param {number} dt @param {Commandes} input */
   function stepMe(st, dt, input) {
     suivre(st);
     if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, input, 'me');
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, input, 'me');
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.stepMe(st, dt, input);
-    if (typeof BetonVie !== 'undefined') BetonVie.stepMe(st, dt, input);
-    if (typeof BetonLarge !== 'undefined') BetonLarge.stepMe(st, dt, input);
+    if (typeof BetonVie !== 'undefined') BetonVie.stepMe(st, dt);
+    if (typeof BetonLarge !== 'undefined') BetonLarge.stepMe(st, dt);
     if (typeof BetonScene !== 'undefined') BetonScene.stepMe(st, dt);
   }
+  /** @param {Partie} st @param {number} dt */
   function stepWorld(st, dt) {
     suivre(st);
     st.t += dt; st.stats.play += dt;
@@ -135,6 +147,7 @@ var BetonCore = (function () {
   }
 
   /* Actions du joueur (achats, constructions…) : en solo directes, en coop exécutées par l'hôte. */
+  /** @param {Partie} s */
   function applyAction(s, name, a) {
     a = a || {}; suivre(s);
     var U = BetonUsine, E = BetonEco, A = BetonAction, V = BetonVille, g = a.pid && s.props[a.pid] && s.props[a.pid].grid, c;
@@ -183,7 +196,9 @@ var BetonCore = (function () {
       clavier: 'Z : accélérer, S : freiner, Espace : frein à main. Tourne aux coins de rue, puis attends que les étoiles s\u2019éteignent.', tactile: 'Le joystick fait rouler et tourner, vers le bas il freine. Tourne aux coins de rue et attends que les étoiles s\u2019éteignent.' },
     { id: 'end', title: 'La ville est à toi', text: 'Contrats, recherche, nouvelles propriétés : bâtis ton empire. Bonne chance !' }
   ];
+  /** @param {Partie} st */
   function tutoSet(st, i) { st.tuto.step = i; st.tuto.t = 0; emit(st, 'tuto', { step: i }); }
+  /** @param {Partie} st @param {number} dt */
   function tutorial(st, dt) {
     var tu = st.tuto; if (tu.done) return;
     tu.t += dt;
@@ -209,9 +224,11 @@ var BetonCore = (function () {
     else if (s === 'lose') { if (st.wanted.lvl <= 0 && tu.t > 2) { tutoSet(st, 8); if (typeof BetonEco !== 'undefined') BetonEco.addXP(st, 150); } }
     else if (s === 'end') { if (tu.t > 9) { tu.done = true; st.waypoint = null; emit(st, 'tuto', { step: -1 }); } }
   }
+  /** @param {Partie} st */
   function skipTutorial(st) { st.tuto.done = true; st.waypoint = null; emit(st, 'tuto', { step: -1 }); }
 
   /* ---------- sauvegarde ---------- */
+  /** @param {Partie} st */
   function serialize(st) {
     st.savedAt = Date.now();
     var rt = st.rt;
@@ -240,6 +257,7 @@ var BetonCore = (function () {
     return st;
   }
   /* Fiche de joueur abîmée (véhicule inconnu, position illisible) ou enregistrée sous la voile : on repart à pied, au sol. */
+  /** @param {Joueur} p */
   function reparer(p) {
     var V = typeof BetonVille !== 'undefined' ? BetonVille : null, c = p.car, k; if (p.para) p.para = null; if (!V) return p;
     if (c && !(typeof c === 'object' && Object.prototype.hasOwnProperty.call(V.CARS, c.type))) p.car = c = null;
@@ -249,6 +267,7 @@ var BetonCore = (function () {
   }
   /* Anciennes sauvegardes : munitions des nouvelles armes. */
   function munitions(p) { p.ammo = p.ammo || {}; ['pistolet', 'smg', 'confettis', 'ventouses'].forEach(function (k) { if (!(p.ammo[k] >= 0)) p.ammo[k] = 0; }); return p; }
+  /** @param {Partie} st @param {Stockage=} storage */
   function save(st, storage) {
     try { (storage || localStorage).setItem(SAVE_KEY, serialize(st)); return true; } catch (e) { return false; }
   }
@@ -259,6 +278,7 @@ var BetonCore = (function () {
   function wipe(storage) { try { (storage || localStorage).removeItem(SAVE_KEY); } catch (e) { /* stockage indisponible */ } }
 
   /* Production pendant l'absence (page fermée) : simulation grossière plafonnée à 15 min. */
+  /** @param {Partie} st */
   function offline(st, seconds) {
     suivre(st);
     seconds = Math.max(0, Math.min(900, seconds || 0));

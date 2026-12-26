@@ -14,19 +14,18 @@ const med = (l) => l.slice().sort((a, b) => a - b)[l.length >> 1], r1 = (v) => M
 function espion() { // dans la page, avant tout script
   const M = window.MES = { longues: [], parties: {}, images: [], pret: 0, joue: 0 };
   new PerformanceObserver((l) => l.getEntries().forEach((e) => M.longues.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] });
-  document.addEventListener('DOMContentLoaded', () => { const P = window.GTC3D && GTC3D.parties; for (const n in P) { const f = P[n]; if (typeof f !== 'function') continue; P[n] = function (c) { const t = performance.now(), o = f(c); M.parties[n] = (M.parties[n] || 0) + performance.now() - t; return o; }; } });
   let av = 0; const f = (t) => { if (av) M.images.push([Math.round(t), Math.round((t - av) * 10) / 10]); av = t; if (!M.pret && window.GTC3D && GTC3D.pret) M.pret = performance.now(); requestAnimationFrame(f); }; requestAnimationFrame(f);
   M.memoire = () => { // octets de géométrie et de texture tenus par la scène
     const G = new Set(), X = new Set(); let g = 0, x = 0; GTC3D.ctx().scene.traverse((o) => { if (o.geometry) G.add(o.geometry); [].concat(o.material || []).forEach((m) => { for (const k in m) if (m[k] && m[k].isTexture) X.add(m[k]); }); if (o.instanceMatrix) g += o.instanceMatrix.array.byteLength; });
     const B = new Set(); G.forEach((q) => { for (const k in q.attributes) { const a = q.attributes[k]; B.add(a.isInterleavedBufferAttribute ? a.data : a); } if (q.index) B.add(q.index); }); B.forEach((a) => { g += a.array.byteLength; });
-    X.forEach((t) => { const i = t.image; if (i && i.width) x += i.width * i.height * 4 * (t.generateMipmaps ? 1.33 : 1); }); return { geometrie: g / 1048576, textures: x / 1048576 };
+    X.forEach((t) => { const i = t.taille || t.image; if (i && i.width) x += i.width * i.height * 4 * (t.generateMipmaps ? 1.33 : 1); }); return { geometrie: g / 1048576, textures: x / 1048576 };
   };
 }
 async function passage(url) {
   const b = await N.launch(), p = await b.newPage(), c = await p.createCDPSession(); try {
     if (has('mobile')) await N.phone(p, { dpr: 2 }); else await p.setViewport({ width: 1280, height: 720 });
     if (CPU > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
-    await p.evaluateOnNewDocument(espion); if (has('profil')) { await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 1000 }); await c.send('Profiler.start'); }
+    await p.evaluateOnNewDocument(espion); await N.moteurGTC(p, (G) => { G.parties = new Proxy(G.parties, { set: (o, n, f) => { o[n] = typeof f !== 'function' ? f : function (c) { const t = performance.now(), r = f(c); MES.parties[n] = (MES.parties[n] || 0) + performance.now() - t; return r; }; return true; } }); }); if (has('profil')) { await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 1000 }); await c.send('Profiler.start'); }
     await p.goto(url + 'gtc/index.html?dev=jeu&gfx=' + GFX, { waitUntil: 'load' });
     await p.waitForFunction(() => window.GTC3D && GTC3D.pret && (!GTC3D.chantier || GTC3D.chantier() == null) && GTC3D.is3D(), { timeout: 170000, polling: 250 }); const complet = await p.evaluate(() => performance.now()); await N.wait(2500);
     if (has('profil')) profil((await c.send('Profiler.stop')).profile);

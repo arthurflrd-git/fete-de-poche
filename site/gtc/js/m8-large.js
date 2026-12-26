@@ -528,6 +528,7 @@ var BetonLarge = (function () {
   function action(st, name, a) { if (name === 'larguer') return larguer(st); if (name === 'ileAchat') return acheter(st, a.id); return null; }
 
   /* ================= pas ================= */
+  /** @param {Partie} st @param {number} dt */
   function stepMe(st, dt) {
     if (!st.large) afterLoad(st); ILE.direct = false; var L = st.large, c = piloteVol(st), pl = st.player, i, q, x, y;
     if (c && pl.aile !== c.id) { pl.aile = c.id; if ((L.vols || 0) < 3) dire(st, { k: 'aide', text: 'Gaz à fond : tu décolles tout seul. Frein : descendre. Relâche : tu voles droit.', son: 'nav' }); } else if (!c) pl.aile = 0;

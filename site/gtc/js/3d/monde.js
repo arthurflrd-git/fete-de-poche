@@ -144,7 +144,7 @@ GTC3D.parties.monde = function* (ctx) {
   function toile(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; } // toile en mémoire centrale : sinon chaque lecture attend que la carte graphique ait fini ses compilations
   function texture(c, srgb, repete) {
     var t = new THREE.CanvasTexture(c); t.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding; t.anisotropy = aniso;
-    if (repete !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
+    if (repete !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; t.jetable = true; return t; // jetable : voir « rendreCopies » (chantier.js)
   }
   /* Bruit de valeur répétable, plusieurs octaves : tableau 0-1 de n × n. */
   function bruit(n, base, oct, r) {
@@ -308,6 +308,7 @@ GTC3D.parties.monde = function* (ctx) {
   };
   var police = { ok: false, peint: false }; if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('900 40px Bungee', 'ÉTÉ'), document.fonts.load('900 40px Rubik', 'ÉTÉ')]).then(function () { police.ok = true; if (police.peint) CH.tache('lettres', lettres(), { rang: 6, groupe: 'region' }); }).catch(function () { /* police de secours */ });
   /* Les lettres sont redessinées quand les polices du jeu arrivent après la première peinture. */
+  function lettrees() { return !police.peint; } // peintes avec les bonnes polices : plus rien à refaire
   function* lettres() { yield* peindreEnseignes(); if (texEN) yield* peindreNorme(); }
   var DISP = 'Bungee, Rubik, Impact, sans-serif', TXT = 'Rubik, "Segoe UI", Arial, sans-serif';
   function ecrire(g, t, cx, cy, lw, taille, col, police, trait, ep) { // texte centré, réduit pour tenir dans lw
@@ -430,7 +431,7 @@ GTC3D.parties.monde = function* (ctx) {
   pub(function (g, w, h) { degrade(g, w, h, '#b8142c', '#3a0420'); for (var i = 0; i < 22; i++) rond(g, i < 11 ? 14 + i * 38 : 14 + (i - 11) * 38, i < 11 ? 12 : h - 12, 5, i % 2 ? '#ffe45a' : '#fff'); [['♦', 276], ['♣', 326], ['♦', 376]].forEach(function (k, i) { g.fillStyle = '#fff'; bosse(g, k[1] - 22, 66, 44, 62, 7); ecrire(g, i === 1 ? '7' : 'T', k[1], 98, 40, 42, i === 1 ? '#d8142c' : '#d8941c'); }); ecrire(g, 'LE PETIT PERDANT', 126, 78, 222, 36, '#ffd84a'); ecrire(g, 'Casino : perdez avec style', 126, 126, 222, 20, '#fff', TXT); });
   pub(function (g, w, h) { degrade(g, w, h, '#a8d84a', '#3c8a4a'); rond(g, 318, 106, 52, '#f0a04a'); poly(g, [274, 80, 280, 30, 312, 62], '#f0a04a'); poly(g, [362, 80, 356, 30, 324, 62], '#f0a04a'); rond(g, 300, 98, 7, '#1c1420'); rond(g, 336, 98, 7, '#1c1420'); poly(g, [312, 112, 324, 112, 318, 120], '#d8506a'); ecrire(g, 'CROQUETTES', 128, 56, 226, 34, '#fff'); ecrire(g, 'SIR MOUSTACHE', 128, 98, 226, 36, '#1c4a24'); ecrire(g, 'Il vous tolère mieux', 128, 152, 220, 21, '#fff', TXT); });
   pub(function (g, w, h) { degrade(g, w, h, '#ff9a4a', '#d8306a'); rond(g, 306, 118, 58, '#ffe45a'); g.fillStyle = '#1c4a7a'; g.fillRect(0, 142, w, 60); g.fillStyle = '#fff'; for (var i = 0; i < 9; i++) g.fillRect(180 + i * 25 % 200, 152 + i * 5, 26, 3); ecrire(g, 'PORT-LAGUNE', 150, 62, 280, 46, '#fff', null, '#7a1c4a', 7); ecrire(g, 'Souriez, c’est taxé', 146, 112, 260, 25, '#fff8d8', TXT); });
-  function* peindreEnseignes() { police.peint = !police.ok; aE.g.fillStyle = '#1a1424'; aE.g.fillRect(0, 0, 2048, 2048); for (var i = 0; i < aPeindre.length; i++) { aPeindre[i](); if (i % 12 === 11) yield; } if (texE) texE.needsUpdate = true; }
+  function* peindreEnseignes() { police.peint = !police.ok; if (!aE.c.width) aE.c.width = aE.c.height = 2048; aE.g.fillStyle = '#1a1424'; aE.g.fillRect(0, 0, 2048, 2048); for (var i = 0; i < aPeindre.length; i++) { aPeindre[i](); if (i % 12 === 11) yield; } if (texE) texE.needsUpdate = true; }
 
   /* ---------- décalques transparents : plaques d'égout, taches, ombres de contact, tags, numéros ---------- */
   var aD = new Atlas(1024, 1024), DEC = {}, gD = aD.g;
@@ -521,7 +522,7 @@ GTC3D.parties.monde = function* (ctx) {
   lot('metal', function () { return std({ roughness: 0.34, metalness: 0.62, envMapIntensity: 1.2 }); }, 48);
   lot('grille', function () { return lam({ map: texGrille(), alphaTest: 0.2, alphaToCoverage: true, side: THREE.DoubleSide }); }, 32); // bords lissés par l'anticrénelage : plus de scintillement au loin
   lot('ouv', function () { return greffe(std({ map: texture(aO.c, true, false), emissiveMap: texture(emO, true, false), emissive: new THREE.Color(1, 1, 1), roughness: 0.32, metalness: 0.05 }), 'ouv', { uPart: U.part, uNuit: U.nuit }, function (s) { s.fragmentShader = 'uniform float uPart, uNuit;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vG < 0.02 ? 0.14 + uNuit * 0.62 : step(vG, uPart + 0.12) * uNuit * 0.5;'); }); });
-  lot('ens', function* () { yield* peindreEnseignes(); texE = texture(aE.c, true, false); return greffe(lam({ map: texE }), 'ens', { uNuit: U.nuit, uT: U.t }, function (s) { s.fragmentShader = 'uniform float uNuit, uT;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float cli = vG > 0.5 ? 0.82 + 0.18 * step(0.12, fract(sin(floor(uT * 9.0) + vG * 40.0) * 437.0)) : 1.0; totalEmissiveRadiance += diffuseColor.rgb * (0.24 + uNuit * 0.75) * cli;'); }); });
+  lot('ens', function* () { yield* peindreEnseignes(); texE = texture(aE.c, true, false); texE.jetable = lettrees; return greffe(lam({ map: texE }), 'ens', { uNuit: U.nuit, uT: U.t }, function (s) { s.fragmentShader = 'uniform float uNuit, uT;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float cli = vG > 0.5 ? 0.82 + 0.18 * step(0.12, fract(sin(floor(uT * 9.0) + vG * 40.0) * 437.0)) : 1.0; totalEmissiveRadiance += diffuseColor.rgb * (0.24 + uNuit * 0.75) * cli;'); }); });
   lot('neon', function () { return greffe(new THREE.MeshBasicMaterial({ vertexColors: true }), 'neon', { uNuit: U.nuit, uT: U.t }, function (s) { s.fragmentShader = 'uniform float uNuit, uT;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat cl = vG > 0.5 ? step(0.35, fract(uT * 0.7 + vG)) : 1.0; diffuseColor.rgb *= mix(0.8, 0.12 + 1.05 * cl, uNuit);'); }); });
   lot('halo', function () { return new THREE.MeshBasicMaterial({ map: texHalo(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); });
   /* ---------- zone d'essai de la norme graphique (3d/norme.js) : deux îlots commerçants, rues comprises ----------
@@ -532,7 +533,7 @@ GTC3D.parties.monde = function* (ctx) {
     [['uni', 1, 48], ['crepi', 0.8, 64], ['toit', 1, 96]].forEach(function (q) { lot(q[0] + '_n', function* () { var m = yield* peindre(q[0]); return NO.matSimple(m.map, q[0], q[1]); }, q[2]); });
     lot('route_n', function* () { return NO.matSol(yield* NO.bitume(), 'route', 1, 0.9, true); }, 128); lot('dalle_n', function* () { return NO.matSol(yield* NO.trottoir(), 'dalle', 0.85, 0.8, false); }, 64); lot('vitrine_n', function () { return NO.matVitrine(); });
     lot('ens_n', function* () {
-      yield* peindre('ens'); cEN = toile(1024 * (NO.fin || 2), 1024 * (NO.fin || 2)); texEN = texture(cEN, true, false); yield* peindreNorme();
+      yield* peindre('ens'); if (!aE.c.width) yield* peindreEnseignes(); cEN = toile(1024 * (NO.fin || 2), 1024 * (NO.fin || 2)); texEN = texture(cEN, true, false); texEN.jetable = lettrees; yield* peindreNorme();
       return greffe(lam({ map: texEN }), 'ens-n', { uNuit: U.nuit }, function (s) { s.fragmentShader = 'uniform float uNuit;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (0.03 + uNuit * 0.6);'); });
     });
   }
@@ -1116,6 +1117,7 @@ GTC3D.parties.monde = function* (ctx) {
 
   var partie = {
     bilan: bilan, qualite: affiner, secteurs: SEC,
+    repos: function () { if (NO) NO.repos(); },
     manque: function (rayon) { return !SEC.prets(rayon); }, // le voisinage du joueur est-il encore en travaux ?
     rendus: function () { return proches.filter(function (o) { return o.loin < 0; }).length; }, // détails lointains dont la mémoire graphique est rendue
     liberer: function () { for (var k in mats) if (mats[k]) groupe.add(new THREE.Mesh(SANS, mats[k])); }, // matières sans maillage en ce moment : libérées avec le reste

@@ -4,10 +4,12 @@
   "description": "Outils de test. Le site (site/) n'a besoin d'aucune installation ni compilation.",
   "scripts": {
     "test": "node tests/tout.js",
+    "types": "node tests/gtc-types.test.js",
     "reseau": "node tests/reseau.e2e.js",
     "photo": "node tools/photo.js"
   },
   "devDependencies": {
-    "puppeteer-core": "^26.3.0"
+    "puppeteer-core": "^26.3.0",
+    "typescript": "7.1.2"
   }
 }

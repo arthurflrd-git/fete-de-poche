@@ -7,19 +7,25 @@
 var BetonVoyage = (function () {
   'use strict';
   var Core = BetonCore, V = BetonVille, Rg = BetonRegions, PRES = 90;
+  /** @param {Partie} st */
   function region(st) { return st.region || Rg.DEFAUT; }
   /* Ce que la partie retient de chaque région : { vu: premier jour, parti: dernier jour, … } ; une région peut y ranger ses propres données. */
+  /** @param {Partie} st */
   function donnees(st, id) { var R = st.regions || (st.regions = {}); id = id || region(st); return R[id] || (R[id] = {}); }
+  /** @param {Partie} st */
   function acces(st) { return Rg.liens(region(st)); }
   /* Accès à portée du joueur, ou null. */
+  /** @param {Partie} st */
   function pres(st, r) {
     var L = acces(st), p, i, b = null, bd = r || PRES, d; if (!L.length) return null; p = V.playerPos(st);
     for (i = 0; i < L.length; i++) { d = Math.hypot(L[i].ici.x - p.x, L[i].ici.y - p.y); if (d < bd) { bd = d; b = L[i]; } } return b;
   }
   /* Accès de la région en cours qui mène à une autre région (le plus proche), ou null. */
+  /** @param {Partie} st */
   function vers(st, id) { var p = V.playerPos(st); return acces(st).filter(function (l) { return l.dest.id === id; }).sort(function (a, b) { return Math.hypot(a.ici.x - p.x, a.ici.y - p.y) - Math.hypot(b.ici.x - p.x, b.ici.y - p.y); })[0] || null; }
   function roulant(c) { var C = c && V.CARS[c.type]; return !!C && !C.boat && !C.vol; }
   /* Pourquoi le voyage est impossible maintenant (texte), ou null. */
+  /** @param {Partie} st */
   function refus(st, v) {
     var c = st.player.car && st.rt.playerCar, id, p;
     if (!v) return 'Aucun départ ici';
@@ -35,39 +41,46 @@ var BetonVoyage = (function () {
     return null;
   }
   /* Applique f à la tranche de chaque joueur (coop) ou au seul joueur (solo). */
+  /** @param {Partie} st */
   function chacun(st, f) {
-    var c = st.coop, L, i, garde; if (!c || typeof BetonCoop === 'undefined') { f(0); return; }
+    var c = /** @type {Coop} */ (st.coop), L, i, garde; if (!c || typeof BetonCoop === 'undefined') { f(0); return; }
     garde = c.cur; L = Object.keys(c.players).filter(function (id) { return c.players[id].s; }); L.sort(function (a, b) { return a === garde ? -1 : b === garde ? 1 : 0; });
     for (i = 0; i < L.length; i++) { BetonCoop.swapIn(st, L[i]); f(i); BetonCoop.sync(st); } BetonCoop.swapIn(st, garde);
   }
+  /** @param {Partie} st */
   function quitter(st, v) { // à pied, ou au volant si l'accès le permet
     var pl = st.player; if (st.rt.inside) V.leaveProperty(st); pl.para = null;
     if (st.rt.playerCar && pl.car) { if (v.t.vehicule && roulant(st.rt.playerCar)) V.beforeSave(st); else V.lacherVehicule(st); } else if (!v.t.vehicule || !roulant(pl.car)) pl.car = null; // voiture pas encore reposée dans la rue : gardée
     pl.para = null; // lâcher un engin en vol ouvre la voile : pas dans ce cas
     st.waypoint = null; st.job = null; if (st.missions) { st.missions.active = null; st.missions.offers = []; st.missions.refresh = 0; }
   }
+  /** @param {Partie} st */
   function poser(st, q, i) { // les suivants arrivent derrière le premier
     var a = q.a || 0, pl = st.player, r = pl.car ? 84 * i : 26 * i, x = q.x - Math.cos(a) * r, y = q.y - Math.sin(a) * r, o = V.aTerre(x, y);
     if (Math.hypot(o.x - q.x, o.y - q.y) > r + 200) o = V.aTerre(q.x, q.y); pl.x = o.x; pl.y = o.y; pl.a = a; pl.moving = 0; pl.roule = 0; pl.nauf = 0; pl.grace = Math.max(pl.grace || 0, 6);
   }
+  /** @param {Partie} st */
   function neuf(st) { // toute la rue repart de zéro ; seuls restent la file d'événements et le compteur d'identifiants
-    var av = st.rt; st.rt = null; Core.ensureRuntime(st); st.rt.events = av.events; st.rt.nextId = av.nextId; if (av.guest) { st.rt.guest = av.guest; st.rt.myCol = av.myCol; }
+    var av = st.rt; st.rt = /** @type {any} */ (null); Core.ensureRuntime(st); st.rt.events = av.events; st.rt.nextId = av.nextId; if (av.guest) { st.rt.guest = av.guest; st.rt.myCol = av.myCol; }
     if (st.coop) for (var id in st.coop.players) { var q = st.coop.players[id]; q.live = null; q.claim = null; if (q.input) q.input.enter = q.input.attackPressed = false; }
   }
+  /** @param {Partie} st */
   function installer(st, id) { // la partie passe dans la région id : plan, marché, traces de l'ancienne rue
     st.region = id; neuf(st); V.suivre(st); if (typeof BetonEco !== 'undefined') BetonEco.ouvrirMarche(st); if (st.vie && st.vie.pro) delete st.vie.pro;
   }
   /* depuis : région où la demande a été faite ; une deuxième demande arrivée après le départ ne ramène donc pas le groupe. */
+  /** @param {Partie} st */
   function partir(st, lid, depuis) {
     V.suivre(st); var de = region(st); if (depuis && depuis !== de) return { ok: false, why: 'Le groupe est déjà parti' };
-    var v = Rg.lien(lid, de), p = V.playerPos(st), non = refus(st, v), d; if (non) return { ok: false, why: non };
+    var v = Rg.lien(lid, de), p = V.playerPos(st), non = refus(st, v), arrivee, d; if (non || !v) return { ok: false, why: non }; arrivee = v.vers;
     if (Math.hypot(v.ici.x - p.x, v.ici.y - p.y) > PRES * 1.6) return { ok: false, why: 'Rejoins d’abord le départ' };
     chacun(st, function () { quitter(st, v); });
     donnees(st, de).parti = st.day; installer(st, v.vers.region); d = donnees(st, v.vers.region); if (d.vu == null) d.vu = st.day;
-    chacun(st, function (i) { poser(st, v.vers, i); });
+    chacun(st, function (i) { poser(st, arrivee, i); });
     Core.emit(st, 'voyage', { de: de, vers: v.vers.region, n: v.dest.n, type: v.type, dit: v.t.dit });
     return { ok: true, vers: v.vers.region };
   }
+  /** @param {Partie} st */
   function action(st, name, a) { return name === 'voyage' ? partir(st, a.l, a.de) : null; }
   return { PRES: PRES, region: region, donnees: donnees, acces: acces, pres: pres, vers: vers, refus: refus, partir: partir, installer: installer, action: action };
 })();

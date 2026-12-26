@@ -27,6 +27,7 @@ Une silhouette simple remplace un secteur absent. Si le joueur arrive à moins d
 - `yield { partie: {…} };` : la partie est déjà utilisable, la suite se fait en jouant. `manque(rayon)` y dit si le joueur doit attendre.
 - Une toile relue avec `getImageData` se crée avec `willReadFrequently` ; sinon la page attend la carte graphique.
 - Le résultat ne doit pas dépendre de l'ordre de construction : calculer les compteurs d'avance (voir `ranger` dans `monde.js`).
+- Une texture peinte une seule fois se marque `t.jetable = true` : sa copie en mémoire vive est rendue une fois la ville finie.
 - Une lampe ajoutée après le démarrage change tous les programmes : l'annoncer dans `compiler` (`chantier.js`).
 
 ## Grandes régions
@@ -69,7 +70,7 @@ Refaire : `node tools/mesure-gtc.js` (`--cpu 4`, `--trajet`, `--mobile`, `--site
 
 ## Limites
 
-- Textures et programmes restent communs à la ville : les secteurs lointains libèrent leur géométrie seulement.
+- Textures et programmes restent communs à la ville : les secteurs lointains libèrent leur géométrie seulement. La copie des textures en mémoire vive est rendue une fois la ville finie (`docs/TECHNIQUE.md`).
 - La création de la zone 3D par le navigateur (0,3 à 0,9 s ici) et la bibliothèque de coopération (0,3 s) bloquent encore la page au tout début.
 - Le mobilier, les véhicules et les personnages sont préparés pour toute la ville ; seuls ceux qui sont proches sont affichés.
 - Mesuré sur un PC, avec un processeur ralenti pour imiter un appareil modeste. Aucun vrai téléphone essayé.

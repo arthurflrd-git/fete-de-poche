@@ -18,6 +18,7 @@ var BetonRegions = (function () {
   function a(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
   /* ---------- fiches ---------- */
+  /** @param {FicheRegion} f */
   function ajouter(f) {
     var k; if (!f || !/^[a-z0-9-]{2,24}$/.test(f.id || '')) throw new Error('région : identifiant invalide');
     if (a(FICHES, f.id)) throw new Error('région déjà déclarée : ' + f.id);
@@ -29,7 +30,9 @@ var BetonRegions = (function () {
     f.systemes = f.systemes || {}; f.parties3d = f.parties3d || []; f.W = f.NB * P + 2; f.bassin = f.bassin || function () { return false; };
     FICHES[f.id] = f; ORDRE.push(f.id); return f;
   }
+  /** @param {string} id */
   function fiche(id) { return typeof id === 'string' && a(FICHES, id) ? FICHES[id] : null; }
+  /** @param {string} pid */
   function regionDuLieu(pid) { return a(LIEUX, pid) ? LIEUX[pid] : null; }
 
   /* ---------- liens entre régions ----------
@@ -41,20 +44,26 @@ var BetonRegions = (function () {
     train: { n: 'Gare', vehicule: false, seul: false, dit: 'En voiture ! Le train démarre…' },
     ferry: { n: 'Embarcadère', vehicule: true, seul: false, dit: 'Le ferry largue les amarres…' }
   };
+  /** @param {Lien} l */
   function relier(l) {
     if (!l || !l.id || a(LID, l.id)) throw new Error('lien sans identifiant, ou déjà déclaré'); if (!a(TYPES, l.type)) throw new Error('lien ' + l.id + ' : type inconnu');
     if (!l.a || !l.b || l.a.region === l.b.region) throw new Error('lien ' + l.id + ' : il faut deux régions différentes');
     LIENS.push(LID[l.id] = l); return l;
   }
+  /** @param {Lien} l @param {string} id */
   function vue(l, id) { // le lien vu depuis une région : ici = accès, vers = arrivée
     var d = l.a.region === id ? [l.a, l.b] : l.b.region === id ? [l.b, l.a] : null; if (!d || !fiche(d[0].region) || !fiche(d[1].region)) return null;
     return { id: l.id, type: l.type, t: TYPES[l.type], n: l.n || TYPES[l.type].n, ici: d[0], vers: d[1], dest: fiche(d[1].region) };
   }
+  /** @param {string} id */
   function liens(id) { var o = [], i, v; for (i = 0; i < LIENS.length; i++) if ((v = vue(LIENS[i], id))) o.push(v); return o; }
+  /** @param {string} lid @param {string} id */
   function lien(lid, id) { return typeof lid === 'string' && a(LID, lid) ? vue(LID[lid], id) : null; }
 
   /* ---------- changement de région : chaque module vide ses calculs ---------- */
+  /** @param {(id: string) => void} f */
   function sur(f) { ECOUTE.push(f); }
+  /** @param {string} id */
   function prevenir(id) { for (var i = 0; i < ECOUTE.length; i++) ECOUTE[i](id); }
 
   return {

@@ -1,0 +1,2 @@
+# Copies exactes : aucune conversion de fin de ligne.
+site/lib/** -text

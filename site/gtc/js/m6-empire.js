@@ -10,8 +10,10 @@ var BetonEmpire = (function () {
   'use strict';
   var Core = BetonCore, V = BetonVille, E = BetonEco, A = BetonAction, U = BetonUsine;
   var T = 32;
+  /** @param {Partie} st */
   function R(st) { return Core.rnd(st.side); }             // hasard propre au module (n'altère pas celui du reste du jeu)
   function fmt(n) { return Core.fmt(n); }
+  /** @param {Partie} st */
   function emit(st, k, d) { Core.emit(st, k, d); }
 
   /* ================= personnages ================= */
@@ -26,6 +28,7 @@ var BetonEmpire = (function () {
 
   /* ================= campagne ================= */
   var ACTS = ['Acte I · Petit poisson', 'Acte II · Les dents de la mer', 'Acte III · Le Baron'];
+  /** @type {Mission[]} */
   var STORY = [
     { id: 'a1m1', act: 0, n: 'Bienvenue à Port-Lagune', who: 'mama', at: { place: 'garageport' }, lvl: 1, req: [], reward: 900, xp: 200,
       intro: [['mama', 'Alors c\u2019est toi, le nouveau ? Port-Lagune n\u2019aime pas les touristes… mais elle adore la thune.'], ['toi', 'Ça tombe bien, moi aussi.'], ['mama', 'Un fourgon m\u2019attend devant la Supérette. Ramène-le à l\u2019Entrepôt 14 sans une rayure. Bon… presque sans.']],
@@ -119,6 +122,7 @@ var BetonEmpire = (function () {
   var ETAPES = {}, METIERS = {};
 
   /* ================= activités ================= */
+  /** @type {Activite[]} */
   var ACTIVITIES = [
     { id: 'r0', k: 'course', n: 'Sprint du Centre', d: 'Course de rue autour du centre-ville.', start: { node: [2, 4] }, cps: [[2, 2], [5, 2], [5, 5], [2, 5], [2, 4]], lvl: 1 },
     { id: 'r1', k: 'course', n: 'Grand Tour', d: 'Le périphérique complet. Ça va vite, ça va loin.', start: { node: [0, 1] }, cps: [[0, 8], [8, 8], [8, 0], [0, 0], [0, 1]], lvl: 4 },
@@ -192,6 +196,7 @@ var BetonEmpire = (function () {
   };
 
   /* ================= état ================= */
+  /** @param {Partie} st */
   function init(st) {
     var r = Core.makeRng(st.seed ^ 0x2545F491), b = { p: {}, h: {}, own: {}, avg: {}, t: 0, newsT: 80, news: null };
     SYMS.forEach(function (y) { b.p[y.s] = Math.round(y.p0 * (0.85 + r() * 0.3) * 100) / 100; b.h[y.s] = [b.p[y.s]]; b.own[y.s] = 0; b.avg[y.s] = 0; });
@@ -205,6 +210,7 @@ var BetonEmpire = (function () {
     st.weather = { k: 'clair', t: 0, nx: 300 };
     st.job = null;
   }
+  /** @param {Partie} st */
   function afterLoad(st) {
     if (!st.story || !st.side) init(st);
     if (st.story.active) st.story.active = null; // les entités de mission ne survivent pas au rechargement
@@ -226,16 +232,21 @@ var BetonEmpire = (function () {
     if (ref.node) return { x: V.nodeXY(ref.node[0]), y: V.nodeXY(ref.node[1]) };
     return { x: ref.x, y: ref.y };
   }
+  /** @param {Partie} st */
   function anchors(st) { return V.anchors(st); }
   /* Distance au joueur le plus proche ; l'altitude compte au-delà de 40 (un saut passe) : survoler un objectif ne le valide pas. */
   function haut(q) { return Math.max(0, (q.h || 0) - V.relief(q.x, q.y) - 40); }
+  /** @param {Partie} st */
   function minDist(st, x, y) { var a = anchors(st), b = 1e9; for (var i = 0; i < a.length; i++) b = Math.min(b, Math.hypot(a[i].x - x, a[i].y - y, haut(a[i]))); return b; }
+  /** @param {Partie} st */
   function findCar(st, id) { var c = st.rt.cars; for (var i = 0; i < c.length; i++) if (c[i].id === id) return c[i]; return null; }
+  /** @param {Partie} st */
   function findPed(st, id) { var p = st.rt.peds; for (var i = 0; i < p.length; i++) if (p[i].id === id) return p[i]; return null; }
   function alive(p) { return p && !p.dead && p.mode !== 'ko'; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function free(x, y) { var tx = Math.floor(x / T), ty = Math.floor(y / T); return !V.solidTile(tx, ty) && !V.pushOut(x, y, 8).hit; }
   /* Point libre (ni bâtiment ni eau) près de (x,y), à une distance [r0, r1] ; angle de départ a0 (ou au hasard). */
+  /** @param {Partie} st @param {number} x @param {number} y @param {number} r0 @param {number} r1 @param {number=} a0 */
   function spotNear(st, x, y, r0, r1, a0) {
     for (var k = 0; k < 40; k++) {
       var ang = a0 != null ? a0 + k * 0.37 : R(st) * Math.PI * 2, rr = r0 + (a0 != null ? (k % 5) / 4 : R(st)) * (r1 - r0);
@@ -251,6 +262,7 @@ var BetonEmpire = (function () {
     if (ti < 0 || tj < 0 || ti > NB || tj > NB) { d = (d + 2) % 4; ti = ni + DV[d][0]; tj = nj + DV[d][1]; }
     c.nav = { i: clamp(ti, 0, NB), j: clamp(tj, 0, NB), d: d, next: -1 };
   }
+  /** @param {Partie} st */
   function laneNear(st, x, y, dmin, dmax) {
     var NB = V.NB;
     for (var k = 0; k < 40; k++) {
@@ -262,6 +274,7 @@ var BetonEmpire = (function () {
     return null;
   }
   /* Conduite d'une voiture pilotée par le jeu vers un point (escorte, rivaux de course). */
+  /** @param {Partie} st @param {number} dt */
   function steerTo(st, c, tx, ty, vmax, dt) {
     var want = Math.atan2(ty - c.y, tx - c.x), diff = V.angDiff(want, c.a), C = V.CARS[c.type];
     var tgt = Math.min(vmax, C.v * 0.9);
@@ -276,6 +289,7 @@ var BetonEmpire = (function () {
   }
 
   /* ================= campagne : logique ================= */
+  /** @param {Partie} st */
   function storyState(st, id) {
     var m = SM[id], S = st.story; if (!m) return 'locked';
     if (S.done.indexOf(id) >= 0) return 'done';
@@ -285,11 +299,14 @@ var BetonEmpire = (function () {
     if (st.level < m.lvl) return 'level';
     return 'available';
   }
+  /** @param {Partie} st */
   function nextStory(st) { for (var i = 0; i < STORY.length; i++) { var s = storyState(st, STORY[i].id); if (s === 'available' || s === 'level' || s === 'active') return STORY[i]; } return null; }
   /* Missions et activités : region: '…' dans leur fiche dit où elles se jouent (rien = Port-Lagune). */
   function activites() { return ACTIVITIES.filter(V.ici); }
+  /** @param {Partie} st */
   function availableStories(st) { return STORY.filter(function (m) { return V.ici(m) && storyState(st, m.id) === 'available'; }); }
   function stepsOf(m, a) { return m.approaches ? m.approaches[a.app].steps : m.steps; }
+  /** @param {Partie} st @param {string} id @param {string=} app @param {any=} reprise */
   function storyStart(st, id, app, reprise) {
     var m = SM[id]; if (!m) return { ok: false, why: 'Mission inconnue' };
     if (!V.ici(m)) return { ok: false, why: 'Cette mission t\u2019attend à ' + BetonRegions.fiche(m.region || BetonRegions.DEFAUT).n };
@@ -298,7 +315,7 @@ var BetonEmpire = (function () {
     if (s === 'locked') return { ok: false, why: 'Termine d\u2019abord les missions précédentes' };
     if (s === 'level') return { ok: false, why: 'Réputation ' + m.lvl + ' requise' };
     if (st.story.active) return { ok: false, why: 'Une mission est déjà en cours' };
-    if (m.approaches && !m.approaches[app]) return { ok: false, why: 'Choisis une approche' };
+    if (m.approaches && !m.approaches[app || '']) return { ok: false, why: 'Choisis une approche' };
     var a = { id: id, i: 0, t: 0, ts: 0, d: {}, ents: [], app: m.approaches ? app : null, tgt: null, prog: 0, cp: 0 };
     if (reprise > 0 && stepsOf(m, a)[reprise]) a.i = a.cp = reprise;
     st.story.active = a; st.rt.echec = null;
@@ -307,6 +324,7 @@ var BetonEmpire = (function () {
     startStep(st, a);
     return { ok: true };
   }
+  /** @param {Partie} st */
   function cleanup(st, a) {
     a.ents.forEach(function (id) {
       var c = findCar(st, id); if (c) { c.keep = false; c.mission = false; if (c.drv === 'ally' || c.drv === 'racer' || c.drv === 'cible' || c.drv === 'boss') { c.drv = null; c.parked = true; c.fatigue = false; } }
@@ -314,18 +332,21 @@ var BetonEmpire = (function () {
     });
     st.rt.gangHunt = false;
   }
+  /** @param {Partie} st */
   function storyFail(st, why) {
     var a = st.story.active; if (!a) return;
     cleanup(st, a); st.story.active = null;
     st.rt.echec = { id: a.id, app: a.app, cp: a.cp || 0 }; // « Réessayer » reprend au dernier point de passage
     emit(st, 'storyFail', { id: a.id, n: SM[a.id].n, why: why || 'Mission échouée.' });
   }
+  /** @param {Partie} st */
   function storyAbort(st) { storyFail(st, 'Mission abandonnée.'); st.rt.echec = null; return { ok: true }; }
   /* Relance la dernière mission ratée à son point de passage et rapproche le joueur (ellipse). */
+  /** @param {Partie} st */
   function storyRetry(st) {
     var e = st.rt.echec; if (!e) return { ok: false, why: 'Rien à réessayer' };
     var r = storyStart(st, e.id, e.app, e.cp); if (!r.ok) return r;
-    var a = st.story.active, s = stepsOf(SM[e.id], a)[a.i], p = s && pos(s.at || s.to, a), pp = V.playerPos(st);
+    var a = /** @type {MissionEnCours} */ (st.story.active), s = stepsOf(SM[e.id], a)[a.i], p = s && pos(s.at || s.to, a), pp = V.playerPos(st);
     if (p && !st.rt.inside && Math.hypot(p.x - pp.x, p.y - pp.y) > 700) {
       A.clearPolice(st); if (s.stars) A.setWanted(st, s.stars);
       var o = s.at && s.at.dock || s.to && s.to.dock ? V.landNear(p.x, p.y) : s.k === 'filature' ? spotNear(st, p.x, p.y, 480, 560) : spotNear(st, p.x, p.y, 260, 380); // filature : elle attend que tu approches
@@ -336,6 +357,7 @@ var BetonEmpire = (function () {
     }
     return { ok: true };
   }
+  /** @param {Partie} st */
   function storyWin(st, a) {
     var m = SM[a.id], reward = m.approaches ? m.approaches[a.app].reward : m.reward;
     cleanup(st, a); st.story.active = null;
@@ -353,6 +375,7 @@ var BetonEmpire = (function () {
     if (m.id === 'a3h') bourseShock(st, 'DRV', 0.6, 'Le coffre du Baron vidé ! Dorval Industries s\u2019effondre en bourse.');
     emit(st, 'storyOk', { id: m.id, n: m.n, reward: reward, outro: m.outros ? m.outros[st.story.flags.camp] || m.outro : m.outro, final: !!m.fin, fin: m.fin || null, xp: m.xp || 0, t: Math.round(a.t), rec: recBut, quoi: m.unlock || null });
   }
+  /** @param {Partie} st */
   function startStep(st, a) {
     var m = SM[a.id], steps = stepsOf(m, a), s = steps[a.i], rt = st.rt, p;
     a.ts = 0; a.d = {}; a.prog = 0; a.j = null; a.sub = null; a.tl = null;
@@ -367,7 +390,7 @@ var BetonEmpire = (function () {
         a.mcar = c.id; a.ents.push(c.id); break;
       }
       case 'chase': {
-        var ln = laneNear(st, pp.x, pp.y, 420, 760) || { x: pp.x + 400, y: pp.y, a: 0, nav: null };
+        var ln = laneNear(st, pp.x, pp.y, 420, 760) || { x: pp.x + 400, y: pp.y, a: 0, nav: /** @type {any} */ (null) };
         var tc = V.makeCar(st, s.car, ln.x, ln.y, ln.a, 'npc', { keep: true, mission: true, flee: true, col: s.col || '#8E2DE2', look: s.look });
         tc.hp = tc.maxhp = s.hp || 100; tc.nav = ln.nav; tc.cruise = 200; tc.v = 120;
         if (!tc.nav) renav(tc);
@@ -400,6 +423,7 @@ var BetonEmpire = (function () {
     if (st.story.active !== a) return;
     emit(st, 'storyStep', { label: s.label, i: a.i, n: steps.length });
   }
+  /** @param {Partie} st */
   function spawnWave(st, a, s) {
     var p = pos(s.at, a), n = (s.n || 4) + a.d.wave, gang = s.gang || 'requins', col = GANGS[gang].col;
     a.d.wave++; a.d.g = [];
@@ -410,19 +434,23 @@ var BetonEmpire = (function () {
     }
   }
   /* Véhicule de la mission à portée : on y passe directement, même depuis sa propre voiture. */
+  /** @param {Partie} st */
   function carMission(st) {
-    var a = st.story.active, s = a && a.mcar && stepsOf(SM[a.id], a)[a.i], c, p, mc, w = st.waypoint; if (s && (s.k === 'car' || /^Remonte/.test(a.sub || ''))) c = findCar(st, a.mcar);
+    var /** @type {any} */ a = st.story.active, s = a && a.mcar && stepsOf(SM[a.id], a)[a.i], c, p, mc, /** @type {any} */ w = st.waypoint; if (s && (s.k === 'car' || /^Remonte/.test(a.sub || ''))) c = findCar(st, a.mcar);
     else if (w) c = st.rt.cars.filter(function (q) { return q.spot && (V.CARS[q.type] || {}).vol && Math.hypot(q.x - w.x, q.y - w.y) < 60; })[0]; // l'avion annoncé par le GPS passe avant la voiture d'un passant
     mc = st.player.car && st.rt.playerCar; if (!c || c.drv || c.hp <= 0 || c === mc) return null;
     if (mc && (mc.h > 0 || Math.abs(mc.v) > 110 || (V.CARS[mc.type] || {}).boat)) return null;
     p = V.playerPos(st); return Math.hypot(c.x - p.x, c.y - p.y) < (mc || V.CARS[c.type].vol ? 100 : 62) ? c : null;
   }
+  /** @param {Partie} st */
   function prendreCarMission(st) {
     var c = carMission(st); if (!c) return { ok: false, why: 'Rapproche-toi du véhicule' };
     if (st.player.car && !V.exitCar(st)) return { ok: false, why: 'Impossible de descendre ici' };
     return { ok: V.enterCar(st, c) };
   }
+  /** @param {Partie} st */
   function nextStep(st, a) { a.i++; startStep(st, a); }
+  /** @param {Partie} st @param {number} dt */
   function stepStory(st, dt) {
     var a = st.story.active; if (!a) return;
     var m = SM[a.id], steps = stepsOf(m, a), s = steps[a.i], rt = st.rt;
@@ -558,6 +586,7 @@ var BetonEmpire = (function () {
       default: if (ETAPES[s.k]) ETAPES[s.k].pas(st, a, s, dt);
     }
   }
+  /** @param {Partie} st */
   function storyText(st) {
     var a = st.story && st.story.active; if (!a) return null;
     var m = SM[a.id], s = stepsOf(m, a)[a.i]; if (!s) return null;
@@ -583,6 +612,7 @@ var BetonEmpire = (function () {
   }
   function raceLen(act) { var s = pos(act.start), cps = raceCps(act), L = 0, px = s.x, py = s.y; cps.forEach(function (c) { L += Math.abs(c.x - px) + Math.abs(c.y - py); px = c.x; py = c.y; }); return L; }
   function medals(act) { var L = raceLen(act), k = act.boat ? 1.08 : 1; return { or: L / (300 * k), argent: L / (225 * k), bronze: L / (160 * k) }; }
+  /** @param {Partie} st */
   function jobStart(st, id) {
     var act = AM[id]; if (!act) return { ok: false, why: 'Activité inconnue' };
     if (st.job) return { ok: false, why: 'Termine d\u2019abord ton activité en cours' };
@@ -615,17 +645,20 @@ var BetonEmpire = (function () {
     emit(st, 'jobStart', { id: id, n: act.n });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function newFare(st, j) {
     var pp = V.playerPos(st), p = ringPoint(st, pp.x, pp.y, 380, 1000);
     var ped = V.makePed(st, 'civ', p.x, p.y, { mode: 'wait', keep: true, fare: true, col: '#FFD23F' });
     j.stage = 0; j.cli = { x: Math.round(p.x), y: Math.round(p.y) }; j.pid = ped.id; j.t = 0; j.tgt = j.cli;
   }
+  /** @param {Partie} st */
   function newDrop(st, j, from) {
     var p = ringPoint(st, from.x, from.y, 450, 1250), d = Math.hypot(p.x - from.x, p.y - from.y);
     j.tgt = { x: Math.round(p.x), y: Math.round(p.y) }; j.time = Math.round(d / 135 + 14); j.t = 0;
   }
+  /** @param {Partie} st */
   function ringPoint(st, x, y, dmin, dmax) {
-    var b = null, be = 1e9, e;
+    var /** @type {any} */ b = null, be = 1e9, e;
     for (var k = 0; k < 60; k++) {
       var bx = Math.floor(R(st) * V.NB), by = Math.floor(R(st) * V.NB);
       if (V.bassin(bx, by)) continue;
@@ -634,6 +667,7 @@ var BetonEmpire = (function () {
     }
     return V.ici() || !b ? V.ringPos(Math.min(3, V.NB - 1), Math.min(3, V.NB - 1), 10) : b; // ailleurs : l'essai le moins loin du compte
   }
+  /** @param {Partie} st */
   function jobEnd(st, ok, why) {
     var j = st.job; if (!j) return;
     if (j.riv) j.riv.forEach(function (id) { var c = findCar(st, id); if (c) { c.keep = false; c.drv = null; c.parked = true; } });
@@ -649,7 +683,9 @@ var BetonEmpire = (function () {
     var av = reste(j.i, pp.x, pp.y) - reste(Math.min(rc.ri, cps.length - 1), rc.x, rc.y); // > 0 : le rival mène
     return av > 0 ? Math.max(0.42, 1 - av / 750) : Math.min(1.08, 1 - av / 6000);
   }
+  /** @param {Partie} st */
   function jobAbort(st) { jobEnd(st, st.job && st.job.earned > 0, 'Activité terminée.'); return { ok: true }; }
+  /** @param {Partie} st @param {number} dt */
   function stepJob(st, dt) {
     var j = st.job; if (!j) return;
     var act = AM[j.id], pp = V.playerPos(st), pc = st.rt.playerCar, inCar = st.player.car && pc;
@@ -722,7 +758,9 @@ var BetonEmpire = (function () {
     }
   }
   var ORDRE_MED = { or: 3, argent: 2, bronze: 1 };
+  /** @param {Partie} st */
   function noterMedaille(st, id, medal) { if (medal && ORDRE_MED[medal] > (ORDRE_MED[st.side.medals[id]] || 0)) { st.side.medals[id] = medal; return true; } return false; }
+  /** @param {Partie} st */
   function jobText(st) {
     var j = st.job; if (!j) return null;
     var act = AM[j.id];
@@ -734,6 +772,7 @@ var BetonEmpire = (function () {
   }
 
   /* ================= billets dorés ================= */
+  /** @type {any[] | null} */
   var GOLD = null;
   function goldSpots() {
     if (!V.a('billets')) return [];
@@ -749,6 +788,7 @@ var BetonEmpire = (function () {
     }
     GOLD = out; return out;
   }
+  /** @param {Partie} st */
   function stepGold(st) {
     var g = goldSpots(), got = st.side.gold, anc = anchors(st);
     for (var i = 0; i < g.length; i++) {
@@ -764,8 +804,11 @@ var BetonEmpire = (function () {
   }
 
   /* ================= garage ================= */
+  /** @param {Partie} st */
   function customsOpen(st) { return !!st.story.flags.customs || st.level >= 4; }
+  /** @param {Partie} st */
   function curCar(st) { return st.player.car && st.rt.playerCar ? st.rt.playerCar : null; }
+  /** @param {Partie} st */
   function paint(st, id) {
     var c = curCar(st), p = PAINTS.filter(function (x) { return x.id === id; })[0];
     if (!c) return { ok: false, why: 'Monte dans une voiture' };
@@ -778,7 +821,9 @@ var BetonEmpire = (function () {
     return { ok: true };
   }
   function cmBlank() { return { eng: 0, grip: 0, arm: 0, nitro: 0, stripe: 0 }; }
+  /** @param {Partie} st */
   function upgradeCost(st, k) { var c = curCar(st), u = UPGRADES[k]; if (!c || !u) return null; var lv = (c.cm && c.cm[k]) || 0; return lv < u.costs.length ? u.costs[lv] : null; }
+  /** @param {Partie} st */
   function upgradeCar(st, k) {
     var c = curCar(st); if (!c) return { ok: false, why: 'Monte dans une voiture' };
     if (V.CARS[c.type].boat && k !== 'eng' && k !== 'arm') return { ok: false, why: 'Pas pour un bateau' };
@@ -791,6 +836,7 @@ var BetonEmpire = (function () {
     emit(st, 'customs', { what: UPGRADES[k].n + ' niv. ' + c.cm[k] });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function repairCar(st) {
     var c = curCar(st); if (!c) return { ok: false, why: 'Monte dans une voiture' };
     if (c.hp >= c.maxhp) return { ok: false, why: 'Déjà comme neuve' };
@@ -798,6 +844,7 @@ var BetonEmpire = (function () {
     if (!E.spend(st, cost, 'any')) return { ok: false, why: 'Pas assez d\u2019argent' };
     c.hp = c.maxhp; return { ok: true, cost: cost };
   }
+  /** @param {Partie} st */
   function garageStore(st) {
     var c = curCar(st); if (!c) return { ok: false, why: 'Monte dans une voiture' };
     if (V.CARS[c.type].boat || V.CARS[c.type].vol || c.type === 'police' || c.type === 'swat') return { ok: false, why: 'Ce véhicule ne rentre pas au garage' };
@@ -807,6 +854,7 @@ var BetonEmpire = (function () {
     emit(st, 'customs', { what: 'Véhicule rangé au garage' });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function garageCall(st, i) {
     var g = st.garage.cars[i]; if (!g) return { ok: false, why: 'Place vide' };
     if (st.rt.inside) return { ok: false, why: 'Sors d\u2019abord' };
@@ -819,6 +867,7 @@ var BetonEmpire = (function () {
     return { ok: true, id: c.id };
   }
   /* Véhicule guidé sans progrès depuis 5 s (coincé contre un angle) : retour discret sur son itinéraire. */
+  /** @param {Partie} st @param {number} dt */
   function debloquer(st, c, o, pts, k, vmax, dt) {
     var p = pts[k], d = Math.hypot(p[0] - c.x, p[1] - c.y);
     if (vmax <= 20 || o.dk !== k || d < o.dm - 25) { o.dk = k; o.dm = d; o.db = 0; return; }
@@ -834,6 +883,7 @@ var BetonEmpire = (function () {
     c.nav = { i: i, j: j, d: e, next: -1 }; c.a = Math.atan2(DV[e][1], DV[e][0]); c.v = 90; c.vs = 0; c.evite = 0;
   }
   /* Bout de chaussée libre à côté du joueur, orienté dans le sens de la rue. */
+  /** @param {Partie} st */
   function placePres(st) {
     var pp = V.playerPos(st);
     for (var k = 0; k < 60; k++) {
@@ -845,6 +895,7 @@ var BetonEmpire = (function () {
     }
     var q = V.pushOut(pp.x + 40, pp.y + 40, 14); return { x: q.x, y: q.y, a: 0 };
   }
+  /** @param {Partie} st */
   function garageSell(st, i) {
     var g = st.garage.cars[i]; if (!g) return { ok: false, why: 'Place vide' };
     var v = Math.round((V.CARS[g.type].v * 6 + ((g.cm.eng || 0) + (g.cm.grip || 0) + (g.cm.arm || 0)) * 1500 + (g.cm.nitro ? 3000 : 0)) / 10) * 10;
@@ -853,7 +904,9 @@ var BetonEmpire = (function () {
   }
 
   /* ================= personnel & façades & décor ================= */
+  /** @param {Partie} st @param {string} pid */
   function staffOf(st, pid) { return st.staff[pid] || {}; }
+  /** @param {Partie} st @param {string} pid */
   function hire(st, pid, k) {
     var p = st.props[pid], s = STAFF[k]; if (!p || !s) return { ok: false, why: '?' };
     var t = E.PTYPES[p.type];
@@ -865,12 +918,19 @@ var BetonEmpire = (function () {
     o[k] = 1; emit(st, 'staff', { text: s.n + ' embauché', pid: pid });
     return { ok: true };
   }
+  /** @param {Partie} st @param {string} pid */
   function fire(st, pid, k) { var o = st.staff[pid]; if (o && o[k]) { delete o[k]; return { ok: true }; } return { ok: false, why: '?' }; }
+  /** @param {Partie} st */
   function payroll(st) { var t = 0; for (var pid in st.staff) { if (!st.props[pid]) continue; for (var k in st.staff[pid]) t += STAFF[k].pay; } return t; }
+  /** @param {Partie} st @param {string} pid */
   function propMods(st, pid) { var o = st.staff && st.staff[pid] || {}; return { speed: o.gerant ? 0.25 : 0, heat: o.guetteur ? 0.4 : 0 }; }
+  /** @param {Partie} st @param {string} pid */
   function facadeMul(st, pid) { var p = st.props[pid], o = st.staff && st.staff[pid] || {}; return [1, 1, 1.7, 2.6][(p && p.lv) || 1] * (o.comptable ? 1.6 : 1); }
+  /** @param {Partie} st @param {string} pid */
   function raidChance(st, pid) { var o = st.staff && st.staff[pid] || {}; return o.vigile ? 0.5 : 1; }
+  /** @param {Partie} st @param {string} pid */
   function facadeUpCost(st, pid) { var p = st.props[pid]; if (!p) return null; var t = E.PTYPES[p.type], lv = p.lv || 1; return t.facade && lv < 3 ? Math.round(t.price * 0.6 * lv / 10) * 10 : null; }
+  /** @param {Partie} st @param {string} pid */
   function facadeUp(st, pid) {
     var cost = facadeUpCost(st, pid); if (cost == null) return { ok: false, why: 'Niveau maximum' };
     if (!E.spend(st, cost, 'propre')) return { ok: false, why: 'Il faut ' + fmt(cost) + ' d\u2019argent propre' };
@@ -878,7 +938,9 @@ var BetonEmpire = (function () {
     emit(st, 'staff', { text: 'Façade rénovée : niveau ' + st.props[pid].lv, pid: pid });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function hasHome(st) { for (var pid in st.props) if (E.PTYPES[st.props[pid].type].safe) return true; return false; }
+  /** @param {Partie} st */
   function buyDecor(st, id) {
     var d = DECOR.filter(function (x) { return x.id === id; })[0]; if (!d) return { ok: false, why: '?' };
     if (!hasHome(st)) return { ok: false, why: 'Achète d\u2019abord une maison ou une villa' };
@@ -889,12 +951,14 @@ var BetonEmpire = (function () {
     emit(st, 'decor', { n: d.n });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function sellBonus(st, d) {
     var b = st.decor ? Math.min(0.15, st.decor.prestige * 0.0028) : 0;
     if (d && st.turf && st.turf.d[d] && st.turf.d[d].g === 'joueur') b += 0.1;
     if (st.story && st.story.flags && st.story.flags.fin === 'lagune') b += 0.05; // la ville t'aime bien
     return b;
   }
+  /** @param {Partie} st @param {number} dt */
   function stepStaff(st, dt) {
     var rt = st.rt, pay = payroll(st) / 60 * dt;
     if (pay > 0) {
@@ -932,12 +996,14 @@ var BetonEmpire = (function () {
   }
 
   /* ================= bourse ================= */
+  /** @param {Partie} st */
   function bourseShock(st, s, m, text) {
     var b = st.bourse; if (!b.p[s]) return;
     b.p[s] = Math.max(1, Math.round(b.p[s] * m * 100) / 100);
     b.news = { s: s, t: text, ttl: 60, m: m };
     emit(st, 'news', { text: text, s: s, up: m > 1 });
   }
+  /** @param {Partie} st @param {number} dt */
   function stepBourse(st, dt) {
     var b = st.bourse; b.t += dt; b.newsT -= dt;
     if (b.news) { b.news.ttl -= dt; if (b.news.ttl <= 0) b.news = null; }
@@ -956,6 +1022,7 @@ var BetonEmpire = (function () {
       bourseShock(st, nw.s, nw.m, nw.t);
     }
   }
+  /** @param {Partie} st */
   function trade(st, s, n) {
     var b = st.bourse, p = b.p[s]; n = Math.round(n || 0);
     if (!p || !n) return { ok: false, why: '?' };
@@ -970,11 +1037,14 @@ var BetonEmpire = (function () {
     b.own[s] -= n; if (!b.own[s]) b.avg[s] = 0; st.money.propre += got;
     return { ok: true, got: got };
   }
+  /** @param {Partie} st */
   function portfolio(st) { var b = st.bourse, v = 0; SYMS.forEach(function (y) { v += b.own[y.s] * b.p[y.s]; }); return v; }
 
   /* ================= territoires ================= */
   function turfPoint(d) { var b = TURF_BLOCK[d], p = V.ringPos(b[0], b[1], 5.5 * T); return { x: p.x, y: p.y }; }
+  /** @param {Partie} st */
   function turfOpen(st) { return !!st.story.flags.turf || st.level >= 9; }
+  /** @param {Partie} st */
   function turfStart(st, d) {
     var t = st.turf; if (!t.d[d]) return { ok: false, why: '?' };
     if (!V.a('territoires')) return { ok: false, why: 'Ce quartier est dans une autre région' };
@@ -986,6 +1056,7 @@ var BetonEmpire = (function () {
     emit(st, 'turfStart', { d: d, n: V.DISTRICTS[d].n, g: GANGS[g].n });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function turfSpawn(st, w, n, x, y) {
     w.ents = [];
     for (var i = 0; i < n; i++) {
@@ -994,7 +1065,9 @@ var BetonEmpire = (function () {
       w.ents.push(g.id);
     }
   }
+  /** @param {Partie} st */
   function turfEnd(st, w) { w.ents.forEach(function (id) { var p = findPed(st, id); if (p) { p.keep = false; p.mission = false; } }); }
+  /** @param {Partie} st @param {number} dt */
   function stepTurf(st, dt) {
     var t = st.turf, w = t.war, rt = st.rt, d, p, left, i;
     // revenus du racket
@@ -1058,6 +1131,7 @@ var BetonEmpire = (function () {
     vigile: { n: 'Vigile', d: 'Costaud, à poser près de la porte. Gratuit avec tes vigiles.', cost: 120, range: 1.5, dmg: 15, cd: 0.7, col: '#3DFFA2' }
   };
   var COPS = { agent: { hp: 30, spd: 1.15, rew: 8, dmg: 1 }, chien: { hp: 18, spd: 2.1, rew: 6, dmg: 1 }, bouclier: { hp: 80, spd: 0.75, rew: 14, dmg: 1, armor: 0.4 }, swat: { hp: 170, spd: 0.65, rew: 30, dmg: 3, armor: 0.25 } };
+  /** Vagues : [type d'intrus, nombre]. @type {[string, number][][]} */
   var WAVES = [
     [['agent', 6]], [['agent', 7], ['chien', 3]], [['agent', 6], ['bouclier', 4]], [['chien', 7], ['bouclier', 4]], [['agent', 6], ['bouclier', 4], ['swat', 2]]
   ];
@@ -1080,6 +1154,7 @@ var BetonEmpire = (function () {
     }
     var e = P[P.length - 1]; return { x: e[0] + 0.5, y: e[1] + 0.5 };
   }
+  /** @param {Partie} st */
   function tdStart(st) {
     var r = st.raid; if (!r) return { ok: false, why: 'Aucune descente' };
     if (r.spawned) return { ok: false, why: 'Les flics sont déjà là !' };
@@ -1090,6 +1165,7 @@ var BetonEmpire = (function () {
     emit(st, 'tdStart', { name: r.name });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function tdPlace(st, x, y, k) {
     var r = st.raid, td = r && r.td, tw = TOWERS[k]; if (!td || !tw) return { ok: false, why: '?' };
     x |= 0; y |= 0;
@@ -1102,6 +1178,7 @@ var BetonEmpire = (function () {
     td.tw.push([x, y, k, 1, 0]);
     return { ok: true };
   }
+  /** @param {Partie} st */
   function tdUp(st, i) {
     var td = st.raid && st.raid.td, t = td && td.tw[i]; if (!t) return { ok: false, why: '?' };
     if (t[3] >= 2) return { ok: false, why: 'Déjà amélioré' };
@@ -1109,7 +1186,9 @@ var BetonEmpire = (function () {
     if (td.cash < cost) return { ok: false, why: 'Amélioration : ' + cost + ' de matos' };
     td.cash -= cost; t[3] = 2; return { ok: true, up: true };
   }
+  /** @param {Partie} st */
   function tdWave(st) { var td = st.raid && st.raid.td; if (!td || td.phase !== 'build') return { ok: false, why: '?' }; td.bt = 0; return { ok: true }; }
+  /** @param {Partie} st @param {number} dt */
   function stepTD(st, dt) {
     var r = st.raid, td = r && r.td; if (!td) return;
     var L = tdPathLen(td.pi), i, j, e, t;
@@ -1171,10 +1250,12 @@ var BetonEmpire = (function () {
   }
 
   /* ================= météo ================= */
+  /** @param {Partie} st */
   function weatherFx(st) {
     var k = st.weather ? st.weather.k : 'clair';
     return { grip: k === 'pluie' ? 0.84 : k === 'orage' ? 0.76 : 1, vis: k === 'brouillard' ? 0.6 : k === 'pluie' ? 0.88 : k === 'orage' ? 0.8 : 1, rain: k === 'pluie' ? 0.6 : k === 'orage' ? 1 : 0, fog: k === 'brouillard' ? 1 : 0, cloud: k === 'nuageux' ? 0.6 : k === 'clair' ? 0.15 : 1 };
   }
+  /** @param {Partie} st @param {number} dt */
   function stepWeather(st, dt) {
     var w = st.weather; w.t += dt;
     if (w.t >= w.nx) {
@@ -1188,6 +1269,7 @@ var BetonEmpire = (function () {
   }
 
   /* ================= bilan ================= */
+  /** @param {Partie} st */
   function netWorth(st) {
     var v = st.money.propre + st.money.sale + portfolio(st);
     for (var pid in st.props) v += E.propValue(st, pid) * 0.7;
@@ -1195,6 +1277,7 @@ var BetonEmpire = (function () {
     return Math.round(v);
   }
   /* Détail de la progression : [nom, fait, total, poids]. Les missions de l'autre camp ne comptent pas. */
+  /** @param {Partie} st */
   function progression(st) {
     var S = st.story, camp = S.flags.camp, n = 0, tot = 0, med = 0, tu = 0;
     STORY.forEach(function (m) { if (m.camp && m.camp !== (camp || 'lagune')) return; tot++; if (S.done.indexOf(m.id) >= 0) n++; });
@@ -1205,9 +1288,11 @@ var BetonEmpire = (function () {
     if (typeof BetonVie !== 'undefined' && st.vie) L = L.concat(BetonVie.progression(st));
     return L;
   }
+  /** @param {Partie} st */
   function completion(st) { var p = 0, w = 0; progression(st).forEach(function (l) { p += Math.min(1, l[1] / (l[2] || 1)) * l[3]; w += l[3]; }); return Math.floor(p / w * 100 + 1e-6); }
 
   /* ================= pas ================= */
+  /** @param {Partie} st @param {number} dt */
   function step(st, dt) {
     if (!st.story) init(st);
     stepWeather(st, dt);
@@ -1219,14 +1304,16 @@ var BetonEmpire = (function () {
     stepTD(st, dt);
   }
   /* Part personnelle (joueur courant) : activité, GPS de l'objectif. */
+  /** @param {Partie} st @param {number} dt @param {Commandes} input */
   function stepMe(st, dt, input) {
     if (!st.story) return;
     if (st.job) stepJob(st, dt);
-    var a = st.story.active, wp = st.waypoint;
+    var /** @type {any} */ a = st.story.active, wp = st.waypoint;
     if (st.job && st.job.tgt) { if (!wp || wp.story || wp.job) st.waypoint = { x: st.job.tgt.x, y: st.job.tgt.y, label: AM[st.job.id].n, keep: true, job: true }; }
     else if (a && a.tgt) { if (!wp || wp.story || (wp.job && !st.job)) st.waypoint = { x: a.tgt.x, y: a.tgt.y, label: SM[a.id].n, keep: true, story: true }; }
     else if (wp && ((wp.story && !a) || (wp.story && !a.tgt) || (wp.job && !st.job))) st.waypoint = null;
   }
+  /** @param {Partie} st */
   function stepSlow(st, seconds) {
     if (!st.story) return;
     var pay = payroll(st) / 60 * seconds; if (pay > 0) E.spend(st, Math.min(pay, E.totalMoney(st)), 'any');
@@ -1235,6 +1322,7 @@ var BetonEmpire = (function () {
   }
 
   /* Actions (solo direct, coop via l'hôte) */
+  /** @param {Partie} st */
   function action(st, name, a) {
     switch (name) {
       case 'storyStart': return storyStart(st, a.id, a.app);

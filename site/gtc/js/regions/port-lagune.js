@@ -187,6 +187,7 @@
     decos.push({ k: 'wheel', x: (pk3 + 1.6) * T, y: (pk3 + 1.6) * T, n: 'Grande Roue' });
     decos.push({ k: 'statue', x: (pk3 + 8.2) * T, y: (pk3 + 8.2) * T, n: 'Statue de la Thune' });
     decos.push({ k: 'phare', x: (W + 5) * T, y: (H - 3) * T, n: 'Phare de la Pointe' });
+    /** @type {any} */
     var tallest = null;
     blds.forEach(function (b) { if (b.d === 'centre' && b.kind === 'tower' && (!tallest || b.z > tallest.z)) tallest = b; });
     if (tallest) { tallest.landmark = 'Tour Thune'; tallest.z = Math.max(tallest.z, 300); }

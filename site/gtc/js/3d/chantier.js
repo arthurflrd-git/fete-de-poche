@@ -83,6 +83,22 @@ GTC3D.creerChantier = function (ctx, renderer, scene, camera) {
   function reprendre() { encours = []; matieres = []; PAR = gl.getExtension('KHR_parallel_shader_compile'); oublier(); } // carte graphique réinitialisée : ce qu'on attendait d'elle n'existe plus
   function oublier() { vus.clear(); envoyees = new WeakSet(); } // réglage qui change tous les programmes
 
+  /* Une image peinte par le jeu existe deux fois : dans la carte graphique, et ici (sa toile). Une fois envoyée, la copie d'ici ne sert plus.
+   * Seules les textures marquées « jetable » par leur auteur sont concernées : jamais relues ni repeintes, et refaites avec leur région si la
+   * carte graphique redémarre. jetable : true, ou une fonction (oui / pas encore). Rend le nombre de copies rendues. */
+  function rendreCopies(racine, lire) {
+    var n = 0, parImage = new Map(), T3 = ctx.THREE; lire(racine).textures.forEach(function (t) { if (t.image) (parImage.get(t.image) || parImage.set(t.image, []).get(t.image)).push(t); });
+    parImage.forEach(function (l, im) {
+      if (!l.every(function (t) { var p = renderer.properties.get(t); return !t.taille && (typeof t.jetable === 'function' ? t.jetable() : t.jetable) && p.__webglTexture && p.__version === t.version; })) return;
+      l.forEach(function (t) {
+        t.taille = { width: im.width, height: im.height }; t.mipmaps = []; t.image = t.isDataTexture ? { data: new Uint8Array([128, 128, 128, 255]), width: 1, height: 1 } : GRIS || (GRIS = gris());
+        t.onUpdate = renvoyee; n++;
+      }); if (im.getContext) im.width = im.height = 0;
+    }); return n;
+  }
+  function renvoyee(t) { console.error('GTC3D : texture rendue puis renvoyée (' + t.taille.width + '×' + t.taille.height + ')'); }
+  var GRIS = null; function gris() { var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 1; g.fillStyle = '#808080'; g.fillRect(0, 0, 1, 1); return c; }
+
   /* ================= secteurs =================
    * o : { n (blocs par côté de la ville), cote (blocs par secteur), pas (unités par bloc), charge, libere (distances), foyer() → {x, y},
    *       construire(s) : générateur qui remplit s.mailles, liberer(s) } */
@@ -113,6 +129,6 @@ GTC3D.creerChantier = function (ctx, renderer, scene, camera) {
   }
 
   var API = { ATTENTE: ATTENTE, sous: '', tache: tache, avancer: avancer, annuler: annuler, reste: function () { return taches.length; }, part: function () { return total ? faites / total : 1; }, journal: journal,
-    demander: demander, demanderScene: demanderScene, programmes: programmes, enCours: function () { return encours.length; }, textures: textures, preparer: preparer, oublier: oublier, reprendre: reprendre, secteurs: secteurs };
+    demander: demander, demanderScene: demanderScene, programmes: programmes, enCours: function () { return encours.length; }, textures: textures, preparer: preparer, oublier: oublier, reprendre: reprendre, rendreCopies: rendreCopies, secteurs: secteurs };
   return API;
 };

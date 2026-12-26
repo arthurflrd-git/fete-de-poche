@@ -13,7 +13,7 @@ GTC3D.parties.ile = function* (ctx) { // par étapes : « yield » rend la main 
   function lisse(a, b, v) { v = borne((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
   function lin(h, k) { var c = new THREE.Color(h).convertSRGBToLinear(); if (k) c.multiplyScalar(k); return [c.r, c.g, c.b]; }
   function toile(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-  function texture(c, srgb, rep) { var t = new THREE.CanvasTexture(c); if (srgb) t.encoding = THREE.sRGBEncoding; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = min(ctx.q.niveau > 1 ? 8 : 4, ctx.renderer.capabilities.getMaxAnisotropy()); return t; }
+  function texture(c, srgb, rep) { var t = new THREE.CanvasTexture(c); if (srgb) t.encoding = THREE.sRGBEncoding; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = min(ctx.q.niveau > 1 ? 8 : 4, ctx.renderer.capabilities.getMaxAnisotropy()); t.jetable = true; return t; }
   var groupe = new THREE.Group(), pres = new THREE.Group(); groupe.name = 'ile'; ctx.scene.add(groupe); groupe.add(pres); // pres : détails coupés de loin
 
   /* Loin de l'île, on commence à jouer sans l'attendre : elle se construit ensuite, avant d'être visible depuis les rues ou le large. */

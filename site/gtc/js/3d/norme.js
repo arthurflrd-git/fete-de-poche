@@ -12,7 +12,7 @@ GTC3D.norme = function (o) {
   /* ====================================================================== textures */
   function donnees(d, n, srgb) {
     var t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.generateMipmaps = true; t.anisotropy = o.aniso; if (srgb) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; return t;
+    t.generateMipmaps = true; t.anisotropy = o.aniso; if (srgb) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; t.jetable = true; return t;
   }
   /* Saleté commune : R grandes taches, G coulures, B grain moyen, A petites taches. */
   var sale = (function () {
@@ -245,5 +245,5 @@ GTC3D.norme = function (o) {
     patine(g, w, h, r); g.restore();
   }
 
-  return { qualite: qualite, facade: facade, matFacade: matFacade, bitume: bitume, trottoir: trottoir, matSol: matSol, matSimple: matSimple, matVitrine: matVitrine, theme: theme, enseigne: enseigne };
+  return { repos: function () { cache = {}; }, qualite: qualite, facade: facade, matFacade: matFacade, bitume: bitume, trottoir: trottoir, matSol: matSol, matSimple: matSimple, matVitrine: matVitrine, theme: theme, enseigne: enseigne };
 };

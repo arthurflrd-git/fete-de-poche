@@ -4,7 +4,7 @@
  */
 var GTC3D = (function () {
   'use strict';
-  var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  var THREE_URL = '../lib/three-r128/three.min.js';
   var base = {}, k; for (k in BetonRender) base[k] = BetonRender[k];
   var V = BetonVille, T = V.T;
   /* Parties communes, créées une seule fois. Le décor d'une région (fiche.parties3d) vient après « ciel » ; il est créé et libéré avec elle. */
@@ -251,7 +251,7 @@ var GTC3D = (function () {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, 2, 9000); scene.add(camera);
     cv3.addEventListener('webglcontextlost', function (e) { e.preventDefault(); G.actif = false; montrer(); });
-    cv3.addEventListener('webglcontextrestored', function () { CH.reprendre(); G.actif = G.pret && OPT.vue === '3d'; montrer(); });
+    cv3.addEventListener('webglcontextrestored', function () { CH.reprendre(); if (copies) { posee = null; copies = 0; } G.actif = G.pret && OPT.vue === '3d'; montrer(); });
     ctx = {
       THREE: THREE, scene: scene, renderer: renderer, camera: camera, V: V, ville: null, T: T, q: Q, solY: solY, hauteur: hauteur, hauteurTuile: hauteurTuile,
       TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, liberer: liberer, ressources: ressources, classer: classer, foyer: foyer, flux: null, chantier: null, overlay: cvo, cam: C,
@@ -308,7 +308,11 @@ var GTC3D = (function () {
   }
   /* À rang égal, three.js dessine d'abord le plus ancien : un décor recréé passerait sur les ombres et les repères. Un rien plus tôt suffit. */
   function classer(o) { o.traverse(function (m) { if (m.renderOrder >= 2 && !m.userData.rang) { m.userData.rang = 1; m.renderOrder -= 0.001; } }); }
+  /* Tous les travaux finis : le décor rend ce qui ne servait qu'à le fabriquer (copies : images rendues, à repeindre si la carte graphique redémarre). */
+  var copies = 0, travaux = true; // travaux : des travaux ont eu lieu depuis la dernière fois, même s'ils ont tenu dans une seule image
+  function repos() { if (CH.reste()) { travaux = true; return; } if (!travaux || !racine) return; travaux = false; copies += CH.rendreCopies(racine, ressources); insts.forEach(function (p) { if (p.repos) p.repos(); }); }
   function vider() {
+    copies = 0; travaux = true;
     Object.keys(ctx.p).forEach(function (n) { if (AVANT.indexOf(n) >= 0 || APRES.indexOf(n) >= 0) return; var p = ctx.p[n]; if (p.liberer) p.liberer(); delete ctx.p[n]; });
     if (racine) liberer(racine); racine = null; ctx.relief = null; ctx.ville = null; ctx.grade.x = 0; ranger();
   }
@@ -413,10 +417,11 @@ var GTC3D = (function () {
     if (changer(st)) return;
     if (fige) { etapes++; CH.avancer(10); return; }
     if (CH.reste() || retard) { if ((retard = !demo && enRetard())) { CH.avancer(40); return; } }
-    dessiner(st, dt, opts); if (CH.reste()) CH.avancer(demo ? 12 : dt > 0.03 ? 3 : 5); // en jouant : quelques millisecondes par image
+    dessiner(st, dt, opts); if (CH.reste()) travaux = true, CH.avancer(demo ? 12 : dt > 0.03 ? 3 : 5); // en jouant : quelques millisecondes par image
+    repos();
   };
   /* Usine ou plan de défense à l'écran : la ville n'est pas dessinée, mais ses travaux continuent. */
-  G.travailler = function () { if (CH && CH.reste() && OPT.vue === '3d' && !perdue()) CH.avancer(!G.pret ? partTravaux(40, 90) : fige ? 10 : 4); };
+  G.travailler = function () { if (!CH || OPT.vue !== '3d' || perdue()) return; if (CH.reste()) travaux = true, CH.avancer(!G.pret ? partTravaux(40, 90) : fige ? 10 : 4); if (G.pret && !change) repos(); };
   BetonRender.onEvent = function (st, e) { if (!on()) return base.onEvent(st, e); if (change || (st.region || BetonRegions.DEFAUT) !== posee) return; for (var i = 0; i < insts.length; i++) if (insts[i].evenement) { try { insts[i].evenement(st, e); } catch (er) { console.error('GTC3D evenement : ' + er); } } };
   BetonRender.toWorld = function (x, y) {
     if (!on()) return base.toWorld(x, y);

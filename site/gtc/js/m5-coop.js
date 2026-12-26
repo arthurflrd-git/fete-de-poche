@@ -41,14 +41,18 @@ var BetonCoop = (function () {
 
   /* ================= tranches personnelles ================= */
   function freshLive() { return { playerCar: null, inside: null, attackCd: 0, hurtT: 10, gps: null, gpsT: 0 }; }
-  function coop(st) { if (!st.coop) st.coop = { host: null, players: {}, cur: null, heat: null }; return st.coop; }
+  /** @param {Partie} st @returns {Coop} */
+  function coop(st) { if (!st.coop) st.coop = /** @type {any} */ ({ host: null, players: {}, cur: null, heat: null }); return /** @type {Coop} */ (st.coop); }
+  /** @param {Partie} st */
   function rec(st, id) { return st.coop && st.coop.players[id]; }
+  /** @param {Partie} st */
   function sync(st) { // recopie les champs courants dans la tranche active (sans échanger)
     var c = coop(st), r = c.cur && c.players[c.cur]; if (!r) return;
     for (var i = 0; i < ST_KEYS.length; i++) r.s[ST_KEYS[i]] = st[ST_KEYS[i]];
     if (!r.live) r.live = freshLive();
     for (i = 0; i < RT_KEYS.length; i++) r.live[RT_KEYS[i]] = st.rt[RT_KEYS[i]];
   }
+  /** @param {Partie} st */
   function swapIn(st, id) {
     var c = coop(st); Core.ensureRuntime(st);
     if (c.cur === id) return;
@@ -59,13 +63,16 @@ var BetonCoop = (function () {
     for (i = 0; i < RT_KEYS.length; i++) st.rt[RT_KEYS[i]] = r.live[RT_KEYS[i]];
     c.cur = id;
   }
+  /** @param {Partie} st */
   function online(st) { var c = coop(st), o = []; for (var id in c.players) if (c.players[id].online) o.push(id); o.sort(function (a, b) { return a === c.host ? -1 : b === c.host ? 1 : (c.players[a].joined || 0) - (c.players[b].joined || 0); }); return o; }
+  /** @param {Partie} st */
   function freeColor(st) {
     var used = {}, c = coop(st);
     for (var id in c.players) if (c.players[id].online) used[c.players[id].col] = 1;
     for (var i = 0; i < COLORS.length; i++) if (!used[COLORS[i]]) return COLORS[i];
     return COLORS[0];
   }
+  /** @param {Partie} st */
   function blankSlice(st, near, me) {
     var lv = me && me.level > 0 ? Math.min(50, me.level | 0) : 1;
     var sp = me && me.sp >= 0 ? Math.min(60, me.sp | 0) : 0;
@@ -90,6 +97,7 @@ var BetonCoop = (function () {
     return st;
   }
   /* Ajoute (ou fait revenir) un joueur. Renvoie la fiche, ou null si la partie est pleine. */
+  /** @param {Partie} st */
   function addPlayer(st, id, name, me) {
     var c = coop(st), r = c.players[id]; V.suivre(st);
     if (!r && online(st).length >= MAX) return null;
@@ -114,6 +122,7 @@ var BetonCoop = (function () {
     Core.emit(st, 'coop', { text: r.name + (r.isNew ? ' rejoint le gang' : ' est de retour'), kind: 'good' });
     return r;
   }
+  /** @param {Partie} st */
   function removePlayer(st, id) {
     var c = coop(st), r = c.players[id]; if (!r || !r.online || id === c.host) return;
     var keep = c.cur === id ? c.host : c.cur; V.suivre(st);
@@ -127,7 +136,9 @@ var BetonCoop = (function () {
     Core.emit(st, 'coop', { text: r.name + ' a quitté la partie (progression gardée)', kind: 'info' });
   }
 
+  /** @param {Partie} st */
   function cumXP(st) { var t = st.xp + (st.xpFrac || 0); for (var l = 1; l < st.level; l++) t += E.xpNeed(l); return t; }
+  /** @param {Partie} st */
   function tag(st, from, who, onlyPersonal) {
     var ev = st.rt.events;
     for (var i = Math.max(0, from); i < ev.length; i++) {
@@ -137,6 +148,7 @@ var BetonCoop = (function () {
     }
   }
   function posOf(r) { return V.ancre(r.s.player, r.live); }
+  /** @param {Partie} st */
   function chooseFocus(st, ids) {
     var c = coop(st), cand = [];
     for (var i = 0; i < ids.length; i++) { var r = c.players[ids[i]]; if (!r.live.inside && r.s.player.hp > 0) cand.push(ids[i]); }
@@ -151,6 +163,7 @@ var BetonCoop = (function () {
     return c.heat && cand.indexOf(c.heat) >= 0 ? c.heat : (cand.indexOf(c.host) >= 0 ? c.host : cand[0]);
   }
   /* L'invité est maître de son propre déplacement (fluidité) ; l'hôte vérifie la vraisemblance. */
+  /** @param {Partie} st */
   function applyClaim(st, r) {
     var cl = r.claim; r.claim = null;
     if (!cl || st.rt.inside) return;
@@ -162,6 +175,7 @@ var BetonCoop = (function () {
     }
   }
   /* Un pas de simulation coop (côté hôte). inputs : { id: input } — sinon r.input. */
+  /** @param {Partie} st @param {number} dt @param {{ [id: string]: Commandes }=} inputs */
   function step(st, dt, inputs) {
     Core.ensureRuntime(st); V.suivre(st);
     if (!(dt > 0)) return;
@@ -193,6 +207,7 @@ var BetonCoop = (function () {
     swapIn(st, c.host);
   }
   /* Action d'un joueur précis (achat, construction…), exécutée dans sa tranche. */
+  /** @param {Partie} st */
   function applyAs(st, id, name, args) {
     var c = coop(st); if (!c.players[id] || !c.players[id].online) return { ok: false, why: 'Joueur inconnu' };
     if (name === 'skipTuto') return { ok: false, why: '?' };
@@ -204,18 +219,20 @@ var BetonCoop = (function () {
     return res || { ok: true };
   }
   /* Autres joueurs, pour l'affichage (corps à pied, pseudo, pastille sur la carte). */
+  /** @param {Partie} st */
   function mates(st, me) {
     var c = coop(st), out = [], ids = online(st);
     for (var i = 0; i < ids.length; i++) {
       if (ids[i] === me) continue;
       var r = c.players[ids[i]], live = c.cur === ids[i] ? st.rt : r.live, p = c.cur === ids[i] ? st.player : r.s.player;
       var pc = live.playerCar;
-      out.push({ id: ids[i], name: r.name, col: r.col, x: pc && p.car ? pc.x : p.x, y: pc && p.car ? pc.y : p.y, a: p.a, carId: pc && p.car ? pc.id : 0, inside: live.inside || '', moving: p.moving || 0, w: p.weapon, hp: p.hp, r: p.roule > 0 ? r2(p.roule) : 0, ra: r2(p.ra || 0), ph: p.para ? r1(p.para.h) : undefined });
+      out.push({ id: ids[i], name: r.name, col: r.col, x: pc && p.car ? pc.x : p.x, y: pc && p.car ? pc.y : p.y, a: p.a, carId: pc && p.car ? pc.id : 0, inside: live.inside || '', moving: p.moving || 0, w: p.weapon, hp: p.hp, r: p.roule && p.roule > 0 ? r2(p.roule) : 0, ra: r2(p.ra || 0), ph: p.para ? r1(p.para.h) : undefined });
     }
     return out;
   }
 
   /* ================= sauvegardes ================= */
+  /** @param {Partie} st */
   function serializeWorld(st) {
     sync(st);
     st.savedAt = Date.now();
@@ -242,6 +259,7 @@ var BetonCoop = (function () {
     swapIn(st, host);
     return st;
   }
+  /** @param {Partie} st @param {Stockage=} storage */
   function saveWorld(st, storage) { try { (storage || localStorage).setItem(COOP_KEY, serializeWorld(st)); return true; } catch (e) { return false; } }
   function loadWorld(storage) { try { var s = (storage || localStorage).getItem(COOP_KEY); return s ? deserializeWorld(s) : null; } catch (e) { return null; } }
   function hasWorld(storage) { try { return !!(storage || localStorage).getItem(COOP_KEY); } catch (e) { return false; } }
@@ -254,6 +272,7 @@ var BetonCoop = (function () {
   }
   /* Progression personnelle (chaque appareil) : identifiant stable, pseudo, niveau, XP. */
   function loadMe(storage) {
+    /** @type {any} */
     var me = null;
     try { me = JSON.parse((storage || localStorage).getItem(ME_KEY) || 'null'); } catch (e) { me = null; }
     if (!me || !cleanId(me.id)) me = { v: 1, id: newId(), name: '', level: 1, xp: 0, xpFrac: 0, sp: 0, games: 0 };
@@ -263,10 +282,14 @@ var BetonCoop = (function () {
   function meFromSlice(me, s) { if (!s) return me; me.level = s.level; me.xp = s.xp; me.xpFrac = s.xpFrac || 0; me.sp = s.sp; if (s.garde) me.garde = s.garde; return me; }
 
   /* ================= instantanés ================= */
+  /** @param {Partie} st */
   function sliceFor(st, id) { var c = coop(st); return c.cur === id ? { s: { player: st.player, xp: st.xp, xpFrac: st.xpFrac, level: st.level, sp: st.sp, waypoint: st.waypoint, missions: st.missions, job: st.job }, live: st.rt } : c.players[id]; }
+  /** @param {Partie} st */
   function storyLite(st) { var a = st.story && st.story.active; return a ? { id: a.id, i: a.i, t: r1(a.t), ts: r1(a.ts), app: a.app, tgt: a.tgt, prog: r2(a.prog || 0), tl: a.tl != null ? r1(a.tl) : null, left: a.left || 0, sub: a.sub || null, drop: a.drop || null, tcar: a.tcar || 0, mcar: a.mcar || 0, ally: a.ally || 0, vip: a.vip || 0, j: a.j || null, an: a.an || undefined, larg: a.larg || undefined, col: a.col || undefined, d: a.larg ? { i: a.d.i } : undefined, objs: a.objs ? a.objs.filter(function (o) { return !o.pris; }).map(function (o) { return { k: o.k, x: Math.round(o.x), y: Math.round(o.y), h: o.h || 0 }; }) : null } : null; }
   /* Région de la partie dans les messages : rien pour Port-Lagune (aucun octet de plus), son identifiant ailleurs. */
+  /** @param {Partie} st */
   function regionCode(st) { return st.region && st.region !== BetonRegions.DEFAUT ? st.region : undefined; }
+  /** @param {Partie} st */
   function fastSnap(st, id, withGrid) {
     var rt = st.rt, r = sliceFor(st, id), me = r.s.player, live = r.live, pc = live.playerCar;
     var cx = pc && me.car ? pc.x : me.x, cy = pc && me.car ? pc.y : me.y, R = 1700, i;
@@ -291,7 +314,9 @@ var BetonCoop = (function () {
     return snap;
   }
   /* Tenues portées : envoi lent (2 s, ou tout de suite après une action), jamais à chaque image. */
+  /** @param {Partie} st */
   function gardes(st) { var c = coop(st), o = {}, ids = online(st); for (var i = 0; i < ids.length; i++) o[ids[i]] = c.cur === ids[i] ? st.garde : c.players[ids[i]].s.garde; return o; }
+  /** @param {Partie} st */
   function slowSnap(st) {
     var story = st.story ? { done: st.story.done, flags: st.story.flags, preps: st.story.preps } : null;
     return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null, vie: st.vie || null, large: st.large || null, regions: st.regions || undefined, echec: st.rt && st.rt.echec || null, gardes: gardes(st) };
@@ -340,12 +365,13 @@ var BetonCoop = (function () {
   }
 
   /* ================= hôte ================= */
+  /** @param {Partie} st */
   function Host(st, transport) {
     this.st = st; this.tr = transport; this.peers = {}; this.started = false;
     this.fastT = 0; this.slowT = 0; this.gridT = 0; this.outEv = []; this.lobbyCb = null; this.code = '';
   }
   Host.prototype.lobby = function () {
-    var c = coop(this.st), out = [{ id: c.host, name: c.players[c.host].name, col: c.players[c.host].col, host: true }];
+    var c = coop(this.st), out = /** @type {any[]} */ ([{ id: c.host, name: c.players[c.host].name, col: c.players[c.host].col, host: true }]);
     for (var k in this.peers) { var p = this.peers[k]; if (p.id) out.push({ id: p.id, name: p.name, col: (c.players[p.id] && c.players[p.id].online && c.players[p.id].col) || COLORS[out.length % COLORS.length], back: !!(c.players[p.id] && !c.players[p.id].isNew && this.started) }); }
     return out;
   };

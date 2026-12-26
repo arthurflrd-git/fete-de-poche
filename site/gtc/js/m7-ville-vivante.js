@@ -8,8 +8,11 @@
 var BetonVie = (function () {
   'use strict';
   var Core = BetonCore, V = BetonVille, E = BetonEco, A = BetonAction, X = BetonEmpire, O = X.outils, T = 32;
+  /** @param {Partie} st */
   function R(st) { return Core.rnd(st.vie); } // hasard propre au module
+  /** @param {Partie} st */
   function emit(st, k, d) { Core.emit(st, k, d); }
+  /** @param {Partie} st */
   function au(st, L) { return L[Math.floor(R(st) * L.length)]; }
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function arr(v) { return Math.round(v); }
@@ -24,6 +27,7 @@ var BetonVie = (function () {
 
   /* ================= actes IV et V ================= */
   X.ACTS.push('Acte IV · Marée de béton', 'Acte V · La lagune ou le parking');
+  /** @type {Mission[]} */
   var SUITE = [
     { id: 'a4m1', act: 3, n: 'La Dame au casque doré', who: 'mama', at: { place: 'garageport' }, lvl: 14, req: ['a3h'], reward: 9000, xp: 2200,
       intro: [['mama', 'Pendant que le Baron pleure dans ses coussins, une certaine Octavie Parpaing rachète les quais. Tous les quais.'], ['toi', 'Elle aime les bateaux ?'], ['mama', 'Elle aime les parkings. Suis sa berline, de loin. Trop près, elle te voit. Trop loin, c’est moi qui te vois.']],
@@ -144,6 +148,7 @@ var BetonVie = (function () {
     return pts.map(function (p) { return [arr(p.x), arr(p.y)]; });
   }
   /* Conduite le long d'une suite de points, en contournant les voitures arrêtées. Vrai à l'arrivée. */
+  /** @param {Partie} st @param {number} dt */
   function suivre(st, c, o, vmax, dt) {
     var pts = o.pts; if (o.k == null) o.k = 0;
     while (o.k < pts.length - 1 && Math.hypot(pts[o.k][0] - c.x, pts[o.k][1] - c.y) < 48) o.k++;
@@ -161,6 +166,7 @@ var BetonVie = (function () {
     var f = pts[pts.length - 1];
     return o.k >= pts.length - 1 && Math.hypot(f[0] - c.x, f[1] - c.y) < 80;
   }
+  /** @param {Partie} st */
   function figurant(st, a, x, y, qui, o) {
     var ch = X.CAST[qui] || {}, q = V.pushOut(x, y, 9);
     var p = V.makePed(st, 'civ', q.x, q.y, { mode: 'pose', ami: true, keep: true, mission: true, qui: qui, col: ch.col || '#FFD23F', skin: ch.skin || '#E0AC69' });
@@ -343,6 +349,7 @@ var BetonVie = (function () {
     pas: function (st, a, s) { var p = s.at && X.pos(s.at, a); a.tgt = p ? { x: p.x, y: p.y } : null; },
     texte: function (a, s) { return s.label; }
   };
+  /** @param {Partie} st */
   function choisir(st, id) {
     var a = st.story.active, s = a && X.stepsOf(X.SM[a.id], a)[a.i];
     if (!s || s.k !== 'choix' || !s.options.some(function (o) { return o.id === id; })) return { ok: false, why: 'Aucun choix en attente' };
@@ -417,6 +424,7 @@ var BetonVie = (function () {
   function medaillePlus(act, v) { var m = null; act.paliers.forEach(function (p, i) { if (v >= p) m = MED[i]; }); return m; }
   function kmh(v) { return Math.round(Math.abs(v) * 0.5); }
   /* Enregistre médaille et record ; plus = true si le plus grand score gagne. */
+  /** @param {Partie} st */
   function classer(st, act, j, v, medal) {
     var b = st.side.best[act.id], mieux = b == null || (act.plus ? v > b : v < b);
     if (mieux) st.side.best[act.id] = Math.round(v * 100) / 100;
@@ -427,11 +435,13 @@ var BetonVie = (function () {
     E.addXP(st, 90 + (medal === 'or' ? 220 : medal === 'argent' ? 130 : medal ? 70 : 0));
   }
   /* Véhicule prêté par l'activité : le joueur est installé au volant. */
+  /** @param {Partie} st */
   function preter(st, type, look, col) {
     if (st.player.car && !V.exitCar(st)) return null;
     var p = O.placePres(st), c = V.makeCar(st, type, p.x, p.y, p.a, null, { keep: true, pret: true, look: look, col: col, parked: true });
     V.enterCar(st, c); return c;
   }
+  /** @param {Partie} st */
   function rendre(st, j) { var c = j.veh && O.findCar(st, j.veh); if (c) { c.keep = false; c.siren = false; } }
   var ME = X.METIERS;
 
@@ -464,6 +474,7 @@ var BetonVie = (function () {
     texte: function (j, act) { return { title: act.n + ' · ' + j.n + ' patient' + (j.n > 1 ? 's' : ''), text: (j.stage === 0 ? 'Va chercher le patient (' + j.mal + ')' : 'Fonce à l’hôpital') + ' · ' + Math.max(0, Math.ceil(j.time)) + ' s' }; }
   };
   var MAUX = ['orteil coincé dans une fourchette', 'hoquet depuis mardi', 'fou rire incontrôlable', 'coup de soleil sur la langue', 'chute de trottoir', 'moustache avalée', 'allergie aux lundis', 'crampe de selfie', 'doigt dans un pot de confiture'];
+  /** @param {Partie} st */
   function patient(st, j, pp) {
     var p = O.ringPoint(st, pp.x, pp.y, 330, 850), q = V.makePed(st, 'civ', p.x, p.y, { mode: 'pose', keep: true, ami: true, patient: true, geste: 'appelle', col: '#FF8FA3' });
     q.vx = q.vy = 0; j.pid = q.id; j.mal = au(st, MAUX); j.tgt = { x: arr(p.x), y: arr(p.y) };
@@ -559,12 +570,14 @@ var BetonVie = (function () {
     texte: function (j, act) { return { title: act.n + ' · ' + j.n + ' voiture' + (j.n > 1 ? 's' : ''), text: (j.stage === 0 ? 'Approche-toi de la voiture en panne' : 'Remorque-la jusqu’au garage') + ' · ' + Math.max(0, Math.ceil(j.time)) + ' s' }; }
   };
   function garagePres(q) { var L = ['ga1', 'ga2', 'garageport'].filter(V.propIci).map(function (g) { return V.propDef(g).door; }).concat(V.ici() ? [] : V.lieu('garage', q.x, q.y).door).sort(function (a, b) { return dist(a, q) - dist(b, q); }); return { x: L[0].x, y: L[0].y }; }
+  /** @param {Partie} st */
   function panne(st, j, pp) {
     var l = O.laneNear(st, pp.x, pp.y, 330, 900) || { x: pp.x + 400, y: pp.y, a: 0 };
     var c = V.makeCar(st, au(st, ['citadine', 'berline', 'luxe', 'muscle']), l.x, l.y, l.a, null, { keep: true, panne: true, parked: true });
     c.hp = c.maxhp * 0.3; j.tow = c.id; j.tgt = { x: arr(c.x), y: arr(c.y) };
   }
   /* Remorquage : l'arrière de la dépanneuse tire l'avant de l'autre voiture. */
+  /** @param {Partie} st @param {number} dt */
   function tracter(st, t, q, dt) {
     if (!t) { q.v = 0; return; }
     var lt = V.CARS[t.type].len * 0.5 + 4, lq = V.CARS[q.type].len * 0.5, hx = t.x - Math.cos(t.a) * lt, hy = t.y - Math.sin(t.a) * lt;
@@ -579,6 +592,7 @@ var BetonVie = (function () {
   ].map(function (r, i) { return { i: i, n: r.n, x: (V.nodeXY(r.a[0]) + V.nodeXY(r.b[0])) / 2, y: (V.nodeXY(r.a[1]) + V.nodeXY(r.b[1])) / 2, v: r.a[0] === r.b[0] }; });
   var SEUILS = [100, 130, 155]; // km/h : bronze, argent, or
   function medailleRadar(v) { return v >= SEUILS[2] ? 'or' : v >= SEUILS[1] ? 'argent' : v >= SEUILS[0] ? 'bronze' : null; }
+  /** @param {Partie} st @param {number} dt */
   function stepRadars(st, dt) {
     if (!V.a('radars')) return;
     var pl = st.player, c = pl.car && st.rt.playerCar; pl.radT = Math.max(0, (pl.radT || 0) - dt);
@@ -610,19 +624,24 @@ var BetonVie = (function () {
 
   /* ================= rencontres de rue ================= */
   /* r = { k, t, e: étape, x, y: repère, n: titre, txt, ped, car, objs: [{k, x, y, h}], tl: secondes restantes } */
+  /** @param {Partie} st */
   function gagner(st, r, propre, xp, txt) {
     if (propre) st.money.propre += propre; E.addXP(st, xp || 40);
     st.vie.vus[r.k] = (st.vie.vus[r.k] || 0) + 1;
     emit(st, 'rencOk', { k: r.k, n: RENC[r.k].n, text: txt, gain: propre || 0, x: r.x, y: r.y }); finRenc(st, r);
   }
+  /** @param {Partie} st @param {any} r @param {string=} txt */
   function rater(st, r, txt) { emit(st, 'rencFail', { k: r.k, n: RENC[r.k].n, text: txt || '' }); finRenc(st, r); }
+  /** @param {Partie} st */
   function finRenc(st, r) {
     var p = r.ped && O.findPed(st, r.ped), c = r.car && O.findCar(st, r.car);
     if (p) { p.keep = false; p.renc = null; p.ami = false; if (p.mode !== 'ko') p.mode = 'return'; }
     if (c) { c.keep = false; if (c.drv === 'racer') { c.drv = 'npc'; O.renav(c); c.cruise = 110; } }
     st.rt.renc = null; st.vie.rencT = 60 + R(st) * 60;
   }
+  /** @param {Partie} st */
   function passant(st, r, x, y, o) { var p = V.makePed(st, 'civ', x, y, { mode: 'pose', keep: true, ami: true, renc: r.k }); p.vx = p.vy = 0; for (var k in o || {}) p[k] = o[k]; r.ped = p.id; r.x = p.x; r.y = p.y; return p; }
+  /** @param {Partie} st */
   function lieuPour(st, x, y, a, b) {
     var L = V.city().places.filter(function (p) { var d = Math.hypot(p.door.x - x, p.door.y - y); return d > a && d < b; });
     return L.length ? au(st, L) : null;
@@ -763,14 +782,17 @@ var BetonVie = (function () {
       }
     }
   };
+  /** @param {Partie} st */
   function pres(st, p) { var b = null, bd = 1e9; V.anchors(st).forEach(function (q) { var d = dist(q, p); if (d < bd) { bd = d; b = q; } }); return b || V.playerPos(st); }
   /* Aucune rencontre pendant une mission, un contrat, une activité, une descente, une guerre ou une poursuite. */
+  /** @param {Partie} st */
   function libre(st) {
     if (!st.tuto.done || (st.story && st.story.active) || (st.turf && (st.turf.war || st.turf.atk && st.turf.atk.spawned)) || (st.raid && (st.raid.spawned || st.raid.td))) return false;
     if (st.job || (st.missions && st.missions.active)) return false;
     if (st.coop) for (var id in st.coop.players) { var p = st.coop.players[id]; if (p.online && id !== st.coop.cur && p.s && (p.s.job || p.s.missions && p.s.missions.active)) return false; }
     return true;
   }
+  /** @param {Partie} st */
   function lancerRenc(st, k, q) {
     if (st.rt.renc) return false;
     q = q || au(st, V.anchors(st).filter(function (o) { return !o.dedans; })); if (!q) return false;
@@ -779,6 +801,7 @@ var BetonVie = (function () {
     st.rt.renc = r; emit(st, 'renc', { k: k, n: r.n, text: r.txt, x: r.x, y: r.y });
     return true;
   }
+  /** @param {Partie} st @param {number} dt */
   function stepRenc(st, dt) {
     if (!V.a('rencontres')) return;
     var r = st.rt.renc, ok = libre(st);
@@ -838,7 +861,9 @@ var BetonVie = (function () {
     { id: 'niv25', n: 'Une légende locale', d: 'Atteins la réputation 25.', v: function (st) { return [st.level, 25]; } }
   ];
   var SU = {}; SUCCES.forEach(function (s) { SU[s.id] = s; });
+  /** @param {Partie} st */
   function nbSucces(st) { var n = 0; SUCCES.forEach(function (s) { if (st.vie.succes[s.id]) n++; }); return n; }
+  /** @param {Partie} st */
   function verifier(st) {
     for (var i = 0; i < SUCCES.length; i++) {
       var s = SUCCES[i]; if (st.vie.succes[s.id]) continue;
@@ -848,8 +873,10 @@ var BetonVie = (function () {
       return; // un à la fois, pour laisser le temps de lire
     }
   }
+  /** @param {Partie} st */
   function plus(st, k) { st.vie.n[k] = (st.vie.n[k] || 0) + 1; }
   /* Appelé par BetonCore.emit pour chaque événement de la simulation. */
+  /** @param {Partie} st */
   function note(st, type, d) {
     switch (type) {
       case 'esquiveOk': plus(st, 'esq'); break;
@@ -865,23 +892,28 @@ var BetonVie = (function () {
       case 'photo': plus(st, 'photo'); break;
     }
   }
+  /** @param {Partie} st */
   function progression(st) { return [['Succès', nbSucces(st), SUCCES.length, 14]]; }
 
   /* ================= état et pas ================= */
+  /** @param {Partie} st */
   function init(st) { st.vie = { rng: (st.seed * 13 + 71) | 0, rencT: 75, n: {}, succes: {}, radars: {}, vus: {}, cinq: 0, der: null }; }
+  /** @param {Partie} st */
   function afterLoad(st) {
     if (!st.vie) init(st);
-    var f = {}; f.seed = st.seed || 1; init(f); for (var k in f.vie) if (st.vie[k] === undefined) st.vie[k] = f.vie[k];
+    var f = /** @type {any} */ ({}); f.seed = st.seed || 1; init(f); for (var k in f.vie) if (st.vie[k] === undefined) st.vie[k] = f.vie[k];
     if (st.story && st.story.done.indexOf('a5m1') >= 0 && !st.story.flags.camp) st.story.flags.camp = 'lagune';
     if (st.player.roule) st.player.roule = 0;
     if (st.vie.pro) { delete st.vie.pro; st.waypoint = null; } // la voiture d'échauffement n'a pas survécu au rechargement
   }
+  /** @param {Partie} st @param {number} dt */
   function step(st, dt) {
     if (!st.vie) init(st);
     stepRenc(st, dt);
     if (st.story && st.story.flags.fin === 'parpaing') st.money.propre += 3 * dt; // tickets de parking (surtout les tiens)
     st.rt.sucT = (st.rt.sucT == null ? 2 : st.rt.sucT) - dt; if (st.rt.sucT <= 0) { st.rt.sucT = 1.5; verifier(st); }
   }
+  /** @param {Partie} st @param {number} dt */
   function stepMe(st, dt) {
     if (!st.vie) init(st); if (!st.rt.inside) stepRadars(st, dt); if (st.vie.pro) stepPro(st, dt);
     if (!st.tuto.done) finTuto(st);
@@ -889,6 +921,7 @@ var BetonVie = (function () {
     if (st.vie.debut) { if (st.story.done.indexOf('a1m2') >= 0 || st.level >= 6) delete st.vie.debut; else { var pl = st.story.active && st.story.active.tcar && !st.story.active.i ? 1 : 2; if (st.wanted.lvl > pl) st.wanted.lvl = pl; if (st.rt.arrest > 0) st.rt.arrest = Math.max(0, st.rt.arrest - dt / 2); if (st.wanted.lvl > 0 && !st.wanted.seen) st.wanted.unseen += dt * 1.5; } } // premières missions : deux étoiles au plus, le temps d'apprendre à conduire
   }
   /* Fin du tutoriel sans temps mort : une étoile au plus, fuite de 45 s au plus, puis la suite appelle tout de suite. */
+  /** @param {Partie} st */
   function finTuto(st) {
     var k = (Core.TUTO[st.tuto.step] || {}).id; if (st.wanted.lvl > 1) st.wanted.lvl = 1;
     if (k === 'end' && st.tuto.t > 4) st.tuto.t = 99;
@@ -899,13 +932,16 @@ var BetonVie = (function () {
   /* ================= échauffement : une voiture, un tremplin (nouvelle partie en solo) ================= */
   function L8() { return typeof BetonLarge !== 'undefined' ? BetonLarge : null; }
   function tremplin(id) { var L = L8() ? L8().RAMPES : []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
+  /** @param {Partie} st */
   function accueil(st) {
     var s = V.city().spawn, r = tremplin('neon'); if (!r || st.tuto.done || st.tuto.step || st.coop || dist(V.playerPos(st), s) > 60) return { ok: false };
     var c = V.makeCar(st, 'berline', s.x, s.y - 64, -Math.PI / 2, null, { keep: true, parked: true, pret: true, col: '#FFD23F' });
     st.vie.debut = 1; st.vie.pro = { i: 0, t: 0, car: c.id }; st.waypoint = { x: arr(c.x), y: arr(c.y), label: 'Ta voiture', keep: true }; emit(st, 'tuto', { step: 0 });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function finPro(st) { var c = st.vie.pro && O.findCar(st, st.vie.pro.car); if (c && c.drv !== 'player') c.keep = false; delete st.vie.pro; st.waypoint = null; emit(st, 'tuto', { step: st.tuto.step }); }
+  /** @param {Partie} st @param {number} dt */
   function stepPro(st, dt) {
     var p = st.vie.pro, c = O.findCar(st, p.car), r = tremplin('neon'), pc = st.player.car && st.rt.playerCar, i0 = p.i; p.t += dt;
     if (st.tuto.done || st.tuto.step || !c || c.hp <= 0 || !r || p.t > (p.i ? 45 : 90)) return finPro(st);
@@ -929,17 +965,22 @@ var BetonVie = (function () {
     { id: 'r0', qui: 'ribaud', n: 'Sprint du Centre', dit: 'Le Sprint du Centre cherche un pilote. Enfin, une victime. Viens leur montrer.', s: 'Course de rue, au volant', quand: function (st) { return st.story.done.indexOf('a1m2') >= 0; }, fait: function (st) { return !!st.side.best.r0; }, lieu: function () { return X.pos(X.AM.r0.start); } },
     { id: 'vol', qui: 'zinc', n: 'Le petit avion du ponton', dit: 'Ici Zinc, sur l’île Bigorne ! Un petit avion t’attend au bout du ponton. Il vole. En général.', s: 'Décolle : gaz à fond, tout droit', quand: function (st) { return st.level >= 3 && !!L8(); }, fait: function (st) { return !st.large || st.large.vols > 0 || st.story.done.indexOf('il1') >= 0; }, lieu: function (st) { return engin(st); } }
   ];
+  /** @param {Partie} st */
   function proche(st, L) { var p = V.playerPos(st), b = null, bd = 1e9; L.forEach(function (q) { var d = dist(p, q); if (d < bd) { bd = d; b = q; } }); return b; }
   /* L'avion annoncé par le GPS est toujours là, même quand on arrive tout près d'un coup (réveil, chargement). */
+  /** @param {Partie} st */
   function avionPromis(st) {
     if (!V.a('large')) return;
     var w = st.waypoint, q = w && (w.y < 0 || w.x > V.W * T) ? engin(st) : null; if (!q || Math.abs(q.x - w.x) > 40 || Math.abs(q.y - w.y) > 40 || dist(V.playerPos(st), q) > 420) return;
     for (var i = 0; i < st.rt.cars.length; i++) if (st.rt.cars[i].spot === q.id) return;
     st.rt.ileNeuve = true;
   }
+  /** @param {Partie} st */
   function engin(st) { return proche(st, L8() ? L8().SPOTS.filter(function (q) { return q.t === 'libellule' && !surIle(q); }) : []); }
+  /** @param {Partie} st */
   function dejaFait(st, a) { return a.k === 'taxi' ? st.side.taxi > 0 : a.k === 'coursier' ? st.side.pizzas > 0 : !!st.side.best[a.id]; }
   /* Prochaine chose à faire { id, t, s, x, y } : mission prête, sinon découverte, sinon petit boulot jamais essayé. Ne modifie rien. */
+  /** @param {Partie} st */
   function guide(st, avant) {
     if (!st.tuto.done || !st.story) return null; var p = V.playerPos(st), m = X.availableStories(st)[0], q, i, e;
     if (m) {
@@ -953,12 +994,14 @@ var BetonVie = (function () {
     return b;
   }
   /* Appel à passer maintenant, ou null. */
+  /** @param {Partie} st */
   function appel(st) {
     if (!libre(st) || st.wanted.lvl > 0 || st.rt.renc) return null; var a = st.vie.appels || {}, m = X.availableStories(st)[0];
     if (!a.mama && !st.story.done.length) return m ? { id: 'mama', qui: 'mama', dit: 'C’est Mama. J’ai du travail pour toi, et ça paie. Suis le GPS.', suivi: true } : null;
     for (var i = 0; i < ESSAIS.length && V.ici(); i++) { var e = ESSAIS[i], q; if (!a[e.id] && !e.fait(st) && e.quand(st) && (q = e.lieu(st))) return { id: e.id, qui: e.qui, n: e.n, dit: e.dit, x: q.x, y: q.y }; }
     return null;
   }
+  /** @param {Partie} st */
   function action(st, name, a) {
     if (name === 'storyChoice') return choisir(st, a.id);
     if (name === 'accueil') return accueil(st);
@@ -968,6 +1011,7 @@ var BetonVie = (function () {
     return null;
   }
   /* Version légère de la rencontre pour les invités de la coop. */
+  /** @param {Partie} st */
   function rencLite(st) {
     var r = st.rt.renc; if (!r) return null;
     return { k: r.k, e: r.e, x: arr(r.x), y: arr(r.y), n: r.n, txt: r.txt, tl: r.tl == null ? null : Math.round(r.tl * 10) / 10, ped: r.ped || 0, car: r.car || 0, v: r.v || null, objs: r.objs ? r.objs.filter(function (o) { return !o.pris; }).map(function (o) { return { k: o.k, x: arr(o.x), y: arr(o.y), h: arr(o.h || 0) }; }) : null };

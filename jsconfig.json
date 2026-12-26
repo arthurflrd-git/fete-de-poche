@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "allowJs": true, "checkJs": true, "noEmit": true, "strict": false,
+    "target": "ES2020", "lib": ["ES2020", "DOM"], "types": [], "moduleDetection": "legacy"
+  },
+  "files": ["types/gtc.d.ts"],
+  "include": ["site/gtc/js/core.js", "site/gtc/js/regions.js", "site/gtc/js/regions/*.js", "site/gtc/js/m*.js", "site/gtc/js/coop-net.js"]
+}

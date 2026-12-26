@@ -35,6 +35,7 @@ var BetonVille = (function () {
   /* ---------- région en cours (une seule en mémoire) ----------
    * Le plan est reconstruit à la demande, jamais sauvegardé. Des régions quittées, il ne reste que la liste de leurs lieux (prix, usines). */
   var DISTRICTS = Rg.QUARTIERS, DLIST = [], PLACES = [], REG = null, CITY = null, ILES = {}, INDEX = {}, ILE = null;
+  /** @returns {any} */
   function city() { if (!CITY) { if (!REG) activer(Rg.DEFAUT); CITY = REG.construire(REG); CITY.region = REG.id; CITY.ile = ILE; } return CITY; }
   function blockDistrict(bx, by) { return REG.quartier(bx, by); }
   function noter(id, plan) { var o = {}, k, p; for (k in plan.props) { p = plan.props[k]; o[k] = { id: p.id, type: p.type, name: p.name, d: p.d, door: p.door, ailleurs: id }; } return (INDEX[id] = o); }

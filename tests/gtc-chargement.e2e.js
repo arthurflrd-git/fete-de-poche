@@ -7,9 +7,13 @@ const FINI = () => window.GTC3D && GTC3D.pret && GTC3D.charge() == null && GTC3D
 async function page(br, u, o) {
   o = o || {}; const p = await br.newPage(); p.erreurs = []; await p.setViewport({ width: 1000, height: 600 }); p.on('pageerror', (e) => p.erreurs.push(String(e.stack || e).slice(0, 400)));
   p.on('console', (m) => { if ((m.type() === 'error' || /THREE\.|GTC3D|GL_INVALID/.test(m.text())) && !/favicon|net::ERR/.test(m.text())) p.erreurs.push(m.text().slice(0, 400)); });
-  await p.evaluateOnNewDocument((flux) => {
+  await p.evaluateOnNewDocument(() => {
     window.LONG = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => LONG.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] });
-    window.PAS = []; document.addEventListener('DOMContentLoaded', () => { if (flux) GTC3D.flux = flux; const c = GTC3D.creerChantier; GTC3D.creerChantier = function () { const C = c.apply(this, arguments), s = C.secteurs; C.secteurs = function (o) { const b = o.construire; o.construire = function (x) { window.PAS.push(x.id); return b(x); }; return (window.SEC = s(o)); }; return C; }; });
+    window.PAS = [];
+  });
+  await N.moteurGTC(p, (G, flux) => {
+    if (flux) G.flux = flux; let c; const espion = function () { const C = c.apply(this, arguments), s = C.secteurs; C.secteurs = function (o) { const b = o.construire; o.construire = function (x) { window.PAS.push(x.id); return b(x); }; return (window.SEC = s(o)); }; return C; };
+    Object.defineProperty(G, 'creerChantier', { get: () => c && espion, set: (f) => { c = f; } });
   }, o.flux || null); // une distance absente vaut l'infini
   if (o.avant) await o.avant(p); await p.goto(u + 'gtc/index.html?dev=jeu&gfx=' + (o.gfx || 'moyen') + (o.q || ''), { waitUntil: 'load', timeout: 90000 }); return p;
 }

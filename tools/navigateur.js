@@ -16,7 +16,7 @@ const CHROMES = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application
 exports.launch = () => {
   const exe = CHROMES.find((p) => p && fs.existsSync(p));
   if (!exe) throw new Error('Chrome introuvable : définir la variable CHROME');
-  return require('puppeteer-core').launch({ executablePath: exe, headless: true, args: ['--no-sandbox', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=WebRtcHideLocalIpsWithMdns', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  return require('puppeteer-core').launch({ executablePath: exe, headless: true, args: ['--no-sandbox', '--mute-audio', '--disable-audio-output', /* sortie audio simulée : les essais ne dépendent pas du périphérique du PC */ '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=WebRtcHideLocalIpsWithMdns', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 };
 // téléphone type (iPhone 12-15 : 390 × 844) ou petit (360 × 640)
 exports.phone = async (page, o) => {
@@ -28,4 +28,6 @@ exports.phone = async (page, o) => {
   page.on('pageerror', (e) => page.erreurs.push('exception : ' + (e.stack || e.message || e).toString().slice(0, 400)));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|net::ERR/.test(m.text())) page.erreurs.push('console : ' + m.text().slice(0, 400)); });
 };
+/* Appelle f(GTC3D, arg) dans la page dès que le moteur 3D existe, avant ses modules : three.js, servi avec le site, peut démarrer avant la fin de la page. */
+exports.moteurGTC = (page, f, arg) => page.evaluateOnNewDocument('{ let G; Object.defineProperty(window, "GTC3D", { configurable: true, get: () => G, set: (v) => { G = v; (' + f + ')(v, ' + JSON.stringify(arg === undefined ? null : arg) + '); } }); }');
 exports.wait = (ms) => new Promise((r) => setTimeout(r, ms));

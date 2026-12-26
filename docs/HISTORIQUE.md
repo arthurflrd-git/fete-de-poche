@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : sécurisation technique (branche `gtc-vice-bay`, pas encore publiée)
+
+- three.js, PeerJS, qrcodejs et les polices sont servis par le site, mêmes versions, licences jointes. Seule la mise en relation de la coopération passe encore par internet.
+- Le code des règles est relu automatiquement par TypeScript, sans conversion : `npm run types`.
+- La page utilise environ deux fois moins de mémoire vive. Mêmes images, même jeu, mêmes sauvegardes.
+- Mode d'emploi et mesures : `docs/TECHNIQUE.md`. Essais : `tests/gtc-lib.test.js`, `tests/gtc-types.test.js`, `tests/gtc-local.e2e.js`, `tests/gtc-memoire.e2e.js`.
+
 ## Grand Thune City : chargement progressif (branche `gtc-vice-bay`, pas encore publiée)
 
 - La ville se construit par morceaux, le quartier du joueur d'abord ; la page ne se fige plus au démarrage.

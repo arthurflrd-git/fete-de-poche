@@ -89,7 +89,9 @@ var BetonEco = (function () {
   function gouts(d) { return TASTE[d] || (BetonVille.DISTRICTS[d] || {}).gout || {}; }
 
   /* ---------- modificateurs issus des recherches ---------- */
+  /** @type {{ key: string, m: any }} */
   var modCache = { key: '', m: null };
+  /** @param {Partie} st */
   function mods(st) {
     var key = st.research.done.join(',');
     if (modCache.key === key && modCache.m) return modCache.m;
@@ -103,9 +105,11 @@ var BetonEco = (function () {
     modCache = { key: key, m: m };
     return m;
   }
+  /** @param {Partie} st */
   function unlocked(st, machine) { return !!mods(st).unlock[machine]; }
 
   /* ---------- argent ---------- */
+  /** @param {Partie} st */
   function spend(st, amount, mode) {
     amount = Math.max(0, amount); if (amount !== amount) return false; // prix illisible : rien n'est dépensé
     var M = st.money;
@@ -116,9 +120,13 @@ var BetonEco = (function () {
     if (M.propre < 0) M.propre = 0;
     return true;
   }
+  /** @param {Partie} st */
   function totalMoney(st) { return st.money.propre + st.money.sale; }
+  /** @param {Partie} st */
   function launderFee(st) { return Math.max(0.05, 0.25 - mods(st).fee); }
+  /** @param {Partie} st */
   function expressFee(st) { return Math.max(0.15, 0.35 - mods(st).fee); }
+  /** @param {Partie} st */
   function launderExpress(st, amount) {
     amount = Math.min(st.money.sale, Math.max(0, amount));
     if (amount < 1) return 0;
@@ -130,6 +138,7 @@ var BetonEco = (function () {
 
   /* ---------- réputation ---------- */
   function xpNeed(l) { return Math.floor(100 * Math.pow(l, 1.5)); }
+  /** @param {Partie} st */
   function addXP(st, n) {
     if (st.level >= 50) return;
     st.xpFrac += n;
@@ -142,6 +151,7 @@ var BetonEco = (function () {
 
   /* ---------- marché ---------- */
   function sellables() { var o = []; for (var k in BetonUsine.ITEMS) if (BetonUsine.ITEMS[k].v) o.push(k); return o; }
+  /** @param {Partie} st */
   function init(st) {
     var m = { d: {}, g: {}, hist: {}, ev: null, t: 0, evT: 60 };
     var keys = sellables();
@@ -153,6 +163,7 @@ var BetonEco = (function () {
     st.market = m;
     for (var i = 0; i < 20; i++) marketTick(st);
   }
+  /** @param {Partie} st */
   function marketTick(st) {
     var m = st.market, R = BetonCore.rnd, keys = sellables();
     Object.keys(m.d).forEach(function (d) { // tous les quartiers déjà connus : les usines d'une autre région vendent toujours
@@ -177,9 +188,11 @@ var BetonEco = (function () {
     { k: 'puce', mul: 1.5, t: 'Pénurie mondiale de puces !' },
     { k: 'caisse_m', mul: 1.4, t: 'Un cargo cherche des caisses de montres au port.' }
   ];
+  /** @param {Partie} st */
   function eventMul(st, k) { var e = st.market.ev; return e && e.k === k ? e.mul : 1; }
   /* Bonus du module « empire » (prestige de la villa, territoires) — absent dans les vieux tests. */
   function EX() { return typeof BetonEmpire !== 'undefined' ? BetonEmpire : null; }
+  /** @param {Partie} st */
   function price(st, k, d) {
     var I = BetonUsine.ITEMS[k]; if (!I) return 0;
     if (I.raw) return Math.round(rawCost(st, k) * 0.5 * 100) / 100;
@@ -187,10 +200,13 @@ var BetonEco = (function () {
     var ex = EX(), bonus = ex ? ex.sellBonus(st, d) : 0;
     return Math.max(1, Math.round(I.v * f * (m.g[k] || 1) * eventMul(st, k) * (1 + mods(st).sell + bonus)));
   }
+  /** @param {Partie} st */
   function avgPrice(st, k) {
     var s = 0; BetonVille.DLIST.forEach(function (d) { s += price(st, k, d); }); return s / BetonVille.DLIST.length;
   }
+  /** @param {Partie} st */
   function rawCost(st, k) { return BetonUsine.ITEMS[k].raw * (1 - mods(st).raw); }
+  /** @param {Partie} st */
   function bestDistrict(st, k) {
     var best = null, bp = -1;
     BetonVille.DLIST.forEach(function (d) { var p = price(st, k, d); if (p > bp) { bp = p; best = d; } });
@@ -198,6 +214,7 @@ var BetonEco = (function () {
   }
 
   /* ---------- usine ↔ économie ---------- */
+  /** @param {Partie} st @param {string} pid */
   function factoryCtx(st, pid) {
     var p = st.props[pid], def = BetonVille.propDef(pid), d = def ? def.d : 'centre', m = mods(st), lt = BetonVille.light(st.clock);
     var ty = PTYPES[p.type] || PTYPES.planque, ex = EX(), pm = ex ? ex.propMods(st, pid) : { speed: 0, heat: 0 };
@@ -220,14 +237,17 @@ var BetonEco = (function () {
       made: function () { st.stats.made++; }
     };
   }
+  /** @param {Partie} st */
   function gridSize(st, type) {
     var t = PTYPES[type], m = mods(st);
     return { w: t.w + m.gw, h: t.h + m.gh };
   }
+  /** @param {Partie} st @param {string} pid */
   function propPrice(st, pid) {
     var def = BetonVille.propDef(pid); if (!def || !PTYPES[def.type]) return Infinity;
     return Math.round(PTYPES[def.type].price * (1 - mods(st).prop) / 10) * 10;
   }
+  /** @param {Partie} st @param {string} pid @returns {Reponse} */
   function canBuy(st, pid) {
     var def = BetonVille.propDef(pid);
     if (!def || !PTYPES[def.type]) return { ok: false, why: 'Pas à vendre' };
@@ -239,6 +259,7 @@ var BetonEco = (function () {
     if (st.money.propre < pr) return { ok: false, why: 'Il faut ' + BetonCore.fmt(pr) + ' d\u2019argent propre' };
     return { ok: true, price: pr };
   }
+  /** @param {Partie} st @param {string} pid */
   function buyProperty(st, pid) {
     var c = canBuy(st, pid); if (!c.ok) return c;
     var def = BetonVille.propDef(pid), t = PTYPES[def.type];
@@ -256,14 +277,15 @@ var BetonEco = (function () {
     return { ok: true };
   }
   /* Kit de départ du tutoriel : groupe électrogène + deux quais déjà posés. */
-  function starterKit(g) {
+  function starterKit(g) { // grille neuve : ces deux places sont toujours libres
     BetonUsine.place(g, 0, 5, 'generateur', 0);
-    var q1 = BetonUsine.place(g, 0, 1, 'quai', 0); q1.rc = 'papier';
-    var q2 = BetonUsine.place(g, 0, 3, 'quai', 0); q2.rc = 'encre';
+    /** @type {any} */ var q1 = BetonUsine.place(g, 0, 1, 'quai', 0); q1.rc = 'papier';
+    /** @type {any} */ var q2 = BetonUsine.place(g, 0, 3, 'quai', 0); q2.rc = 'encre';
     g.hints = [{ x: 1, y: 1, t: 'tapis', r: 0 }, { x: 2, y: 1, t: 'tapis', r: 1 }, { x: 1, y: 3, t: 'tapis', r: 0 }, { x: 2, y: 3, t: 'tapis', r: 3 },
       { x: 2, y: 2, t: 'imprimante', r: 0 }, { x: 3, y: 2, t: 'tapis', r: 0 }, { x: 4, y: 2, t: 'tapis', r: 0 }, { x: 5, y: 2, t: 'sortie', r: 0 }];
   }
   /* Placement payant (appelé par l'interface). */
+  /** @param {Partie} st @param {string} pid */
   function buildMachine(st, pid, x, y, t, r) {
     var p = st.props[pid]; if (!p || !p.grid) return { ok: false, why: 'Aucune grille' };
     var M = BetonUsine.MACHINES[t];
@@ -275,12 +297,14 @@ var BetonEco = (function () {
     if (p.grid.hints) p.grid.hints = p.grid.hints.filter(function (h) { return !(h.x === x && h.y === y); });
     return { ok: true };
   }
+  /** @param {Partie} st @param {string} pid */
   function destroyMachine(st, pid, x, y) {
     var p = st.props[pid]; if (!p || !p.grid) return 0;
     var c = BetonUsine.remove(p.grid, x, y); if (!c) return 0;
     var r = BetonUsine.refund(c); st.money.sale += r;
     return r;
   }
+  /** @param {Partie} st @param {string} pid */
   function upgradeMachine(st, pid, x, y) {
     var p = st.props[pid], c = p && p.grid && BetonUsine.get(p.grid, x, y);
     if (!c || !BetonUsine.canUpgrade(c)) return { ok: false, why: 'Niveau maximum' };
@@ -291,6 +315,7 @@ var BetonEco = (function () {
   }
 
   /* ---------- recherche ---------- */
+  /** @param {Partie} st */
   function nodeState(st, id) {
     var n = NODE[id], R = st.research;
     if (R.done.indexOf(id) >= 0) return 'done';
@@ -299,6 +324,7 @@ var BetonEco = (function () {
     if (st.level < n.lvl) return 'level';
     return 'available';
   }
+  /** @param {Partie} st */
   function research(st, id) {
     var n = NODE[id]; if (!n) return { ok: false, why: 'Inconnu' };
     var s = nodeState(st, id);
@@ -317,6 +343,7 @@ var BetonEco = (function () {
     BetonCore.emit(st, 'researchStart', { id: id });
     return { ok: true };
   }
+  /** @param {Partie} st */
   function complete(st, id) {
     var n = NODE[id];
     if (st.research.done.indexOf(id) < 0) st.research.done.push(id);
@@ -326,6 +353,7 @@ var BetonEco = (function () {
     addXP(st, n.kind === 'tech' ? Math.max(30, n.cost / 50) : 40);
     BetonCore.emit(st, 'research', { id: id, name: n.n });
   }
+  /** @param {Partie} st */
   function applyGridSizes(st) {
     for (var pid in st.props) {
       var p = st.props[pid]; if (!p.grid) continue;
@@ -335,6 +363,7 @@ var BetonEco = (function () {
   }
 
   /* ---------- pas ---------- */
+  /** @param {Partie} st @param {number} dt */
   function step(st, dt) {
     var m = st.market;
     m.t += dt;
@@ -361,6 +390,7 @@ var BetonEco = (function () {
       if (p.heat > 0) p.heat = Math.max(0, p.heat - dt * 0.06);
     }
   }
+  /** @param {Partie} st @param {number} dt */
   function launder(st, dt) {
     var fee = launderFee(st);
     for (var pid in st.props) {
@@ -373,13 +403,16 @@ var BetonEco = (function () {
     }
   }
   /* Temps long (absence) : blanchiment et recherche, sans marché détaillé. */
+  /** @param {Partie} st */
   function stepSlow(st, seconds) {
     launder(st, seconds);
     var R = st.research;
     if (R.cur) { R.cur.t += seconds; if (R.cur.t >= NODE[R.cur.id].time) { var id = R.cur.id; R.cur = null; complete(st, id); } }
   }
   /* Le marché connaît les quartiers de la région en cours (arrivée dans une région, chargement). */
+  /** @param {Partie} st */
   function ouvrirMarche(st) { var keys = sellables(); BetonVille.DLIST.forEach(function (d) { st.market.d[d] = st.market.d[d] || {}; keys.forEach(function (k) { if (st.market.d[d][k] == null) st.market.d[d][k] = 1; }); }); }
+  /** @param {Partie} st */
   function afterLoad(st) {
     modCache.key = '';
     if (!st.market) init(st);
@@ -389,12 +422,16 @@ var BetonEco = (function () {
     applyGridSizes(st);
   }
 
+  /** @param {Partie} st */
   function countProps(st) { var n = 0; for (var k in st.props) n++; return n; }
+  /** @param {Partie} st */
   function summary(st) {
     var n = countProps(st);
     return 'Niveau ' + st.level + ' · ' + n + ' propriété' + (n > 1 ? 's' : '') + ' · ' + BetonCore.fmt(totalMoney(st));
   }
+  /** @param {Partie} st */
   function maxHp(st) { return 100 + mods(st).hp; }
+  /** @param {Partie} st @param {string} pid */
   function propValue(st, pid) { var def = BetonVille.propDef(pid); return def && PTYPES[def.type] ? PTYPES[def.type].price : 0; }
 
   return {
