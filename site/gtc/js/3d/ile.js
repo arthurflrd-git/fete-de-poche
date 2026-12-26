@@ -16,6 +16,11 @@ GTC3D.parties.ile = function* (ctx) { // par étapes : « yield » rend la main 
   function texture(c, srgb, rep) { var t = new THREE.CanvasTexture(c); if (srgb) t.encoding = THREE.sRGBEncoding; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = min(ctx.q.niveau > 1 ? 8 : 4, ctx.renderer.capabilities.getMaxAnisotropy()); return t; }
   var groupe = new THREE.Group(), pres = new THREE.Group(); groupe.name = 'ile'; ctx.scene.add(groupe); groupe.add(pres); // pres : détails coupés de loin
 
+  /* Loin de l'île, on commence à jouer sans l'attendre : elle se construit ensuite, avant d'être visible depuis les rues ou le large. */
+  yield { partie: { manque: function (rayon) {
+    var p = ctx.foyer(); return hyp(max(X0 - p.x, 0, p.x - X0 - COTE), max(Y0 - p.y, 0, p.y - Y0 - COTE)) < rayon + 1200 || L.RAMPES.some(function (r) { return hyp(r.x - p.x, r.y - p.y) < rayon; });
+  } } };
+
   /* ================= relief ================= */
   function haut(u, v) { // hauteur du maillage, mer comprise
     var x = borne(u * 2, 0, NV - 1.001), y = borne(v * 2, 0, NV - 1.001), i = x | 0, j = y | 0; x -= i; y -= j; i += j * NV; var a = HS[i], b = HS[i + 1], c = HS[i + NV], d = HS[i + NV + 1];

@@ -1022,17 +1022,18 @@ GTC3D.parties.monde = function* (ctx) {
       for (nom in lots) { if (relief(nom)) yield; } murs(s);
       for (j = by0; j < by1; j++) for (i = bx0; i < bx1; i++) if (ville.dist[(j * P + 6) * N + i * P + 6] === V.DISTRICTS.banlieue.i) jardins(i, j);
       s.decos.forEach(function (d) { if (d.k === 'pool') piscine(d); });
-      yield* mailler(s); groupe.add(s.groupe); CH.demanderScene(s.groupe); yield* CH.programmes(); yield* CH.textures(s.groupe, ctx.ressources);
-      s.groupe.visible = true; esquisses[s.id].visible = false; s.fini = true;
+      yield* mailler(s); groupe.add(s.groupe); CH.demanderScene(s.groupe); s.suite = s.fini = true; CH.tache('secteur', montrer(s), { rang: 3, groupe: 'region' });
     } finally { if (!s.fini) { for (nom in lots) lots[nom].vider(); raser(s); } s.fini = false; }
   }
   /* Ville complète et gardée entière : les petites pièces d'une même matière sont réunies par grands carrés (ceux de DECOUPE). Mêmes
    * triangles, moins d'appels de dessin. Une ville qui libère ses secteurs ne le fait pas : elle doit pouvoir les retirer un par un. */
   function* tasser() {
+    while (!SEC.prets(Infinity)) yield CH.ATTENTE;
     var parts = {}, cle; [SOCLE].concat(SEC.liste).forEach(function (s) {
       s.mailles.forEach(function (m) { var c = m.geometry.boundingBox.getCenter(new THREE.Vector3()), nom = m.name.slice(6), fin = m.userData.fin, n = (DECOUPE[nom] || [1])[fin ? 1 : 0], q = function (a) { return borne(Math.floor(a / MONDE * n), 0, n - 1); }, k = nom + '|' + fin + '|' + q(c.x) + '|' + q(c.z); (parts[k] || (parts[k] = [])).push([m, s]); });
     });
     for (cle in parts) if (parts[cle].length > 1) { reunir(parts[cle]); yield; }
+    esquisses.forEach(function (e) { groupe.remove(e); e.geometry.dispose(); }); // plus rien à remplacer
   }
   function reunir(l) {
     var m0 = l[0][0], g = new THREE.BufferGeometry(), nv = 0, ni = 0, bo = new THREE.Box3(), nom, k, v, m; l.forEach(function (q) { nv += q[0].geometry.attributes.position.count; ni += q[0].geometry.index.count; bo.union(q[0].geometry.boundingBox); });
@@ -1044,6 +1045,9 @@ GTC3D.parties.monde = function* (ctx) {
     proches = proches.filter(function (o) { return !morts.has(o.m); }); halos = halos.filter(function (o) { return !morts.has(o); }); if (h) halos.push(m); if (pr) proches.push({ m: m, b: bo, r: pr.r, s: SOCLE, loin: 0 });
     l.forEach(function (q) { q[1].groupe.remove(q[0]); q[1].mailles.splice(q[1].mailles.indexOf(q[0]), 1); q[0].geometry.dispose(); });
   }
+  function* montrer(s) { // pendant que la carte graphique compile, le secteur suivant se construit déjà
+    yield* CH.programmes(); yield* CH.textures(s.groupe, ctx.ressources); s.groupe.visible = true; esquisses[s.id].visible = false; s.suite = false; s.etat = 2;
+  }
   function raser(s) { // rend tout ce que le secteur occupait ; les matières, communes à la ville, restent
     if (s.groupe && s.groupe.parent) s.groupe.parent.remove(s.groupe); s.mailles.forEach(function (m) { m.geometry.dispose(); }); s.mailles = []; s.groupe = null; s.fini = false; esquisses[s.id].visible = true;
     proches = proches.filter(function (o) { return o.s !== s; }); halos = halos.filter(function (m) { return !!m.parent && m.parent.parent; }); effacerRelief(s);
@@ -1054,6 +1058,9 @@ GTC3D.parties.monde = function* (ctx) {
     var m = yield* peindre('uni');
     for (var k = 0; k < SEC.liste.length; k++) {
       var s = SEC.liste[k], l = new Lot(48), g = new THREE.BufferGeometry(); s.blds.forEach(function (q) { var b = q[0]; l.boite(b.x * T + 1, 0, b.y * T + 1, (b.x + b.w) * T - 1, ctx.hauteur(b), (b.y + b.h) * T - 1, C(MURS0[b.kind] || '#8f8d8c')); });
+      for (var j = Math.round(s.y0 / P / T); j < Math.round(s.y1 / P / T); j++) for (var i = Math.round(s.x0 / P / T); i < Math.round(s.x1 / P / T); i++) { // le sol des îlots
+        var x0 = (i * P + 2) * T, z0 = (j * P + 2) * T, q = tuile(i * P + 3, j * P + 3); if (q === V.WATER) continue; l.boite(x0, 0, z0, x0 + 12 * T, SOL, z0 + 12 * T, C(q === V.GRASS ? '#5f7d45' : '#9b958b'));
+      }
       [['position', l.p, 3], ['normal', l.n, 3], ['uv', l.u, 2], ['color', l.c, 3]].forEach(function (q) { g.setAttribute(q[0], new THREE.BufferAttribute(new Float32Array(q[1]), q[2])); }); g.setIndex(l.i); var e = esquisses[s.id] = new THREE.Mesh(g, m); e.name = 'monde-esquisse'; e.matrixAutoUpdate = false; groupe.add(e);
     }
   }
@@ -1110,6 +1117,7 @@ GTC3D.parties.monde = function* (ctx) {
   var partie = {
     bilan: bilan, qualite: affiner, secteurs: SEC,
     manque: function (rayon) { return !SEC.prets(rayon); }, // le voisinage du joueur est-il encore en travaux ?
+    rendus: function () { return proches.filter(function (o) { return o.loin < 0; }).length; }, // détails lointains dont la mémoire graphique est rendue
     liberer: function () { for (var k in mats) if (mats[k]) groupe.add(new THREE.Mesh(SANS, mats[k])); }, // matières sans maillage en ce moment : libérées avec le reste
 
     maj: function (v) {
@@ -1132,7 +1140,7 @@ GTC3D.parties.monde = function* (ctx) {
   yield; yield* socle(); guirlandes(); yield* mailler(SOCLE); yield* esquisser();
   yield* SEC.construire(ctx.flux.proche); // le quartier du joueur d'abord : le jeu peut commencer
   yield { partie: partie };
-  yield* SEC.construire(ctx.flux.charge); // le reste de la ville, en jouant
-  if (ctx.flux.charge === Infinity && ctx.flux.libere === Infinity) yield* tasser(); // tout est là pour de bon
+  yield* SEC.construire(SEC.charge); // le reste de la ville, en jouant
+  if (SEC.charge === Infinity && SEC.libere === Infinity) yield* tasser(); // tout est là pour de bon
   return partie;
 };

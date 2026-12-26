@@ -26,14 +26,14 @@ var GTC3D = (function () {
     if (neuf || niv !== Q.vu || o !== Q.ombres) {
       renderer.shadowMap.enabled = Q.ombres;
       insts.forEach(function (p) { if (p.qualite) p.qualite(Q); });
-      if (G.pret && o !== Q.ombres) refaireProgrammes(); // seul cas où les programmes de la carte graphique changent
+      if (CH && o !== Q.ombres) refaireProgrammes(); // seul cas où les programmes de la carte graphique changent
     }
     Q.vu = niv;
   }
-  /* Tous les programmes sont à refaire : la carte les compile en parallèle pendant que la dernière image reste affichée (sinon : plusieurs secondes de gel). */
+  /* Tous les programmes sont à refaire : la carte les compile en parallèle derrière l'écran de chargement, partie en pause en solo (sinon : plusieurs secondes de page figée). */
   function refaireProgrammes() {
     scene.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); });
-    CH.oublier(); CH.demanderScene(); fige = true; CH.tache('programmes', CH.programmes(), { rang: -1, fin: function () { fige = false; mesure.repos = maintenant() + 1200; } });
+    CH.oublier(); CH.demanderScene(); if (!G.pret) return; fige = true; etapes = 0; CH.tache('programmes', CH.programmes(), { rang: -1, fin: function () { fige = false; mesure.repos = maintenant() + 1200; } });
   }
   function maintenant() { return window.performance ? performance.now() : Date.now(); }
   function choisirQualite() { var n = { bas: 0, moyen: 1, haut: 2 }[OPT.gfx]; reglerQualite(n == null ? (mobile() ? 1 : 2) : n); mesure.repos = maintenant() + 3000; }
@@ -270,7 +270,7 @@ var GTC3D = (function () {
     yield* achever();
   }
   function* decor() { var l = V.region().parties3d; for (var i = 0; i < l.length; i++) yield* partie(l[i], true); }
-  function* achever() { CH.sous = 'finition'; ranger(); CH.demanderScene(); yield* CH.programmes(); yield* CH.textures(scene, ressources); }
+  function* achever() { CH.sous = 'finition'; ranger(); CH.demanderScene(); yield* CH.programmes(); yield* CH.textures(scene, ressources); while (insts.some(function (p) { return p.manque && p.manque(ctx.flux.proche); })) yield CH.ATTENTE; }
   /* locale : tout ce que la partie ajoute va dans le groupe de la région. « yield { partie: … } » : déjà utilisable, la suite se fait en jouant. */
   function* partie(n, locale) {
     var g, q, r; if (!G.parties[n]) return;
@@ -279,7 +279,7 @@ var GTC3D = (function () {
       r = pas(function () { return G.parties[n](ctx); });
       if (r && typeof r.next === 'function') for (g = r; ;) {
         q = pas(function () { return g.next(); }); if (q.done) { r = q.value; break; }
-        if (q.value && q.value.partie) { r = q.value.partie; CH.tache(n, suite(g, pas), { rang: 4, groupe: locale ? 'region' : '' }); break; }
+        if (q.value && q.value.partie) { r = q.value.partie; CH.tache(n, suite(n, g, pas, locale), { rang: 4, groupe: locale ? 'region' : '' }); break; }
         yield q.value;
       }
       ctx.p[n] = r || {};
@@ -287,13 +287,17 @@ var GTC3D = (function () {
     finally { if (g && !r) g.return(); }
     if (locale) classer(racine); ranger(); CH.sous = n + ' (programmes)'; CH.demanderScene(); yield;
   }
-  function* suite(g, pas) { var q; try { while (!(q = pas(function () { return g.next(); })).done) yield q.value; } finally { g.return(); } }
+  function* suite(n, g, pas, locale) {
+    var q; try { while (!(q = pas(function () { return g.next(); })).done) yield q.value; } finally { g.return(); }
+    if (q.value && q.value !== ctx.p[n]) { ctx.p[n] = q.value; if (locale) classer(racine); ranger(); } // la partie provisoire laisse la place
+    CH.demanderScene(); yield* CH.programmes(); yield* CH.textures(scene, ressources);
+  }
   function ranger() { insts = AVANT.concat(V.region().parties3d, APRES).map(function (n) { return ctx.p[n]; }).filter(Boolean); }
 
   /* ---------- régions : une seule en mémoire, dans son propre groupe ---------- */
   var posee = null, racine = null, change = null; // posee : région affichée ; racine : son groupe ; change : passage en cours
   /* Distances de chargement : proche = prêt avant de jouer ; charge = construit en jouant ; libere = rendu. Une petite ville reste entière ; une grande met ses distances dans sa fiche (flux). */
-  var FLUX = { proche: 700, charge: Infinity, libere: Infinity };
+  var FLUX = { proche: 500, charge: Infinity, libere: Infinity };
   function plan() { // plan et hauteurs de la région en cours
     var c = ctx.ville = V.city(); posee = V.region().id; haut = new Float32Array(V.W * V.H); ctx.flux = G.flux || V.region().flux || FLUX; racine = new THREE.Group(); racine.name = 'region-' + posee; scene.add(racine);
     c.blds.forEach(function (b) { for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) haut[y * V.W + x] = hauteur(b); });
@@ -313,18 +317,20 @@ var GTC3D = (function () {
     CH.avancer(22); return true;
   }
   function* passage() {
-    yield; vider(); yield; plan(); yield; yield* decor(); ranger();
+    yield; yield* CH.programmes(); vider(); CH.oublier(); yield; plan(); yield; /* un programme en pleine compilation ne se supprime pas proprement : on le laisse finir */ yield* decor(); ranger();
     for (var i = 0; i < insts.length; i++) if (insts[i].region) { try { insts[i].region(); } catch (er) { console.error('GTC3D region : ' + (er.stack || er)); } yield; }
     C.init = false; yield* achever();
   }
   /* Avancement (0 à 1) d'un chargement qui empêche encore de jouer, sinon null : démarrage, autre région, ou quartier du joueur pas encore construit. */
+  /* Temps donné aux travaux pendant un chargement : autant que le reste de l'image. Un appareil lent ne passe donc pas son temps à redessiner l'attente. */
+  var finTravail = 0; function partTravaux(mini, maxi) { var t = maintenant(), d = Math.min(maxi, Math.max(mini, t - finTravail)); setTimeout(function () { finTravail = maintenant(); }, 0); return d; }
   var retard = false, enPlan = false; // enPlan : la partie a commencé en vue de dessus (téléchargement lent) ; la 3D se prépare sans l'interrompre
   function perdue() { return !renderer || renderer.getContext().isContextLost(); }
-  G.charge = function () { if (OPT.vue !== '3d' || perdue() || enPlan && !G.pret) return null; return !G.pret || change || retard ? Math.min(0.97, 1 - Math.exp(-etapes / (V.region().etapes || 110))) : null; };
+  G.charge = function () { if (OPT.vue !== '3d' || perdue() || enPlan && !G.pret) return null; return !G.pret || change || retard || fige ? Math.min(0.97, 1 - Math.exp(-etapes / (V.region().etapes || 110))) : null; };
   /* Travaux de fond encore en cours (0 à 1), ou null : la ville est complète. */
   G.chantier = function () { return CH && G.pret && !change && !CH.reste() ? null : CH ? CH.part() : 0; };
   G.journal = function () { return CH ? CH.journal : []; };
-  function enRetard() { for (var i = 0; i < insts.length; i++) if (insts[i].manque && insts[i].manque(260)) return true; return false; }
+  function enRetard() { for (var i = 0; i < insts.length; i++) if (insts[i].manque && insts[i].manque(260)) { if (insts[i].secteurs) insts[i].secteurs.lancer(); return true; } return false; } // attendre suppose que les travaux tournent : on les relance au besoin
 
   /* Libère un objet et tout ce qu'il contient : géométries, matières, textures, sauf ce que le reste de la scène utilise encore. */
   function liberer(o) {
@@ -396,10 +402,10 @@ var GTC3D = (function () {
     vu = st; var demo = opts && opts.demo;
     if (!on()) { // vue de dessus : au choix, ou en attendant la 3D (en partie, l'écran de chargement couvre tout)
       var c = G.charge(); if (demo || c == null) base.draw(st, dt, opts);
-      if (!CH && !demo) enPlan = true; if (CH && !G.pret && OPT.vue === '3d' && !perdue()) CH.avancer(demo ? 24 : c == null ? 6 : 40); return;
+      if (!CH && !demo) enPlan = true; if (CH && !G.pret && OPT.vue === '3d' && !perdue()) CH.avancer(demo ? partTravaux(24, 70) : c == null ? 6 : partTravaux(40, 90)); return;
     }
     if (changer(st)) return;
-    if (fige) { CH.avancer(10); return; }
+    if (fige) { etapes++; CH.avancer(10); return; }
     if (CH.reste() || retard) { if ((retard = !demo && enRetard())) { CH.avancer(40); return; } }
     dessiner(st, dt, opts); if (CH.reste()) CH.avancer(demo ? 12 : dt > 0.03 ? 3 : 5); // en jouant : quelques millisecondes par image
   };

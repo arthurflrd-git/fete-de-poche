@@ -33,9 +33,9 @@ async function outils(p) {
       for (let i = 0; i < 3; i++) GTC3D.photographier(st, {}, 320, (c) => { const k = g.getContext('2d'); k.drawImage(c, 0, 0, 320, 180); r = Array.from(k.getImageData(0, 0, 320, 180).data); }); st.t = t0; return r; };
   });
 }
-const etat = async (p) => { // laisse quelques images, vide la mémoire inutile, puis relève
-  await N.wait(500); const c = await p.createCDPSession(); await c.send('HeapProfiler.enable'); await c.send('HeapProfiler.collectGarbage'); await c.send('HeapProfiler.collectGarbage'); const m = await c.send('Runtime.getHeapUsage'), h = m.usedSize + (m.backingStorageSize || 0); await c.detach();
-  return p.evaluate((h) => { const i = GTC3D.ctx().renderer.info, s = T.scene(), st = T.s(); return { region: st.region, geos: i.memory.geometries, textures: i.memory.textures, programmes: i.programs.length, objets: s.n, lumieres: s.lum, groupes: s.noms, gpu: Object.assign({}, GPU), voitures: st.rt.cars.length, passants: st.rt.peds.length, tas: +(h / 1048576).toFixed(1) }; }, h);
+const etat = async (p) => { // attend la ville complète (elle finit de se construire en jouant), laisse quelques images, vide la mémoire inutile, puis relève
+  await p.waitForFunction(() => GTC3D.chantier() == null, { timeout: 60000 }); await N.wait(500); const c = await p.createCDPSession(); await c.send('HeapProfiler.enable'); await c.send('HeapProfiler.collectGarbage'); await c.send('HeapProfiler.collectGarbage'); const m = await c.send('Runtime.getHeapUsage'), h = m.usedSize + (m.backingStorageSize || 0); await c.detach();
+  return p.evaluate((h) => { const i = GTC3D.ctx().renderer.info, s = T.scene(), st = T.s(); return { region: st.region, geos: i.memory.geometries + (GTC3D.ctx().p.monde && GTC3D.ctx().p.monde.rendus ? GTC3D.ctx().p.monde.rendus() : 0), textures: i.memory.textures, programmes: i.programs.length, objets: s.n, lumieres: s.lum, groupes: s.noms, gpu: Object.assign({}, GPU), voitures: st.rt.cars.length, passants: st.rt.peds.length, tas: +(h / 1048576).toFixed(1) }; }, h);
 };
 async function voyage(p, id) { const r = await p.evaluate((id) => T.voyage(id), id); assert(r && r.ok, 'voyage ' + id + ' : ' + JSON.stringify(r)); await p.waitForFunction(() => T.fini(), { timeout: 60000 }); }
 const photo = async (p, n) => { if (PHOTOS) { fs.mkdirSync(PHOTOS, { recursive: true }); await p.screenshot({ path: path.join(PHOTOS, n + '.png') }); } };

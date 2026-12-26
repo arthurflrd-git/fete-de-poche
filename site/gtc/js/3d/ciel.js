@@ -48,6 +48,7 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
   }
 
   /* ---------- textures calculées ---------- */
+  var pmrem = ctx.chantier.preparer(function () { return new THREE.PMREMGenerator(renderer); }, function (p) { return [p._blurMaterial]; }); // demandé d'abord : la carte graphique y travaille pendant qu'on peint le ciel
   var graine = 20261; function alea() { graine = (graine * 16807) % 2147483647; return graine / 2147483647; }
   function tex(data, n, m, clamp) {
     var t = new THREE.DataTexture(data, n, m, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -454,7 +455,8 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
   }
 
   /* ---------- texture d'environnement (reflets des carrosseries et des vitres) ---------- */
-  var pmrem = new THREE.PMREMGenerator(renderer), scEnv = new THREE.Scene(), envRT = null, envCle = [-999, 0, 0], envT = 99, perdu = false, copie;
+  yield* ctx.chantier.programmes();
+  var scEnv = new THREE.Scene(), envRT = null, envCle = [-999, 0, 0], envT = 99, perdu = false, copie;
   scEnv.add(new THREE.Mesh(new THREE.BoxBufferGeometry(10, 10, 10), mat('varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', [
     'varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=cielBase(vec3(d.x,abs(d.y)*.9+.02,d.z)); vec2 p=d.xz/(abs(d.y)+.3);',
     '  float n=texture2D(uBruit,p*.06+uVent).r*.7+texture2D(uBruit,p*.17).g*.3; c=mix(c,mix(uNs,uNl,.6),smoothstep(1.-uCouv,1.25-uCouv,n)*.8*step(0.,d.y));',
