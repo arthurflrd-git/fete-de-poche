@@ -48,7 +48,20 @@ Chaque image peinte par le jeu existait en double : dans la carte graphique, et 
 - Si la carte graphique redémarre, les images n'existent plus nulle part : le décor est repeint derrière l'écran de chargement (environ 3 s).
 - Changer de région libère tout ce qui n'est pas partagé. Personnages, véhicules et ciel sont partagés et gardés.
 
-@@MESURES@@
+Mesures du 26 décembre 2026 (GeForce GT 710, qualité moyenne, avant et après cette étape) :
+
+| | Avant | Après |
+|---|---|---|
+| Mémoire de la page, ville complète | 387 Mo | 199 Mo |
+| dont copies des images | 211 Mo | 23 Mo |
+| dont JavaScript | 110 Mo | 71 Mo |
+| Textures sur la carte graphique | 291 Mo | 291 Mo |
+| Images par seconde en traversant | 54,6 | 54,7 |
+| Jouable | 5,9 s | 5,9 s |
+| Processeur ÷4 : jouable | 19,4 s | 18,6 s |
+| Écran de téléphone, processeur ÷4 : jouable | 15,4 s | 16,1 s |
+
+Les écarts de vitesse sont dans le bruit de mesure (médiane de 3 passages, 2 pour le processeur ralenti). Trois allers-retours entre deux régions : aucune accumulation.
 
 Outils :
 
