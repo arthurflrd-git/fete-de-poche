@@ -117,7 +117,7 @@ body.touch .prompt { bottom: auto; top: calc(var(--sat) + 190px); font-size: 15p
 .envol #t-weapon, .envol #t-attack, .envol #t-nitro, .envoile #t-enter { display: none; } /* en l'air : descendre + sauter ou larguer */
 .envol #t-sprint { width: 92px; height: 92px; right: 0; bottom: 0; font-size: 15px; background: radial-gradient(circle at 35% 30%, #A8F8FF, #2EC4D6 60%, #146B7A); color: var(--ink); text-shadow: none; }
 .envol #t-enter { right: 104px; bottom: 12px; }
-.tb.small { width: 52px; height: 52px; right: 96px; bottom: 96px; font-size: 13px; }
+.tb.small { width: 52px; height: 52px; right: 96px; bottom: 96px; font-size: 10px; padding: 0; line-height: 1.15; letter-spacing: -.2px; white-space: pre-line; text-align: center; }
 
 /* ---------- notifications ---------- */
 .toasts { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(96px + var(--sab)); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: min(520px, calc(100vw - 24px)); }

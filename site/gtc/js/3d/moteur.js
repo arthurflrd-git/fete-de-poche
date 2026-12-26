@@ -84,7 +84,7 @@ var GTC3D = (function () {
     return dist;
   }
   /* Gros véhicules entre le joueur et la caméra : hauteur du modèle (mesurée sur la 3D), 0 = trop bas pour gêner. Le char-crabe déborde de son emprise. */
-  var HAUT_VEH = { camion: 30, van: 22.5, swat: 32, yacht: 35 }, HAUT_LOOK = { depanneuse: 33, toupie: 31, crabe: 37, fanfare: 37.5, aquarium: 35.5, ambulance: 25 };
+  var HAUT_VEH = { camion: 30, van: 22.5, swat: 32, yacht: 35 }, HAUT_LOOK = { depanneuse: 33, benne: 30.6, toupie: 31, crabe: 37, fanfare: 37.5, aquarium: 35.5, ambulance: 25 };
   /* Pente de la caméra (hauteur / recul) nécessaire pour voir le joueur par-dessus les gros véhicules placés derrière lui, 0 si rien ne gêne.
    * L'emprise est allongée dans le sens de la marche : la caméra réagit avant l'arrivée du véhicule. Aucune allocation. */
   function penteVehicules(st, pc, ox, oy, oh, yaw, dist) {

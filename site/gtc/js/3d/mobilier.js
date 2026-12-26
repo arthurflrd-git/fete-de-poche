@@ -158,11 +158,11 @@ GTC3D.parties.mobilier = function (ctx) {
   /* ================= matériaux ================= */
   var U = { uT: { value: 0 }, uFeux: { value: 0 }, uNuit: { value: 0 }, uVent: { value: 1 }, uCible: { value: new THREE.Vector4() }, uOeil: { value: new THREE.Vector3() }, uJour: { value: 1 }, uMouille: { value: 0 } };
   function unis(sh) { for (var k in U) sh.uniforms[k] = U[k]; }
-  /* Un objet entier s'efface net, sans trame, à moins de 44 unités de la caméra ou quand il coupe la ligne caméra-joueur.
+  /* Un objet entier s'efface net, sans trame, à moins de 54 unités de la caméra ou quand il coupe la ligne caméra-joueur.
    * (uCible : position du joueur, w = 1 si elle compte ; uOeil : la caméra, que three ne transmet pas aux matériaux Lambert). Son ombre portée reste. */
   var EFFACE_V = [
     '#ifdef USE_INSTANCING', '{ vec3 o = instanceMatrix[3].xyz, c = uOeil; float e = length(instanceMatrix[1].xyz), top = o.y + aH.x * e; vec2 q = o.xz - c.xz;',
-    ' float g = step(44., length(vec3(q.x, c.y - clamp(c.y, o.y, top), q.y)));',
+    ' float g = step(54., length(vec3(q.x, c.y - clamp(c.y, o.y, top), q.y)));',
     ' if (uCible.w > .5) { vec2 v = uCible.xz - c.xz; float l = max(length(v), 1.); v /= l; float s = dot(q, v), ligne = mix(c.y, uCible.y, clamp(s / l, 0., 1.));',
     '  if (s > 0. && s < l && top > ligne - 3. && o.y < ligne) g = min(g, max(step(3., abs(q.x * v.y - q.y * v.x) - .3 * aH.y * e), step(l - 7., s))); }',
     ' transformed *= g; }', '#endif'].join('\n');
@@ -176,7 +176,7 @@ GTC3D.parties.mobilier = function (ctx) {
         .replace('#include <color_vertex>', [
           'vColor = color; vEm = aX.x; float code = aX.y; float ax = 0.; vec2 orig = vec2(0.);',
           '#ifdef USE_INSTANCING', 'ax = abs(instanceMatrix[0].x) > abs(instanceMatrix[0].z) ? 0. : 12.; orig = instanceMatrix[3].xz;', '#endif',
-          '#ifdef USE_INSTANCING_COLOR', 'if (code > 29.5 && code < 30.5) vUv.x += floor(instanceColor.r * 8. + .5) * .125; else vColor *= mix(vec3(1.), instanceColor, aX.z);', '#endif',
+          '#ifdef USE_INSTANCING_COLOR', 'if (code > 29.5 && code < 31.5) vUv.x += floor(instanceColor.r * 8. + .5) * .125; else vColor *= mix(vec3(1.), instanceColor, aX.z);', '#endif',
           'if (code < .5) vEm *= uNuit;',
           'else if (code < 1.5) {}',
           'else if (code < 2.5) vEm *= smoothstep(.55, .6, fract(uT * .55 + orig.x * .013));',
@@ -184,6 +184,7 @@ GTC3D.parties.mobilier = function (ctx) {
           ' if (code < 10.5) on = step(11.4, u); else if (code < 11.5) on = step(9.4, u) * step(u, 11.4); else if (code < 12.5) on = step(u, 9.4); else { float pv = step(13., u) * step(u, 21.5); on = code < 13.5 ? 1. - pv : pv; }',
           ' vEm *= on; vColor *= mix(.22, 1., on); }',
           'else if (code > 19.5 && code < 21.5) vEm *= uNuit * (.35 + .65 * smoothstep(.35, .5, abs(fract((code - 20.) * 6. - uT * .22) - .5) * 2.));',
+          'else if (code > 30.5) vEm = -1.;', // dos d'un panneau : tôle nue, sans le dessin
           'else if (code > 29.5) vEm *= uNuit;'
         ].join('\n'))
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + [
@@ -193,7 +194,7 @@ GTC3D.parties.mobilier = function (ctx) {
         ].join('\n'));
       if (veg) sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\nvIndirectFront = vIndirectFront * 1.35 + vLightFront * .1; vLightFront *= .86;');
       sh.fragmentShader = (veg ? '#undef DOUBLE_SIDED\n' : '') + 'varying float vEm;\n' + sh.fragmentShader
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vEm;');
+        .replace('#include <emissivemap_fragment>', 'if (vEm < -.5) diffuseColor.rgb = vColor; totalEmissiveRadiance += diffuseColor.rgb * max(vEm, 0.);');
     };
     m.customProgramCacheKey = function () { return 'mobilier-' + genre + (instance ? 'i' : 's'); };
     return m;
@@ -307,7 +308,7 @@ GTC3D.parties.mobilier = function (ctx) {
     M.boite(-1.6, 21, 0, 2, 7.6, 4, lin('#262b31')); M.boite(-2.7, 25.2, 0, 0.3, 2.6, 2.4, ROUGE, { code: 13, emi: 2.8 }); M.boite(-2.7, 21.8, 0, 0.3, 2.6, 2.4, lin('#12a35c'), { code: 14, emi: 2.8 });
     M.plan(0.8, 62.4, 11, 16, 4, 0, A_RUE, BLANC, { code: 30, emi: 0.5 }); M.plan(0.5, 62.4, 11, 16, 4, PI, A_RUE, BLANC, { code: 30, emi: 0.5 }); return M.fin();
   }
-  function mPanneau() { var M = new Modele(); M.cyl(0, 0, 0, 0.6, 0.6, 27, 5, ALU, { ouvert: true }); M.plan(0.8, 26, 0, 11, 11, 0, A_PANNEAU, BLANC, { code: 30, emi: 0.22 }); M.plan(0.5, 26, 0, 11, 11, PI, A_PANNEAU, [0.12, 0.12, 0.13], { code: 30 }); return M.fin(); }
+  function mPanneau() { var M = new Modele(); M.cyl(0, 0, 0, 0.6, 0.6, 27, 5, ALU, { ouvert: true }); M.plan(0.8, 26, 0, 11, 11, 0, A_PANNEAU, BLANC, { code: 30, emi: 0.22 }); M.plan(0.5, 26, 0, 11, 11, PI, A_PANNEAU, [0.3, 0.32, 0.34], { code: 31 }); return M.fin(); }
   function mBanc() { // dossier vers -X, on s'assoit face à +X
     var M = new Modele(), k; for (k = -1; k <= 1; k += 2) { M.boite(0, 0, k * 8, 6, 0.7, 1, FONTE); M.boite(1.8, 0, k * 8, 0.8, 4.2, 1, FONTE); M.boite(-2.2, 0, k * 8, 0.8, 9, 1, FONTE, { rz: 0.12 }); M.boite(0, 5.8, k * 8, 5, 0.5, 0.9, FONTE); }
     for (k = 0; k < 4; k++) M.boite(-1.5 + k * 1.3, 4.1, 0, 1.05, 0.5, 20, fois(BOIS, 0.8 + (k % 2) * 0.25)); for (k = 0; k < 3; k++) M.boite(-2.6 - k * 0.22, 5.6 + k * 1.5, 0, 0.5, 1.15, 20, fois(BOIS, 0.95 - (k % 2) * 0.2), { rz: 0.12 }); return M.fin();
@@ -411,7 +412,7 @@ GTC3D.parties.mobilier = function (ctx) {
     l.push([s, d, bande]); return true;
   }
   function renversable(it, r, h, genre, liens) { if (it.omb) liens = (liens || []).concat([it.omb]); renv.push({ it: it, x: it.x, y: it.y, r: r, h: h, genre: genre, liens: liens || null, etat: 0, suiv: -1 }); }
-  var TV = [[1, 1, 0.92], [0.86, 0.98, 0.8], [1.08, 1, 0.75], [0.8, 0.9, 0.82], [1.15, 1.08, 0.7]], FL = [lin('#a05fd0'), lin('#e0608f'), lin('#d8402a'), lin('#ee9fc4'), lin('#8a5be0')];
+  var TV = [[1, 1, 0.92], [0.86, 0.98, 0.8], [1.08, 1, 0.75], [0.8, 0.9, 0.82], [1.15, 1.08, 0.7]], FL = [lin('#ab86b2'), lin('#d2708f'), lin('#c4583a'), lin('#e6a3c0'), lin('#a088b0')];
   function arbre(esp, x, y, s) {
     var a = alea() * 6.283, c = choix(TV), sol = ctx.solY(x, y), cl; sol = sol < 0 ? SOL : sol;
     if (esp === 'arbreB') c = choix(FL); cl = esp === 'arbreB' ? fois(c, 0.95) : [VH[0] * c[0] * 0.9, VH[1] * c[1] * 0.9, VH[2] * c[2] * 0.9];
@@ -605,7 +606,9 @@ GTC3D.parties.mobilier = function (ctx) {
 
   placer();
   ville.decos.forEach(function (d) { fixes.push(fixe = new Modele()); if (d.k === 'chimney') cheminee(d); else if (d.k === 'crane') { socleGrue(d); grues.push(d); } else if (d.k === 'phare') monterPhare(d); else if (d.k === 'wheel') monterRoue(d); else if (d.k === 'boat') bateaux.push(d); });
-  fixes.forEach(function (F) { if (!F.p.length) return; var m = new THREE.Mesh(F.fin(), MFIXE); m.name = 'mobilier-monument'; m.castShadow = m.receiveShadow = ctx.q.ombres; m.userData.ombre = 1; groupes.push(m); scene.add(m); }); // un par monument : éliminé hors champ
+  /* Regroupés par grands carrés de la ville : un seul appel pour les cheminées voisines, éliminé hors champ. */
+  var carres = {}; fixes.forEach(function (F) { if (!F.p.length) return; var k = Math.floor(F.p[0] / 1200) + ',' + Math.floor(F.p[2] / 1200), C = carres[k] || (carres[k] = new Modele()), d = C.p.length / 3, i; for (i = 0; i < F.p.length; i++) { C.p.push(F.p[i]); C.n.push(F.n[i]); C.c.push(F.c[i]); } for (i = 0; i < F.u.length; i++) C.u.push(F.u[i]); for (i = 0; i < F.x.length; i++) C.x.push(F.x[i]); for (i = 0; i < F.i.length; i++) C.i.push(d + F.i[i]); });
+  Object.keys(carres).forEach(function (k) { var m = new THREE.Mesh(carres[k].fin(), MFIXE); m.name = 'mobilier-monument'; m.castShadow = m.receiveShadow = ctx.q.ombres; m.userData.ombre = 1; groupes.push(m); scene.add(m); });
   var mPhare = new THREE.Mesh(fixe2.fin(), MFIXE); mPhare.userData.ombre = 0; groupes.push(mPhare); scene.add(mPhare);
   var iGrue = grues.length ? instances(mGrue(), grues.length, null, 0) : null, iBateau = bateaux.length ? instances(mBateau(), bateaux.length, null, 0) : null;
   grues.forEach(function (d, i) { var c = choix([lin('#a8322c'), lin('#1f6b8f'), lin('#2f7a56'), lin('#b8621a')]); iGrue.instanceColor.setXYZ(i, c[0], c[1], c[2]); }); bateaux.forEach(function (d, i) { var c = lin(d.c); iBateau.instanceColor.setXYZ(i, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); });
@@ -804,7 +807,7 @@ GTC3D.parties.mobilier = function (ctx) {
       if (p.geste === 'tambour') objet(17, p.x, h, p.y, a, PARA[p.id % 6]);
       if (p.acc === 'parapluie') objet(11, p.x, h, p.y, a, PARA[(p.id * 7) % 6]); else if (p.acc === 'colis') objet(12, p.x, h + Math.abs(Math.sin(U.uT.value * 7)) * 0.3, p.y, a); else if (p.acc === 'sac') objet(13, p.x, h, p.y, a); else if (p.acc === 'cabas') objet(14, p.x, h, p.y, a, CABAS[p.id % 3]); else if (p.acc === 'telephone') { if (p.geste) objet(19, p.x, h, p.y, a); }
       else if (p.acc === 'chien') {
-        q = chiens[p.id]; if (!q) q = chiens[p.id] = { x: p.x + sa * 8, y: p.y - ca * 8, a: a, v: 0, ph: 0, att: 0, col: POILS[p.id % 6], s: 0.8 + (p.id * 13 % 5) * 0.09, w: p.id % 7 };
+        q = chiens[p.id]; if (!q) q = chiens[p.id] = { x: p.x + sa * 8, y: p.y - ca * 8, a: a, v: 0, ph: 0, att: 0, col: POILS[p.id % 6], s: 0.6 + (p.id * 13 % 5) * 0.07, w: p.id % 7 };
         q.vu = tick; var gx = p.x + ca * (9 + Math.sin(U.uT.value * 0.7 + q.w) * 4) - sa * 6.5 - q.x, gy = p.y + sa * (9 + Math.sin(U.uT.value * 0.7 + q.w) * 4) + ca * 6.5 - q.y, gl = Math.sqrt(gx * gx + gy * gy), pas = 0;
         if (gl > 90) { q.x += gx; q.y += gy; } else if (gl > (q.att > 0.6 ? 7 : 2)) { pas = Math.min(gl, Math.max(24, gl * 3.2) * dt); q.x += gx / gl * pas; q.y += gy / gl * pas; approche(q, Math.atan2(gy, gx), dt * 8); q.att = 0; } else { q.att += dt; }
         q.v += ((dt > 0 ? pas / dt : 0) - q.v) * Math.min(1, dt * 10); q.ph += q.v * dt * 0.62; var assis = q.att > 1.4; bete(assis ? 4 : 1, q.x, ctx.solY(q.x, q.y), q.y, q.a, q.s, q.col, q.ph, Math.min(0.55, q.v * 0.014), assis ? 5 : 11);

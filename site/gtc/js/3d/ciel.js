@@ -332,9 +332,9 @@ GTC3D.parties.ciel = function (ctx) {
     '  float x=D*uDens; float f=1.-exp(-x*x); f=clamp(f+.1*exp(-max(vP.y,0.)*.03),0.,1.); vec3 d2=normalize(vec3(v.x,max(v.y,0.),v.z)); c=mix(c,cielBase(d2),f);',
     '  float nt=g==3.?max(uNuit,.35):smoothstep(.35,.95,uNuit); c+=em*nt*(1.-f*.8)*.95; gl_FragColor=vec4(c,1.);',
     '}'].join('\n');
-  /* Horizon découpé en 16 secteurs vus du centre de la ville : seuls ceux du champ sont dessinés. */
+  /* Horizon découpé en 8 secteurs vus du centre de la ville : seuls ceux du champ sont dessinés. */
   var triH = (function () {
-    var g = horizon(), p = g.attributes.position.array, NS = 16, sacs = [], mh = mat(VS_HOR, FS_HOR, { side: THREE.DoubleSide }), i, k; for (i = 0; i < NS; i++) sacs.push([]);
+    var g = horizon(), p = g.attributes.position.array, NS = 8, sacs = [], mh = mat(VS_HOR, FS_HOR, { side: THREE.DoubleSide }), i, k; for (i = 0; i < NS; i++) sacs.push([]);
     for (i = 0; i < p.length; i += 9) sacs[Math.floor((Math.atan2(p[i + 2] + p[i + 5] + p[i + 8] - 5472, p[i] + p[i + 3] + p[i + 6] - 5472) / PI + 1) / 2 * NS) % NS].push(i);
     sacs.forEach(function (l) {
       if (!l.length) return; var s = new THREE.BufferGeometry(), nm; for (nm in g.attributes) { var a = g.attributes[nm].array, b = new Float32Array(l.length * 9); for (k = 0; k < l.length; k++) b.set(a.subarray(l[k], l[k] + 9), k * 9); s.setAttribute(nm, new THREE.BufferAttribute(b, 3)); }
@@ -475,6 +475,8 @@ GTC3D.parties.ciel = function (ctx) {
       THREE.SphericalHarmonics3.getBasisAt(n.normalize(), base9); tot += w; for (k = 0; k < 9; k++) for (var c = 0; c < 3; c++) somme[k * 3 + c] += lu[o + c] * e * w * base9[k];
     }
     // éclairement = π × valeur lue (déjà lissée) ; on divise par le gain de chaque bande, réappliqué dans le shader
+    /* Ombres moins bleues : en plein jour, le ciel pur teintait la chaussée comme un néon. La nuit et le couchant gardent leurs couleurs. */
+    var jo = 0.8 * lisse(0.05, 0.3, U.uSol.value.y); for (k = 0; k < 9; k++) { var gm = somme[k * 3] * 0.3 + somme[k * 3 + 1] * 0.55 + somme[k * 3 + 2] * 0.15; somme[k * 3] += (gm * 1.03 - somme[k * 3]) * jo; somme[k * 3 + 1] += (gm - somme[k * 3 + 1]) * jo; somme[k * 3 + 2] += (gm * 1.02 - somme[k * 3 + 2]) * jo; }
     for (k = 0; k < 9; k++) sonde.sh.coefficients[k].set(somme[k * 3], somme[k * 3 + 1], somme[k * 3 + 2]).multiplyScalar(4 * PI / tot * PI / AL[k]);
   }
   function majEnv(vue, dt) {

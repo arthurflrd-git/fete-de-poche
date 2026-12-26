@@ -495,19 +495,35 @@ GTC3D.parties.persos = function (ctx) {
     'vec4 lire(float c) { return texture2D(tOs, vec2((c + 0.5) / ' + NTX + '.0, (aRang + 0.5) / ' + NTY + '.0)); }\n' +
     'void os() { float a = aOs.x * 3.0, b = aOs.y * 3.0; mA = lire(a); mB = lire(a + 1.0); mC = lire(a + 2.0); if (aOs.z > 0.001) { mA = mix(mA, lire(b), aOs.z); mB = mix(mB, lire(b + 1.0), aOs.z); mC = mix(mC, lire(b + 2.0), aOs.z); } }\n';
   var PLACE = 'vec4 pOs = vec4(position, 1.0); vec3 transformed = vec3(dot(mA, pOs), dot(mB, pOs), dot(mC, pOs));\n';
-  function habiller(m, cle, loin, lambert) {
+  /* Petites pièces (coiffures, accessoires, armes, garde-robe) : toutes dans une texture, 3 cases par sommet, par paquets de 64 triangles.
+   * Un exemplaire dessine un paquet (aPc = rang de la personne, premier sommet) : un seul appel de dessin pour toutes, quelles qu'elles soient. */
+  var PQ = 192, LPC = 384, MAXP = 900, pc = { h: 256, fin: 0, d: null, t: null, uH: { value: 256 } }; pc.d = new Float32Array(LPC * pc.h * 4);
+  pc.t = new THREE.DataTexture(pc.d, LPC, pc.h, THREE.RGBAFormat, THREE.FloatType); pc.t.magFilter = pc.t.minFilter = THREE.NearestFilter; pc.t.generateMipmaps = false;
+  function ranger(g) { // copie une géométrie dans la texture ; rend [premier sommet, nombre de paquets]
+    var I = g.index.array, P = g.attributes.position.array, N = g.attributes.normal.array, O = g.attributes.aOs.array, C = g.attributes.aTon.array, nb = Math.ceil(I.length / PQ), d0 = pc.fin, k, o, i; pc.fin += nb * PQ;
+    if (pc.fin * 3 > LPC * pc.h) { while (pc.fin * 3 > LPC * pc.h) pc.h *= 2; var q = new Float32Array(LPC * pc.h * 4); q.set(pc.d); pc.d = q; pc.t.image = { data: q, width: LPC, height: pc.h }; pc.uH.value = pc.h; }
+    for (k = 0; k < I.length; k++) { i = I[k]; o = (d0 + k) * 12; pc.d[o] = P[i * 3]; pc.d[o + 1] = P[i * 3 + 1]; pc.d[o + 2] = P[i * 3 + 2]; pc.d[o + 3] = C[i * 2]; pc.d[o + 4] = N[i * 3]; pc.d[o + 5] = N[i * 3 + 1]; pc.d[o + 6] = N[i * 3 + 2]; pc.d[o + 7] = C[i * 2 + 1]; pc.d[o + 8] = O[i * 3]; pc.d[o + 9] = O[i * 3 + 1]; pc.d[o + 10] = O[i * 3 + 2]; }
+    pc.t.needsUpdate = true; return [d0, nb];
+  }
+  function LOC(s) { return s.replace(/\bposition\b/g, 'posL').replace(/\bnormal\b/g, 'norL'); } // sommet lu dans la texture ; pas de #define : les lampes de three ont aussi un champ « position »
+  var TETE_P = 'attribute vec2 aPc; uniform highp sampler2D tPc; uniform float uPcH; float aRang; vec3 aOs, posL, norL; vec2 aTon;\n' +
+    'void deballer() { aRang = aPc.x; float k = (aPc.y + position.x) * 3.0, y = floor(k / ' + LPC + '.0), x = k - y * ' + LPC + '.0; y = (y + 0.5) / uPcH; vec4 a = texture2D(tPc, vec2((x + 0.5) / ' + LPC + '.0, y)), b = texture2D(tPc, vec2((x + 1.5) / ' + LPC + '.0, y)); posL = a.xyz; norL = b.xyz; aTon = vec2(a.w, b.w); aOs = texture2D(tPc, vec2((x + 2.5) / ' + LPC + '.0, y)).xyz; }\n' +
+    LOC(TETE_V).replace(/^attribute[^;]*;\s*attribute[^;]*;\s*attribute[^;]*;/, '').replace('void os() {', 'void os() { deballer();');
+  function habiller(m, cle, loin, lambert, petit) {
+    var L0 = petit ? LOC : function (s) { return s; };
     m.onBeforeCompile = function (sh) {
-      sh.uniforms.tOs = { value: tex };
-      sh.vertexShader = TETE_V + 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec2 vInfo;\n' +
+      sh.uniforms.tOs = { value: tex }; if (petit) { sh.uniforms.tPc = { value: pc.t }; sh.uniforms.uPcH = pc.uH; }
+      sh.vertexShader = (petit ? TETE_P : TETE_V) + 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec2 vInfo;\n' +
         'vec4 fixe(float s) { return s < 10.5 ? vec4(0.62, 0.6, 0.56, 0.6) : s < 11.5 ? vec4(0.016, 0.016, 0.02, 0.5) : s < 12.5 ? vec4(0.06, 0.065, 0.08, 0.3) : s < 13.5 ? vec4(0.3, 0.14, 0.05, 0.55) : s < 14.5 ? vec4(0.62, 0.36, 0.06, 0.3) : s < 15.5 ? vec4(0.012, 0.02, 0.035, 0.12) : s < 16.5 ? vec4(0.35, 0.62, 0.8, 0.4) : vec4(0.48, 0.02, 0.025, 0.35); }\n' + sh.vertexShader
-        .replace('#include <beginnormal_vertex>', 'os(); vec3 objectNormal = normalize(vec3(dot(mA.xyz, normal), dot(mB.xyz, normal), dot(mC.xyz, normal)));')
-        .replace('#include <begin_vertex>', PLACE +
+        .replace('#include <beginnormal_vertex>', L0('os(); vec3 objectNormal = normalize(vec3(dot(mA.xyz, normal), dot(mB.xyz, normal), dot(mC.xyz, normal)));'))
+        .replace('#include <begin_vertex>', L0(PLACE +
           'vec4 pl0 = lire(54.0), pl1 = lire(55.0), pl2 = lire(56.0); float sl = aTon.x; vec4 cl = sl > 17.5 ? vec4(lire(46.0 + sl).rgb, 0.6) : sl > 9.5 ? fixe(sl) : vec4(lire(54.0 + sl).rgb, sl < 0.5 ? 0.62 : sl < 3.5 ? 0.88 : sl < 5.5 ? 0.6 : sl < 7.5 ? 0.7 : 0.25);\n' +
+          (loin ? 'if (sl > 2.5 && sl < 3.5 && pl0.a > 0.5 && position.y < 5.5) cl.rgb = pl0.rgb; if (sl < 0.5 && lire(57.0).a > 0.5 && abs(position.z) > 1.2 && position.y > 7.4 && position.y < 13.0) cl.rgb = pl1.rgb;\n' : '') + // de loin : mollets nus en short, manches longues
           'vTon = cl.rgb * aTon.y; vTon2 = pl2.rgb * aTon.y; vLoc = position; vInfo = vec2(abs(sl - 1.0) < 0.5 ? pl2.a : 0.0, cl.a);\n' +
-          (loin ? 'if (pl1.a > 0.5) transformed = vec3(0.0, -9000.0, 0.0);\n' : ''));
+          (loin ? 'if (pl1.a > 0.5) transformed = vec3(0.0, -9000.0, 0.0);\n' : '')));
       sh.fragmentShader = 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec2 vInfo;\n' + sh.fragmentShader
         .replace('#include <color_fragment>',
-          'float mo = floor(vInfo.x + 0.5), mq = 0.0; vec3 tt = vTon;\n' + (loin ? '' :
+          'float mo = floor(vInfo.x + 0.5), mq = 0.0; vec3 tt = vTon;\n' + (
           'if (mo > 0.5) {\n' +
           ' if (mo < 1.5) mq = smoothstep(0.42, 0.5, abs(fract(vLoc.y * 0.95) - 0.5) + 0.21);\n' +
           ' else if (mo < 2.5) { vec2 u = vec2(atan(vLoc.z, vLoc.x) * 1.9 + vLoc.z * 0.2, vLoc.y * 1.05); vec2 c = fract(u + vec2(0.0, 0.5 * mod(floor(u.x), 2.0))) - 0.5; float an = atan(c.y, c.x); mq = 1.0 - smoothstep(0.0, 0.05, length(c) - 0.24 - 0.12 * cos(an * 5.0)); }\n' +
@@ -525,6 +541,7 @@ GTC3D.parties.persos = function (ctx) {
     m.customProgramCacheKey = function () { return 'gtc-persos-' + cle; }; return m;
   }
   var matN = habiller(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }), 'n', false), matB = habiller(new THREE.MeshLambertMaterial({}), 'b', false, true);
+  var matNp = habiller(new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }), 'np', false, false, true), matBp = habiller(new THREE.MeshLambertMaterial({}), 'bp', false, true, true);
   var matL = habiller(new THREE.MeshLambertMaterial({}), 'l', true, true), matO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   matO.onBeforeCompile = function (sh) { sh.uniforms.tOs = { value: tex }; sh.vertexShader = TETE_V + sh.vertexShader.replace('#include <begin_vertex>', 'os();\n' + PLACE); };
   matO.customProgramCacheKey = function () { return 'gtc-persos-ombre'; };
@@ -532,10 +549,16 @@ GTC3D.parties.persos = function (ctx) {
   /* ================= pièces ================= */
   var pieces = [], IDX = {};
   function forme(p, fin) { // construite au premier besoin, une fois par finesse
-    if (!p.f[fin]) { DET = fin ? 1 : 0.64; p.f[fin] = p.faire(); p.f[fin].setAttribute('aRang', p.r); p.f[fin].instanceCount = 0; DET = 1; }
-    p.g = p.m.geometry = p.f[fin];
+    if (!p.f[fin]) { DET = fin ? 1 : 0.64; p.f[fin] = p.faire(); if (p.petit) { var T3 = p.f[fin].index.count / 3; p.f[fin] = ranger(p.f[fin]); p.f[fin].tri = T3; } else { p.f[fin].setAttribute('aRang', p.r); p.f[fin].instanceCount = 0; } DET = 1; }
+    p.g = p.f[fin]; if (!p.petit) p.m.geometry = p.g;
   }
-  function piece(nom, faire, mat, tard) { // tard : construite quand quelqu'un la porte
+  var petits = (function () { // l'appel unique des petites pièces
+    var g = new THREE.InstancedBufferGeometry(), v = new Float32Array(PQ * 3), k, a = new THREE.InstancedBufferAttribute(new Float32Array(MAXP * 2), 2); for (k = 0; k < PQ; k++) v[k * 3] = k; a.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', new THREE.BufferAttribute(v, 3)); g.setAttribute('aPc', a); g.instanceCount = 0;
+    var m = new THREE.Mesh(g, matNp); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.receiveShadow = true; m.name = 'persos-petits'; scene.add(m); return { m: m, g: g, a: a, t: a.array, n: 0 };
+  })();
+  function piece(nom, faire, mat, tard, petit) { // tard : construite quand quelqu'un la porte
+    if (petit) { IDX[nom] = pieces.length; var pp = { petit: true, nom: nom, g: null, n: 0, f: [null, null], faire: faire }; pieces.push(pp); if (!tard) forme(pp, ctx.q.niveau > 1 ? 1 : 0); return; }
     var rang = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); rang.setUsage(THREE.DynamicDrawUsage);
     var m = new THREE.Mesh(undefined, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.receiveShadow = true; m.castShadow = false; m.name = 'persos-' + nom; scene.add(m);
     IDX[nom] = pieces.length; var p = { m: m, g: null, r: rang, a: rang.array, n: 0, f: [null, null], faire: faire }; pieces.push(p); if (!tard) forme(p, ctx.q.niveau > 1 && nom !== 'simple' ? 1 : 0);
@@ -544,8 +567,8 @@ GTC3D.parties.persos = function (ctx) {
   piece('simple', faireSimple, matL); pieces[0].m.castShadow = true; pieces[0].m.customDepthMaterial = matO;
   piece('tete', faireTete, matN); piece('tshirt', faireTshirt, matN); piece('chemise', faireChemise, matN); piece('veste', faireVeste, matN); piece('robe', faireRobe, matN); piece('uniforme', faireUniforme, matN); piece('gilet', faireGilet, matN);
   piece('pantalon', fairePantalon, matN); piece('short', faireShort, matN);
-  Object.keys(COIFFES).forEach(function (k) { piece(k, viaGeo(COIFFES[k]), matN); }); Object.keys(OBJETS).forEach(function (k) { piece(k, viaGeo(OBJETS[k]), matN); });
-  Object.keys(GARDE).forEach(function (k) { piece(k, viaGeo(GARDE[k]), matN, true); });
+  Object.keys(COIFFES).forEach(function (k) { piece(k, viaGeo(COIFFES[k]), null, false, true); }); Object.keys(OBJETS).forEach(function (k) { piece(k, viaGeo(OBJETS[k]), null, false, true); });
+  Object.keys(GARDE).forEach(function (k) { piece(k, viaGeo(GARDE[k]), null, true, true); });
   /* tache de contact sous les pieds */
   var tacheM = (function () {
     var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), d = x.createRadialGradient(32, 32, 2, 32, 32, 31); d.addColorStop(0, 'rgba(0,0,0,.5)'); d.addColorStop(0.45, 'rgba(0,0,0,.3)'); d.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = d; x.fillRect(0, 0, 64, 64);
@@ -917,12 +940,12 @@ GTC3D.parties.persos = function (ctx) {
       data[q] = a; data[q + 1] = c; data[q + 2] = d; data[q + 3] = M[m + 3] - a * REPOS[b * 3] - c * REPOS[b * 3 + 1] - d * REPOS[b * 3 + 2];
     }
     o += NOS * 12; for (b = 0; b < 56; b++) data[o + b] = A.pal[b];
-    data[o + 7] = proche ? 1 : 0; if (yeux) for (b = 0; b < 3; b++) data[o + 32 + b] = data[o + 36 + b] = A.pal[b] * 0.72; // paupières fermées
+    data[o + 7] = proche ? 1 : 0; data[o + 3] = A.bas === 'short' && A.haut !== 'robe' ? 1 : 0; data[o + 15] = MANCHES[A.haut] ? 1 : 0; if (yeux) for (b = 0; b < 3; b++) data[o + 32 + b] = data[o + 36 + b] = A.pal[b] * 0.72; // paupières fermées
   }
 
   /* ================= suivi des personnes ================= */
   var etats = {}, actifs = [], nA = 0, image = 0, n = 0, menage = 0, camM = ctx.camera.matrixWorldInverse.elements, ct = tacheM.instanceMatrix.array;
-  var OPT = { assis: 0, arme: 0, vise: 0, h: 0, tan: 0, rou: 0 }, SEUIL = 700, Eme = null, K = { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 };
+  var OPT = { assis: 0, arme: 0, vise: 0, h: 0, tan: 0, rou: 0 }, SEUIL = 700, SEUIL2 = 360, MANCHES = { veste: 1, uniforme: 1, gilet: 1, sweat: 1, doudoune: 1, manteau: 1, fanfare: 1 }, Eme = null, K = { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 };
   function etat(id, genre, p, x, y, a) {
     var E = etats[id];
     if (!E || E.genre !== genre || E.app.col !== p.col || (p.skin && E.app.skin !== p.skin)) {
@@ -932,7 +955,10 @@ GTC3D.parties.persos = function (ctx) {
     } else if (E.app.tenue !== (p.tenue || null)) E.app = apparence(id, genre, p); // changement de tenue : la pose continue
     return E;
   }
-  function ajouter(i, rg) { var p = pieces[i]; if (!p.g) forme(p, ctx.q.niveau > 1 ? 1 : 0); p.a[p.n++] = rg; }
+  function ajouter(i, rg) {
+    var p = pieces[i]; if (!p.g) forme(p, ctx.q.niveau > 1 ? 1 : 0); if (!p.petit) { p.a[p.n++] = rg; return; }
+    p.n++; for (var k = 0; k < p.g[1] && petits.n < MAXP; k++) { var o = petits.n++ * 2; petits.t[o] = rg; petits.t[o + 1] = p.g[0] + k * PQ; }
+  }
   function placer(vue, id, genre, p, x, y, a, o) {
     if (n >= MAX) return null;
     var ddx = x - vue.x, ddy = y - vue.y, d2 = ddx * ddx + ddy * ddy; if (d2 > TRES_LOIN * TRES_LOIN) return null;
@@ -973,11 +999,12 @@ GTC3D.parties.persos = function (ctx) {
     var hy = E.h + 9, ez = camM[2] * x + camM[6] * hy + camM[10] * y + camM[14], ex = camM[0] * x + camM[4] * hy + camM[8] * y + camM[12], ey = camM[1] * x + camM[5] * hy + camM[9] * y + camM[13], prof = -ez;
     var vis = prof > -14 && Math.abs(ex) < Math.max(0, prof) * tanX + 26 && Math.abs(ey) < Math.max(0, prof) * tanY + 26, ombre = d2 < 810000 && ctx.q.ombres; if (!vis && !ombre) return E;
     calculer(E, A, o, dt, film ? film.t : vue.reel);
-    var dcam = Math.sqrt(ex * ex + ey * ey + ez * ez), proche = dcam < SEUIL, rg = n++; ecrire(rg, A, proche || !vis, E.sol > 0.85 && !E.releve || E.clin < 0.11, Math.min(1, Math.max(E.g.combat, E.g.arme, E.g.garde * 0.6, doux((E.v - 70) / 50) * 0.8)));
+    var dcam = Math.sqrt(ex * ex + ey * ey + ez * ez), proche = dcam < SEUIL, loin2 = proche && dcam > SEUIL2 && !film && !E.arme && genre !== 'joueur', rg = n++; ecrire(rg, A, proche && !loin2 || !vis, E.sol > 0.85 && !E.releve || E.clin < 0.11, Math.min(1, Math.max(E.g.combat, E.g.arme, E.g.garde * 0.6, doux((E.v - 70) / 50) * 0.8)));
     ajouter(0, rg);
     /* Trop près de l'objectif : la personne entière s'efface net (son ombre reste), sans trame ni clignotement grâce à l'écart entre les deux seuils. */
     k = film ? 2 : genre === 'joueur' ? 15 : dcam < 34 && Math.abs(ex) < 7 && Math.abs(ey) < 9 ? 30 : 11; E.cache = dcam < (E.cache ? k + 4 : k);
-    if (vis && proche && !E.cache) {
+    if (vis && loin2) { ajouter(A.ic, rg); if (A.haut === 'robe') ajouter(A.ih, rg); } // moins de 35 pixels : corps simple, coiffure et robe gardées
+    else if (vis && proche && !E.cache) {
       ajouter(1, rg); ajouter(A.ih, rg); ajouter(A.ib, rg); ajouter(A.ic, rg); if (dcam < 420) for (k = 0; k < A.objs.length; k++) ajouter(A.objs[k], rg);
       if (E.g.tel > 0.3 && dcam < 420) ajouter(iTel, rg); if (E.arme && E.g.arme > 0.4) ajouter(E.arme === 5 && E.g.vise > 0.55 && E.recul < 0.25 ? iTendu : iArme[E.arme], rg);
       if (film && p.parle && dcam < 260) { q = Math.sin(film.t * 17 + E.r * 9) + Math.sin(film.t * 10.3); if (q > -0.35) ajouter(q > 0.6 ? iB2 : iB1, rg); }
@@ -995,7 +1022,7 @@ GTC3D.parties.persos = function (ctx) {
   function tenueDe(st, id) { var j = st.coop && st.coop.players && st.coop.players[id], t = j && j.s && j.s.garde && j.s.garde.t, m = tenues[id]; if (!t) return null; if (!m || m.t !== t) m = tenues[id] = { t: t, v: BetonScene.code(t) === BetonScene.CODE0 ? null : t }; return m.v; }
   function maj(vue) {
     var st = vue.st, i, p, o; if (!st) return; var rt = st.rt, cam = ctx.camera, moi = st.player;
-    image++; n = nT = nA = nB = 0; for (i = 0; i < pieces.length; i++) pieces[i].n = 0;
+    image++; n = nT = nA = nB = petits.n = 0; for (i = 0; i < pieces.length; i++) pieces[i].n = 0;
     tanY = Math.tan(cam.fov * PI / 360); tanX = tanY * cam.aspect; MOI.col = rt.myCol || '#FF3D8B'; MOI.roule = moi.car ? 0 : moi.roule || 0; MOI.ra = moi.ra; MOI.tenue = st.garde ? st.garde.t : null; Eme = null;
     /* Tournage (partie « cinema ») : acteurs placés par la mise en scène, animés en temps réel même quand le jeu est en pause. */
     var film = ctx.tournage; if (film && !film.actif) film = null;
@@ -1017,7 +1044,8 @@ GTC3D.parties.persos = function (ctx) {
       if (ge === 'gang' && etats[p.id] && etats[p.id].genre === 'guard') ge = 'guard'; // un gardien alerté garde sa tenue
       placer(vue, p.id, ge, p, p.x, p.y, p.a || 0, rang(OPT, p.assis ? 6 : 0, ar, p.vise ? 1 : 0, p.assis ? ctx.solY(p.x, p.y) + 3.4 : 0)); // client d'une terrasse : posé sur sa chaise
     }
-    for (i = 0; i < pieces.length; i++) { p = pieces[i]; p.m.visible = p.n > 0; if (p.g) p.g.instanceCount = p.n; if (p.n) { p.r.updateRange.count = p.n; p.r.needsUpdate = true; } }
+    petits.g.instanceCount = petits.n; petits.m.visible = petits.n > 0; if (petits.n) { petits.a.updateRange.count = petits.n * 2; petits.a.needsUpdate = true; }
+    for (i = 0; i < pieces.length; i++) { p = pieces[i]; if (p.petit) continue; p.m.visible = p.n > 0; if (p.g) p.g.instanceCount = p.n; if (p.n) { p.r.updateRange.count = p.n; p.r.needsUpdate = true; } }
     ballesM.count = nB; ballesM.visible = nB > 0; if (nB) ballesM.instanceMatrix.needsUpdate = true;
     if (n) tex.needsUpdate = true; tacheM.count = nT; tacheM.visible = nT > 0; tacheM.material.opacity = ctx.q.ombres ? 0.6 : 1; tacheM.instanceMatrix.needsUpdate = true;
     if (++menage > 90) { menage = 0; for (var id in etats) if (image - etats[id].vu > 60) delete etats[id]; }
@@ -1037,8 +1065,8 @@ GTC3D.parties.persos = function (ctx) {
     else if (k === 'wasted') { E = etats.moi; if (E) { E.sol = 1; E.releve = true; E.koSens = 1; } } // se relève devant l'hôpital
   }
   function qualite(q) {
-    SEUIL = [260, 700, 950][q.niveau]; var m = q.niveau ? matN : matB, i; for (i = 1; i < pieces.length; i++) { pieces[i].m.material = m; if (pieces[i].g) forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
+    SEUIL = [260, 700, 950][q.niveau]; SEUIL2 = [330, 360, 540][q.niveau]; var m = q.niveau ? matN : matB, i; petits.m.material = q.niveau ? matNp : matBp; for (i = 1; i < pieces.length; i++) { if (!pieces[i].petit) pieces[i].m.material = m; if (pieces[i].g) forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
   }
   qualite(ctx.q);
-  return { maj: maj, evenement: evenement, qualite: qualite, etat: function (id) { var e = etats[id]; return e ? { tel: e.app.tel, haut: e.app.haut, coiffe: e.app.coiffe, tenue: e.app.tenue, v: e.v, sol: e.sol } : null; }, bilan: function () { var r = {}; pieces.forEach(function (p) { r[p.m.name] = [p.g ? p.g.index.count / 3 : 0, p.n]; }); return { personnes: n, pieces: r }; } };
+  return { maj: maj, evenement: evenement, qualite: qualite, etat: function (id) { var e = etats[id]; return e ? { tel: e.app.tel, haut: e.app.haut, coiffe: e.app.coiffe, tenue: e.app.tenue, v: e.v, sol: e.sol } : null; }, bilan: function () { var r = {}; pieces.forEach(function (p) { r[p.petit ? 'persos-' + p.nom : p.m.name] = [p.g ? p.petit ? p.g.tri : p.g.index.count / 3 : 0, p.n]; }); return { personnes: n, pieces: r }; } };
 };

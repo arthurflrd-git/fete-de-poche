@@ -537,7 +537,7 @@ var BetonUI = (function () {
     $('t-sprint').textContent = st.player.para ? 'Plonger' : enVol() ? 'Descendre' : myCar() ? 'Frein' : 'Sprint';
     var w = A.WEAPONS[st.player.weapon] || A.WEAPONS.poings, ammo = w.ammo ? ' · ' + (st.player.ammo[w.ammo] || 0) : '';
     $('weapon-chip').textContent = w.n + ammo;
-    $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 6);
+    $('t-weapon').textContent = ({ smg: 'Rafale', confettis: 'Confetti', ventouses: 'Arc' }[st.player.weapon] || w.n) + (w.ammo ? '\n' + (st.player.ammo[w.ammo] || 0) : '');
     var enTuto = !st.tuto.done && !(st.story && st.story.active) && !st.job; if (enTuto && !tutoVu) showTuto(); tutoVu = enTuto; // une mission lancée pendant le tutoriel passe devant
     if (!enTuto) {
       var stt = X.storyText(st), jt = X.jobText(st), mt = A.missionText(st), tw = st.turf && (st.turf.war || st.turf.atk);
