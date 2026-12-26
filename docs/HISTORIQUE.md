@@ -6,6 +6,12 @@
 - **Commandes** : souris pour regarder, clic droit pour viser, V pour la caméra, Ctrl, X ou double Sprint pour rouler ; au doigt, glisser pour regarder.
 - **Contenu** : actes IV et V (27 missions en tout, 2 fins), 8 rencontres de rue, 5 activités, 2 armes, 34 succès. Le pourcentage de progression des anciennes parties baisse, car il y a plus à faire.
 - **Son** : 6 radios, moteurs par véhicule, volumes réglables. Radio Mouette passe du reggae à l'électro-latine ; Béton 8-Bit devient Béton Brut (hip-hop).
+- **Île Bigorne** : village, plage, piste et observatoire ; deux engins volants, parachute, 12 tremplins, 3 activités et 3 missions.
+- **Rue** : feux et priorités respectés par le trafic, passants à toute heure, marché, concert, livreurs, chiens et chats.
+- **Mise en scène** : dialogues filmés, garde-robe (59 articles), mode photo (6 filtres, 10 défis ; l'image reste sur l'appareil).
+- **Usine et plan de défense en 3D** : mêmes règles. Au doigt, un doigt déplace la machine tenue et la pose se fait au lever ; deux doigts déplacent la vue.
+- **Début de partie** : voiture et tremplin dès les premières secondes, bandeau « À suivre », suggestions désactivables, police plus douce jusqu'à la fin de la mission 2. Le tutoriel est plus long qu'avant.
+- **Coop** : seules les valeurs changées sont envoyées, environ 35 Ko/s par invité au lieu de 125.
 - **Corrigé** : hôte de coop figé en changeant d'onglet, voiture bloquée par une autre, courses trop dures.
 - Conception : `docs/2026-12-25-gtc-3d-design.md`. Photos : `tools/photo-gtc.js`. Essais : `tests/gtc3d.e2e.js` (`--ips` pour la fluidité).
 
