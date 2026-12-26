@@ -362,7 +362,7 @@ var BetonUI = (function () {
     var pcS = myCar() ? st.rt.playerCar : null, ppS = V.playerPos(st), sonI = sonInfo;
     sonI.type = pcS ? pcS.type : null; sonI.skid = !!(pcS && pcS.skid); sonI.boost = !!(pcS && pcS.boost > 0); sonI.freine = !!(pcS && pcS.brk);
     sonI.nuit = Math.min(1, V.light(st.clock).dark / 0.55); sonI.pluie = st.weather ? X.weatherFx(st).rain || 0 : 0; sonI.x = ppS.x; sonI.y = ppS.y;
-    sonI.heli = !!st.rt.heli; sonI.pause = paused; sonI.interieur = !!st.rt.inside || !!fOpen;
+    sonI.heli = !!st.rt.heli; sonI.para = !!st.player.para; sonI.alt = sonI.para ? 60 : pcS ? V.vol(pcS) : 0; sonI.gaz = pcS && V.CARS[pcS.type].vol ? (sonI.freine ? 0.25 : 0.75) : null; sonI.pause = paused; sonI.interieur = !!st.rt.inside || !!fOpen;
     S.loops(paused ? 0 : A.stars(st), pcS ? pcS.v : 0, !paused && !!pcS && !fOpen, sonI);
   });
 

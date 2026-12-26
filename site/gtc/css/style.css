@@ -636,3 +636,7 @@ body.vue3d .sun { display: none; }
   .ph-haut { top: calc(20px + var(--sat)); } .ph-bas { left: calc(150px + var(--sal)); bottom: calc(50px + var(--sab)); } .ph-clic { bottom: calc(52px + var(--sab)); width: 66px; height: 66px; } body.touch .ph-joy { bottom: calc(54px + var(--sab)); } body.touch .ph-alt { bottom: calc(128px + var(--sab)); right: calc(40px + var(--sar)); } .ph-aide { top: calc(70px + var(--sat)); } .ph-carte img { max-height: 52dvh; } .bilan { padding: 10px 14px; } .bilan dl div { padding: 3px 0; } .moment { padding-bottom: 7vh; } }
 /* réglage de l'appareil « réduire les animations » */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } .voile { display: none; } .ph-aide, .bilan u { animation: none !important; } }
+/* Vol au téléphone : altitude sous la vitesse, « Descendre » tient dans son rond ; usine : les messages passent sous le succès. */
+@media (max-width: 560px) and (orientation: portrait) { .district.vol { left: 12px; top: calc(222px + var(--sat)); transform: none; font-size: 15px; } }
+body.touch.envol #t-sprint, .envol #t-sprint { font-size: 13px; letter-spacing: -.2px; }
+body.infac.avec-suc .toasts, body.touch.infac.avec-suc .toasts { bottom: auto; top: calc(20% + 92px + var(--sat)); }

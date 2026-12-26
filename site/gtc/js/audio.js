@@ -680,6 +680,9 @@ var BetonAudio = (function () {
     sport: { cyl: 6, fb: 170, r0: 0.3, r1: 2.2, fo: [[105, 58, 0.9], [360, 150, 0.75], [860, 300, 0.35]], br: 0.12, ir: 0.16, vmax: 370, rap: [0.19, 0.33, 0.5, 0.7, 0.88, 1.1], v: 0.15, cl: 3000, sif: 0.012, ret: 0.4 },
     moto: { cyl: 4, fb: 150, r0: 0.34, r1: 2.35, fo: [[150, 75, 0.9], [480, 190, 0.7], [1050, 380, 0.3]], br: 0.12, ir: 0.22, vmax: 355, rap: [0.24, 0.4, 0.57, 0.74, 0.9, 1.1], v: 0.13, cl: 3000, ret: 0.3 },
     camion: { cyl: 6, fb: 62, r0: 0.5, r1: 1.7, fo: [[47, 28, 1], [108, 60, 0.8], [260, 130, 0.35], [1050, 700, 0.3]], br: 0.2, ir: 0.18, vmax: 215, rap: [0.13, 0.25, 0.4, 0.58, 0.8, 1.08], v: 0.27, cl: 1500, sif: 0.008, air: 1 },
+    /* engins volants : un seul rapport, hélice qui bat */
+    libellule: { cyl: 2, fb: 78, r0: 0.55, r1: 1.75, fo: [[118, 62, 1], [310, 120, 0.7], [740, 260, 0.35]], br: 0.34, ir: 0.3, vmax: 300, rap: [1.05], v: 0.17, cl: 2300 },
+    martinet: { cyl: 5, fb: 112, r0: 0.5, r1: 1.7, fo: [[66, 34, 1], [180, 70, 0.9], [460, 170, 0.45]], br: 0.3, ir: 0.16, vmax: 460, rap: [1.05], v: 0.19, cl: 2000, sif: 0.007 },
     bateau: { cyl: 6, fb: 125, r0: 0.34, r1: 1.75, fo: [[80, 42, 1], [240, 90, 0.8], [600, 220, 0.4]], br: 0.2, ir: 0.2, vmax: 340, rap: [1.05], v: 0.22, cl: 1700, eau: 1 }
   };
   function famille(t) {
@@ -757,9 +760,10 @@ var BetonAudio = (function () {
     } else { coupeMoteur(); E.boost = false; }
     for (var i = mourants.length - 1; i >= 0; i--) if (mourants[i].stop()) mourants.splice(i, 1);
     /* route, vent, pneus */
-    var rv = voit ? Math.min(1, v / 340) : 0, gl = voit && !mer ? num(o.skid, 0) : 0, fr = voit && !mer && o.freine && v > 90 ? 0.35 : 0;
-    D.rouler.regle(mer ? 0.02 + rv * 0.13 : rv * rv * 0.03 + rv * 0.035, 0.12, 1, mer ? 700 + rv * 1500 : 210 + rv * 520 + E.pluie * 900);
-    D.vent.regle(rv > 0.35 ? Math.pow((rv - 0.35) / 0.65, 1.6) * 0.075 * (o.boost ? 1.5 : 1) : 0, 0.2, 1, 480 + rv * 900 + 120 * Math.sin(now * 0.9));
+    var rv = voit ? Math.min(1, v / 340) : 0, gl = voit && !mer ? num(o.skid, 0) : 0, air = E.pause ? 0 : borne(num(o.alt, 0) / 60, 0, 1), fr = voit && !mer && o.freine && v > 90 ? 0.35 : 0;
+    if (air > 0.05) gl = fr = 0; // en l'air : plus de route, le vent siffle
+    D.rouler.regle(air > 0.3 ? 0 : mer ? 0.02 + rv * 0.13 : rv * rv * 0.03 + rv * 0.035, 0.12, 1, mer ? 700 + rv * 1500 : 210 + rv * 520 + E.pluie * 900);
+    D.vent.regle(air > 0.05 ? air * (o.para ? 0.16 : 0.02 + 0.06 * rv) * (1 + 0.25 * Math.sin(now * 1.3)) : rv > 0.35 ? Math.pow((rv - 0.35) / 0.65, 1.6) * 0.075 * (o.boost ? 1.5 : 1) : 0, 0.2, 1, 480 + rv * 900 + 120 * Math.sin(now * 0.9));
     D.pneu.regle(Math.max(gl, fr) * borne(v / 130, 0, 1) * 0.13 * (1 - 0.6 * E.pluie), gl ? 0.05 : 0.09, 0.86 + Math.min(0.32, v / 1100) + 0.03 * Math.sin(now * 7));
     /* ville et météo : plus discrètes dans l'habitacle */
     var hab = (voit ? 0.5 : 1) * (E.pause ? 0.4 : 1) * (o.interieur ? 0.35 : 1), jour = 1 - E.nuit, dens = E.quartier === 'centre' ? 1.25 : E.quartier === 'villas' ? 0.5 : 0.85;
