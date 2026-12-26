@@ -6,7 +6,8 @@ Proposition du 26 décembre 2026 ; décisions en bas de page. Elle réunit quatr
 
 | Étape | Contenu | Ce qu'on voit | Taille |
 |---|---|---|---|
-| **4. Fondations** | alerte et copie de secours si la sauvegarde échoue ; compteurs qui incluent les ombres, mesures en 1080p ; textures plus légères sur téléphone ; quartiers décrits par leur genre partout ; police et voitures tirées autour du joueur | presque rien | petite |
+| **4. Fondations** (fait) | alerte et copie de secours si la sauvegarde échoue ; compteurs qui incluent les ombres, mesures en 1080p ; textures plus légères sur téléphone ; quartiers décrits par leur genre partout ; police et voitures tirées autour du joueur | presque rien | petite |
+| **4 bis. Économie** | bourse et livreur rééquilibrés, simulations automatiques | gains plus justes | moyenne |
 | **5. Échantillon années 1980** | une rue, quatre façades, une berline, trois passants, à 17 h 45 et 22 h | des photos à valider | moyenne |
 | **6. Premier commerce visitable** | une épicerie complète : entrer, acheter, servir, chaparder, posséder ; seul ou à quatre | un vrai nouveau jeu dans le jeu | grande |
 | **7. Premier quartier de la nouvelle région** | 4 à 6 blocs, bord de mer, reliés par le ferry | une deuxième ville où aller | grande |
@@ -29,7 +30,7 @@ Une étape à la fois : les quatre sujets touchent les mêmes fichiers (`monde.j
 
 Vérifiés dans le code :
 
-1. **Sauvegarde ratée sans avertissement** (stockage plein). Prévu à l'étape 4.
+1. **Sauvegarde ratée sans avertissement** (stockage plein). Corrigé à l'étape 4.
 2. **Bourse** : les cours reviennent toujours vers le même prix, sans limite d'achat. L'étude calcule une mise multipliée par 2,3 en une heure, sans risque.
 3. **Livreur** : il vend au meilleur prix sans jamais faire baisser le cours.
 

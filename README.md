@@ -54,6 +54,7 @@ node tests/tout.js --part 1/3      # un tiers des suites, pour les lancer sépar
 node tests/botlevels.js golf 24    # un robot fort bat-il un robot faible ?
 node tests/reseau.e2e.js           # vraie partie WebRTC entre plusieurs téléphones simulés (Chrome)
 node tests/reseau.e2e.js --jeux golf,mime --fin   # parties entières accélérées à 4 téléphones ; --spect ajoute un spectateur
+node tools/telephone.js             # essayer la version locale sur un vrai téléphone (docs/ESSAI-TELEPHONE.md)
 npm run types                      # Grand Thune City : relecture du code par TypeScript
 node tests/endurance.e2e.js        # tous les jeux à la suite sur un téléphone : erreurs et mémoire
 node tools/photo.js golf --moi --at 8,30   # photos d'un téléphone ; --paysage --petit --intro --bots 7

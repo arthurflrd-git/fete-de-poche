@@ -1,5 +1,14 @@
 # Historique
 
+## Grand Thune City : fondations (étape 4, publié le 26 décembre 2026)
+
+- Si la partie ne peut pas être sauvegardée, une alerte le dit clairement et reste affichée. Quitter demande alors une confirmation.
+- Une partie abîmée n'est plus écrasée : elle est mise de côté, et une copie de secours est proposée.
+- Téléphone : deux fois moins de mémoire graphique (251 → 131 Mo), même aspect.
+- Moteur prêt pour une deuxième ville : genre, gang et époque de chaque région, grandes villes, GPS longue distance. Port-Lagune ne change pas.
+- Essai de la version locale sur un vrai téléphone : `docs/ESSAI-TELEPHONE.md`.
+- Mode d'emploi : `docs/TECHNIQUE.md`, `docs/REGIONS.md`. Essais : `tests/gtc-sauvegarde.*`, `tests/gtc-telephone.e2e.js`.
+
 ## Grand Thune City : sécurisation technique (publié le 26 décembre 2026)
 
 - three.js, PeerJS, qrcodejs et les polices sont servis par le site, mêmes versions, licences jointes. Seule la mise en relation de la coopération passe encore par internet.

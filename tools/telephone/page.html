@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Essai sur téléphone</title>
+<script src="/lib/qrcodejs-1.0.0/qrcode.min.js"></script>
+<style>
+body { margin: 0; padding: 32px; background: #191229; color: #f4ecff; font: 17px/1.5 system-ui, sans-serif; } main { max-width: 980px; margin: auto; } h1 { margin: 0 0 20px; font-size: 28px; } h2 { font-size: 20px; margin: 32px 0 8px; }
+.haut { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; } #qr { background: #fff; padding: 16px; border-radius: 12px; line-height: 0; } ol { margin: 0; padding-left: 22px; } .adr { font: 600 20px monospace; color: #ffd23f; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid #443866; vertical-align: top; } th { color: #b9a9dd; font-weight: 600; width: 34%; } .mal { color: #ff8a8a; } .bien { color: #8affb0; }
+</style></head><body><main><h1>Grand Thune City sur ton téléphone</h1>
+<div class="haut"><div id="qr"></div><div style="flex:1;min-width:280px"><ol><li>Mets le téléphone sur le <b>même Wi-Fi</b> que ce PC.</li><li>Scanne le code avec l’appareil photo.</li><li>Joue quelques minutes : à pied, en voiture, de nuit.</li><li>Les mesures arrivent ici toutes seules.</li></ol><p>Ou tape cette adresse : <br><span class="adr" id="adr"></span></p></div></div>
+<h2>Mesures reçues</h2><div id="r">En attente du téléphone…</div>
+<h2>À regarder pendant l’essai</h2><ol><li><b>Commandes</b> : marcher et tourner la caméra en même temps, sprinter, entrer dans une voiture, attaquer.</li><li><b>Interface</b> : tout est lisible, rien n’est caché par l’encoche ou la barre du navigateur, en portrait et en paysage.</li><li><b>Chargement</b> : ouverture du jeu, entrée dans l’usine et retour en ville.</li><li><b>Retour au jeu</b> : change d’application une minute, reviens ; puis ferme l’onglet, rouvre-le et appuie sur « Continuer ».</li><li><b>Chaleur et batterie</b> : le téléphone chauffe-t-il au bout de 10 minutes ?</li></ol>
+</main><script>
+var fait = false; function ligne(n, v, c) { var tr = document.createElement('tr'), a = document.createElement('th'), b = document.createElement('td'); a.textContent = n; b.textContent = v; if (c) b.className = c; tr.append(a, b); return tr; }
+function maj() { fetch('releves.json').then(function (r) { return r.json(); }).then(function (o) {
+  if (!fait) { fait = true; document.getElementById('adr').textContent = o.url; new QRCode(document.getElementById('qr'), { text: o.url, width: 220, height: 220 }); } if (!o.releves.length) return;
+  var R = document.getElementById('r'); R.textContent = ''; o.releves.slice().reverse().forEach(function (m) { var t = document.createElement('table'); t.append(
+    ligne('Appareil', m.appareil), ligne('Écran', m.ecran), ligne('Images par seconde', m.ips + ' (dans les creux : ' + m.creux + ', pire image : ' + m.pire + ' ms)', m.creux >= 28 ? 'bien' : 'mal'), ligne('Ville affichée', m.ville + ' s'), ligne('Partie lancée', m.jouable + ' s après l’appui'),
+    ligne('Qualité choisie', m.qualite), ligne('Textures', m.textures + ' Mo' + (m.js ? ', programme ' + m.js + ' Mo' : '')), ligne('Doigts en même temps', m.touches), ligne('Temps de jeu', m.minutes + ' min'), ligne('Problèmes', m.erreurs.length + m.coupures ? m.coupures + ' coupure(s) graphique(s). ' + m.erreurs.join(' | ') : 'aucun', m.erreurs.length + m.coupures ? 'mal' : 'bien')); R.append(t, document.createElement('br')); });
+}).catch(function () { document.getElementById('r').textContent = 'L’outil est arrêté.'; }); } maj(); setInterval(maj, 2000);
+</script></body></html>

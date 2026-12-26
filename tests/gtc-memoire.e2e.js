@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Mémoire de Grand Thune City dans Chrome (voir docs/TECHNIQUE.md) : rien ne s'accumule, et rien d'utile n'est supprimé trop tôt. Environ 1 min 30.
- *   node tests/gtc-memoire.e2e.js [regions|lieux|perte|flux]   (sans nom : tout, deux à la fois) ; CYCLES=8 pour insister */
+ *   node tests/gtc-memoire.e2e.js [regions|lieux|perte|flux|telephone]   (sans nom : tout, deux à la fois) ; CYCLES=8 pour insister */
 'use strict';
 const assert = require('assert'), N = require('../tools/navigateur.js'), M = require('../tools/memoire-gtc.js'), CYCLES = +process.env.CYCLES || 4;
 /* Relevé complet : textures, tampons, toiles vivantes et mémoire JavaScript, ménage fait. */
@@ -59,8 +59,15 @@ async function flux(br, u) {
   const ref = [], l = []; await midi(p, 16); for (let i = 0; i < 3; i++) { await midi(p, 2); for (let k = 0; k < POINTS.length - 1; k++) { const q = POINTS[k]; await vue(p, ...q); await N.wait(300); await M.fini(p); await N.wait(500); const im = await vue(p, ...q); garder('flux-' + i + '-' + k, im); if (i) { const e = ecart(ref[k], im); assert(e < 4, 'quartier différent après reconstruction : ' + e.toFixed(1)); } else ref.push(im); } l.push(await etat(p)); }
   stable(l, 'grande région'); assert.deepStrictEqual(p.erreurs, []); assert(await p.evaluate(() => GTC3D.ctx().p.monde.secteurs.liste.some((s) => s.etat === 0)), 'des quartiers sont bien rendus'); return '3 tours : textures ' + suite(l, 'n') + ' ; géométrie ' + suite(l, 'tampons') + ' Mo ; JavaScript ' + suite(l, 'js') + ' Mo';
 }
+/* Téléphone : grandes images à demi-taille, enseignes repeintes et carte graphique perdue comprises ; ordinateur et qualité « Beau » : images entières. */
+async function telephone(br, u) {
+  const p = await M.ouvrir(br, u, 'moyen', true), a = await etat(p), grandes = (r) => r.l.filter((t) => t.l * t.h > 1024 * 1024 && t.mo > 6).length; assert(a.mo <= 150, 'textures sur téléphone : ' + a.mo.toFixed(0) + ' Mo'); assert.strictEqual(grandes(a), 0);
+  await p.evaluate(() => { window.PERTE = GTC3D.ctx().renderer.getContext().getExtension('WEBGL_lose_context'); PERTE.loseContext(); }); await p.waitForFunction(() => !GTC3D.is3D()); await N.wait(300); await p.evaluate(() => PERTE.restoreContext()); await p.waitForFunction(() => GTC3D.is3D()); await N.wait(200); await M.fini(p);
+  const b = await etat(p); assert(b.mo <= a.mo + 0.1 && b.n === a.n, 'après redémarrage : ' + b.mo); assert.deepStrictEqual(p.erreurs, []); await p.close();
+  const q = await M.ouvrir(br, u, 'haut', true), c = await etat(q); assert(grandes(c) >= 6, '« Beau » garde les images entières'); assert.deepStrictEqual(q.erreurs, []); return 'textures ' + a.mo.toFixed(0) + ' Mo, ' + b.mo.toFixed(0) + ' après redémarrage de la carte ; « Beau » : ' + c.mo.toFixed(0) + ' Mo';
+}
 (async () => {
-  const s = await N.serve(), TOUT = { regions, lieux, perte, flux }, choix = Object.keys(TOUT).filter((k) => process.argv.includes(k)), file = choix.length ? choix : Object.keys(TOUT); let ko = 0;
+  const s = await N.serve(), TOUT = { regions, lieux, perte, flux, telephone }, choix = Object.keys(TOUT).filter((k) => process.argv.includes(k)), file = choix.length ? choix : Object.keys(TOUT); let ko = 0;
   const un = async () => { let k; while ((k = file.shift())) { const br = await N.launch(); try { console.log('  ok  ' + k + ' : ' + await TOUT[k](br, s.url)); } catch (e) { ko++; console.log('  ÉCHEC ' + k + ' : ' + (e.stack || e).toString().slice(0, 700)); } await br.close(); } };
   await Promise.all([un(), un()]); s.close(); process.exit(ko ? 1 : 0);
 })();
