@@ -14,7 +14,10 @@ GTC3D.parties.cinema = function (ctx) {
   function borne(v, a, b) { return v < a ? a : v > b ? b : v; }
   function doux(u) { u = borne(u, 0, 1); return u * u * (3 - 2 * u); }
   function mel(a, b, k) { return a + (b - a) * k; }
-  function sol(x, y) { return ctx.solY(x, y); }
+  /* AIR : joueur filmé en plein ciel (avion, saut, parachute). Son « sol » est sa propre altitude ; q : ce qui bouge, à suivre. */
+  var AIR = null;
+  function enAir(st) { var p = st && st.player, c = p && p.car && st.rt.playerCar, h = c ? c.h || 0 : p && p.para ? p.para.h : 0; AIR = h > 0 && !st.rt.inside ? { x: c ? c.x : p.x, y: c ? c.y : p.y, h: h, h0: h, q: c || p, voile: !c, haut: h - Math.max(0, ctx.solY(c ? c.x : p.x, c ? c.y : p.y)) > 40 } : null; }
+  function sol(x, y) { return AIR && Math.abs(x - AIR.x) + Math.abs(y - AIR.y) < 0.5 ? AIR.h : ctx.solY(x, y); }
   function paysage() { return cam.aspect > 1; }
 
   /* ================= cadrage =================
@@ -57,8 +60,8 @@ GTC3D.parties.cinema = function (ctx) {
   /* qui : liste des personnages qui parlent ; lieu : {x, y} du rendez-vous. */
   function dialogue(st, o) {
     if (!pret(st)) return false; var pj = st.player, qui = o.qui.filter(function (q, i, t) { return q !== 'toi' && t.indexOf(q) === i; }).slice(0, 3), lx = o.lieu.x + 13, ly = o.lieu.y - 6;
-    var dedans = !!st.rt.inside, face = !dedans && Math.hypot(pj.x - o.lieu.x, pj.y - o.lieu.y) < 300; D = { st: st, qui: {}, cote: 1, face: face, haut: 46, i: 0 };
-    F.acteurs.length = 0; F.sansMoi = face && !pj.car; if (!qui.length && !face) { D = null; return false; }
+    enAir(st); var dedans = !!st.rt.inside, face = !dedans && !(AIR && AIR.haut) && Math.hypot(pj.x - o.lieu.x, pj.y - o.lieu.y) < 300; D = { st: st, qui: {}, cote: 1, face: face, haut: 46, i: 0 };
+    F.acteurs.length = 0; F.sansMoi = face && !pj.car && !AIR; if (!qui.length && !face) { D = null; return false; }
     if (face) { // face à face : on cherche l'orientation et le côté de caméra les mieux dégagés
       var best = 1e9, bt = 0, bs = 1, i, s, th, cx, cy, S = { x: lx, y: ly }, L = { x: 0, y: 0 }, prefer = Math.atan2(pj.y - ly, pj.x - lx);
       for (i = 0; i < 12; i++) for (s = -1; s <= 1; s += 2) {
@@ -72,7 +75,7 @@ GTC3D.parties.cinema = function (ctx) {
       F.vide = { x: lx + cx * 7, y: ly + cy * 7, r: 46 };
     } else { // au téléphone : chacun chez soi
       qui.forEach(function (q, i) { var c = cast(q); D.qui[q] = acteur(q, q, lx + (i ? (i % 2 ? 12 : -12) : 0), ly + (i ? 5 : 0), 0, { col: c.col, skin: c.skin, tel: !i }); });
-      if (!dedans && !pj.car) { D.qui.toi = moiFilm(pj.x, pj.y, pj.a, { tel: true }); F.sansMoi = true; }
+      if (!dedans && !pj.car && !AIR) { D.qui.toi = moiFilm(pj.x, pj.y, pj.a, { tel: true }); F.sansMoi = true; }
       F.vide = { x: lx, y: ly, r: 40 };
       D.ang = {}; for (var k in D.qui) { var A = D.qui[k], b = 1e9, ba = 0; for (i = 0; i < 12; i++) { th = i * PI / 6 + (k === 'toi' ? pj.a : 0.4); n = noter(st, seul(A, th)) + noter(st, serre(A, { x: A.x + Math.cos(th) * 15, y: A.y + Math.sin(th) * 15 }, 1)) - Math.min(G.recul(A.x, A.y, sol(A.x, A.y) + 16, th, 0, 160), 160) / 70; if (n < b) { b = n; ba = th; } } D.ang[k] = ba; A.a = ba + 0.3; }
     }
@@ -99,10 +102,10 @@ GTC3D.parties.cinema = function (ctx) {
 
   /* ================= moments forts (2 s au plus) ================= */
   function moment(st, k, quand) {
-    if (!pret(st) && !mode) return false; if (mode) finir(true); var pj = st.player, x, y, a, g, A, i, c = null; F.acteurs.length = 0; F.vide = null; F.sansMoi = false;
+    if (!pret(st) && !mode) return false; if (mode) finir(true); if (k === 'succes') enAir(st); else AIR = null; var pj = st.player, x, y, a, g, A, i, c = null; F.acteurs.length = 0; F.vide = null; F.sansMoi = false;
     if (k === 'succes') {
       if (st.rt.inside) return false; var au = pj.car && st.rt.playerCar; x = au ? au.x : pj.x; y = au ? au.y : pj.y; a = au ? au.a : pj.a; g = sol(x, y);
-      if (!au) { A = moiFilm(x, y, a, { geste: 'victoire' }); F.sansMoi = true; F.vide = { x: x, y: y, r: 26 }; }
+      if (!au && !AIR) { A = moiFilm(x, y, a, { geste: 'victoire' }); F.sansMoi = true; F.vide = { x: x, y: y, r: 26 }; }
       var R = au ? 78 : 34, w = au ? 62 : 24, h = au ? 44 : 27, b = 1e9, bs = 1; for (i = -1; i <= 1; i += 2) { var n = bloque(st, x + Math.cos(a + 0.5 * i) * R, y + Math.sin(a + 0.5 * i) * R, g + 9, x, y, g + 13); if (n < b) { b = n; bs = i; } }
       c = [plan([x + Math.cos(a + 0.75 * bs) * R, y + Math.sin(a + 0.75 * bs) * R, g + (au ? 12 : 5)], [x, y, g + (au ? 9 : 12.5)], w, h, 1.9, { p2: [x + Math.cos(a + 0.2 * bs) * R * 0.86, y + Math.sin(a + 0.2 * bs) * R * 0.86, g + (au ? 18 : 9)], lin: 1 })];
     } else {
@@ -145,14 +148,14 @@ GTC3D.parties.cinema = function (ctx) {
   /* ================= appareil photo ================= */
   var A = { x: 0, y: 0, h: 0, yaw: 0, pitch: 0, fov: 50, cx: 0, cy: 0, pose: '' }, tmp = new THREE.Vector3();
   function photo(st) {
-    if (mode) finir(true); if (!pret(st)) return false; var pj = st.player, au = pj.car && st.rt.playerCar; F.acteurs.length = 0; F.vide = null; cam.updateMatrixWorld(); cam.getWorldDirection(tmp);
+    if (mode) finir(true); if (!pret(st)) return false; enAir(st); var pj = st.player, au = pj.car && st.rt.playerCar; F.acteurs.length = 0; F.vide = null; cam.updateMatrixWorld(); cam.getWorldDirection(tmp);
     A.x = cam.position.x; A.y = cam.position.z; A.h = cam.position.y; A.yaw = Math.atan2(tmp.z, tmp.x); A.pitch = Math.asin(borne(tmp.y, -1, 1)); A.fov = borne(cam.fov, 20, 70); A.cx = au ? au.x : pj.x; A.cy = au ? au.y : pj.y; A.pose = '';
-    F.sansMoi = !au && !st.rt.inside; if (F.sansMoi) moiFilm(pj.x, pj.y, pj.a, { fixe: true }); commencer('photo'); return true;
+    F.sansMoi = !au && !AIR && !st.rt.inside; if (F.sansMoi) moiFilm(pj.x, pj.y, pj.a, { fixe: true }); commencer('photo'); return true;
   }
   function majPhoto(dt) {
     var e = cine.entree, v = 58 * dt * (e.vite ? 2.4 : 1) * (A.fov / 50), fx = Math.cos(A.yaw), fy = Math.sin(A.yaw), nx, ny, nh; A.yaw += e.dx * 0.0034 * (A.fov / 55); A.pitch = borne(A.pitch - e.dy * 0.003 * (A.fov / 55), -1.45, 1.35); if (e.zoom) A.fov = borne(A.fov * Math.exp(e.zoom), 14, 78); e.dx = e.dy = e.zoom = 0;
     nx = A.x + (fx * -e.my - fy * e.mx) * v; ny = A.y + (fy * -e.my + fx * e.mx) * v; nh = A.h + e.mz * v * 0.8; var dx = nx - A.cx, dy = ny - A.cy, d = Math.sqrt(dx * dx + dy * dy); if (d > 330) { nx = A.cx + dx / d * 330; ny = A.cy + dy / d * 330; }
-    nh = borne(nh, sol(nx, ny) + 2.5, 280); if (!G.touche(nx, ny, nh)) { A.x = nx; A.y = ny; A.h = nh; } else if (!G.touche(nx, A.y, A.h)) A.x = nx; else if (!G.touche(A.x, ny, A.h)) A.y = ny; else if (!G.touche(A.x, A.y, nh)) A.h = nh;
+    nh = borne(nh, sol(nx, ny) + 2.5, AIR ? AIR.h + 200 : 280); if (!G.touche(nx, ny, nh)) { A.x = nx; A.y = ny; A.h = nh; } else if (!G.touche(nx, A.y, A.h)) A.x = nx; else if (!G.touche(A.x, ny, A.h)) A.y = ny; else if (!G.touche(A.x, A.y, nh)) A.h = nh;
     if (F.acteurs[0]) { F.acteurs[0].geste = A.pose; F.acteurs[0].vers = { x: A.x, y: A.y }; } if (cam.fov !== A.fov) { cam.fov = A.fov; cam.updateProjectionMatrix(); }
     cam.position.set(A.x, A.h, A.y); var cp = Math.cos(A.pitch); cam.lookAt(A.x + fx * cp * 50, A.h + Math.sin(A.pitch) * 50, A.y + fy * cp * 50); sujet.x = A.x + Math.cos(A.yaw) * 12; sujet.y = A.y + Math.sin(A.yaw) * 12;
   }
@@ -163,8 +166,8 @@ GTC3D.parties.cinema = function (ctx) {
   }
   /* Ce que voit l'appareil : sert aux défis photo. */
   function vus(st) {
-    cam.updateMatrixWorld(); var o = { vus: {}, gens: 0, etoiles: st.wanted ? st.wanted.lvl : 0, haut: 0, pose: A.pose, dist: 999, face: false }, m = F.acteurs[0], i, h = (st.clock / 60) % 24, me = st.weather ? st.weather.k : '';
-    if (m && voit(m.x, m.y, sol(m.x, m.y) + 14, 420)) { o.vus.moi = true; o.dist = Math.hypot(A.x - m.x, A.y - m.y, A.h - 14); o.face = Math.abs(V.angDiff(m.a, Math.atan2(A.y - m.y, A.x - m.x))) < 1.05; o.haut = A.h - sol(m.x, m.y); }
+    cam.updateMatrixWorld(); var o = { vus: {}, gens: 0, etoiles: st.wanted ? st.wanted.lvl : 0, haut: 0, pose: A.pose, dist: 999, face: false }, m = F.acteurs[0] || (AIR && AIR.voile ? { x: AIR.x, y: AIR.y, a: st.player.a } : null), i, h = (st.clock / 60) % 24, me = st.weather ? st.weather.k : '';
+    if (m && voit(m.x, m.y, sol(m.x, m.y) + 14, 420)) { o.vus.moi = true; o.dist = Math.hypot(A.x - m.x, A.y - m.y, A.h - 14 - (AIR ? AIR.h : 0)); o.face = Math.abs(V.angDiff(m.a, Math.atan2(A.y - m.y, A.x - m.x))) < 1.05; o.haut = A.h - sol(m.x, m.y); }
     var ps = st.rt.peds; for (i = 0; i < ps.length; i++) if (ps[i].mode !== 'ko' && voit(ps[i].x, ps[i].y, 14, 330)) { if (ps[i].kind === 'cop' || ps[i].swat) o.vus.police = true; else o.gens++; }
     var cs = st.rt.cars; for (i = 0; i < cs.length; i++) if (m && Math.hypot(cs[i].x - m.x, cs[i].y - m.y) < 70 && voit(cs[i].x, cs[i].y, 12, 260)) { o.vus.voiture = true; break; }
     ctx.ville.decos.forEach(function (d) { if (d.k === 'wheel' && voit(d.x, d.y, 96, 1100, 1)) o.vus.roue = true; if (d.k === 'statue' && voit(d.x, d.y, 68, 400, 1)) o.vus.statue = true; if (d.k === 'phare' && voit(d.x, d.y, 80, 1300, 1)) o.vus.phare = true; });
@@ -232,7 +235,7 @@ GTC3D.parties.cinema = function (ctx) {
   function commencer(m) { mode = m; T0 = performance.now(); derniere = T0; tm = tp = 0; ip = 0; plans = []; F.actif = true; F.quoi = ''; sujet.heure = null; sujet.rue = false; G.sujet = sujet; G.prise = prise; R.t = R.d = 0; }
   function jouer(l, quand) { plans = l; ip = 0; tp = 0; fini = quand || null; }
   function finir(sec) {
-    if (!mode) return; var m = mode; mode = ''; F.actif = false; F.acteurs.length = 0; F.vide = null; F.sansMoi = false; D = null; G.prise = null; G.sujet = null; if (studio) studio.visible = false; if (cam.view && cam.view.enabled) cam.clearViewOffset(); if (m === 'titre' || m === 'essai') C.fov = 0;
+    if (!mode) return; var m = mode; mode = ''; F.actif = false; F.acteurs.length = 0; F.vide = null; F.sansMoi = false; D = null; AIR = null; G.prise = null; G.sujet = null; if (studio) studio.visible = false; if (cam.view && cam.view.enabled) cam.clearViewOffset(); if (m === 'titre' || m === 'essai') C.fov = 0;
     var f = fini; fini = null; if (!sec) { if (m === 'dialogue' || m === 'photo' || m === 'moment') retour(0.55); if (f) f(); }
   }
   function prise(st, dt, demo) {
@@ -240,7 +243,8 @@ GTC3D.parties.cinema = function (ctx) {
     var t = performance.now(), d = Math.min(0.1, (t - derniere) / 1000); derniere = t; F.dt = d; F.t += d; tm += d; tp += d;
     if (mode === 'titre') { majTitre(d); return true; } if (mode === 'essai') { majEssai(d); return true; } if (mode === 'photo') { majPhoto(d); return true; }
     var pl = plans[ip]; if (!pl) { finir(true); return false; } if (tp > pl.d) { if (ip < plans.length - 1) { pl = plans[++ip]; tp = 0; } else if (mode === 'moment') { finir(); return false; } }
-    poser(pl, tp); return true;
+    poser(pl, tp); if (AIR && mode === 'moment') { var q = AIR.q, h = q.h != null ? q.h : q.para ? q.para.h : AIR.h0; cam.position.x += q.x - AIR.x; cam.position.y += h - AIR.h0; cam.position.z += q.y - AIR.y; sujet.x = q.x; sujet.y = q.y; } // la caméra vole avec lui
+    return true;
   }
   function maj(vue) { // retient où était le joueur : le K.O. et l'arrestation le déplacent avant de l'annoncer
     if (mode || vue.demo || !vue.st) return; var p = vue.st.player, c = p.car && vue.st.rt.playerCar; if (p.hp > 0 && !vue.st.rt.inside) { dehors.x = c ? c.x : p.x; dehors.y = c ? c.y : p.y; dehors.a = c ? c.a : p.a; dehors.auto = !!c; dehors.ok = true; }

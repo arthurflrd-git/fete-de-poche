@@ -536,7 +536,7 @@ var BetonVille = (function () {
     st.player.car = { type: c.type, col: c.col, hp: c.hp };
     if (c.cm) st.player.car.cm = c.cm;
     if (c.look) st.player.car.look = c.look;
-    st.player.roule = 0; st.player.nauf = 0;
+    st.player.roule = 0; st.player.nauf = 0; st.player.para = null;
     BetonCore.emit(st, 'enterCar', { type: c.type });
     return true;
   }
@@ -577,7 +577,7 @@ var BetonVille = (function () {
     if (!st.props[pid]) return false;
     if (st.player.car && !exitCar(st)) return false;
     var d = propDef(pid);
-    st.rt.inside = pid;
+    st.rt.inside = pid; st.player.para = null;
     st.player.x = d.door.x; st.player.y = d.door.y;
     if (typeof BetonAction !== 'undefined') BetonAction.onEnterProperty(st, pid);
     BetonCore.emit(st, 'enterProp', { pid: pid });
@@ -616,7 +616,7 @@ var BetonVille = (function () {
   }
   function teleport(st, x, y) {
     if (st.player.car && !exitCar(st)) { st.rt.playerCar.drv = null; st.rt.playerCar = null; st.player.car = null; }
-    st.rt.inside = null;
+    st.rt.inside = null; st.player.para = null;
     var o = pushOut(x, y, 8);
     st.player.x = o.x; st.player.y = o.y;
   }
@@ -638,7 +638,14 @@ var BetonVille = (function () {
       if (ti < 0 || tj < 0 || ti > NB || tj > NB) continue;
       var f = R(st) * 0.8 + 0.1, a0 = lanePt(ni, nj, d), b0 = lanePt(ti, tj, d);
       var x = a0.x + (b0.x - a0.x) * f, y = a0.y + (b0.y - a0.y) * f, dd = Math.hypot(x - px, y - py);
-      if (dd < (near ? 0 : 650) || dd > 1250 || (rueM() && !rueM().degage(st, x, y, 64))) continue;
+      if (dd < (near ? 0 : 650) || dd > 1250) continue;
+      return creerTrafic(st, ni, nj, d, x, y);
+    }
+    return null;
+  }
+  /* Une voiture d'habitant sur le tronçon qui part du carrefour (ni, nj) dans la direction d. */
+  function creerTrafic(st, ni, nj, d, x, y) {
+      var R = BetonCore.rnd, ti = ni + DV[d][0], tj = nj + DV[d][1];
       var dist = districtAt(x, y), roll = R(st), type;
       if (dist === 'villas') type = roll < 0.35 ? 'luxe' : roll < 0.6 ? 'sport' : 'berline';
       else if (dist === 'industrie' || dist === 'port') type = roll < 0.45 ? 'van' : roll < 0.7 ? 'muscle' : 'citadine';
@@ -648,8 +655,6 @@ var BetonVille = (function () {
       c.nav = { i: ti, j: tj, d: d, next: -1 };
       c.v = 60 + R(st) * 40; c.cruise = 95 + R(st) * 40;
       return c;
-    }
-    return null;
   }
   function chooseNext(st, nav) {
     var opts = [];
@@ -717,15 +722,18 @@ var BetonVille = (function () {
       if (blockDistrict(bx, by) === 'port' && (bx === 7 && by >= 6 || bx === 6 && by === 7)) continue;
       var s = R(st) * ringLen(), p = ringPos(bx, by, s), dd = Math.hypot(p.x - px, p.y - py);
       if (dd < (near ? 0 : 560) || dd > 1150) continue;
-      var kind = 'civ', dist = blockDistrict(bx, by);
-      if (rueM() && R(st) > rueM().attrait(dist, st.clock / 60)) continue;
-      if ((dist === 'port' || dist === 'banlieue') && R(st) < 0.16) kind = 'gang';
-      var ped = makePed(st, kind, p.x, p.y, { bx: bx, by: by, s: s });
+      return creerPassant(st, bx, by, s, p.x, p.y);
+    }
+    return null;
+  }
+  /* Un passant à cet endroit du trottoir : habitant, ou membre d'une bande selon le quartier. */
+  function creerPassant(st, bx, by, s, x, y) {
+      var R = BetonCore.rnd, kind = 'civ', dist = blockDistrict(bx, by);
+      if ((dist === 'port' || dist === 'banlieue') && R(st) < 0.16 && !(rueM() && rueM().bandes(st, x, y))) kind = 'gang';
+      var ped = makePed(st, kind, x, y, { bx: bx, by: by, s: s });
       if (kind === 'gang') { ped.col = dist === 'port' ? '#1F8A70' : '#8E2DE2'; ped.gang = dist === 'port' ? 'requins' : 'viperes'; ped.hp = ped.maxhp = 50; ped.spd = 28; }
       if (rueM()) rueM().naitre(st, ped);
       return ped;
-    }
-    return null;
   }
   function stepCiv(st, p, dt) {
     var R = BetonCore.rnd;
@@ -828,6 +836,9 @@ var BetonVille = (function () {
           p.mode = 'dodge'; p.fear = 0.6; p.vx = -fy * side * 260; p.vy = fx * side * 260;
         }
       }
+      if (d < r && c.drv === 'npc' && p.kind === 'civ' && !c.flee && !(c.cruise > 170) && rueM()) { // la circulation ordinaire ne renverse personne : un habitant qui fuit sur la chaussée saute de côté
+        var cb = (-dx * fy + dy * fx) > 0 ? 1 : -1; p.mode = 'dodge'; p.fear = 0.5; p.vx = -fy * cb * 260; p.vy = fx * cb * 260; c.v *= 0.8; continue;
+      }
       if (d < r) {
         p.mode = 'ko'; p.ko = 6; p.hp = 0; p.vx = fx * sp * 0.8; p.vy = fy * sp * 0.8;
         BetonCore.emit(st, 'hit', { x: p.x, y: p.y, kind: p.kind });
@@ -870,7 +881,7 @@ var BetonVille = (function () {
     if (!rt.inside) {
       if (input.enter) {
         if (pl.car) exitCar(st);
-        else { var nc = nearCar(st); if (nc) enterCar(st, nc); }
+        else if (!pl.para) { var nc = nearCar(st); if (nc) enterCar(st, nc); }
       }
       if (pl.car && rt.playerCar) {
         var c = rt.playerCar, thr, steer;
@@ -944,7 +955,7 @@ var BetonVille = (function () {
       car.t += dt;
       if (car.burnT) car.burnT -= dt;
       if (car.h > 0 && car.drv !== 'player' && large()) { large().planer(st, car, dt); continue; } // engin lâché en l'air
-      if (car.drv === 'npc') { stepNpcCar(st, car, dt); carWalls(st, car); if (car.stuck > 8 && distAll(st, car.x, car.y) > 620 || car.stuck > 18) car.dead = true; }
+      if (car.drv === 'npc') { stepNpcCar(st, car, dt); carWalls(st, car); if (car.stuck > 8 && distAll(st, car.x, car.y) > 620 || car.stuck > 18 && (car.stuck > 60 || !rueM() || !rueM().vu(st, car.x, car.y, 900))) car.dead = true; }
       else if (car.drv === null) { if (car.pousse > 0) car.pousse -= dt; drive(car, 0, 0, !(car.pousse > 0), dt); carWalls(st, car); }
       if ((car.drv === 'npc' || car.drv === 'player' || car.drv === 'cop' || car.drv === 'ally' || car.drv === 'racer' || car.drv === 'boss') && !(CARS[car.type] || {}).boat) carHitsPeds(st, car);
     }
@@ -975,7 +986,8 @@ var BetonVille = (function () {
         if (!far && q.drv === 'npc') traffic++;
         return !far && !q.dead;
       });
-      var wantPeds = rueM() ? rueM().foule(st) : lt.night ? 18 : 28, wantCars = rueM() ? rueM().trafic(st) : lt.night ? 12 : 16;
+      if (rueM()) { rueM().peupler(st, first, civs, traffic); civs = traffic = 1e9; } // naissances hors de vue, près des joueurs
+      var wantPeds = lt.night ? 18 : 28, wantCars = lt.night ? 12 : 16;
       var nP = first ? 22 : 2, nC = first ? 12 : 1;
       for (i = 0; i < nP && civs < wantPeds; i++) if (spawnPed(st, pp.x, pp.y, first)) civs++;
       for (i = 0; i < nC && traffic < wantCars; i++) if (spawnTraffic(st, pp.x, pp.y, first)) traffic++;
@@ -983,7 +995,7 @@ var BetonVille = (function () {
       var cc = city();
       for (i = 0; i < cc.parking.length; i++) {
         var pk = cc.parking[i], dpk = distAll(st, pk.x, pk.y);
-        if (dpk < 1000 && dpk > (first ? 0 : 420)) {
+        if (dpk < 1000 && dpk > (first ? 0 : 420) && (first || !rueM() || !rueM().vu(st, pk.x, pk.y, 1000))) {
           var used = false;
           for (var k = 0; k < rt.cars.length; k++) if (rt.cars[k].spot === pk.id) { used = true; break; }
           if (!used && (!rt.spotT || !rt.spotT[pk.id] || st.t > rt.spotT[pk.id])) {
@@ -1020,6 +1032,6 @@ var BetonVille = (function () {
     nearPlace: nearPlace, nearCar: nearCar, enterCar: enterCar, exitCar: exitCar, enterProperty: enterProperty, leaveProperty: leaveProperty,
     teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
     carMods: carMods, poserIle: poserIle, tuileIle: tuileIle, relief: relief, vol: vol, solidVol: solidVol, horsMer: horsMer,
-    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, aTerre: aTerre, lacherVehicule: lacherVehicule, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext
+    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, aTerre: aTerre, lacherVehicule: lacherVehicule, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext, creerPassant: creerPassant, creerTrafic: creerTrafic
   };
 })();

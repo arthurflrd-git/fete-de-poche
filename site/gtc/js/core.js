@@ -217,7 +217,7 @@ var BetonCore = (function () {
     var fresh = newGame(st.seed);
     // compléter les champs manquants (sauvegardes d'anciennes versions mineures)
     for (var k in fresh) if (!(k in st) && k !== 'rt') st[k] = fresh[k];
-    st.rt = null; ensureRuntime(st);
+    st.rt = null; ensureRuntime(st); reparer(st.player);
     if (typeof BetonEco !== 'undefined') BetonEco.afterLoad(st);
     if (typeof BetonVille !== 'undefined') BetonVille.afterLoad(st);
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.afterLoad(st);
@@ -226,6 +226,14 @@ var BetonCore = (function () {
     if (typeof BetonScene !== 'undefined') BetonScene.afterLoad(st);
     munitions(st.player);
     return st;
+  }
+  /* Fiche de joueur abîmée (véhicule inconnu, position illisible) ou enregistrée sous la voile : on repart à pied, au sol. */
+  function reparer(p) {
+    var V = typeof BetonVille !== 'undefined' ? BetonVille : null, c = p.car, k; if (p.para) p.para = null; if (!V) return p;
+    if (c && !(typeof c === 'object' && Object.prototype.hasOwnProperty.call(V.CARS, c.type))) p.car = c = null;
+    if (c && c.h != null && !(c.h > 0 && c.h < 1200)) delete c.h;
+    if (!isFinite(p.x) || !isFinite(p.y) || p.x === null || p.y === null) { k = V.city().spawn; p.x = k.x; p.y = k.y; }
+    if (!isFinite(p.a)) p.a = 0; if (!(p.hp > 0)) p.hp = 100; if (!(p.armor >= 0)) p.armor = 0; return p;
   }
   /* Anciennes sauvegardes : munitions des nouvelles armes. */
   function munitions(p) { p.ammo = p.ammo || {}; ['pistolet', 'smg', 'confettis', 'ventouses'].forEach(function (k) { if (!(p.ammo[k] >= 0)) p.ammo[k] = 0; }); return p; }
@@ -267,7 +275,7 @@ var BetonCore = (function () {
     SAVE_KEY: SAVE_KEY, VERSION: VERSION, TUTO: TUTO,
     rnd: R, rint: rint, pick: pick, makeRng: makeRng, fmt: fmt,
     newGame: newGame, step: step, stepMe: stepMe, stepWorld: stepWorld, applyAction: applyAction, stepFactories: stepFactories, emit: emit, drain: drain, ensureRuntime: ensureRuntime,
-    munitions: munitions, serialize: serialize, deserialize: deserialize, save: save, load: load, hasSave: hasSave, wipe: wipe,
+    munitions: munitions, reparer: reparer, serialize: serialize, deserialize: deserialize, save: save, load: load, hasSave: hasSave, wipe: wipe,
     offline: offline, startLoop: startLoop, skipTutorial: skipTutorial, tutoSet: tutoSet
   };
 })();

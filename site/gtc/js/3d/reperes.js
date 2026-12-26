@@ -391,7 +391,8 @@ GTC3D.parties.reperes = function (ctx) {
     var ms = st.rt.mates; if (!ms || !ms.length) return;
     for (var i = 0; i < ms.length; i++) {
       var m = ms[i]; if (m.inside) continue; var d = loin(m.x, m.y); if (d < 1500 && !m.carId) sol(0, m.x, m.y, 14, m.col, 0.6);
-      GTC3D.projeter(m.x, m.y, solY(m.x, m.y) + (m.carId ? 32 : 26), pr); if (!pr.devant || pr.x < -60 || pr.x > W + 60) continue;
+      var haut = m.ph || 0; if (m.carId) for (var j = 0, cs = st.rt.cars; j < cs.length; j++) if (cs[j].id === m.carId) haut = cs[j].h || 0; // équipier en vol ou sous sa voile
+      GTC3D.projeter(m.x, m.y, Math.max(haut, solY(m.x, m.y)) + (m.carId ? 32 : 26), pr); if (!pr.devant || pr.x < -60 || pr.x > W + 60) continue;
       var k = borne(1.12 - pr.d / 1100, 0.72, 1), w; g.font = '800 14px Rubik, sans-serif'; w = larg[m.name] || (larg[m.name] = g.measureText(m.name).width + 20);
       g.save(); g.globalAlpha = degage(m.x, m.y, 24) ? 1 : 0.6; g.translate(pr.x, pr.y); g.scale(k, k); g.fillStyle = 'rgba(22,15,36,.86)'; rond(-w / 2, -12, w, 23, 11.5); g.fill(); g.strokeStyle = m.col; g.lineWidth = 2.4; g.stroke(); g.fillStyle = '#FFF8EC'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.name, 0, 0.5); g.restore();
       if (d > 250) contour(Math.round(d / 10) + ' m', pr.x, pr.y + 21 * k, 13, m.col, 3.5, true);

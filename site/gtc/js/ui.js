@@ -63,9 +63,10 @@ var BetonUI = (function () {
     if (off && (off.gain > 0 || off.made > 0)) toast('Pendant ton absence (' + Math.max(1, Math.round(off.seconds / 60)) + ' min) : ' + off.made + ' objets produits, ' + (off.gain >= 0 ? '+' : '') + fmt(off.gain), 'good', 6000);
   };
   $('btn-new').onclick = function () {
-    if (Core.hasSave()) confirmBox('Nouvelle partie', 'Ta partie solo actuelle sera remplacée. Continuer ?', 'Recommencer', function () { startGame(Core.newGame()); });
-    else startGame(Core.newGame());
+    if (Core.hasSave()) confirmBox('Nouvelle partie', 'Ta partie solo actuelle sera remplacée. Continuer ?', 'Recommencer', nouvelle);
+    else nouvelle();
   };
+  function nouvelle() { startGame(Core.newGame()); act('accueil'); showTuto(); }
   $('btn-sound-t').onclick = toggleSound; $('p-sound').onclick = toggleSound;
   function toggleSound() { OPTS.sound = !OPTS.sound; S.setOn(OPTS.sound); saveOpts(); if (st) st.settings.sound = OPTS.sound; updateSoundLabels(); S.unlock(); S.play('click'); }
   function updateSoundLabels() { var t = 'Son : ' + (OPTS.sound ? 'activé' : 'coupé'); $('btn-sound-t').textContent = t; $('p-sound').textContent = t; }
@@ -122,8 +123,8 @@ var BetonUI = (function () {
     keys[k] = true;
     if (k === ' ' || k === 'enter' || (e.ctrlKey && k.length === 1 && 'zqsdwaefpgh'.indexOf(k) >= 0)) e.preventDefault(); // Ctrl sert d'esquive : pas de raccourci du navigateur
     if ((k === 'control' || k === 'x') && !e.repeat && !myCar()) esquiveQueued = true;
-    if (k === 'y' && !e.repeat) reessayer();
-    if ('njk'.indexOf(k) >= 0 && !e.repeat) toucheAlerte(k);
+    if (k === 'y' && !e.repeat) { reessayer(); blanchirTuto(); }
+    if ('njk'.indexOf(k) >= 0 && !e.repeat && ($('alert').hidden || !toucheAlerte(k)) && SC()) SC().toucheAppel(k);
     if (k === 'e' || k === 'f' || k === 'enter') { if (!e.repeat) interact(); }
     if (k === 'v' && !e.repeat && en3D()) toast(G3.changerCamera(), 'info', 1200);
     if (k === 'm') openPhone('carte');
@@ -268,18 +269,20 @@ var BetonUI = (function () {
 
   /* ================= interaction contextuelle ================= */
   function near(p, r) { var pp = V.playerPos(st); return p && Math.hypot(pp.x - p.x, pp.y - p.y) < r; }
+  function garageLa() { return myCar() && X.customsOpen(st) && near(X.pos('garageport'), 110) && !V.CARS[st.rt.playerCar.type].boat; }
   function empireContext() {
     if (!st.story) return null;
     var r = myCar() ? 80 : 56, i;
-    if (myCar() && X.customsOpen(st) && near(X.pos('garageport'), 110) && !V.CARS[st.rt.playerCar.type].boat) return { kind: 'customs', label: 'Garage', text: 'Ribaud Customs : peinture, moteur, nitro…' };
+    var garage = garageLa(); if (garage && !(!st.story.active && X.availableStories(st).some(function (m) { return near(X.pos(m.at), r); }))) return { kind: 'customs', label: 'Garage', text: 'Ribaud Customs : peinture, moteur, nitro…' };
     if (!st.story.active) { var av = X.availableStories(st); for (i = 0; i < av.length; i++) if (near(X.pos(av[i].at), r)) return { kind: 'story', m: av[i], label: 'Mission', text: av[i].n + ' (' + X.CAST[av[i].who].n + ')' }; }
-    if (!st.job) for (i = 0; i < X.ACTIVITIES.length; i++) { var ac = X.ACTIVITIES[i]; if (st.level >= ac.lvl && near(X.pos(ac.start), r + 10)) return { kind: 'job', ac: ac, label: 'Activité', text: ac.n }; }
+    if (!st.job && !st.story.active && !A.stars(st)) for (i = 0; i < X.ACTIVITIES.length; i++) { var ac = X.ACTIVITIES[i]; if (st.level >= ac.lvl && near(X.pos(ac.start), r + 10)) return { kind: 'job', ac: ac, label: 'Activité', text: ac.n }; }
     return null;
   }
   /* En l'air (engin volant ou parachute) : une seule action utile à la fois. */
   function enVol() { var c = myCar() && st.rt.playerCar; return !!(c && c.h > 0 && V.CARS[c.type].vol); }
   function context() {
     if (!st || st.rt.inside || st.player.para) return null;
+    if (st.story && st.story.active && X.carMission(st)) return { kind: 'mcar', label: 'Prendre', text: 'Véhicule de la mission' };
     if (enVol()) { var lg = st.job && st.job.k === 'largage' ? st.job : st.story && st.story.active && st.story.active.larg ? st.story.active : null; return lg ? { kind: 'largue', label: 'Larguer', text: lg.col ? 'Le colis descend…' : 'Quand le rond touche la cible' } : { kind: 'car', label: 'Sauter', text: 'Sauter en parachute' }; }
     if (myCar() && st.rt.playerCar.h > 0) return null;
     var ec = empireContext(); if (ec) return ec;
@@ -303,6 +306,7 @@ var BetonUI = (function () {
     if (!c) return;
     if (c.kind === 'car') { enterQueued = true; return; }
     if (c.kind === 'largue') { fail(act('larguer')); return; }
+    if (c.kind === 'mcar') { fail(act('missionCar')); return; }
     if (c.kind === 'ile') return openIle();
     if (c.kind === 'story') return openStory(c.m.id);
     if (c.kind === 'job') return openActivity(c.ac.id);
@@ -378,7 +382,7 @@ var BetonUI = (function () {
         case 'level': bigMsg('Niveau ' + d.level, '+1 point de compétence'); S.play('level'); dotFlag = true; break;
         case 'buy': toast('Propriété acquise : ' + d.name, 'good'); S.play('buy'); hubProgress(); break;
         case 'research': toast('Recherche terminée : ' + d.name, 'good'); S.play('research'); if (phoneTab === 'recherche' && !$('phone').hidden) renderTab(); break;
-        case 'stars': S.play('star'); if (d.up && d.n === 1) toast('La police te recherche !', 'bad'); break;
+        case 'stars': S.play('star'); if (d.up && d.n === 1 && st.tuto.done) toast('La police te recherche !', 'bad'); break;
         case 'clear': toast('Police semée. Tranquille… pour l’instant.', 'good'); S.play('clear'); break;
         case 'busted': if (!SC() || !SC().moment('arrete', d)) bigMsg('Arrêté', 'Amende et caution : ' + fmt(d.fee)); S.play('bad'); break;
         case 'wasted': if (!SC() || !SC().moment('ko', d)) bigMsg('K.O.', 'Réveil : ' + d.where + ' · frais : ' + fmt(d.fee)); S.play('bad'); break;
@@ -387,13 +391,13 @@ var BetonUI = (function () {
         case 'raidWon': closeTD(); toast('Descente repoussée à ' + d.name + ' ! (+250 XP)', 'good'); S.play('clear'); break;
         case 'raidLost': closeTD(); toast('Saisie à ' + d.name + ' : ' + d.n + ' objets confisqués.', 'bad', 5000); break;
         case 'raidBribe': toast('Pot-de-vin versé (' + fmt(d.cost) + '). Ils regardent ailleurs.', 'good'); S.play('coin'); break;
-        case 'mission': toast('Contrat accepté — ' + d.text, 'info'); S.play('click'); break;
+        case 'mission': flashBandeau(); S.play('click'); break;
         case 'missionOk': toast(d.text + (d.reward ? ' +' + fmt(d.reward) : ''), 'good'); S.play('buy'); break;
         case 'missionFail': toast(d.why, 'bad'); S.play('bad'); break;
         case 'pickup': toast('Colis récupéré. Fonce !', 'info'); S.play('coin'); break;
         case 'heist': toast('Caisse vidée : +' + fmt(d.amount) + '. Sème la police !', 'good'); S.play('coin'); break;
         case 'ambush': toast('Embuscade ! Une voiture de gang te colle.', 'bad'); break;
-        case 'market': toast('Marché : ' + d.text, 'info', 5000); break;
+        case 'market': discret('Marché : ' + d.text); break;
         case 'crash': S.play('crash'); vibrate(30); break;
         case 'hit': S.play('punch'); break;
         case 'swing': S.play('swing'); break;
@@ -408,14 +412,14 @@ var BetonUI = (function () {
         case 'gang': toast((d.gang === 'requins' ? 'Les Requins du Port' : 'Les Vipères') + ' te cherchent des noises !', 'bad'); break;
         case 'weapon': toast('Nouvelle arme : ' + A.WEAPONS[d.w].n, 'good'); break;
         case 'heatUp': toast('Des flics t’ont vu entrer : la chaleur de la propriété monte.', 'bad'); break;
-        case 'arrived': toast('Tu es arrivé.', 'info'); break;
-        case 'day': toast('Jour ' + d.day + ' à Grand Thune City', 'info'); break;
+        case 'arrived': if (st.tuto.done) toast('Tu es arrivé.', 'info'); break;
+        case 'day': discret('Jour ' + d.day + ' à Grand Thune City'); break;
         case 'horn': S.play('horn'); break;
         case 'klaxon': { var kp = BetonVille.playerPos(st), kd = Math.hypot(d.x - kp.x, d.y - kp.y); if (kd < 620) S.play(kd < 300 ? 'horn' : 'klaxonloin', kd < 300 ? { type: 'berline', loin: kd / 500, vol: 0.6 } : null); break; } // un habitant s'impatiente
-        case 'nowitness': if (Math.random() < 0.5) toast('Personne n’a rien vu…', 'info', 1800); break;
+        case 'nowitness': if (st.tuto.done && Math.random() < 0.5) toast('Personne n’a rien vu…', 'info', 1800); break;
         case 'coop': toast(d.text, d.kind || 'info'); break;
         case 'storyStart': S.play('mission'); if (d.intro) talk(d.intro, d.n, null, d.id); break;
-        case 'storyStep': toast(d.label, 'info', 4000); S.play('checkpoint'); break;
+        case 'storyStep': flashBandeau(); S.play('checkpoint'); break; // le bandeau affiche déjà la consigne
         case 'vetement': toast(d.achat ? 'Nouvelle pièce : ' + d.n : 'Vêtement gagné : ' + d.n + '. Il t’attend dans ta garde-robe.', 'good', 4500); S.play(d.achat ? 'buy' : 'notif'); break;
         case 'defiPhoto': toast('Défi photo « ' + d.n + ' » réussi (' + d.fait + '/' + d.total + ') +' + fmt(d.gain), 'good', 4500); S.play('victoire'); break;
         case 'storyOk': if (!SC() || !SC().moment('succes', d)) bigMsg(d.final ? 'Le mot de la fin' : 'Mission réussie', d.n + (d.reward ? ' · +' + fmt(d.reward) : '')); S.play(d.final ? 'victoire' : 'level'); finDialogue(d); hubProgress(); break;
@@ -444,7 +448,7 @@ var BetonUI = (function () {
         case 'ventouse': S.play('pschit'); break;
         case 'carHit': S.play('tole'); break;
         case 'succes': succesPop(d); S.play('victoire'); break;
-        case 'jobStart': toast(d.n + ' : c\u2019est parti !', 'info'); S.play('mission'); break;
+        case 'jobStart': flashBandeau(); S.play('mission'); break;
         case 'jobOk': bigMsg(d.medal ? 'Médaille ' + d.medal : d.n, (d.place ? (d.place === 1 ? '1re place' : d.place + 'e place') + ' · ' + String(d.time).replace('.', ',') + ' s · ' : '') + '+' + fmt(d.earned)); S.play('level'); if (SC()) SC().bilanMetier(d); break;
         case 'jobFail': toast(d.n + ' : ' + d.why, 'bad', 4000); S.play('fail'); break;
         case 'jobStep': toast(d.text, 'good'); S.play('coin'); break;
@@ -454,7 +458,7 @@ var BetonUI = (function () {
         case 'staff': toast(d.text, 'good'); S.play('buy'); break;
         case 'staffQuit': toast(d.text, 'bad', 4500); break;
         case 'decor': toast('Villa : ' + d.n + ' installé(e) !', 'good'); S.play('buy'); break;
-        case 'news': toast('Bourse · ' + d.text, d.up ? 'good' : 'info', 5000); break;
+        case 'news': discret('Bourse · ' + d.text, d.up ? 'good' : 'info'); break;
         case 'turfStart': bigMsg('Guerre de territoire', V.DISTRICTS[d.d].n + ' contre ' + d.g); S.play('alert'); break;
         case 'turfWin': bigMsg('Quartier conquis !', d.n + ' · +10 % sur tes ventes ici'); S.play('level'); break;
         case 'turfFail': toast('Offensive ratée sur ' + d.n + '.', 'bad'); S.play('fail'); break;
@@ -465,13 +469,21 @@ var BetonUI = (function () {
         case 'tdStart': if (!$('td').hidden || session.me == null || true) openTD(); break;
         case 'tdWave': toast('Défense : vague ' + d.n + '/' + d.of, 'bad', 2000); S.play('alert'); break;
         case 'tdLeak': S.play('error'); vibrate(40); break;
-        case 'weather': toast('Météo : ' + d.n, 'info', 2500); break;
+        case 'weather': discret('Météo : ' + d.n); break;
         case 'swat': toast('La brigade d\u2019intervention débarque !', 'bad'); S.play('alert'); break;
         case 'noExit': toast('Impossible de sauter ici : rejoins un ponton ou la côte.', 'bad'); break;
       }
     }
   }
-  function vibrate(ms) { try { if (navigator.vibrate && isTouch) navigator.vibrate(ms); } catch (e) { /* ignoré */ } }
+  function vibrate(ms) { try { var ua = navigator.userActivation; if (navigator.vibrate && isTouch && (!ua || ua.hasBeenActive)) navigator.vibrate(ms); } /* un appel peut sonner avant le premier toucher : le navigateur refuserait */ catch (e) { /* ignoré */ } }
+
+  /* Nouvelle consigne : le bandeau clignote au lieu de répéter le texte dans un message. */
+  function flashBandeau() { var b = $('banner'); b.classList.remove('neuf'); void b.offsetWidth; b.classList.add('neuf'); }
+  /* Nouvelles d'ambiance : seulement quand il ne se passe rien d'autre (elles restent lisibles dans Téléphone → Marché). */
+  function discret(t, k) {
+    if (!st.tuto.done || A.stars(st) || st.raid || (st.story && st.story.active) || st.job || (st.missions && st.missions.active) || st.stats.play < 240 || $('toasts').children.length || !$('big').hidden || document.querySelector('.bilan:not([hidden]), .appel:not([hidden])')) return;
+    toast(t, k || 'info', 4500);
+  }
 
   /* ================= HUD ================= */
   function tch(k) { return isTouch ? '' : ' (' + k + ')'; } // rappel de la touche sur un bouton
@@ -494,6 +506,7 @@ var BetonUI = (function () {
     if (!$('td').hidden) drawTDView();
     if (!fOpen) R.drawMini($('mini'), st, st.t);
   }
+  var tutoVu = false;
   function updateHud() {
     var M = st.money;
     $('m-propre').textContent = fmt(M.propre); $('m-sale').textContent = fmt(M.sale);
@@ -524,7 +537,8 @@ var BetonUI = (function () {
     var w = A.WEAPONS[st.player.weapon] || A.WEAPONS.poings, ammo = w.ammo ? ' · ' + (st.player.ammo[w.ammo] || 0) : '';
     $('weapon-chip').textContent = w.n + ammo;
     $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 6);
-    if (st.tuto.done) {
+    var enTuto = !st.tuto.done && !(st.story && st.story.active) && !st.job; if (enTuto && !tutoVu) showTuto(); tutoVu = enTuto; // une mission lancée pendant le tutoriel passe devant
+    if (!enTuto) {
       var stt = X.storyText(st), jt = X.jobText(st), mt = A.missionText(st), tw = st.turf && (st.turf.war || st.turf.atk);
       var bn = $('banner');
       bn.classList.toggle('story', !!stt); bn.classList.toggle('job', !stt && !!jt);
@@ -533,11 +547,16 @@ var BetonUI = (function () {
       else if (tw) { bn.hidden = false; $('ban-t').textContent = st.turf.war ? 'Guerre · ' + V.DISTRICTS[tw.d].n : 'Contre-attaque · ' + V.DISTRICTS[tw.d].n; $('ban-s').textContent = st.turf.war ? 'Vague ' + Math.max(1, tw.wave) + '/' + tw.waves + ' · ' + (tw.left || 0) + ' ennemi(s) · reste dans la zone' : (tw.spawned ? (tw.left || 0) + ' ennemi(s) à repousser' : 'Rejoins le quartier : ' + Math.ceil(tw.t) + ' s'); $('ban-skip').hidden = true; }
       else if (mt) { bn.hidden = false; $('ban-t').textContent = 'Contrat'; $('ban-s').textContent = mt; $('ban-skip').hidden = true; }
       else if (st.rt.renc) { var re = st.rt.renc; bn.hidden = false; $('ban-t').textContent = 'Dans la rue · ' + re.n; $('ban-s').textContent = re.txt + (re.tl != null ? ' · ' + Math.max(0, Math.ceil(re.tl)) + ' s' : ''); $('ban-skip').hidden = true; }
-      else bn.hidden = true;
+      else {
+        var fil = SC() && SC().fil(); bn.hidden = !fil || n > 0;
+        if (fil) { $('ban-t').textContent = 'À suivre · ' + fil.t; $('ban-s').textContent = fil.s + ' · ' + fil.m + ' m'; $('ban-skip').hidden = true; }
+      }
+      bn.classList.toggle('guide', !stt && !jt && !tw && !mt && !st.rt.renc); if (SC() && (stt || jt || tw || mt)) SC().fil(true);
       bn.classList.toggle('renc', !stt && !jt && !tw && !mt && !!st.rt.renc);
       jaugeBandeau(stt); reprise(bn, stt);
       if (st.story && st.story.active && !anyOverlay() && !fOpen) choixCamp();
     }
+    if (SC()) SC().appels(); bBl.hidden = st.tuto.done || !Core.TUTO[st.tuto.step] || Core.TUTO[st.tuto.step].id !== 'launder' || st.money.sale < 1;
     placerHud(); alertePolice(n); epingle2D();
     updateRadio();
     var wk = st.weather ? st.weather.k : 'clair';
@@ -558,7 +577,7 @@ var BetonUI = (function () {
     alerteAction(a);
   });
   /* Les mêmes choix au clavier (la souris est capturée en 3D) : N défendre, J y aller, K payer. */
-  function toucheAlerte(k) { var b = $('alert').hidden ? null : $('alert').querySelector('[data-k="' + k + '"]'); if (b) alerteAction(b.getAttribute('data-act')); }
+  function toucheAlerte(k) { var b = $('alert').hidden ? null : $('alert').querySelector('[data-k="' + k + '"]'); if (b) alerteAction(b.getAttribute('data-act')); return !!b; }
   function alerteAction(a) {
     if (a === 'raidgo' && st.raid) { var d = V.propDef(st.raid.pid); act('waypoint', { w: { x: d.door.x, y: d.door.y, label: d.name } }); S.play('click'); }
     if (a === 'tdgo') { var rr = act('tdStart'); if (!fail(rr)) openTD(); }
@@ -569,13 +588,23 @@ var BetonUI = (function () {
     if (!st) return;
     if (st.tuto.done) { $('banner').hidden = true; if (fOpen) $('f-hint').classList.remove('show'); return; }
     var s = Core.TUTO[st.tuto.step]; if (!s) return;
-    $('banner').hidden = false; $('ban-t').textContent = 'Tuto ' + (st.tuto.step + 1) + '/' + Core.TUTO.length + ' · ' + s.title; $('ban-s').textContent = typo(texteTuto(s));
+    $('banner').hidden = false; $('ban-t').textContent = st.vie && st.vie.pro ? ['Ta voiture t’attend', 'Saute !', 'Bien joué !'][st.vie.pro.i] : 'Tuto ' + (st.tuto.step + 1) + '/' + Core.TUTO.length + ' · ' + s.title; $('ban-s').textContent = typo(texteTuto(s));
     $('ban-skip').hidden = false;
     if (fOpen) aideUsine();
   }
   /* Consignes selon l'appareil : touches du clavier ou boutons tactiles. */
-  function texteTuto(s) { return (isTouch ? s.tactile : s.clavier) || s.text; }
-  $('ban-skip').onclick = $('p-tuto').onclick = function () { closePause(); confirmBox('Passer le tutoriel ?', 'Tu pourras le revoir dans Téléphone → Options.', 'Passer', function () { act('skipTuto'); $('banner').hidden = true; }); };
+  function texteTuto(s) {
+    var pro = st.vie && st.vie.pro, p1 = st.props.pl1, reste = p1 && p1.grid && p1.grid.hints && p1.grid.hints.length;
+    if (pro) return (isTouch ? ['Avance vers la voiture jaune avec le joystick, à gauche. Puis touche « Monter ».', 'Joystick vers le haut, tout droit, jusqu’au tremplin !', 'Maintenant, suis le chemin rose.'] : ['Rejoins la voiture jaune : ZQSD ou flèches, Maj pour courir. Puis E pour monter.', 'Z à fond, tout droit, jusqu’au tremplin !', 'Maintenant, suis le chemin rose.'])[pro.i];
+    if ((s.id === 'chain' || s.id === 'sale') && reste) return isTouch ? 'Passe le doigt sur les cases bleues : tout se pose tout seul. Encore ' + reste + '.' : 'Glisse la souris, bouton enfoncé, sur les cases bleues : tout se pose tout seul. Encore ' + reste + '.';
+    if (s.id === 'sale' && reste === 0) return 'Ça tourne ! Papier + encre → liasses → camion. Première vente dans un instant.';
+    if (s.id === 'launder' && !fOpen) return 'L’argent gagné ici est « sale ». Blanchis-le pour acheter des propriétés. Plus tard : Téléphone → Business.';
+    if (s.id === 'launder') return 'Première vente ! Reviens dans la rue' + (isTouch ? ' : bouton « ‹ Rue », en haut.' : ' : touche E.');
+    return (isTouch ? s.tactile : s.clavier) || s.text;
+  }
+  var bBl = creer('button', 'ban-bl', 'btn small', $('banner')); bBl.hidden = true; bBl.textContent = 'Blanchir maintenant'; bBl.onclick = blanchirTuto;
+  function blanchirTuto() { if (st && !bBl.hidden && !anyOverlay()) tabAction('launder', '1'); }
+  $('ban-skip').onclick = $('p-tuto').onclick = function () { closePause(); confirmBox('Passer le tutoriel ?', 'Tu pourras le revoir dans Téléphone → Options.', 'Passer', function () { if (st.vie) delete st.vie.pro; act('skipTuto'); $('banner').hidden = true; }); };
 
   /* ================= notifications ================= */
   function toast(msg, kind, ms) {
@@ -585,8 +614,10 @@ var BetonUI = (function () {
     while (box.children.length > 4) box.removeChild(box.firstChild);
     setTimeout(function () { el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }, ms || 3200);
   }
-  var bigT = null;
+  var bigT = null, bigD = -9999;
   function bigMsg(t, s) {
+    var att = bigD + 1500 - performance.now(); if (att > 0) { setTimeout(function () { if (mode === 'game') bigMsg(t, s); }, att + 60); return; } // deux annonces d'affilée : chacune son tour
+    bigD = performance.now();
     $('toasts').textContent = ''; // les consignes précédentes ne recouvrent pas l'annonce
     var b = $('big'); b.querySelector('b').textContent = t; b.querySelector('span').textContent = s || '';
     b.hidden = false; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
@@ -687,7 +718,7 @@ var BetonUI = (function () {
     fOpen = null; $('factory').hidden = true; $('hud').classList.remove('in-factory'); document.body.classList.remove('infac');
     if (U3) U3.fermer();
     act('leaveProp');
-    st.rt.inside = null;
+    st.rt.inside = null; if (!st.tuto.done) showTuto();
     R.cam.init = false;
   }
   $('f-back').onclick = function () { S.play('door'); closeFactory(); };
@@ -725,9 +756,10 @@ var BetonUI = (function () {
     });
   }
   function refreshToolSel() { Array.prototype.forEach.call($('f-tools').children, function (b) { b.classList.toggle('sel', (b.dataset.t || null) === fv.tool); }); }
-  var panelT = 0;
-  function drawFactory() {
-    var p = st.props[fOpen]; if (!p || !p.grid) { closeFactory(); return; }
+  var panelT = 0, dehorsT = 0;
+  function drawFactory(dt) {
+    dehorsT = st.rt.inside === fOpen ? 0 : dehorsT + (dt || 0); // descente, K.O. ou arrestation : le joueur est déjà dans la rue (l'invité attend déjà la confirmation de l'hôte)
+    var p = st.props[fOpen]; if (!p || !p.grid || dehorsT > 0.3) { dehorsT = 0; closeFactory(); return; }
     if (st.research.done.join(',') !== toolsKey) buildTools();
     FR.draw(fcv, st, fOpen, fv, st.t);
     var pw = p.grid.pw || { prod: 0, cons: 0, ratio: 1 }, el = $('f-power');
@@ -751,7 +783,7 @@ var BetonUI = (function () {
     fp.pts[e.pointerId] = fLocal(e);
     if (Object.keys(fp.pts).length === 2) { fp.pinch = pince(fp.pts); fp.down = false; if (e.pointerType !== 'mouse') fv.hover = null; return; }
     try { fcv.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ }
-    var l = fLocal(e); fp.down = true; fp.id = e.pointerId; fp.sx = fp.lx = l.x; fp.sy = fp.ly = l.y; fp.moved = false; fp.pan = e.button > 0;
+    var l = fLocal(e); fp.down = true; fp.id = e.pointerId; fp.sx = fp.lx = l.x; fp.sy = fp.ly = l.y; fp.moved = fp.trace = false; fp.pan = e.button > 0;
     var c = caseF(l); fp.last = c; fp.painted = false; if (fp.pan) return;
     if (e.pointerType !== 'mouse' && fv.tool) fv.hover = c; // au doigt aussi, le fantôme montre la case avant la pose
     if (c && isBelt(fv.tool) && inGrid(c) && !U.get(grid(), c.x, c.y)) { paint(c, null); fp.painted = true; }
@@ -781,6 +813,7 @@ var BetonUI = (function () {
         }
       }
     } else if (fv.tool === 'delete') { if (e.pointerType !== 'mouse') fv.hover = c; if (c) deleteAt(c, true); }
+    else if (!fv.tool && c && (fp.trace || indice(c) || indice(fp.last))) tracerIndices(c);
     else if (e.pointerType !== 'mouse' && machineEnMain()) fv.hover = c;
     else if (fp.moved) glisserF(fp.lx, fp.ly, l.x, l.y);
     fp.lx = l.x; fp.ly = l.y;
@@ -818,9 +851,20 @@ var BetonUI = (function () {
   function isBelt(t) { return t && U.MACHINES[t] && U.MACHINES[t].belt; }
   function grid() { return st.props[fOpen].grid; }
   function inGrid(c) { var g = grid(); return c && c.x >= 0 && c.y >= 0 && c.x < g.w && c.y < g.h; }
+  /* Case suggérée (atelier du tutoriel) : la bonne pièce dans le bon sens, quel que soit le geste. */
+  function indice(c) { var L = grid().hints || [], i; if (c) for (i = 0; i < L.length; i++) if (L[i].x === c.x && L[i].y === c.y) return L[i]; return null; }
+  function poserIndice(c) {
+    var h = inGrid(c) && indice(c); if (!h || U.get(grid(), c.x, c.y)) return false; var r = act('build', { pid: fOpen, x: c.x, y: c.y, t: h.t, r: h.r });
+    if (r && r.ok === false) { toast(r.why, 'bad'); S.play('error'); return true; } S.play('place'); if (!st.tuto.done) aideUsine(); return true;
+  }
+  /* Main vide : passer sur les cases suggérées les pose toutes, même d'un geste rapide. */
+  function tracerIndices(c) {
+    var p = fp.last || c, g = 0; fp.trace = true; poserIndice(p); while ((p.x !== c.x || p.y !== c.y) && g++ < 30) { var dx = Math.sign(c.x - p.x); p = { x: p.x + dx, y: p.y + (dx ? 0 : Math.sign(c.y - p.y)) }; poserIndice(p); } fp.last = c;
+  }
   var dragBelts = {};
   function paint(c, r, prev) {
     if (!inGrid(c)) return;
+    if (indice(c)) { poserIndice(c); return; }
     var g = grid();
     if (prev && r != null && dragBelts[prev.x + ',' + prev.y]) act('setBeltRot', { pid: fOpen, x: prev.x, y: prev.y, r: r });
     var cur = U.get(g, c.x, c.y);
@@ -835,6 +879,7 @@ var BetonUI = (function () {
     if (!inGrid(c)) { fv.sel = null; closePanel(); return; }
     var g = grid(), cur = U.get(g, c.x, c.y);
     if (fv.tool === 'delete') { deleteAt(c); return; }
+    if (!cur && poserIndice(c)) return;
     if (fv.tool && !cur) {
       var res = act('build', { pid: fOpen, x: c.x, y: c.y, t: fv.tool, r: fv.rot });
       if (!res || res.ok !== false) { S.play('place'); if (st.tuto.done && (fv.tool === 'quai' || (U.MACHINES[fv.tool].rec || []).length > 1)) { fv.sel = c; panelT = 0; } } // un réglage à choisir : la fiche s'ouvre ; sinon elle cacherait les cases suivantes
@@ -948,7 +993,8 @@ var BetonUI = (function () {
     else if (a === 'launder') { r = act('launder', { f: +arg }); if (r && r.ok === false) toast('Rien à blanchir.', 'bad'); else if (r && r.got) toast('Blanchi : +' + fmt(r.got) + ' propres', 'good'); }
     else if (a === 'gps') { var d = V.propDef(arg); act('waypoint', { w: { x: d.door.x, y: d.door.y, label: d.name } }); toast('GPS : ' + d.name, 'info'); closePhone(); }
     else if (a === 'buy') { r = act('shop', { id: arg }); if (!fail(r)) { toast('Acheté !', 'good'); S.play('coin'); } }
-    else if (a === 'cleargps') act('waypoint', { w: null });
+    else if (a === 'cleargps') { act('waypoint', { w: null }); if (SC()) SC().taireFil(); }
+    else if (a === 'guide') { OPTS.guide = OPTS.guide === false; saveOpts(); }
     else if (a === 'sound') toggleSound();
     else if (a === 'shake') { OPTS.shake = !OPTS.shake; st.settings.shake = OPTS.shake; saveOpts(); }
     else if (a === 'vue') { OPTS.vue = OPTS.vue === '2d' ? '3d' : '2d'; saveOpts(); G3.reglerVue(OPTS.vue); }
@@ -957,7 +1003,7 @@ var BetonUI = (function () {
     else if (a === 'vol') { var vo = OPTS[arg] == null ? 1 : OPTS[arg]; OPTS[arg] = vo > 0.75 ? 0.5 : vo > 0.25 ? 0 : 1; saveOpts(); reglerVolumes(); }
     else if (a === 'sens') { OPTS.sens = OPTS.sens === 1 ? 1.6 : OPTS.sens === 1.6 ? 0.6 : 1; G3.opt.sens = OPTS.sens; saveOpts(); }
     else if (a === 'save') { var ok = session.save(); toast(ok ? 'Partie sauvegardée.' : 'Sauvegarde impossible (stockage plein ou navigation privée).', ok ? 'good' : 'bad'); }
-    else if (a === 'reset') { confirmBox('Tout recommencer ?', 'Ta progression solo sera effacée définitivement.', 'Effacer', function () { Core.wipe(); closePhone(); startGame(Core.newGame()); }); return; }
+    else if (a === 'reset') { confirmBox('Tout recommencer ?', 'Ta progression solo sera effacée définitivement.', 'Effacer', function () { Core.wipe(); closePhone(); nouvelle(); }); return; }
     else if (a === 'tuto') { st.tuto = { step: 0, done: false, t: 0 }; showTuto(); closePhone(); }
     else if (a === 'title') { closePhone(); quitToTitle(); return; }
     else if (a === 'research') { r = act('research', { id: arg }); if (!fail(r)) S.play('research'); selNode = arg; }
@@ -989,7 +1035,7 @@ var BetonUI = (function () {
   /* --- carte --- */
   var mapView = { zoom: 1 };
   function tabMap() {
-    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button>' + (V.city().ile ? '<button class="btn small ghost" data-act="mapile">Ville / Île</button>' : '') + '<button class="btn small ghost" data-act="turfmap">Territoires : ' + (mapView.turf ? 'oui' : 'non') + '</button><span class="legend"><i style="background:#FFD23F"></i>À vendre <i style="background:#3DFFA2"></i>À toi <i style="background:#FF5470"></i>Hôpital <i style="background:#6CA8FF"></i>Police</span></div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
+    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button>' + (V.city().ile ? '<button class="btn small ghost" data-act="mapile">Ville / Île</button>' : '') + '<button class="btn small ghost" data-act="turfmap">Territoires : ' + (mapView.turf ? 'oui' : 'non') + '</button></div><div class="legend">' + [['#FF3D8B', '!', 'Mission'], ['#5EF0FF', '⚑', 'Course'], ['#FF8A3D', 'P', 'Boulot'], ['#FF8A3D', '◢', 'Tremplin'], ['#FFB35C', '✈', 'Avion'], ['#3A86FF', '⚓', 'Bateau'], ['#FF9EC8', 'F', 'Vêtements'], ['#FFD23F', '€', 'À vendre'], ['#9C8FB8', '€', 'Plus tard'], ['#3DFFA2', '⌂', 'À toi'], ['#FF5470', '+', 'Soins'], ['#6CA8FF', '★', 'Police']].map(function (l) { return '<span><i style="background:' + l[0] + '">' + l[1] + '</i>' + l[2] + '</span>'; }).join('') + '</div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
   }
   function drawPhoneMap() {
     var cv = $('ph-map'); if (!cv) return;
@@ -1017,7 +1063,15 @@ var BetonUI = (function () {
         }
       });
     }
-    R.drawMap(cv, st, st.t, mapView);
+    R.drawMap(cv, st, st.t, mapView); ciblerCarte(cv, dpr);
+  }
+  /* Où aller : anneau qui bat et nom de l'objectif, par-dessus les autres symboles. */
+  function ciblerCarte(cv, dpr) {
+    var w = st.waypoint, g = cv.getContext('2d'); if (!w || !mapView.sc) return; var x = w.x * mapView.sc + mapView.ox, y = w.y * mapView.sc + mapView.oy, k = performance.now() / 900 % 1, t = w.label || 'Repère', l;
+    if (x < 0 || y < 0 || x > cv.width || y > cv.height) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.strokeStyle = '#FF3D8B'; g.globalAlpha = 1 - k; g.lineWidth = 4 * dpr; g.beginPath(); g.arc(x, y, (12 + 20 * k) * dpr, 0, 7); g.stroke(); g.globalAlpha = 1;
+    g.font = '800 ' + 13 * dpr + 'px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; l = g.measureText(t).width / 2 + 9 * dpr; x = Math.max(l + 4, Math.min(cv.width - l - 4, x)); y += (y > cv.height - 50 * dpr ? -30 : 30) * dpr;
+    g.fillStyle = '#FF3D8B'; g.fillRect(x - l, y - 11 * dpr, l * 2, 22 * dpr); g.fillStyle = '#fff'; g.fillText(t, x, y + dpr); g.restore();
   }
 
   /* ================= EMPIRE : histoire, activités, garage, défense ================= */
@@ -1100,7 +1154,7 @@ var BetonUI = (function () {
     alerteEl.hidden = !n; document.body.classList.toggle('recherche', n > 0); if (!n) { alerteN = 0; return; }
     var p = A.policeInfo(st), t = p.arret > 0.05 ? 'Ils te tiennent : bouge !' : p.vu ? 'En vue' : 'Caché · ' + Math.ceil(p.reste) + ' s';
     alerteEl.className = 'alerte' + (p.arret > 0.05 ? ' pris' : p.vu ? ' vu' : ''); alerteEl.innerHTML = '<b>' + esc(p.nom) + '</b><span>' + t + '</span><i><s style="width:' + Math.round((p.arret > 0.05 ? p.arret : p.vu ? 0 : p.prog) * 100) + '%"></s></i>';
-    if (n > alerteN && n > 1) toast('Alerte ' + n + ' · ' + p.desc, 'bad', 3500); alerteN = n;
+    if (n > alerteN && n > 1 && st.tuto.done && !(st.vie.debut && n > 2)) toast('Alerte ' + n + ' · ' + p.desc, 'bad', 3500); alerteN = n;
   }
   /* Compteur, radio et invite passent sous le bandeau, quelle que soit sa hauteur (téléphone en portrait). */
   var hudBas = -1;
@@ -1137,10 +1191,10 @@ var BetonUI = (function () {
     } else if (m.reward) html += '<p class="price">' + fmt(m.reward) + ' <small>argent sale</small></p>';
     var why = s2 === 'level' ? 'Réputation ' + m.lvl + ' requise' : s2 === 'locked' ? 'Termine d\u2019abord : ' + m.req.filter(function (r) { return st.story.done.indexOf(r) < 0; }).map(function (r) { return X.SM[r].n; }).join(', ') : s2 === 'done' ? 'Déjà réussie' : st.story.active ? 'Une mission est déjà en cours' : '';
     if (why) html += '<p class="warn">' + esc(why) + '</p>';
-    html += '<div class="row"><button class="btn ghost" id="sm-close">Plus tard</button>' + (m.approaches ? '' : '<button class="btn" id="sm-go"' + (why ? ' disabled' : '') + '>Lancer</button>') + '</div>';
+    html += '<div class="row"><button class="btn ghost" id="sm-close">Plus tard</button>' + (garageLa() ? '<button class="btn ghost" id="sm-gar">Garage</button>' : '') + (m.approaches ? '' : '<button class="btn" id="sm-go"' + (why ? ' disabled' : '') + '>Lancer</button>') + '</div>';
     openDlg(html, true);
     portrait($('dlg-card').querySelector('canvas'), m.who);
-    $('sm-close').onclick = closeDlg;
+    $('sm-close').onclick = closeDlg; if ($('sm-gar')) $('sm-gar').onclick = function () { S.play('click'); openCustoms(); };
     var go = function (app) { var r = act('storyStart', { id: id, app: app }); if (fail(r)) return; closeDlg(); };
     if ($('sm-go')) $('sm-go').onclick = function () { go(null); };
     $('dlg-card').querySelectorAll('[data-app]').forEach(function (b) { b.disabled = !!why; b.onclick = function () { go(b.getAttribute('data-app')); }; });
@@ -1475,7 +1529,7 @@ var BetonUI = (function () {
   /* --- options --- */
   function tabOptions() {
     var s = st.stats;
-    return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button>' + VOLS.map(function (v) { return '<button class="btn small ghost" data-act="vol" data-arg="' + v[0] + '">' + v[2] + ' : ' + Math.round((OPTS[v[0]] == null ? 1 : OPTS[v[0]]) * 100) + ' %</button>'; }).join('') + '<button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
+    return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button>' + VOLS.map(function (v) { return '<button class="btn small ghost" data-act="vol" data-arg="' + v[0] + '">' + v[2] + ' : ' + Math.round((OPTS[v[0]] == null ? 1 : OPTS[v[0]]) * 100) + ' %</button>'; }).join('') + '<button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button><button class="btn small ghost" data-act="guide">Suggestions : ' + (OPTS.guide === false ? 'non' : 'oui') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
       (session.optionsExtra ? session.optionsExtra() : '') +
       section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
       section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-6 : armes · X, Ctrl ou deux appuis sur Maj : roulade (invulnérable un instant) · Y : réessayer une mission ratée · N, J, K : répondre à une descente de police · Échap : pause et souris libre. Usine : R tourner, X démolir, V tourner la vue, molette pour zoomer, flèches et Entrée pour poser au clavier, clic droit pour reposer l’outil ou déplacer la vue. Plan de défense : 1-4, flèches et Entrée, Espace pour la vague.<br>En voiture : Maj = nitro (si installée), R = radio. En vol : gaz à fond = décoller, Espace = descendre, Maj = monter, E = sauter en parachute. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse à droite ou en haut de l’écran pour tourner la caméra, N2O pour la nitro, deux appuis rapides sur Sprint pour une roulade ; dans l’usine, glisse pour tracer des convoyeurs ou placer une machine, deux doigts pour zoomer et déplacer la vue.</p>') +
@@ -1553,6 +1607,6 @@ var BetonUI = (function () {
     startGame: startGame, quitToTitle: quitToTitle, toast: toast, bigMsg: bigMsg, applyAction: applyAction, confirmBox: confirmBox,
     openDlg: openDlg, closeDlg: closeDlg, esc: esc, opts: OPTS, saveOpts: saveOpts, state: function () { return st; }, session: function () { return session; },
     isTouch: function () { return isTouch; }, refreshTitle: refreshTitle, mode: function () { return mode; },
-    act: act, fail: fail, syncPause: syncPause, touches: function () { return keys; }, manette: joy, creer: creer, vibrate: vibrate
+    act: act, fail: fail, syncPause: syncPause, touches: function () { return keys; }, manette: joy, creer: creer, vibrate: vibrate, portrait: portrait, libre: function () { return mode === 'game' && !anyOverlay() && !fOpen; }
   };
 })();

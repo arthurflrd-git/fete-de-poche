@@ -46,7 +46,7 @@ var BetonSceneUI = (function () {
   /* En coop, celui qui est loin de la scène (et toute conclusion de mission) reçoit de simples sous-titres : ses commandes restent actives. */
   var bande = cree('div', 'sous-titres', 'sous-titres', '<b></b><p></p><button class="btn small ghost" id="st-passer">Passer</button>'), file = [], minut = null, apresB = null; bande.hidden = true;
   function sousTitres(lignes, titreM, apres, id) {
-    if (solo() || !st() || !id) return false; var lieu = lieuDe(id), p = V.playerPos(st()), actif = st().story.active && st().story.active.id === id; if (actif && lieu && Math.hypot(p.x - lieu.x, p.y - lieu.y) < 300) return false;
+    if (solo() || !st() || !id) return false; var lieu = lieuDe(id), p = V.playerPos(st()), actif = st().story.active && st().story.active.id === id; if (actif && !ouvert() && lieu && Math.hypot(p.x - lieu.x, p.y - lieu.y) < 300) return false;
     if (file.length && apresB) apresB(); file = lignes.slice(); apresB = apres || null; suiteB(); return true;
   }
   function suiteB() { clearTimeout(minut); if (!file.length) { finB(); return; } var l = file.shift(), ch = X.CAST[l[0]] || X.CAST.toi; bande.hidden = false; bande.querySelector('b').textContent = ch.n; bande.querySelector('b').style.color = ch.col; bande.querySelector('p').textContent = l[1]; minut = setTimeout(suiteB, 1500 + l[1].length * 45); }
@@ -85,6 +85,35 @@ var BetonSceneUI = (function () {
     if (d.vieux) l.push([d.rec ? 'Ancien record' : 'Ton record', String(Math.round(d.vieux * 10) / 10).replace('.', ',') + (d.time ? ' s' : '')]); montrerBilan('Activité terminée', d.n, l, d.rec ? 'Nouveau record !' : '', d.medal);
   }
 
+  /* ================= fil conducteur : bandeau « À suivre », GPS et appels (règles : BetonVie.guide et appel) ================= */
+  var fG = null, fTu = null, fT = 0;
+  function aMoi(w) { return !!w && !!fG && w.label === fG.t && Math.abs(w.x - fG.x) < 3 && Math.abs(w.y - fG.y) < 3; }
+  /* Renvoie { t, s, m } pour le bandeau, ou null. Le GPS n'est posé que si le joueur n'a pas choisi son propre repère. */
+  function fil(occupe) {
+    var s = st(), w = s.waypoint, n = performance.now(), g, p;
+    if (occupe || UI.opts.guide === false) { if (aMoi(w) && n - fT > 1500) { fT = n; UI.act('waypoint', { w: null }); } return null; }
+    if (w && !aMoi(w)) return null;
+    g = BetonVie.guide(s, fG && fG.id); if (!g) { if (w) UI.act('waypoint', { w: null }); fG = null; return null; }
+    if (g.id === fTu) return null; fTu = null;
+    if (!w || g.id !== fG.id || g.x !== fG.x || g.y !== fG.y) { if (w && n - fT < 1500) return null; fT = n; fG = g; UI.act('waypoint', { w: { x: g.x, y: g.y, label: g.t, keep: true } }); }
+    p = V.playerPos(s); return { t: g.t, s: g.s, m: Math.round(Math.hypot(g.x - p.x, g.y - p.y) / 10) };
+  }
+  function taireFil() { var g = fG; fTu = g && g.id; } // « Effacer le GPS » : plus de suggestion jusqu'à la suivante
+  /* Un habitant appelle : une phrase, un bouton, jamais de pause. */
+  var ap = cree('div', 'appel', 'appel', '<canvas width="112" height="112"></canvas><div><b></b><p></p><div class="row"><button class="btn small" id="ap-oui"></button><button class="btn small ghost" id="ap-non"></button></div></div>'), apA = null, apT = 0, apS = 0; ap.hidden = true;
+  function appels() {
+    var s = st(), n = performance.now(), a; if (!ap.hidden) { if (n > apT || s.wanted.lvl > 0 || s.story.active || s.job) finAppel(); return; }
+    if (n < apS || UI.opts.guide === false || !s.tuto.done || !bil.hidden || !$('big').hidden || s.rt.inside || corps.classList.contains('tournage') || !UI.libre() || ($('ban-re') && !$('ban-re').hidden)) { /* jamais par-dessus « Réessayer » */ if (n > apS) apS = n + 2500; return; }
+    apS = n + 1500; a = BetonVie.appel(s); if (!a) return; apA = a; apS = n + 60000; UI.act('appelVu', { id: a.id }); if (s.vie.appels === undefined) s.vie.appels = {}; s.vie.appels[a.id] = 1;
+    UI.portrait(ap.querySelector('canvas'), a.qui); ap.querySelector('b').textContent = X.CAST[a.qui].n; ap.querySelector('b').style.color = X.CAST[a.qui].col; ap.querySelector('p').textContent = a.dit; var pc = !UI.isTouch();
+    $('ap-oui').hidden = !!a.suivi; $('ap-oui').textContent = 'J’y vais' + (pc ? ' (J)' : ''); $('ap-non').textContent = (a.suivi ? 'D’accord' : 'Plus tard') + (pc ? ' (K)' : '');
+    ap.hidden = false; ap.classList.remove('va'); void ap.offsetWidth; ap.classList.add('va'); apT = n + (a.suivi ? 7000 : 12000); S.play('notif'); UI.vibrate(40);
+  }
+  function finAppel() { ap.hidden = true; apA = null; }
+  function repondre(oui) { var a = apA; if (!a) return; S.play('click'); finAppel(); if (oui && !a.suivi) { UI.act('waypoint', { w: { x: a.x, y: a.y, label: a.n } }); UI.toast('GPS : ' + a.n, 'info', 2000); } }
+  function toucheAppel(k) { if (k === 'j' || k === 'k') repondre(k === 'j'); }
+  $('ap-oui').onclick = function () { repondre(true); }; $('ap-non').onclick = function () { repondre(false); };
+
   /* ================= garde-robe ================= */
   var IC = { // pictogrammes dessinés ici
     co: 'M5 15c-1-8 3-12 7-12s8 4 7 12c-1-4-3-6-5-7-3 2-6 2-8 2-1 1-1 3-1 5z', ha: 'M8 3l-6 4 2 5 3-1v10h10V11l3 1 2-5-6-4c-1 2-7 2-8 0z', ve: 'M8 3L3 6 2 19h4v2h5V7L8 3zm8 0l5 3 1 13h-4v2h-5V7l3-4z', ba: 'M6 3h12l1 18h-5l-2-11-2 11H5z', ch: 'M3 9h6l3 4 7 2c2 1 2 2 2 4H3z', cp: 'M5 14c0-6 3-9 7-9s7 3 7 9zm-3 1h20c0 2-2 3-4 3H6c-2 0-4-1-4-3z', lu: 'M2 9h8c1 6-7 7-8 0zm12 0h8c-1 7-9 6-8 0zm-4 0h4v2h-4z', sa: 'M8 7c0-5 8-5 8 0h3v13H5V7zm2 0h4c0-2-4-2-4 0zm-2 5h8v5H8z', corps: 'M12 2a3.4 3.4 0 1 1 0 6.8A3.4 3.4 0 0 1 12 2zM6 10h12l-1 7h-2l-.6 5H9.600L9 17H7z'
@@ -94,7 +123,7 @@ var BetonSceneUI = (function () {
   gr.innerHTML = '<div class="gr-vue" id="gr-vue"><span class="gr-aide">Glisse pour tourner</span></div><div class="gr-pan"><header><div><h2 id="gr-t"></h2><small id="gr-s"></small></div><button class="round" id="gr-x" aria-label="Fermer">✕</button></header><nav id="gr-nav"></nav><div id="gr-liste" class="gr-liste"></div><div id="gr-pied" class="gr-pied"></div></div>';
   var ZONE = { co: 'tete', cp: 'tete', lu: 'tete', ha: 'haut', ve: 'haut', ba: 'bas', ch: 'bas', sa: 'tout', corps: 'tout' };
   function ouvrirGarde(magasin) {
-    var s = st(); if (!s) return; if (!s.garde) B.init(s); S.play('door'); finB(); gO = { mag: !!magasin, r: magasin ? 've' : 've', t: B.tenue(s.garde.t), choix: null, cle: '' }; gr.hidden = false; UI.syncPause(); plein('en-garde', true); var c = cine(); if (c) { appliquerCalme(); if (c.mode()) c.finir(true); c.essai(gO.t); } gr.classList.toggle('sans3d', !c); fondu(350); dessinerGarde(true); clearInterval(gO.iv); gO.iv = setInterval(function () { if (gO && cleGarde() !== gO.cle) dessinerGarde(); }, 250);
+    var s = st(); if (!s) return; if (!s.garde) B.init(s); if (magasin) UI.act('essaiVu'); S.play('door'); finB(); gO = { mag: !!magasin, r: magasin ? 've' : 've', t: B.tenue(s.garde.t), choix: null, cle: '' }; gr.hidden = false; UI.syncPause(); plein('en-garde', true); var c = cine(); if (c) { appliquerCalme(); if (c.mode()) c.finir(true); c.essai(gO.t); } gr.classList.toggle('sans3d', !c); fondu(350); dessinerGarde(true); clearInterval(gO.iv); gO.iv = setInterval(function () { if (gO && cleGarde() !== gO.cle) dessinerGarde(); }, 250);
   }
   function fermerGarde() { if (!gO) return; clearInterval(gO.iv); gO = null; gr.hidden = true; plein('en-garde', false); var c = cine(); if (c && c.mode() === 'essai') { c.finir(true); G3.camera.init = false; } fondu(350); UI.syncPause(); }
   function cleGarde() { var g = st().garde; return g.a.length + '|' + B.code(g.t) + '|' + Math.round(st().money.propre + st().money.sale); }
@@ -205,5 +234,5 @@ var BetonSceneUI = (function () {
   }
   setTimeout(essais, 0);
 
-  return { titre: titre, arrivee: arrivee, replique: replique, finScene: finScene, sousTitres: sousTitres, moment: moment, allure: allure, attente: attente, bilan: bilan, bilanMetier: bilanMetier, ouvrirGarde: ouvrirGarde, ouvrirPhoto: ouvrirPhoto, ouvert: ouvert, fermer: fermer, declencher: declencher, calme: calme };
+  return { titre: titre, arrivee: arrivee, replique: replique, finScene: finScene, sousTitres: sousTitres, moment: moment, allure: allure, attente: attente, bilan: bilan, bilanMetier: bilanMetier, ouvrirGarde: ouvrirGarde, ouvrirPhoto: ouvrirPhoto, ouvert: ouvert, fermer: fermer, declencher: declencher, calme: calme, fil: fil, taireFil: taireFil, appels: appels, toucheAppel: toucheAppel };
 })();

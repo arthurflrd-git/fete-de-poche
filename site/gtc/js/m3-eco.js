@@ -104,7 +104,7 @@ var BetonEco = (function () {
 
   /* ---------- argent ---------- */
   function spend(st, amount, mode) {
-    amount = Math.max(0, amount);
+    amount = Math.max(0, amount); if (amount !== amount) return false; // prix illisible : rien n'est dépensé
     var M = st.money;
     if (mode === 'propre') { if (M.propre + 1e-9 < amount) return false; M.propre -= amount; return true; }
     if (M.sale + M.propre + 1e-9 < amount) return false;

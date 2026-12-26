@@ -372,6 +372,7 @@ var BetonLarge = (function () {
   function afterLoad(st) {
     if (!st.large || typeof st.large !== 'object') st.large = {}; var f = neuf(), k; for (k in f) if (st.large[k] === undefined) st.large[k] = f[k];
     if (st.player.para) st.player.para = null; if (st.rt) st.rt.ileNeuve = true;
+    if (!st.player.car && V.solidTile(Math.floor(st.player.x / T), Math.floor(st.player.y / T))) { var o = V.aTerre(st.player.x, st.player.y); st.player.x = o.x; st.player.y = o.y; } // enregistré sous la voile, au-dessus de la mer ou d'un toit
   }
   function piloteVol(st) { var c = st.player.car && st.rt.playerCar; return c && V.CARS[c.type].vol ? c : null; }
   function donner(st, type, q, col) { // engin prêté, joueur à bord, à un endroit précis

@@ -533,7 +533,7 @@ GTC3D.parties.mobilier = function (ctx) {
 
   /* ================= monuments ================= */
   var fixe = null, fixes = [], fixe2 = new Modele(), groupes = [], bateaux = [], grues = [], cheminees = [], phare = null, roue = null;
-  function instances(geo, n, m, ombre) { var me = new THREE.InstancedMesh(geo, m || MDUR, n); me.frustumCulled = false; me.instanceMatrix.setUsage(THREE.DynamicDrawUsage); me.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); me.castShadow = !!ombre && ctx.q.ombres; me.receiveShadow = !m; me.userData.ombre = ombre; scene.add(me); groupes.push(me); return me; }
+  function instances(geo, n, m, ombre) { var me = new THREE.InstancedMesh(geo, m || MDUR, n); me.frustumCulled = false; me.instanceMatrix.setUsage(THREE.DynamicDrawUsage); me.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); me.castShadow = !!ombre && ctx.q.ombres && ctx.q.niveau >= ombre; me.receiveShadow = !m; me.userData.ombre = ombre; scene.add(me); groupes.push(me); return me; }
   function poutre(M, a, b, l, n, col, r) { // poutre treillis carrée de côté l entre deux points
     var d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(HAUTY, d.normalize()), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], i, k;
     function p(k2, t) { var e = l / 2; v3.set(C[k2 % 4][0] * e, L * t, C[k2 % 4][1] * e).applyQuaternion(q); return [a[0] + v3.x, a[1] + v3.y, a[2] + v3.z]; }
@@ -740,7 +740,7 @@ GTC3D.parties.mobilier = function (ctx) {
     }
     m.onBeforeCompile = function (sh) { choisir(sh, true); }; p.onBeforeCompile = function (sh) { choisir(sh, false); };
     m.customProgramCacheKey = function () { return 'mobilier-lot'; }; p.customProgramCacheKey = function () { return 'mobilier-lot-ombre'; };
-    me = instances(g, n, m, 1); me.customDepthMaterial = p; me.receiveShadow = false; me.name = 'mobilier-' + nom; me.count = 0; me.visible = false; me.userData.vie = vie; return me;
+    me = instances(g, n, m, 2); me.customDepthMaterial = p; me.receiveShadow = false; me.name = 'mobilier-' + nom; me.count = 0; me.visible = false; me.userData.vie = vie; return me;
   }
   (function () {
     var M = new Modele(), T1 = { t: 1, code: 1 }, T2 = { t: 1, code: 2 }, T3 = { t: 1, code: 3 }, T4 = { t: 1, code: 4 }, G = [0.9, 0.9, 0.9], C = [1, 1, 1], S = [0.72, 0.72, 0.72], NZ = lin('#17141a'), s, k;
@@ -861,7 +861,7 @@ GTC3D.parties.mobilier = function (ctx) {
   return {
     maj: maj, vegetation: { types: types, vert: MVEG, touffe: MTOUFFE, profondeur: PROF, halo: MHALO, haut: VH }, // modèles repris par l'île
     evenement: function (st, e) { var d = e && e.data, k = e && e.type; if (d && k === 'carDead' && d.x != null) souffle(d.x, d.y, 80); },
-    qualite: function () { liste.forEach(ombrer); groupes.forEach(function (m) { m.castShadow = !!m.userData.ombre && ctx.q.ombres; m.receiveShadow = ctx.q.ombres; }); dern.t = 99; },
+    qualite: function () { liste.forEach(ombrer); groupes.forEach(function (m) { m.castShadow = !!m.userData.ombre && ctx.q.ombres && ctx.q.niveau >= m.userData.ombre; m.receiveShadow = ctx.q.ombres; }); dern.t = 99; },
     /* pour les autres parties et les vérifications */
     frapper: function (x, y, dx, dy, v) { var b = null, bd = 1e9; renv.forEach(function (r) { var d = Math.hypot(r.x - x, r.y - y); if (d < bd && !r.etat) { bd = d; b = r; } }); if (b) frapper(b, dx, dy, v); return b && { x: b.x, y: b.y, genre: b.genre }; },
     souffle: souffle,

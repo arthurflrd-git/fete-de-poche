@@ -78,6 +78,7 @@ var BetonAction = (function () {
   /* ---------- dégâts ---------- */
   /* Altitude du joueur au-dessus du sol (vol, saut, parachute) : hors de portée des tirs et des agents au-delà de 40. */
   function altitude(st) { var pl = st.player, c = pl.car && st.rt.playerCar; return c ? V().vol(c) : pl.para ? pl.para.h - V().relief(pl.x, pl.y) : 0; }
+  function enHaut(st) { return altitude(st) > 60; } // hors d'atteinte : rien ne se ramasse, ne se livre ni ne se vise d'en haut
   function hurtPlayer(st, dmg, fx, fy) {
     var pl = st.player, rt = st.rt;
     if (rt.inside || pl.grace > 0 || altitude(st) > 40) return;
@@ -262,11 +263,11 @@ var BetonAction = (function () {
   /* ---------- police ---------- */
   function spawnCopCar(st, kind) {
     var rt = st.rt, pp = V().playerPos(st), R = BetonCore.rnd, NB = V().NB;
-    for (var tries = 0; tries < 14; tries++) {
+    for (var tries = 0; tries < 60; tries++) { // peu de carrefours conviennent : avec 14 essais, une recherche sur vingt finissait sans qu'une patrouille arrive
       var i = Math.floor(R(st) * (NB + 1)), j = Math.floor(R(st) * (NB + 1)), d = Math.floor(R(st) * 4);
       var p = V().lanePt(i, j, d), dist = Math.hypot(p.x - pp.x, p.y - pp.y);
       if (dist < 560 || dist > 1000) continue;
-      if (tries < 10 && V().los(p.x, p.y, pp.x, pp.y)) continue;
+      if (tries < 50 && V().los(p.x, p.y, pp.x, pp.y)) continue;
       var c = V().makeCar(st, kind === 'gang' ? 'gang' : kind === 'swat' ? 'swat' : 'police', p.x, p.y, Math.atan2(pp.y - p.y, pp.x - p.x), kind === 'gang' ? 'gang' : 'cop');
       c.col = kind === 'gang' ? '#1F8A70' : kind === 'swat' ? '#23263A' : '#F4F4F8'; c.siren = kind !== 'gang'; c.chase = { rev: 0, stuck: 0 };
       if (kind === 'swat') c.swat = true;
@@ -276,12 +277,13 @@ var BetonAction = (function () {
     return null;
   }
   function roadblock(st) {
+    if (enHaut(st) || V().tileAt(V().playerPos(st).x, V().playerPos(st).y) === V().WATER) return false; // ni sous un avion, ni en mer
     var rt = st.rt, pp = V().playerPos(st), pc = rt.playerCar, a = pc ? pc.a : st.player.a, T = V().T, P = V().P;
     var ax = pp.x + Math.cos(a) * 520, ay = pp.y + Math.sin(a) * 520;
     var ni = Math.round((ax / T - 1) / P), nj = Math.round((ay / T - 1) / P);
     ni = Math.max(0, Math.min(V().NB, ni)); nj = Math.max(0, Math.min(V().NB, nj));
     var x = V().nodeXY(ni), y = V().nodeXY(nj);
-    if (Math.hypot(x - pp.x, y - pp.y) < 280) return false;
+    var db = Math.hypot(x - pp.x, y - pp.y); if (db < 280 || db > 900) return false; // sur l'île, aucun carrefour de la ville n'est « devant »
     var horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
     for (var s = -1; s <= 1; s += 2) {
       var cx = x + (horiz ? 0 : s * 22), cy = y + (horiz ? s * 22 : 0);
@@ -407,13 +409,13 @@ var BetonAction = (function () {
         c.drv = null; c.parked = true;
       }
       // tirs depuis la voiture à 3★+
-      if (c.drv === 'cop' && lvl >= 3 && seen && dist < 260) {
+      if (c.drv === 'cop' && lvl >= 3 && seen && dist < 260 && !enHaut(st)) {
         c.shootT = (c.shootT || 1) - dt;
         if (c.shootT <= 0) { c.shootT = 1.6; var a = Math.atan2(pp.y - c.y, pp.x - c.x) + (BetonCore.rnd(st) - 0.5) * 0.25; fire(st, c.x + Math.cos(a) * 26, c.y + Math.sin(a) * 26, a, 5, 'cop', 300); }
       }
     }
     // agents à pied et membres de gang hostiles
-    var nearArrest = false;
+    var nearArrest = false, haut = enHaut(st);
     for (i = 0; i < rt.peds.length; i++) {
       var p = rt.peds[i];
       if (p.mode === 'ko') continue;
@@ -435,7 +437,7 @@ var BetonAction = (function () {
         var dist2 = stepHunter(st, p, dt, ptgt, seen || p.raid);
         if (!seen && !p.raid) dist2 = Math.hypot(pp.x - p.x, pp.y - p.y);
         if (!st.player.car && !rt.inside && dist2 < 22 && !p.raid) nearArrest = true;
-        if (shooty && !rt.inside && dist2 < 320 && dist2 > 24 && V().los(p.x, p.y, pp.x, pp.y)) {
+        if (shooty && !rt.inside && !haut && dist2 < 320 && dist2 > 24 && V().los(p.x, p.y, pp.x, pp.y)) {
           p.cd -= dt;
           if (p.cd <= 0) { p.cd = (p.swat ? 0.8 : 1.3) + BetonCore.rnd(st) * 0.6; var a2 = viseeEnnemi(st, p, pp, dist2, p.swat ? 0.13 : 0.2); fire(st, p.x + Math.cos(a2) * 10, p.y + Math.sin(a2) * 10, a2, p.swat ? 8 : p.raid ? 7 : 6, 'cop', 340); }
         }
@@ -444,7 +446,7 @@ var BetonAction = (function () {
         var dg = Math.hypot(pp.x - p.x, pp.y - p.y);
         if (!rt.inside && abri(st, p, dt, pp, dg)) continue;
         var d3 = stepHunter(st, p, dt, pp, true, 120);
-        if (!rt.inside && d3 < 360 && V().los(p.x, p.y, pp.x, pp.y)) {
+        if (!rt.inside && !haut && d3 < 360 && V().los(p.x, p.y, pp.x, pp.y)) {
           p.cd -= dt;
           if (p.cd <= 0) {
             p.cd = 1.5 + BetonCore.rnd(st) * 0.8;
@@ -628,7 +630,7 @@ var BetonAction = (function () {
     var def = V().propDef(r.pid), pp = V().playerPos(st);
     if (!st.props[r.pid]) { st.raid = null; return; }
     r.t -= dt;
-    var near = Math.hypot(def.door.x - pp.x, def.door.y - pp.y) < 320 || rt.inside === r.pid;
+    var near = Math.hypot(def.door.x - pp.x, def.door.y - pp.y) < 320 && !enHaut(st) || rt.inside === r.pid;
     if (near && !r.spawned) {
       r.spawned = true; r.t = Math.max(r.t, 70);
       if (rt.inside === r.pid) V().leaveProperty(st);
@@ -741,10 +743,10 @@ var BetonAction = (function () {
     if (!a && (M.refresh <= 0 || M.offers.length === 0)) genOffers(st);
     if (!a) return;
     a.t += dt;
-    var pp = V().playerPos(st);
+    var pp = V().playerPos(st), bas = !enHaut(st);
     if (a.type === 'livraison') {
       if (a.stage === 0) {
-        if (Math.hypot(pp.x - a.a.x, pp.y - a.a.y) < 50) {
+        if (bas && Math.hypot(pp.x - a.a.x, pp.y - a.a.y) < 50) {
           a.stage = 1; a.t = 0; st.waypoint = { x: a.b.x, y: a.b.y, label: 'Livraison', keep: true };
           BetonCore.emit(st, 'pickup', {});
           if (a.ambush) { a.ambushT = 8 + BetonCore.rnd(st) * 10; }
@@ -752,12 +754,12 @@ var BetonAction = (function () {
       } else {
         if (a.ambushT != null) { a.ambushT -= dt; if (a.ambushT <= 0) { a.ambushT = null; spawnCopCar(st, 'gang'); spawnCopCar(st, 'gang'); rt.gangHunt = true; BetonCore.emit(st, 'ambush', {}); } }
         if (a.t > a.time) { rt.gangHunt = false; return failMission(st, 'Trop tard ! Le client est parti.'); }
-        if (Math.hypot(pp.x - a.b.x, pp.y - a.b.y) < 55) { rt.gangHunt = false; succeed(st, a.reward + Math.round(Math.max(0, a.time - a.t) * 4), 120 + st.level * 10, 'Colis livré !'); }
+        if (bas && Math.hypot(pp.x - a.b.x, pp.y - a.b.y) < 55) { rt.gangHunt = false; succeed(st, a.reward + Math.round(Math.max(0, a.time - a.t) * 4), 120 + st.level * 10, 'Colis livré !'); }
       }
     } else if (a.type === 'braquage') {
       if (a.stage === 0) {
         var d = Math.hypot(pp.x - a.a.x, pp.y - a.a.y);
-        a.hold = Math.max(0, (a.hold || 0) + (d < 70 && !st.player.car ? dt : -dt * 0.5));
+        a.hold = Math.max(0, (a.hold || 0) + (d < 70 && bas && !st.player.car ? dt : -dt * 0.5));
         if (a.hold >= 6) {
           a.stage = 1; st.money.sale += a.reward; crime(st, 'braquage'); V().scare(st, a.a.x, a.a.y, 300);
           st.waypoint = null;
@@ -826,10 +828,10 @@ var BetonAction = (function () {
     if (rt.hurtT > 5 && pl.hp < maxhp) pl.hp = Math.min(maxhp, pl.hp + (1.5 + m.regen * 2) * dt);
     if (pl.hp > maxhp) pl.hp = maxhp;
     if (input.weapon && WEAPONS[input.weapon] && m.weapons[input.weapon]) pl.weapon = input.weapon;
-    if (!rt.inside && (input.attack || input.attackPressed)) attack(st, input);
+    if (!rt.inside && (input.attack || input.attackPressed) && !(pl.para && altitude(st) > 40)) attack(st, input); // sous la voile, personne n'est à portée
     stepMission(st, dt);
     // les gangs provoqués perdent patience
-    if (!rt.inside && !st.player.car) {
+    if (!rt.inside && !st.player.car && !pl.para) {
       for (var i = 0; i < rt.peds.length; i++) {
         var p = rt.peds[i];
         if (p.kind === 'gang' && !p.hostile && !p.guard && p.mode !== 'ko' && Math.hypot(p.x - pl.x, p.y - pl.y) < 46) {

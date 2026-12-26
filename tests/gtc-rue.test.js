@@ -64,6 +64,36 @@ test('conduite : le joueur garé au milieu de la voie est contourné, et il peut
   assert(st.money.propre >= avant && st.wanted.lvl === et, 'aucune sanction');
 });
 
+/* ---------- densité autour du joueur ---------- */
+/* Relève chaque seconde les voitures à moins de 500 et les passants à moins de 350 ; note tout ce qui apparaît ou disparaît en pleine vue. */
+function densite(st, s, bouge) {
+  const pl = st.player, r = { v: 0, p: 0, vus: 0, n: 0, bas: 0, sauts: [] }, voit = (o, d) => Math.hypot(o.x - pl.x, o.y - pl.y) < d && V.los(pl.x, pl.y, o.x, o.y), habitant = (o) => o.drv === 'npc' || o.kind === 'civ'; let av = null;
+  pas(st, s, (n) => {
+    if (bouge) bouge(n); pl.hp = 100;
+    const m = new Map(); st.rt.peds.concat(st.rt.cars).forEach((o) => { if (habitant(o)) m.set(o.id, o); });
+    if (av && n > 30) { m.forEach((o, id) => { if (!av.has(id) && voit(o, 800)) r.sauts.push('+' + (o.role || o.type || o.mode) + Math.round(Math.hypot(o.x - pl.x, o.y - pl.y))); }); const la = new Set(st.rt.peds.concat(st.rt.cars)); av.forEach((o) => { if (!la.has(o) && voit(o, 800)) r.sauts.push('-' + (o.role || o.type || o.mode)); }); }
+    av = m; if (n % 30 || n < 150) return;
+    const v = st.rt.cars.filter((c) => c.drv === 'npc' && Math.hypot(c.x - pl.x, c.y - pl.y) < 500).length, p = st.rt.peds.filter((q) => q.kind === 'civ' && Math.hypot(q.x - pl.x, q.y - pl.y) < 350).length; r.v += v; r.p += p; r.n++; r.vus += st.rt.peds.filter((q) => q.kind === 'civ' && voit(q, 350)).length; if (v < 2 || p < 2) r.bas++;
+  });
+  r.v /= r.n; r.p /= r.n; r.vus /= r.n; return r;
+}
+[['centre à midi, immobile', 12.5, null, 0, 6, 12, 10, 18], ['centre à 18 h, en marche', 18, null, 1, 6, 12, 10, 19], ['centre à 3 h, immobile', 3, null, 0, 3, 8, 4, 12], ['banlieue à 15 h, immobile', 15, [592, 2680], 0, 4, 9, 5, 12]].forEach(([nom, h, ou, marche, v0, v1, p0, p1]) => test('densité : ' + nom + ', rien n\'apparaît sous les yeux', () => {
+  let v = 0, p = 0, vus = 0, bas = 0, n = 0; const sauts = [];
+  for (let g = 1; g < 4; g++) {
+    const st = partie(g, h), pl = st.player; if (ou) { pl.x = ou[0]; pl.y = ou[1]; } let s = 1300;
+    const r = densite(st, 75, marche ? () => { s += 75 * DT; const q = V.ringPos(4, 4, s); pl.x = q.x; pl.y = q.y; pl.a = q.a; } : null); v += r.v / 3; p += r.p / 3; vus += r.vus / 3; bas += r.bas; n += r.n; sauts.push(...r.sauts);
+  }
+  console.log('      voitures < 500 : ' + v.toFixed(1) + ' · passants < 350 : ' + p.toFixed(1) + ', dont en vue directe ' + vus.toFixed(1) + ' · relevés presque vides : ' + bas + '/' + n);
+  assert(v >= v0 && v <= v1, 'voitures : ' + v); assert(p >= p0 && p <= p1, 'passants : ' + p); assert(vus >= p0 * 0.6, 'passants en vue directe : ' + vus); assert(bas <= n * 0.05, 'rue vide ' + bas + ' fois sur ' + n); assert.deepStrictEqual(sauts, [], 'apparitions en vue');
+}));
+test('densité : les bandes restent sur leur territoire, un joueur immobile au centre n\'est jamais attaqué', () => {
+  const st = partie(425, 12); let coups = 0; pas(st, 260, (i, ev) => { st.player.hp = 100; coups += ev.filter((e) => e.type === 'hurt').length; if (i % 30 === 0) st.rt.peds.forEach((p) => { if (p.kind === 'gang' && p.mode === 'ring') assert(/port|banlieue/.test(V.blockDistrict(p.bx, p.by)), 'bande en ' + V.blockDistrict(p.bx, p.by)); }); }); assert.strictEqual(coups, 0, 'coups reçus');
+});
+test('densité : une longue poursuite ne laisse pas une mer de patrouilles vides', () => {
+  const st = partie(3, 14); for (let i = 0; i < 40; i++) V.makeCar(st, 'police', V.nodeXY(6) + i * 9, V.nodeXY(2 + i % 4) + 16, 0, null, { siren: true, block: true, parked: true, t: 40 });
+  st.wanted.lvl = 0; pas(st, 40); assert(st.rt.cars.filter((c) => c.type === 'police' && !c.drv).length <= 14, 'patrouilles vides : ' + st.rt.cars.filter((c) => c.type === 'police' && !c.drv).length);
+});
+
 /* ---------- passants ---------- */
 test('passants : densité et rôles selon l\'heure, parapluies sous la pluie', () => {
   const n = (h, m) => { const st = partie(3, h); if (m) { st.weather.k = m; st.weather.t = 1e4; } pas(st, 40, () => { if (m) st.weather.k = m; }); return st; };

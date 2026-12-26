@@ -257,7 +257,8 @@ var GTC3D = (function () {
     var h = new THREE.HemisphereLight(0xbfd8ff, 0x5a5048, 0.9), d = new THREE.DirectionalLight(0xffe0b0, 1.1); d.position.set(0.5, 1, 0.3); scene.add(h, d); scene.background = new THREE.Color(0x7fb0d8);
     var m = new THREE.Mesh(new THREE.PlaneGeometry(V.W * T, V.H * T), new THREE.MeshLambertMaterial({ color: 0x55525f })); m.rotation.x = -Math.PI / 2; m.position.set(V.W * T / 2, -0.5, V.H * T / 2); if (!G.parties.monde) scene.add(m);
   }
-  function montrer() { if (!cv3) return; cv3.style.display = cvo.style.display = G.actif ? 'block' : 'none'; document.body.classList.toggle('vue3d', G.actif); }
+  function montrer() { if (!cv3) return; if (!G.actif && G.cine && G.cine.mode()) G.cine.finir(true); // plan filmé interrompu : la caméra revient au joueur
+    cv3.style.display = cvo.style.display = G.actif ? 'block' : 'none'; document.body.classList.toggle('vue3d', G.actif); }
   function redim() {
     if (!renderer) return;
     W = Math.max(1, window.innerWidth); H = Math.max(1, window.innerHeight);

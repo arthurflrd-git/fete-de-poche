@@ -300,6 +300,7 @@ var BetonVie = (function () {
       V.anchors(st).forEach(function (q) {
         var d = Math.hypot(q.x - a.d.x, q.y - a.d.y); if (d > max + 60 || q.dedans) return;
         if (q.car) { pied = true; return; }
+        if ((q.h || 0) - V.relief(q.x, q.y) > 60) return; // sous sa voile, bien trop haut
         if (d < min) { pres = true; return; }
         if (d <= max && V.los(q.x, q.y, a.d.x, a.d.y) && Math.abs(V.angDiff(Math.atan2(a.d.y - q.y, a.d.x - q.x), q.a || 0)) < 0.55) { bon = true; vueP = q; }
       });
@@ -386,7 +387,7 @@ var BetonVie = (function () {
         O.steerTo(st, c, tx, ty, 185 + ph * 12, dt);
         var choc = Math.abs(c.v);
         if (a.d.t <= 0) { a.d.e = 'cale'; a.d.t = 3.4 - ph * 0.4; emit(st, 'bossCale', { x: c.x, y: c.y }); }
-        if (!pp.car && bd < 36 && choc > 60 && a.d.cd <= 0) {
+        if (!pp.car && !((pp.h || 0) - V.relief(pp.x, pp.y) > 40) && bd < 36 && choc > 60 && a.d.cd <= 0) {
           a.d.cd = 1.4;
           if (Math.hypot(st.player.x - c.x, st.player.y - c.y) < 40 && !st.player.car) {
             var aa = Math.atan2(st.player.y - c.y, st.player.x - c.x);
@@ -472,6 +473,7 @@ var BetonVie = (function () {
     debut: function (st, act, j) {
       if (st.rt.inside) return 'Sors d’abord';
       var c = st.player.car && st.rt.playerCar;
+      if (c && V.CARS[c.type].vol) return 'Pas en avion : les fours sont en ville';
       if (c && V.CARS[c.type].boat) return 'La pizza n’aime pas l’eau';
       if (!c) { c = preter(st, 'moto', 'pizza', '#FF6B3D'); if (!c) return 'Impossible ici'; j.veh = c.id; }
       var x = c.x, y = c.y, L = 0; j.pts = []; j.i = 0; j.t = 0;
@@ -502,6 +504,7 @@ var BetonVie = (function () {
     debut: function (st, act, j) {
       if (st.rt.inside) return 'Sors d’abord';
       var c = st.player.car && st.rt.playerCar;
+      if (c && V.CARS[c.type].vol) return 'Un avion ne dérape pas';
       if (c && V.CARS[c.type].boat) return 'Ça ne marque pas sur l’eau';
       if (!c) { c = preter(st, 'muscle', null, '#FFD23F'); if (!c) return 'Impossible ici'; j.veh = c.id; }
       j.time = 60; j.sc = 0; j.cb = 0; j.mu = 1; j.dt = 0; j.hp = c.hp; return null;
@@ -591,7 +594,7 @@ var BetonVie = (function () {
   ME.radars = {
     grace: 12,
     debut: function (st, act, j) {
-      var c = st.player.car && st.rt.playerCar; if (!c || V.CARS[c.type].boat) return 'Monte dans une voiture';
+      var c = st.player.car && st.rt.playerCar; if (!c || V.CARS[c.type].boat || V.CARS[c.type].vol) return 'Monte dans une voiture';
       j.time = 170; j.fl = {}; return null;
     },
     pas: function (st, act, j, dt, o) {
@@ -868,6 +871,7 @@ var BetonVie = (function () {
     var f = {}; f.seed = st.seed || 1; init(f); for (var k in f.vie) if (st.vie[k] === undefined) st.vie[k] = f.vie[k];
     if (st.story && st.story.done.indexOf('a5m1') >= 0 && !st.story.flags.camp) st.story.flags.camp = 'lagune';
     if (st.player.roule) st.player.roule = 0;
+    if (st.vie.pro) { delete st.vie.pro; st.waypoint = null; } // la voiture d'échauffement n'a pas survécu au rechargement
   }
   function step(st, dt) {
     if (!st.vie) init(st);
@@ -875,9 +879,80 @@ var BetonVie = (function () {
     if (st.story && st.story.flags.fin === 'parpaing') st.money.propre += 3 * dt; // tickets de parking (surtout les tiens)
     st.rt.sucT = (st.rt.sucT == null ? 2 : st.rt.sucT) - dt; if (st.rt.sucT <= 0) { st.rt.sucT = 1.5; verifier(st); }
   }
-  function stepMe(st, dt) { if (!st.vie) init(st); if (!st.rt.inside) stepRadars(st, dt); }
+  function stepMe(st, dt) {
+    if (!st.vie) init(st); if (!st.rt.inside) stepRadars(st, dt); if (st.vie.pro) stepPro(st, dt);
+    if (!st.tuto.done) finTuto(st);
+    if (st.vie.debut) { if (st.story.done.indexOf('a1m2') >= 0 || st.level >= 6) delete st.vie.debut; else if (st.wanted.lvl > 2) st.wanted.lvl = 2; } // premières missions : deux étoiles au plus, le temps d'apprendre à conduire
+  }
+  /* Fin du tutoriel sans temps mort : une étoile au plus, fuite de 45 s au plus, puis la suite appelle tout de suite. */
+  function finTuto(st) {
+    var k = (Core.TUTO[st.tuto.step] || {}).id; if (st.wanted.lvl > 1) st.wanted.lvl = 1;
+    if (k === 'end' && st.tuto.t > 4) st.tuto.t = 99;
+    if (k === 'lose' && st.tuto.t > 45) { A.clearPolice(st); A.setWanted(st, 0); }
+    if (st.story && st.story.active && /^(steal|lose|end)$/.test(k)) Core.skipTutorial(st); // il a trouvé une mission tout seul
+  }
+
+  /* ================= échauffement : une voiture, un tremplin (nouvelle partie en solo) ================= */
+  function L8() { return typeof BetonLarge !== 'undefined' ? BetonLarge : null; }
+  function tremplin(id) { var L = L8() ? L8().RAMPES : []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; }
+  function accueil(st) {
+    var s = V.city().spawn, r = tremplin('neon'); if (!r || st.tuto.done || st.tuto.step || st.coop || dist(V.playerPos(st), s) > 60) return { ok: false };
+    var c = V.makeCar(st, 'berline', s.x, s.y - 64, -Math.PI / 2, null, { keep: true, parked: true, pret: true, col: '#FFD23F' });
+    st.vie.debut = 1; st.vie.pro = { i: 0, t: 0, car: c.id }; st.waypoint = { x: arr(c.x), y: arr(c.y), label: 'Ta voiture', keep: true }; emit(st, 'tuto', { step: 0 });
+    return { ok: true };
+  }
+  function finPro(st) { var c = st.vie.pro && O.findCar(st, st.vie.pro.car); if (c && c.drv !== 'player') c.keep = false; delete st.vie.pro; st.waypoint = null; emit(st, 'tuto', { step: st.tuto.step }); }
+  function stepPro(st, dt) {
+    var p = st.vie.pro, c = O.findCar(st, p.car), r = tremplin('neon'), pc = st.player.car && st.rt.playerCar, i0 = p.i; p.t += dt;
+    if (st.tuto.done || st.tuto.step || !c || c.hp <= 0 || !r || p.t > (p.i ? 45 : 90)) return finPro(st);
+    if (st.wanted.lvl > 0) A.setWanted(st, 0);
+    if (p.i === 2) { if (p.t > 1.6) finPro(st); return; }
+    if (pc && (pc.h > 5 || r.y - pc.y > 60 && Math.abs(pc.x - r.x) < 200)) { p.i = 2; p.t = 0; return; }
+    p.i = pc ? 1 : 0; if (p.i !== i0) { p.t = 0; emit(st, 'tuto', { step: 0 }); }
+    var b = pc ? r : c; st.waypoint = { x: arr(b.x), y: arr(b.y), label: pc ? 'Tremplin' : 'Ta voiture', keep: true };
+    if (pc && Math.abs(pc.v) > 40) st.rt.peds.forEach(function (q) { // les passants s'écartent de la piste d'élan
+      var av = (q.x - pc.x) * Math.cos(pc.a) + (q.y - pc.y) * Math.sin(pc.a), la = -(q.x - pc.x) * Math.sin(pc.a) + (q.y - pc.y) * Math.cos(pc.a);
+      if (q.kind !== 'civ' || q.keep || q.mode === 'ko' || av < 0 || av > 190 || Math.abs(la) > 26) return; var k = la > 0 ? 1 : -1; q.mode = 'dodge'; q.fear = 0.5; q.vx = -Math.sin(pc.a) * k * 230; q.vy = Math.cos(pc.a) * k * 230;
+    });
+  }
+
+  /* ================= fil conducteur : toujours une chose à faire, jamais imposée ================= */
+  function surIle(q) { return q.x > (V.W + 14) * T; }
+  /* Découvertes proposées par un appel (une seule fois) puis, quand l'histoire attend un niveau, par le GPS. */
+  var ESSAIS = [
+    { id: 'friperie', qui: 'mama', n: 'La friperie des docks', dit: 'Ce blouson, sérieusement ? La friperie des docks habille même les cas désespérés.', s: 'Change de tête et de tenue', quand: function (st) { return st.story.done.indexOf('a1m1') >= 0; }, fait: function (st) { return !!st.vie.vus.friperie || !!(st.garde && st.garde.a.length); }, lieu: function () { return typeof BetonScene !== 'undefined' ? BetonScene.boutique() : null; } },
+    { id: 'tremplin', qui: 'ribaud', n: 'Douze tremplins', dit: 'La ville cache douze tremplins, gamin. Prends de l’élan, je fournis les pansements.', s: 'Saute le plus loin possible', quand: function (st) { return st.level >= 2; }, fait: function (st) { return !st.large || Object.keys(st.large.sauts || {}).length > 0; }, lieu: function (st) { return proche(st, L8() ? L8().RAMPES.filter(function (r) { return !surIle(r); }) : []); } },
+    { id: 'r0', qui: 'ribaud', n: 'Sprint du Centre', dit: 'Le Sprint du Centre cherche un pilote. Enfin, une victime. Viens leur montrer.', s: 'Course de rue, au volant', quand: function (st) { return st.story.done.indexOf('a1m2') >= 0; }, fait: function (st) { return !!st.side.best.r0; }, lieu: function () { return X.pos(X.AM.r0.start); } },
+    { id: 'vol', qui: 'zinc', n: 'Le petit avion du ponton', dit: 'Ici Zinc, sur l’île Bigorne ! Un petit avion t’attend au bout du ponton. Il vole. En général.', s: 'Décolle : gaz à fond, tout droit', quand: function (st) { return st.level >= 3 && !!L8(); }, fait: function (st) { return !st.large || st.large.vols > 0 || st.story.done.indexOf('il1') >= 0; }, lieu: function (st) { return engin(st); } }
+  ];
+  function proche(st, L) { var p = V.playerPos(st), b = null, bd = 1e9; L.forEach(function (q) { var d = dist(p, q); if (d < bd) { bd = d; b = q; } }); return b; }
+  function engin(st) { return proche(st, L8() ? L8().SPOTS.filter(function (q) { return q.t === 'libellule' && !surIle(q); }) : []); }
+  function dejaFait(st, a) { return a.k === 'taxi' ? st.side.taxi > 0 : a.k === 'coursier' ? st.side.pizzas > 0 : !!st.side.best[a.id]; }
+  /* Prochaine chose à faire { id, t, s, x, y } : mission prête, sinon découverte, sinon petit boulot jamais essayé. Ne modifie rien. */
+  function guide(st, avant) {
+    if (!st.tuto.done || !st.story) return null; var p = V.playerPos(st), m = X.availableStories(st)[0], q, i, e;
+    if (m) {
+      q = X.pos(m.at); if (!q) return null; e = st.player.car && V.CARS[st.player.car.type] || {};
+      if (surIle(q) && !surIle(p) && !e.vol && !e.boat && (i = engin(st))) return { id: m.id + '-vol', t: m.n, s: 'Prends l’avion du ponton pour l’île Bigorne', x: i.x, y: i.y };
+      return { id: m.id, t: m.n, s: 'Rejoins ' + X.CAST[m.who].n, x: q.x, y: q.y };
+    }
+    for (i = 0; i < ESSAIS.length; i++) { e = ESSAIS[i]; if (!e.fait(st) && e.quand(st) && (q = e.lieu(st))) return { id: e.id, t: e.n, s: e.s, x: q.x, y: q.y }; }
+    var L = X.ACTIVITIES.filter(function (a) { return st.level >= a.lvl && !a.boat && !dejaFait(st, a) && surIle(X.pos(a.start)) === surIle(p); }), n = X.nextStory(st), b = null, bd = 1e9;
+    L.forEach(function (a) { var z = X.pos(a.start), d = a.id === avant ? 0 : dist(z, p); if (d < bd) { bd = d; b = { id: a.id, t: a.n, s: n && st.level < n.lvl ? 'Gagne de la réputation : niveau ' + n.lvl + ' pour la suite' : 'Nouvelle activité', x: z.x, y: z.y }; } });
+    return b;
+  }
+  /* Appel à passer maintenant, ou null. */
+  function appel(st) {
+    if (!libre(st) || st.wanted.lvl > 0 || st.rt.renc) return null; var a = st.vie.appels || {}, m = X.availableStories(st)[0];
+    if (!a.mama && !st.story.done.length) return m ? { id: 'mama', qui: 'mama', dit: 'C’est Mama. J’ai du travail pour toi, et ça paie. Suis le GPS.', suivi: true } : null;
+    for (var i = 0; i < ESSAIS.length; i++) { var e = ESSAIS[i], q; if (!a[e.id] && !e.fait(st) && e.quand(st) && (q = e.lieu(st))) return { id: e.id, qui: e.qui, n: e.n, dit: e.dit, x: q.x, y: q.y }; }
+    return null;
+  }
   function action(st, name, a) {
     if (name === 'storyChoice') return choisir(st, a.id);
+    if (name === 'accueil') return accueil(st);
+    if (name === 'appelVu') { st.vie.appels = st.vie.appels || {}; st.vie.appels[String(a.id).slice(0, 12)] = 1; return { ok: true }; }
+    if (name === 'essaiVu') { st.vie.vus.friperie = 1; return { ok: true }; }
     if (name === 'rencAbort') { if (st.rt.renc) finRenc(st, st.rt.renc); return { ok: true }; }
     return null;
   }
@@ -890,6 +965,6 @@ var BetonVie = (function () {
   return {
     init: init, afterLoad: afterLoad, step: step, stepMe: stepMe, action: action, note: note, progression: progression,
     RENC: RENC, lancerRenc: lancerRenc, libre: libre, rencLite: rencLite, SUCCES: SUCCES, SU: SU, nbSucces: nbSucces, verifier: verifier,
-    RADARS: RADARS, SEUILS: SEUILS, medailleRadar: medailleRadar, routeRues: routeRues, choisir: choisir, SUITE: SUITE
+    RADARS: RADARS, SEUILS: SEUILS, medailleRadar: medailleRadar, routeRues: routeRues, choisir: choisir, SUITE: SUITE, guide: guide, appel: appel, ESSAIS: ESSAIS
   };
 })();
