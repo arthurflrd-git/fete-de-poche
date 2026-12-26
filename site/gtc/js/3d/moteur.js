@@ -208,6 +208,14 @@ var GTC3D = (function () {
     var LOD = '#if __VERSION__ >= 300\n#define lireNet( t, u ) textureLod( t, u, 0.0 )\n#else\n#define lireNet( t, u ) texture2D( t, u )\n#endif\n';
     ctx.ombreGL2 = renderer.capabilities.isWebGL2; // « ciel » remplit la valeur ; clone() rend le même objet : tous les matériaux la partagent
     var prof = ctx.texOmbre = new THREE.DepthTexture(16, 16, THREE.UnsignedIntType); prof.minFilter = prof.magFilter = THREE.LinearFilter; prof.clone = function () { return this; };
+    /* Étalonnage réaliste (voir « norme ») : x = dosage 0-1, réglé par « monde ». Partagé par tous les matériaux ; à 0, image inchangée. */
+    var gr = ctx.grade = new THREE.Vector4(0, 0, 0, 0); gr.clone = function () { return this; };
+    ['lambert', 'standard', 'physical', 'phong', 'toon', 'basic', 'sprite'].forEach(function (n) { THREE.ShaderLib[n].uniforms.gtcGrade = { value: gr }; });
+    r('tonemapping_pars_fragment', 'uniform float toneMappingExposure;', 'uniform float toneMappingExposure; uniform vec4 gtcGrade;');
+    r('tonemapping_pars_fragment', /return saturate\( color \);(\s*\}\s*vec3 CustomToneMapping)/, [
+      'color = saturate( color ); float lu = dot( color, vec3( 0.27, 0.62, 0.11 ) ), sa = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );',
+      'vec3 gc = mix( color, vec3( lu ), 0.16 + 0.34 * sa + 0.24 * smoothstep( 0.22, 0.02, lu ) ); gc *= mix( vec3( 1.02, 1.0, 0.95 ), vec3( 1.05, 1.0, 0.91 ), smoothstep( 0.02, 0.5, lu ) ); gc *= 1.02 + 0.12 * smoothstep( 0.0, 0.3, lu );',
+      'return saturate( mix( color, gc, gtcGrade.x ) );$1'].join('\n'));
     if (ctx.ombreGL2) ['lambert', 'standard', 'physical', 'phong', 'toon'].forEach(function (n) { THREE.ShaderLib[n].uniforms.gtcOmbre = { value: prof }; });
     r('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', LOD + '#ifdef USE_SHADOWMAP\n#if __VERSION__ >= 300 && NUM_DIR_LIGHT_SHADOWS > 0\nuniform highp sampler2DShadow gtcOmbre;\n#endif');
     r('shadowmap_pars_fragment', 'unpackRGBAToDepth( texture2D( depths, uv ) )', 'unpackRGBAToDepth( lireNet( depths, uv ) )');

@@ -30,7 +30,7 @@ async function camera(br, u) {
     await ouvre(p, k); await N.wait(120);
     await p.evaluate((c) => { if (c === '2d') GTC3D.reglerVue('2d'); else T.perte.loseContext(); }, cas); await att(p, () => !GTC3D.is3D()); await N.wait(150);
     await fermer(p); await p.evaluate((c) => { if (c === '2d') GTC3D.reglerVue('3d'); else T.perte.restoreContext(); }, cas); await att(p, () => GTC3D.is3D()); await N.wait(500);
-    const r = await p.evaluate(() => ({ mode: T.mode(), pres: Math.round(T.pres()), filtre: document.querySelector('#city3d').style.filter, cls: document.body.className, avance: BetonUI.state().t })); await N.wait(250); r.avance = await p.evaluate((t) => BetonUI.state().t - t, r.avance);
+    const r = await p.evaluate(() => ({ mode: T.mode(), pres: Math.round(T.pres()), filtre: document.querySelector('#city3d').style.filter, cls: document.body.className, avance: BetonUI.state().t })); r.avance = await att(p, (t) => BetonUI.state().t > t, r.avance).then(() => 1, () => 0); // le jeu repart, même sur un PC chargé
     if (r.mode || r.pres > 260 || r.filtre || /en-photo|en-garde|tournage/.test(r.cls) || !(r.avance > 0)) ko.push(k + ' ' + cas + ' ' + JSON.stringify(r)); await fermer(p); await p.evaluate(() => GTC3D.cine.finir(true));
   }
   assert.deepStrictEqual(ko, []); net(p); return 'photo, réussite, dialogue et cabine interrompus par la 2D ou la carte graphique';

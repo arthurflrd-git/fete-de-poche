@@ -514,6 +514,7 @@ GTC3D.parties.ciel = function (ctx) {
     palette(h); var assombri = 1 - 0.2 * M.r - 0.14 * M.o;
     griser(P.zen, gris * 0.88, 0.98 * assombri, 0.98, 1, 1.08); griser(P.mid, gris * 0.86, 0.96 * assombri, 0.98, 1, 1.05); griser(P.hor, gris * 0.72, 0.95 * assombri, 0.98, 1, 1.04); griser(P.glow, gris * 0.72, 0.95 * assombri, 1, 1, 1.02);
     griser(P.nl, gris * 0.7, 0.84 * assombri, 0.98, 1, 1.05); griser(P.ns, gris * 0.7, 0.8 * assombri, 0.96, 1, 1.1); griser(P.deep, gris * 0.6, 0.95, 0.85, 1.02, 1.15); griser(P.clair, gris * 0.5, 0.85, 0.85, 1.05, 1.1); griser(P.dir, gris * 0.6, 1, 1, 1, 1.03); griser(P.hs, gris * 0.4, 1, 0.98, 1, 1.05);
+    var na = 0.34 * (ctx.grade ? ctx.grade.x : 0); if (na > 0.001) { griser(P.zen, na, 1.12, 1, 1, 1.06); griser(P.mid, na, 1.06, 1, 1, 1.03); griser(P.hor, na * 0.8, 1, 1.02, 1, 0.98); griser(P.deep, na, 1, 0.95, 1, 1.05); griser(P.clair, na, 0.95, 0.95, 1, 1.02); } // norme : ciel moins bleu
     poserU(U.uZen, P.zen); poserU(U.uMid, P.mid); poserU(U.uHor, P.hor); poserU(U.uGlow, P.glow); poserU(U.uNl, P.nl); poserU(U.uNs, P.ns); poserU(U.uDeep, P.deep); poserU(U.uClair, P.clair);
     var rouge = lisse(0.32, 0.02, sol.y); U.uSolC.value.set(1, 0.93 - 0.36 * rouge, 0.78 - 0.5 * rouge);
     U.uHalo.value = P.n[3] * (1 - 0.88 * gris); U.uGris.value = gris; U.uDisque.value = Math.cos((1.35 + 1.25 * rouge) * PI / 180);

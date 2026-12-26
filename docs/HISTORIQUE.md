@@ -1,5 +1,11 @@
 # Historique
 
+## Grand Thune City : norme graphique réaliste (branche `gtc-vice-bay`, pas encore publiée)
+
+- Essai sur deux îlots de Port-Lagune (laverie, bureau de change) : façades en relief et usées, vitrines à vraie profondeur, bitume et trottoirs patinés, enseignes sobres, couleurs moins saturées.
+- Dans cette zone, les objets géants des toits (machine à laver, pièces d'or) laissent place à des toits ordinaires.
+- Le reste de la ville garde son rendu ; `?norme=0` le rétablit partout. Règles et mesures : `docs/NORME-GRAPHIQUE.md`.
+
 ## 26 décembre 2026 : Grand Thune City en 3D
 
 - **Vraie 3D** : ville, véhicules et habitants originaux, caméra derrière le personnage. L'ancienne vue de dessus reste dans les options et sert de secours sans WebGL.

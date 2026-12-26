@@ -251,7 +251,7 @@ GTC3D.parties.monde = function (ctx) {
       o.jour(x, y + 4, 128, 5, 0.3); o.ombre(x, y + 9, 128, 3, 0.35); o.g.strokeStyle = '#20222c'; o.g.lineWidth = 3; o.g.strokeRect(x + 32, y + 82, 64, 32); for (k = 0; k < 8; k++) { o.g.beginPath(); o.g.moveTo(x + 36 + k * 8, y + 82); o.g.lineTo(x + 36 + k * 8, y + 114); o.g.stroke(); } o.ombre(x + 30, y + 114, 68, 6, 0.4);
     },
     panneaux: function (o, x, y, i, j, r) { // logement récent : panneaux clairs et couleurs
-      var col = pris(r, ['#e8e4da', '#e8e4da', '#dcd8ce', '#e2a23c', '#38938e', '#d8604a']); o.plein(x, y, 128, 128, col, 200); o.ombre(x, y, 128, 2.5, 0.35); o.ombre(x, y, 2.5, 128, 0.35);
+      var col = pris(r, o.pal || ['#e8e4da', '#e8e4da', '#dcd8ce', '#e2a23c', '#38938e', '#d8604a']); o.plein(x, y, 128, 128, col, 200); o.ombre(x, y, 128, 2.5, 0.35); o.ombre(x, y, 2.5, 128, 0.35);
       var w = r() < 0.5 ? 92 : 56, d = r() < 0.5 ? 14 : 114 - w; o.plein(x + d - 5, y + 22, w + 10, 84, '#3b3f46', 120, 60); o.vitre(x + d, y + 27, w, 74, '#64889a', '#1f3040', 130); o.stores(x + d, y + 27, w, 74); o.plein(x + d + w * 0.62, y + 27, 4, 74, '#3b3f46', 120); o.ombre(x + d, y + 27, w, 8, 0.4);
       if (r() < 0.45) { o.g.fillStyle = 'rgba(200,226,232,.5)'; o.g.fillRect(x + 4, y + 78, 120, 34); o.jour(x + 4, y + 76, 120, 4, 0.7); o.ombre(x + 2, y + 112, 124, 9, 0.45); }
     },
@@ -492,6 +492,35 @@ GTC3D.parties.monde = function (ctx) {
   lot('ens', greffe(lam({ map: texE }), 'ens', { uNuit: U.nuit, uT: U.t }, function (s) { s.fragmentShader = 'uniform float uNuit, uT;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float cli = vG > 0.5 ? 0.82 + 0.18 * step(0.12, fract(sin(floor(uT * 9.0) + vG * 40.0) * 437.0)) : 1.0; totalEmissiveRadiance += diffuseColor.rgb * (0.24 + uNuit * 0.75) * cli;'); }));
   lot('neon', greffe(new THREE.MeshBasicMaterial({ vertexColors: true }), 'neon', { uNuit: U.nuit, uT: U.t }, function (s) { s.fragmentShader = 'uniform float uNuit, uT;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat cl = vG > 0.5 ? step(0.35, fract(uT * 0.7 + vG)) : 1.0; diffuseColor.rgb *= mix(0.8, 0.12 + 1.05 * cl, uNuit);'); }));
   lot('halo', new THREE.MeshBasicMaterial({ map: texHalo(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  /* ---------- zone d'essai de la norme graphique (3d/norme.js) : deux îlots commerçants, rues comprises ----------
+   * « poser(true) » échange les lots concernés le temps de construire dans la zone : le code des bâtiments ne change pas. */
+  var ZN = { blocs: { '4,2': 1, '4,3': 1 }, x0: 4 * P * T, z0: 2 * P * T, x1: (5 * P + 2) * T, z1: (4 * P + 2) * T }, ici = false, ENSM = ENSM_(), texEN = null, dur = {};
+  var NO = GTC3D.norme && !/[?&]norme=0/.test(location.search) ? GTC3D.norme({ THREE: THREE, U: U, toile: toile, texture: texture, bruit: bruit, alea: alea, pris: pris, matiere: matiere, aniso: Math.min(4, aniso), sobre: ctx.q.niveau < 1, pas: P * T, rue: 2 * T, fin: window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 2 }) : null;
+  if (NO) {
+    lot('uni_n', NO.matSimple(mats.uni.map, 'uni', 1), 48); lot('crepi_n', NO.matSimple(mats.crepi.map, 'crepi', 0.8), 64); lot('toit_n', NO.matSimple(mats.toit.map, 'toit', 1), 96);
+    lot('route_n', NO.matSol(NO.bitume(), 'route', 1, 0.9, true), 128); lot('dalle_n', NO.matSol(NO.trottoir(), 'dalle', 0.85, 0.8, false), 64); lot('vitrine_n', NO.matVitrine());
+    var cEN = toile(1024 * (NO.fin || 2), 1024 * (NO.fin || 2)); texEN = texture(cEN, true, false);
+    lot('ens_n', greffe(lam({ map: texEN }), 'ens-n', { uNuit: U.nuit }, function (s) { s.fragmentShader = 'uniform float uNuit;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (0.03 + uNuit * 0.6);'); })); peindreNorme();
+  }
+  function peindreNorme() { // mêmes emplacements que l'atlas des enseignes : seule l'image change
+    if (!texEN) return; var g = cEN.getContext('2d'), k = cEN.width / 2048, i = 0, c; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(aE.c, 0, 0, cEN.width, cEN.width); g.scale(k, k);
+    for (c in ENSM) { var e = ENSM[c], q = ENS[c]; NO.enseigne(g, { x: q.x, y: q.y, w: q.w, h: q.h, texte: e[0], fond: e[1], encre: e[2], haut: e[3] === 1, sous: typeof e[3] === 'string' ? e[3] : null }, i++); } texEN.needsUpdate = true;
+  }
+  function ENSM_() {
+    var m = {}; COMMERCES.forEach(function (c) { m[c[0]] = [c[0], c[2], c[3]]; }); [['HÔTEL', '#7a1430', '#ffd86a'], ['BILLARD', '#0f4a3a', '#c8ffb0'], ['KARAOKÉ', '#4a147a', '#ff9ae0'], ['NOUILLES', '#a81c14', '#ffe45a'], ['CINÉMA', '#141a4a', '#ff6a5a'], ['OUVERT', '#0c3a5a', '#6af4ff'], ['DISCO', '#1a0c3a', '#ff5ad0'], ['BAR', '#4a240c', '#ffb43c']].forEach(function (v, i) { m['V' + i] = [v[0], v[1], v[2], 1]; });
+    m.L_fa1 = ['Laverie Bulle d’Or', '#1c4f7a', '#ffffff', 'LAVAGE · SÉCHAGE · REPASSAGE — OUVERT 7 J / 7']; m.L_change = ['Bureau de change', '#6a2a22', '#ffffff', 'ACHAT · VENTE · TRANSFERTS D’ARGENT']; return m;
+  }
+  function poser(oui) { if (!NO || oui === ici) return; ici = oui; ['uni', 'crepi', 'toit', 'route', 'dalle', 'ens'].forEach(function (n) { var t = lots[n]; lots[n] = lots[n + '_n']; lots[n + '_n'] = t; }); }
+  function bloc(i, j) { return !!(NO && ZN.blocs[i + ',' + j]); }
+  /* Lot de façade : la version « norme » est peinte au premier usage. */
+  function fac(nom) { if (!ici || nom === 'or') return lots[nom]; var k = nom + '_n', F0 = { verre: [201, '#6a7274', 120], fume: [202, '#5f4c3e', 120], beton: [203, '#a49a8c', 225], deco: [204, '#c4ad88', 205], brique: [205, '#8f5140', 228], pierre: [206, '#c4b496', 220], panneaux: [207, '#cfc6b4', 210], ruban: [208, '#cdc8ba', 195] }[nom]; if (!lots[k]) { lot(k, NO.matFacade(NO.facade(F0[1], F0[2], FAC[nom], F0[0]))); dur[k] = 0; } return lots[k]; }
+  /* Vitrine à vraie profondeur : vitre en retrait, montants, soubassement et porte. */
+  function devanture(F, u0, u1, h1, nom) {
+    var w = u1 - u0, h0 = SOL + 1.6, al = C('#8b8a84'), n = Math.max(2, Math.round(w / 17)), i, u; lots.vitrine_n.quad(pt(F, u0, h0, -2.4), pt(F, u1, h0, -2.4), pt(F, u1, h1, -2.4), pt(F, u0, h1, -2.4), 0, 0, w, 25.4, BLANC, null, NO.theme(nom) + Math.min(w, 250) / 256);
+    mb(L.uni, F, u0, 0, u1, h0 + 1.9, -4, -1.2, C('#6d655a'), true); mb(L.uni, F, u0, h1 - 1.3, u1, h1, -2.4, -1.2, al); for (i = 0; i <= n; i++) { u = u0 + (w - 0.8) * i / n; mb(L.uni, F, u, h0 + 1.9, u + 0.8, h1, -2.4, -1.4, al); } mb(L.uni, F, u0, h1 - 6.2, u1, h1 - 5.5, -2.4, -1.5, al);
+    u = u0 + w * (n >> 1) / n; mb(L.metal, F, u + 1.6, SOL + 10.5, u + w / n - 1.6, SOL + 11.3, -2.2, -1.2, C('#b8b4aa'), true); mb(L.uni, F, u + 0.8, h0 + 1.9, u + 1.5, h1 - 6.2, -2.4, -1.5, al); mb(L.uni, F, u + w / n - 0.7, h0 + 1.9, u + w / n, h1 - 6.2, -2.4, -1.5, al);
+  }
+
   lot('mur', null); // volumes simples : seule géométrie envoyée au calcul des ombres
 
   /* ====================================================================== repères de façade
@@ -565,7 +594,7 @@ GTC3D.parties.monde = function (ctx) {
   (function sol() {
     var n, i, j, k, x, z, R = L.route, M = L.marque, D = L.decal, larg = 2 * T, blanc = C('#d8d6d0'), jaune = C('#e0a020'), r = alea(5);
     var gris = [C('#ffffff', 0.9), C('#fff4ec', 0.8), C('#eef2ff', 0.98)];
-    for (n = 0; n <= NB; n++) { z = n * P * T; plan(R, 0, z, MONDE, z + larg, 0, gris[n % 3]); for (i = 0; i < NB; i++) { var za = (i * P + 2) * T, zb = (i + 1) * P * T, e = R.ech; x = n * P * T; R.quadUV([x, 0, zb], [x + larg, 0, zb], [x + larg, 0, za], [x, 0, za], [zb / e, x / e], [zb / e, (x + larg) / e], [za / e, (x + larg) / e], [za / e, x / e], gris[(n + i) % 3]); } }
+    var RN = NO ? lots.route_n : R; for (n = 0; n <= NB; n++) { z = n * P * T; if (NO && z >= ZN.z0 && z < ZN.z1) { plan(R, 0, z, ZN.x0, z + larg, 0, gris[n % 3]); plan(RN, ZN.x0, z, ZN.x1, z + larg, 0, gris[n % 3]); plan(R, ZN.x1, z, MONDE, z + larg, 0, gris[n % 3]); } else plan(R, 0, z, MONDE, z + larg, 0, gris[n % 3]); for (i = 0; i < NB; i++) { var za = (i * P + 2) * T, zb = (i + 1) * P * T, e = R.ech; x = n * P * T; (NO && x >= ZN.x0 && x < ZN.x1 && za >= ZN.z0 && zb < ZN.z1 ? RN : R).quadUV([x, 0, zb], [x + larg, 0, zb], [x + larg, 0, za], [x, 0, za], [zb / e, x / e], [zb / e, (x + larg) / e], [za / e, (x + larg) / e], [za / e, x / e], gris[(n + i) % 3]); } }
     /* Marquages : axe, passages piétons, lignes d'arrêt, flèches. horiz : la rue va vers +x. */
     function bande(horiz, a, b, c, d, col) { if (horiz) plan(M, a, c, b, d, 0.22, col); else plan(M, c, a, d, b, 0.22, col); }
     function fleche(horiz, s, axe, sens, type) { // type 0 tout droit, 1 tout droit et tourne
@@ -585,8 +614,8 @@ GTC3D.parties.monde = function (ctx) {
     } });
     /* Îlots : bordure, trottoir, intérieur. */
     for (j = 0; j < NB; j++) for (i = 0; i < NB; i++) {
-      var x0 = (i * P + 2) * T, z0 = (j * P + 2) * T, x1 = x0 + 12 * T, z1 = z0 + 12 * T, d = V.DLIST[ville.dist[(j * P + 6) * N + i * P + 6]], tc = TEINTE[d], c10 = arrondi(x0, z0, x1, z1, 12, 2), c7 = arrondi(x0 + 3.2, z0 + 3.2, x1 - 3.2, z1 - 3.2, 8.8, 2), c0 = arrondi(x0 + T, z0 + T, x1 - T, z1 - T, 0, 2);
-      [[x0, z0], [x1 - 12, z0], [x0, z1 - 12], [x1 - 12, z1 - 12]].forEach(function (p) { plan(R, p[0], p[1], p[0] + 12, p[1] + 12, 0, gris[0]); });
+      poser(bloc(i, j)); var x0 = (i * P + 2) * T, z0 = (j * P + 2) * T, x1 = x0 + 12 * T, z1 = z0 + 12 * T, d = V.DLIST[ville.dist[(j * P + 6) * N + i * P + 6]], tc = TEINTE[d], c10 = arrondi(x0, z0, x1, z1, 12, 2), c7 = arrondi(x0 + 3.2, z0 + 3.2, x1 - 3.2, z1 - 3.2, 8.8, 2), c0 = arrondi(x0 + T, z0 + T, x1 - T, z1 - T, 0, 2);
+      [[x0, z0], [x1 - 12, z0], [x0, z1 - 12], [x1 - 12, z1 - 12]].forEach(function (p) { plan(L.route, p[0], p[1], p[0] + 12, p[1] + 12, 0, gris[0]); });
       couronne(L.uni, c10, c7, SOL, C('#c2bbb0')); jupe(L.uni, c10, 0, SOL, C('#6c6862'), C('#a8a198')); couronne(d === 'industrie' || d === 'port' ? L.cour : L.dalle, c7, c0, SOL, tc);
       for (k = 0; k < 4; k++) { // caniveau sale, grilles et bandes podotactiles
         var F = cadre(k, x0, z0, x1, z1), O = DEC.ombre, h = 0.16; D.quad(pt(F, 12, h, 0), pt(F, F.L - 12, h, 0), pt(F, F.L - 12, h, 9), pt(F, 12, h, 9), O.u0, O.v0, O.u1, O.v1, C('#fff'));
@@ -606,6 +635,7 @@ GTC3D.parties.monde = function (ctx) {
         quai(FB, 0, S, SOL); gardeCorps(FB, 6, S / 2 - 24, SOL, -1); gardeCorps(FB, S / 2 + 24, S - 6, SOL, -1); [S / 2 - 14, S / 2 + 14].forEach(function (u) { var p = pt(FB, u, 0, -6); L.uni.cyl(p[0], p[2], 3, 2.2, SOL, SOL + 6, 8, C('#24303a'), 1); L.uni.cyl(p[0], p[2], 3.6, 3.6, SOL + 6, SOL + 7.6, 8, C('#d8a02c'), 3); });
       }
     }
+    poser(false);
     /* Pourtour de la ville et pontons */
     for (k = 0; k < 4; k++) {
       var FV = cadre(k, 0, 0, MONDE, MONDE), trous = []; quai(FV, 0, MONDE, 0);
@@ -622,7 +652,7 @@ GTC3D.parties.monde = function (ctx) {
   /* Pan de façade : nombre entier de fenêtres, décalage propre au bâtiment pour varier les motifs. */
   function pan(nom, F, u0, h0, u1, h1, n, teinte, g, cw, ch) {
     var k = Math.max(1, Math.round((u1 - u0) / (cw || 26))), e = Math.max(1, Math.round((h1 - h0) / (ch || 31))), o = Math.floor(g * 4 % 1 * 4 + F.c), p = Math.floor(g * 16 % 1 * 4), t = teinte || UN;
-    L[nom].quad(pt(F, u0, h0, n), pt(F, u1, h0, n), pt(F, u1, h1, n), pt(F, u0, h1, n), o / 4, p / 4, (o + k) / 4, (p + e) / 4, h0 < 90 ? mul(t, 0.8) : t, t, g);
+    fac(nom).quad(pt(F, u0, h0, n), pt(F, u1, h0, n), pt(F, u1, h1, n), pt(F, u0, h1, n), o / 4, p / 4, (o + k) / 4, (p + e) / 4, h0 < 90 ? mul(t, 0.8) : t, t, g);
   }
   function toitPlat(x0, z0, x1, z1, h, col, mur, par) { // terrasse et acrotère
     var p = par == null ? 5 : par, e = 2.6, m = mur || PIERRE; plan(L.toit, x0, z0, x1, z1, h, col || C('#a8a29c')); if (!p) return;
@@ -690,7 +720,7 @@ GTC3D.parties.monde = function (ctx) {
       u = 4 + i * (w + 5); if (i) { mb(L.uni, F, u - 5, 0, u, H, -3, 2.2, m);  }
       var com = o.theme ? null : COMMERCES[(tirage++) * 7 % COMMERCES.length], v = o.theme || com[1], entree = o.entree && i === (nv >> 1);
       if (entree) { var mil = u + w / 2; image(L.ouv, F, OUV.double, mil - 14, SOL, mil + 14, H, 0, BLANC, 0); image(L.ouv, F, OUV.hall, u, SOL, mil - 14, H, 0); image(L.ouv, F, OUV.hall, mil + 14, SOL, u + w, H, 0); mb(L.uni, F, mil - 22, H + 1, mil + 22, H + 4, 0, 13, SOMBRE, true); neon(F, mil - 22, H + 2.5, mil + 22, H + 2.5, 13, 1.1, NEONS[2]); ombreMur(F, mil - 22, H + 1, mil + 22, H + 4, 0, 13); mb(L.uni, F, mil - 9, SOL, mil + 9, SOL + 0.35, 0, 13, C('#8a2030'), true); }
-      else image(L.ouv, F, OUV[r() < 0.09 && !o.theme ? 'rideau' + (1 + (r() * 2 | 0)) : v] || OUV.hall, u, SOL, u + w, H, 0);
+      else { var nv2 = r() < 0.09 && !o.theme ? 'rideau' + (1 + (r() * 2 | 0)) : v; if (ici) devanture(F, u, u + w, H, v); else image(L.ouv, F, OUV[nv2] || OUV.hall, u, SOL, u + w, H, 0); }
       if (com && !entree) { mb(L.uni, F, u + 1, H + 1.6, u + w - 1, RDC - 2.2, 2.2, 3.2, SOMBRE, true); image(L.ens, F, ENS[com[0]], u + 1.6, H + 2.2, u + w - 1.6, RDC - 2.8, 3.4); if (r() < 0.5) store(F, u, u + w, H + 1.5, C(com[2]), C(r() < 0.5 ? '#f2e8d4' : com[3])); else if (r() < 0.35) neon(F, u + 2, H + 1, u + w - 2, H + 1, 3.2, 0.9, pris(r, NEONS)); }
       var p = pt(F, u + w / 2, 0, 15); halo(p[0], p[2], SOL + 0.28, F.nx ? 25 : 34, F.nx ? 34 : 25, v === 'electro' || v === 'laverie' ? C('#5a8ab0', 0.7) : C('#c8823c', 0.7));
     }
@@ -722,7 +752,7 @@ GTC3D.parties.monde = function (ctx) {
       machines(x0, z0, c, z1, H, r, [1, 0, 5, 8]); machines(c, z0, x1, z1, a, r, [7, 7, 6, 0]); L.neon.boite(x0 - 0.8, H + 5, z0 - 0.8, c + 0.8, H + 6.6, z1 + 0.8, NEONS[2], 60); void d;
     } else if (type === 'ruban') { // socle et cylindre
       a = RDC + 93; volume('ruban', x0, z0, x1, z1, RDC, a, t, g, { toit: toit, mur: BLANCS }); var cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R0 = W / 2 - 8, n = 24, e = Math.round((H - a) / 31), nb = Math.round(2 * PI * R0 / 26 / 4) * 4;
-      for (i = 0; i < n; i++) { var a0 = -i / n * 2 * PI, a1 = -(i + 1) / n * 2 * PI, l = L.ruban, bs = l.p.length / 3, q = nb / 4 / n; [[a0, i], [a1, i + 1]].forEach(function (s) { l.s(cx + Math.cos(s[0]) * R0, a, cz + Math.sin(s[0]) * R0, Math.cos(s[0]), 0, Math.sin(s[0]), s[1] * q, 0, t, g); l.s(cx + Math.cos(s[0]) * R0, H, cz + Math.sin(s[0]) * R0, Math.cos(s[0]), 0, Math.sin(s[0]), s[1] * q, e / 4, t, g); }); l.i.push(bs, bs + 2, bs + 3, bs, bs + 3, bs + 1); }
+      for (i = 0; i < n; i++) { var a0 = -i / n * 2 * PI, a1 = -(i + 1) / n * 2 * PI, l = fac('ruban'), bs = l.p.length / 3, q = nb / 4 / n; [[a0, i], [a1, i + 1]].forEach(function (s) { l.s(cx + Math.cos(s[0]) * R0, a, cz + Math.sin(s[0]) * R0, Math.cos(s[0]), 0, Math.sin(s[0]), s[1] * q, 0, t, g); l.s(cx + Math.cos(s[0]) * R0, H, cz + Math.sin(s[0]) * R0, Math.cos(s[0]), 0, Math.sin(s[0]), s[1] * q, e / 4, t, g); }); l.i.push(bs, bs + 2, bs + 3, bs, bs + 3, bs + 1); }
       for (h = a + 93; h < H - 10; h += 124) L.uni.cyl(cx, cz, R0 + 2.4, R0 + 2.4, h - 2, h + 2, 16, BLANCS, 3); L.uni.cyl(cx, cz, R0 + 3, R0 + 3, H - 3, H + 6, n, BLANCS, 2); L.toit.disque(cx, cz, R0 + 3, H + 6, n, toit); L.uni.cyl(cx, cz, R0 * 0.6, R0 * 0.55, H + 6, H + 26, 16, C('#a8b0b0'), 1); L.neon.cyl(cx, cz, R0 * 0.6 + 0.6, R0 * 0.6 + 0.6, H + 21, H + 23, 16, NEONS[1], 0); machine(5, cx, cz, H + 26, r); lots.mur.cyl(cx, cz, R0, R0, 0, H + 8, 16, UN, 3);
       [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(function (p, j) { var px = p[0] + (p[0] === x0 ? 15 : -15), pz = p[1] + (p[1] === z0 ? 15 : -15); L.uni.boule(px, a + 7, pz, 9, 9, 9, 7, 4, VERTS[j % 3], j); });
     } else if (type === 'deco') { // gradins couronnés d'or
@@ -785,13 +815,14 @@ GTC3D.parties.monde = function (ctx) {
     volume(s[0], x0, z0, x1, z1, RDC, H, C(s[1]), g, { toit: C(b.roof), mur: mul(m, 1.3), par: 7, ch: 30 }); ceinture(x0, z0, x1, z1, H - 3, H + 1, 2, mul(m, 1.4));
     var o = ENS['L_' + b.place];
     for (k = 0; k < 4; k++) if (cote[k] === 2) { // grande enseigne, plus grande du côté de la porte
-      F = cadre(k, x0, z0, x1, z1); var gr = k === porte, w = gr ? 140 : 104, h = w * 92 / 508, u = F.L / 2, y = RDC + (gr ? 5 : 8); mb(L.uni, F, u - w / 2 - 2, y - 2, u + w / 2 + 2, y + h + 2, 1, gr ? 7 : 4.5, SOMBRE, true); image(L.ens, F, o, u - w / 2, y, u + w / 2, y + h, gr ? 7.3 : 4.8); ombreMur(F, u - w / 2, y, u + w / 2, y + h, 1, 7);
-      cadreNeon(F, u - w / 2 - 2.5, y - 2.5, u + w / 2 + 2.5, y + h + 2.5, gr ? 6.6 : 4, 1.3, nc); haloMur(F, u, y + h / 2, gr ? 9 : 6, w * 0.72, h * 1.9, mul(nc, 0.3));
+      F = cadre(k, x0, z0, x1, z1); var gr = k === porte, w = ici ? (gr ? 112 : 88) : gr ? 140 : 104, h = w * 92 / 508, u = F.L / 2, y = RDC + (gr ? 5 : 8); mb(L.uni, F, u - w / 2 - 2, y - 2, u + w / 2 + 2, y + h + 2, 1, gr ? 7 : 4.5, SOMBRE, true); image(L.ens, F, o, u - w / 2, y, u + w / 2, y + h, gr ? 7.3 : 4.8); ombreMur(F, u - w / 2, y, u + w / 2, y + h, 1, 7);
+      if (!ici) cadreNeon(F, u - w / 2 - 2.5, y - 2.5, u + w / 2 + 2.5, y + h + 2.5, gr ? 6.6 : 4, 1.3, nc); haloMur(F, u, y + h / 2, gr ? 9 : 6, w * 0.72, h * 1.9, mul(nc, 0.3));
       if (gr) { store(F, F.L / 2 - 27, F.L / 2 + 27, SOL + 28.4, m, C('#f4ead6')); L.decal.quad(pt(F, u - 24, SOL + 0.2, 2), pt(F, u + 24, SOL + 0.2, 2), pt(F, u + 24, SOL + 0.2, 15), pt(F, u - 24, SOL + 0.2, 15), DEC.podo.u0, DEC.podo.v0, DEC.podo.u1, DEC.podo.v1, mul(m, 2.2)); }
     }
     F = cadre(porte, x0, z0, x1, z1); var c = pt(F, F.L / 2, 0, -34), X = c[0], Z = c[2], U0 = L.uni, h0 = H, a; function P3(u2, h2, n2) { return pt(F, F.L / 2 + u2, H + h2, -34 + n2); }
     function pied(w2) { for (var q = -1; q < 2; q += 2) U0.barre(P3(q * w2, 0, -4), P3(q * w2, 14, 0), 1.2, ACIER); }
-    if (p.type === 'laverie') { U0.boite(X - 20, h0, Z - 20, X + 20, h0 + 46, Z + 20, C('#e4eaee')); var o2 = [0, 1, 2, 3]; o2.forEach(function (q) { var G = cadre(q, X - 20, Z - 20, X + 20, Z + 20), e2; for (e2 = 0; e2 < 20; e2++) { var b0 = e2 / 20 * 2 * PI, b1 = (e2 + 1) / 20 * 2 * PI; L.metal.quad(pt(G, 20 + Math.cos(b0) * 12, h0 + 21 + Math.sin(b0) * 12, 0.4), pt(G, 20 + Math.cos(b0) * 16, h0 + 21 + Math.sin(b0) * 16, 0.4), pt(G, 20 + Math.cos(b1) * 16, h0 + 21 + Math.sin(b1) * 16, 0.4), pt(G, 20 + Math.cos(b1) * 12, h0 + 21 + Math.sin(b1) * 12, 0.4), 0, 0, 1, 1, C('#a8b4bc')); L.neon.trig(pt(G, 20, h0 + 21, 0.3), pt(G, 20 + Math.cos(b0) * 12, h0 + 21 + Math.sin(b0) * 12, 0.3), pt(G, 20 + Math.cos(b1) * 12, h0 + 21 + Math.sin(b1) * 12, 0.3), C(e2 % 5 < 2 ? '#2ab0d8' : '#1c6a9c')); } mb(U0, G, 4, h0 + 39, 36, h0 + 43, 0, 1, C('#3a8aa8')); }); for (i = 0; i < 11; i++) { a = 4 + r() * 8; U0.boule(X + (r() - 0.5) * 44, h0 + 50 + i * 3 + r() * 6, Z + (r() - 0.5) * 40, a, a, a, 10, 7, C(pris(r, ['#c8f4ff', '#f0fbff', '#d8d0ff']))); } }
+    if (ici) machines(x0, z0, x1, z1, H, r, [1, 0, 2, 8, 0]); // norme : un toit crédible au lieu de l'objet géant
+    else if (p.type === 'laverie') { U0.boite(X - 20, h0, Z - 20, X + 20, h0 + 46, Z + 20, C('#e4eaee')); var o2 = [0, 1, 2, 3]; o2.forEach(function (q) { var G = cadre(q, X - 20, Z - 20, X + 20, Z + 20), e2; for (e2 = 0; e2 < 20; e2++) { var b0 = e2 / 20 * 2 * PI, b1 = (e2 + 1) / 20 * 2 * PI; L.metal.quad(pt(G, 20 + Math.cos(b0) * 12, h0 + 21 + Math.sin(b0) * 12, 0.4), pt(G, 20 + Math.cos(b0) * 16, h0 + 21 + Math.sin(b0) * 16, 0.4), pt(G, 20 + Math.cos(b1) * 16, h0 + 21 + Math.sin(b1) * 16, 0.4), pt(G, 20 + Math.cos(b1) * 12, h0 + 21 + Math.sin(b1) * 12, 0.4), 0, 0, 1, 1, C('#a8b4bc')); L.neon.trig(pt(G, 20, h0 + 21, 0.3), pt(G, 20 + Math.cos(b0) * 12, h0 + 21 + Math.sin(b0) * 12, 0.3), pt(G, 20 + Math.cos(b1) * 12, h0 + 21 + Math.sin(b1) * 12, 0.3), C(e2 % 5 < 2 ? '#2ab0d8' : '#1c6a9c')); } mb(U0, G, 4, h0 + 39, 36, h0 + 43, 0, 1, C('#3a8aa8')); }); for (i = 0; i < 11; i++) { a = 4 + r() * 8; U0.boule(X + (r() - 0.5) * 44, h0 + 50 + i * 3 + r() * 6, Z + (r() - 0.5) * 40, a, a, a, 10, 7, C(pris(r, ['#c8f4ff', '#f0fbff', '#d8d0ff']))); } }
     else if (p.type === 'pizzeria') { pied(12); var S0 = P3(-34, 58, 2), S1 = P3(34, 58, 2), S2 = P3(0, 2, 2), B0 = P3(-34, 58, -5), B1 = P3(34, 58, -5), B2 = P3(0, 2, -5), fr = C('#e8a83c'), cr = C('#b8702c'); L.uni.trig(S2, S1, S0, fr); L.uni.trig(B0, B1, B2, cr); L.uni.quad(B2, S2, S0, B0, 0, 0, 1, 0.1, cr); L.uni.quad(S2, B2, B1, S1, 0, 0, 1, 0.1, cr); for (i = 0; i < 7; i++) { a = -1 + i / 3; U0.boule(P3(a * 34, 60 - Math.abs(a) * 2, -1)[0], h0 + 60, P3(a * 34, 60, -1)[2], 8, 6.5, 8, 8, 6, C('#c8823c')); } [[-14, 46], [12, 44], [0, 30], [-3, 14], [22, 52], [-24, 53]].forEach(function (q) { var d = P3(q[0], q[1], 2.6); U0.boule(d[0], d[1], d[2], F.nx ? 1.6 : 6, 6, F.nx ? 6 : 1.6, 10, 6, C('#c02c20')); }); [[-8, 37], [6, 20], [16, 38], [2, 51]].forEach(function (q) { var d = P3(q[0], q[1], 2.6); U0.boule(d[0], d[1], d[2], F.nx ? 1.4 : 3, 2, F.nx ? 3 : 1.4, 7, 5, C('#3c8a34')); }); [[-37, 60, 0, -1], [37, 60, 0, -1]].forEach(function (q) { L.neon.barre(P3(q[0], q[1], 3), P3(q[2], q[3], 3), 1.2, nc); }); }
     else if (p.type === 'bronzage') { for (i = 0; i < 2; i++) { var px = X + (i ? 26 : -26) * Math.abs(F.ux), pz = Z + (i ? 26 : -26) * Math.abs(F.uz), hp = i ? 46 : 60; for (k = 0; k < 5; k++) U0.cyl(px + k * k * 0.5, pz, 4 - k * 0.5, 3.6 - k * 0.5, h0 + k * hp / 5, h0 + (k + 1) * hp / 5, 7, C(k % 2 ? '#8a5a34' : '#a87044'), 0); for (k = 0; k < 9; k++) { a = k / 9 * 2 * PI; var tx = px + 10, ty = h0 + hp; L.uni.barre([tx, ty, pz], [tx + Math.cos(a) * 13, ty + 6, pz + Math.sin(a) * 13], 1.6, C('#2c9a5a')); L.uni.barre([tx + Math.cos(a) * 13, ty + 6, pz + Math.sin(a) * 13], [tx + Math.cos(a) * 25, ty - 8, pz + Math.sin(a) * 25], 1.4, C('#3cb86a')); } } var d1 = P3(0, 40, -2); L.neon.boule(d1[0], d1[1], d1[2], F.nx ? 3 : 18, 18, F.nx ? 18 : 3, 20, 10, C('#ffb02c')); for (i = 0; i < 12; i++) { a = i * PI / 6; L.neon.barre(P3(Math.cos(a) * 22, 40 + Math.sin(a) * 22, -2), P3(Math.cos(a) * 31, 40 + Math.sin(a) * 31, -2), 1.3, NEONS[i % 2 ? 0 : 5], i % 2 ? 0.6 : 0.95); } }
     else if (p.type === 'concession') { U0.cyl(X, Z, 34, 34, h0, h0 + 8, 24, C('#4a3a7a'), 1); L.neon.cyl(X, Z, 34.6, 34.6, h0 + 5, h0 + 7, 24, nc, 0); var ry = C('#d82848'), bt = function (u2, h2, n2, u3, h3, n3, c3, l3) { var p0 = P3(u2, h2, n2), p1 = P3(u3, h3, n3); (l3 || U0).boite(Math.min(p0[0], p1[0]), p0[1], Math.min(p0[2], p1[2]), Math.max(p0[0], p1[0]), p1[1], Math.max(p0[2], p1[2]), c3, 63); }; bt(-28, 13, -12, 28, 21, 12, ry, L.metal); bt(-30, 14, -11, 30, 18, 11, SOMBRE); bt(-14, 21, -10, 12, 29, 10, C('#1c2438'), L.metal); bt(-12, 29, -9.6, 9, 30.4, 9.6, ry, L.metal); [[-17, -12], [17, -12], [-17, 12], [17, 12]].forEach(function (q) { var w0 = P3(q[0], 13.5, q[1] - 1.5), w1 = P3(q[0], 13.5, q[1] + 1.5); U0.boule((w0[0] + w1[0]) / 2, w0[1], (w0[2] + w1[2]) / 2, F.nx ? 2.6 : 6, 6, F.nx ? 6 : 2.6, 12, 8, C('#1a1a20')); }); [-8, 8].forEach(function (q) { var f0 = P3(28.4, 17, q); L.neon.boule(f0[0], f0[1], f0[2], 1.6, 1.6, 1.6, 6, 5, C('#fff4c8')); }); }
@@ -923,12 +954,13 @@ GTC3D.parties.monde = function (ctx) {
   }
 
   /* ====================================================================== assemblage */
-  var compte = { house: 0, villa: 0, hangar: 0, container: 0 }, nomLot, dur = {}; for (nomLot in lots) dur[nomLot] = lots[nomLot].i.length;
+  var compte = { house: 0, villa: 0, hangar: 0, container: 0 }, nomLot; for (nomLot in lots) dur[nomLot] = lots[nomLot].i.length;
   ville.blds.forEach(function (b) {
-    contact(b); try {
+    contact(b); poser(bloc(Math.floor(b.x / P), Math.floor(b.y / P))); try {
       if (b.landmark) tourThune(b); else if (b.kind === 'tower') tour(b); else if (b.kind === 'shop') boutique(b); else if (b.kind === 'house') maison(b, compte.house++); else if (b.kind === 'villa') villa(b, compte.villa++); else if (b.kind === 'warehouse') entrepot(b); else if (b.kind === 'factory') usine(b); else if (b.kind === 'hangar') hangar(b, compte.hangar++); else conteneur(b, compte.container++);
     } catch (e) { console.error('monde : bâtiment ' + b.kind + ' ' + (b.name || '') + ' : ' + (e.stack || e)); }
   });
+  poser(false);
   ville.decos.forEach(function (d) { if (d.k === 'fountain') fontaine(d); else if (d.k === 'statue') statue(d); });
   relief();
   guirlandes();
@@ -954,7 +986,7 @@ GTC3D.parties.monde = function (ctx) {
   function relief() {
     var PAS = 8, n = MONDE / PAS, H = new Float32Array(n * n), B = new Float32Array(n * n).fill(1e4), nom, k, o;
     for (nom in lots) {
-      if (/^(halo|decal|mur|marque|eau|route|dalle|place|cour|herbe)$/.test(nom)) continue; var p = lots[nom].p, I = lots[nom].i;
+      if (/^(halo|decal|mur|marque|eau|route|dalle|route_n|dalle_n|place|cour|herbe)$/.test(nom)) continue; var p = lots[nom].p, I = lots[nom].i;
       for (k = dur[nom]; k < I.length; k += 3) {
         var a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, y0 = Math.min(p[a + 1], p[b + 1], p[c + 1]), y1 = Math.max(p[a + 1], p[b + 1], p[c + 1]); if (y1 < 12) continue;
         var ux = p[b] - p[a], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vz = p[c + 2] - p[a + 2], det = ux * vz - uz * vx, plat = Math.abs(det) > 60, uy = p[b + 1] - p[a + 1], vy = p[c + 1] - p[a + 1];
@@ -980,20 +1012,22 @@ GTC3D.parties.monde = function (ctx) {
   mailles.mur.forEach(function (m) { m.castShadow = true; m.receiveShadow = false; m.onBeforeRender = vider; m.onAfterRender = remettre; });
   /* Ordre : ce qui cache d'abord (façades), le sol ensuite ; ses pixels cachés ne sont alors pas calculés. */
   var ORDRE = { route: 3, dalle: 3, place: 3, cour: 3, herbe: 3, toit: 2, grille: 2, marque: 1, decal: 2, halo: 6 };
-  for (nomLot in ORDRE) mailles[nomLot].forEach(function (m) { m.renderOrder = ORDRE[nomLot]; });
+  if (NO) { ORDRE.route_n = ORDRE.dalle_n = 3; ORDRE.toit_n = 2; for (nomLot in mailles) if (/_n$/.test(nomLot) && mailles[nomLot]) mailles[nomLot].forEach(function (m) { m.frustumCulled = true; }); }
+  for (nomLot in ORDRE) if (mailles[nomLot]) mailles[nomLot].forEach(function (m) { m.renderOrder = ORDRE[nomLot]; });
   mailles.halo[0].visible = false;
   lots = L = null;
 
   /* ---------- qualité : portée des détails et finesse des textures vues de biais ---------- */
   var PORTEE = [300, 850, 1500];
   function affiner() {
+    if (NO) NO.qualite(ctx.q.niveau);
     var R = ctx.renderer, a = Math.min(aniso, [2, 4, 8][ctx.q.niveau]), ext = R.extensions.get('EXT_texture_filter_anisotropic'), gl = R.getContext(), k;
     for (k in mats) ['map', 'roughnessMap', 'emissiveMap'].forEach(function (n) { var t = mats[k][n], g; if (!t || t.anisotropy === a) return; t.anisotropy = a; g = R.properties.get(t).__webglTexture; if (g && ext) { R.state.bindTexture(gl.TEXTURE_2D, g); gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, a); } });
   }
   affiner();
 
   /* Les lettres sont redessinées quand les polices du jeu sont prêtes. */
-  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('900 40px Bungee', 'ÉTÉ'), document.fonts.load('900 40px Rubik', 'ÉTÉ')]).then(function () { peindreEnseignes(); }).catch(function () { /* police de secours */ });
+  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('900 40px Bungee', 'ÉTÉ'), document.fonts.load('900 40px Rubik', 'ÉTÉ')]).then(function () { peindreEnseignes(); peindreNorme(); }).catch(function () { /* police de secours */ });
 
   return {
     bilan: bilan, qualite: affiner,
@@ -1002,6 +1036,7 @@ GTC3D.parties.monde = function (ctx) {
       var n = ctx.nuit == null ? (v.lum ? v.lum.dark / 0.55 : 0) : ctx.nuit, h = v.st ? (v.st.clock / 60) % 24 : 21; U.nuit.value = n; U.hum.value = ctx.humide || 0; U.t.value = v.st ? v.t % 3600 : 0;
       U.part.value = n * (h > 17 ? 0.5 : h < 1.5 ? 0.36 : h < 5 ? 0.18 : 0.26); // les gens se couchent
       mailles.halo[0].visible = n > 0.04;
+      if (NO) { var ez = v.demo || v.film ? 1e9 : Math.max(ZN.x0 - v.x, v.x - ZN.x1, ZN.z0 - v.y, v.y - ZN.z1, 0); ctx.grade.x = 1 - Math.min(1, ez / 260); }
       var c = ctx.camera.position, r = PORTEE[ctx.q.niveau] * (v.demo ? 3 : 1), i, dx, dz, o;
       for (i = 0; i < proches.length; i++) { o = proches[i]; dx = Math.max(o.b.min.x - c.x, 0, c.x - o.b.max.x); dz = Math.max(o.b.min.z - c.z, 0, c.z - o.b.max.z); o.m.visible = dx * dx + dz * dz < r * r * o.r * o.r; } mats.halo.opacity = n * 0.85;
       if (ctx.env && !ctx.scene.environment) for (var k in mats) if (mats[k].isMeshStandardMaterial && mats[k].envMap !== ctx.env) { mats[k].envMap = ctx.env; mats[k].needsUpdate = true; }
