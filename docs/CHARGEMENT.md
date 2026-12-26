@@ -41,7 +41,23 @@ Les détails hors de portée depuis plus de 4 s rendent leur mémoire graphique,
 
 ## Mesures
 
-@@MESURES@@
+26 décembre 2026, PC, Chrome, qualité moyenne, un passage par mesure. « Jouable » : première image de jeu affichée.
+
+| | Avant | Après |
+|---|---|---|
+| Jouable | 9,5 s | 6,0 s |
+| Plus long blocage de la page | 4,7 s | 0,6 s |
+| Temps bloqué au total | 9,4 s | 1,5 s |
+| Processeur ÷4 : jouable | environ 20 s | 17,5 s |
+| Processeur ÷4 : plus long blocage | 13,8 s | 0,7 s |
+| Écran de téléphone, processeur ÷4 : plus long blocage | 10,6 s | 0,5 s |
+| Passage en qualité basse : blocage | 3,4 s | 0,06 s |
+| Appels de dessin en traversant la ville | 111 | 99 |
+| Géométrie | 30,2 Mo | 27,3 Mo |
+| Images par seconde en traversant | 57 | 57,6 |
+
+La géométrie est la même au triangle près. Sur 9 vues comparées, l'écart moyen est de 0,4 sur 255 au plus (0,2 entre deux photos de l'ancienne version).
+Avec libération forcée (carrés d'un bloc) : 9 à 11 secteurs sur 64 en mémoire, stable sur 3 tours de ville.
 
 Refaire : `node tools/mesure-gtc.js` (`--cpu 4`, `--trajet`, `--mobile`, `--site <dossier>`).
 
