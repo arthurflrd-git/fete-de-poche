@@ -34,11 +34,12 @@ var BetonSceneUI = (function () {
   function arrivee() { var c = cine(); titreOn = false; appliquerCalme(); if (c) { if (c.mode()) c.finir(true); c.arrivee(); } fondu(700); }
 
   /* ================= dialogues filmés ================= */
-  function lieuDe(id) { var m = X.SM[id], s = st(); try { return m ? X.pos(m.at, s.story.active) : null; } catch (e) { return null; } }
+  function lieuDe(id) { var m = X.SM[id], s = st(); try { var d = m && m.steps && m.steps[m.steps.length - 1]; return m ? X.pos(d && d.k === 'choix' && X.storyState(s, id) === 'done' ? d.at : m.at, s.story.active) : null; } catch (e) { return null; } }
   function replique(lignes, i, id) {
     if (!mo.hidden) finMoment(); // appareil lent : le plan précédent cède la place au dialogue
     var c = cine(), s = st(), d = $('dlg'), l = lignes[i]; if (!c || !s || !l) return; var lieu = id && lieuDe(id); if (!lieu) return;
-    if (c.mode() !== 'dialogue') { if (c.mode()) c.finir(true); if (!c.dialogue(s, { qui: lignes.map(function (q) { return q[0]; }), lieu: lieu })) return; }
+    if (c.mode() !== 'dialogue') { if (c.mode()) c.finir(true); if (!c.dialogue(s, { qui: lignes.map(function (q) { return q[0]; }), lieu: lieu, who: X.SM[id].who, tel: lignes.filter(function (q) { return /^\(au téléphone\)/.test(q[1]); }).map(function (q) { return q[0]; }) })) return; }
+    S.play(i ? 'replique' : 'scene');
     c.replique(l[0], l[1], i, lignes.length); d.classList.add('cine'); plein('tournage', true);
   }
   function finScene() { var c = cine(), d = $('dlg'); if (!d.classList.contains('cine')) return; d.classList.remove('cine'); plein('tournage', false); if (c && c.mode() === 'dialogue') c.finir(); }
@@ -124,8 +125,10 @@ var BetonSceneUI = (function () {
   var ZONE = { co: 'tete', cp: 'tete', lu: 'tete', ha: 'haut', ve: 'haut', ba: 'bas', ch: 'bas', sa: 'tout', corps: 'tout' };
   function ouvrirGarde(magasin) {
     var s = st(); if (!s) return; if (!s.garde) B.init(s); if (magasin) UI.act('essaiVu'); S.play('door'); finB(); gO = { mag: !!magasin, r: magasin ? 've' : 've', t: B.tenue(s.garde.t), choix: null, cle: '' }; gr.hidden = false; UI.syncPause(); plein('en-garde', true); var c = cine(); if (c) { appliquerCalme(); if (c.mode()) c.finir(true); c.essai(gO.t); } gr.classList.toggle('sans3d', !c); fondu(350); dessinerGarde(true); clearInterval(gO.iv); gO.iv = setInterval(function () { if (gO && cleGarde() !== gO.cle) dessinerGarde(); }, 250);
+    if (gO) S.play('rideau');
   }
   function fermerGarde() { if (!gO) return; clearInterval(gO.iv); gO = null; gr.hidden = true; plein('en-garde', false); var c = cine(); if (c && c.mode() === 'essai') { c.finir(true); G3.camera.init = false; } fondu(350); UI.syncPause(); }
+  $('gr-x').addEventListener('click', function () { S.play('rideau'); });
   function cleGarde() { var g = st().garde; return g.a.length + '|' + B.code(g.t) + '|' + Math.round(st().money.propre + st().money.sale); }
   function montrer() { var c = cine(); if (c && c.mode() === 'essai') { c.essai(B.tenue(gO.t)); c.zone(gO.r === 'corps' || gO.vueTout ? 'tout' : ZONE[gO.r]); } }
   function rayon(k) { for (var i = 0; i < B.RAYONS.length; i++) if (B.RAYONS[i].k === k) return B.RAYONS[i]; return null; }
@@ -154,6 +157,7 @@ var BetonSceneUI = (function () {
   function acheter() { var l = manque(), i, r; for (i = 0; i < l.length; i++) { r = UI.act('vetAchat', { id: l[i].id }); if (UI.fail(r)) return; } var t = B.tenue(gO.t); UI.act('vetPorter', { t: t }); var c = cine(); if (c && c.mode() === 'essai') { c.essaiGeste('coucou'); setTimeout(function () { if (gO && cine()) cine().essaiGeste(''); }, 1400); } dessinerGarde(); }
   $('gr-x').onclick = fermer; $('gr-nav').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.play('click'); gO.r = b.getAttribute('data-r'); gO.vueTout = false; dessinerGarde(); $('gr-liste').scrollTop = 0; montrer(); });
   $('gr-liste').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.play('click'); if (b.hasAttribute('data-e')) gO.t[gO.r] = b.getAttribute('data-e'), gO.t[rayon(gO.r).c] = -1; else gO.t[b.getAttribute('data-c')] = +b.getAttribute('data-v'); enregistrer(); dessinerGarde(); montrer(); });
+  $('gr-liste').addEventListener('click', function (e) { var b = e.target.closest('[data-e]'); if (b) S.play(gO && gO.r === 'ch' ? 'chausse' : gO && gO.r === 'lu' ? 'monture' : 'tissu'); });
   var gl = null; $('gr-vue').addEventListener('pointerdown', function (e) { gl = { id: e.pointerId, x: e.clientX, x0: e.clientX }; try { this.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ } });
   $('gr-vue').addEventListener('pointermove', function (e) { if (!gl || e.pointerId !== gl.id) return; var c = cine(); if (c) c.tourner(e.clientX - gl.x); gl.x = e.clientX; });
   $('gr-vue').addEventListener('pointerup', function (e) { if (gl && Math.abs(e.clientX - gl.x0) < 5 && gO) { gO.vueTout = !gO.vueTout; montrer(); } gl = null; }); $('gr-vue').addEventListener('pointercancel', function () { gl = null; });
@@ -175,6 +179,7 @@ var BetonSceneUI = (function () {
   function ouvrirPhoto() {
     var s = st(), c = cine(); if (!s || UI.mode() !== 'game' || ouvert() || !$('dlg').hidden || !mo.hidden) return; if (!c) { UI.toast('Le mode photo demande la vue 3D (Téléphone → Options).', 'bad'); return; } if (s.rt.inside || $('factory').hidden === false) { UI.toast('Sors dans la rue pour prendre une photo.', 'info'); return; }
     if (!$('pause').hidden) $('p-resume').click(); appliquerCalme(); if (!c.photo(s)) return; pO = { f: 0, p: 0, bord: true, tir: null }; ph.hidden = false; finBilan(); plein('en-photo', true); S.play('photo'); UI.syncPause(); if (document.pointerLockElement) document.exitPointerLock(); puces(); boucle();
+    S.play('objectif');
   }
   function fermerPhoto() { if (!pO) return; if (pO.url) URL.revokeObjectURL(pO.url); pO = null; ph.hidden = true; plein('en-photo', false); filtrer(''); $('ph-tirage').hidden = $('ph-liste').hidden = true; var c = cine(); if (c && c.mode() === 'photo') c.finir(); UI.syncPause(); }
   function filtrer(id) { var cv = $('city3d'); if (cv) cv.style.filter = id ? 'url(#gtc-f-' + id + ')' : ''; }
@@ -199,6 +204,7 @@ var BetonSceneUI = (function () {
   }
   function tirage(defis) {
     var t = $('ph-tirage'), nom = 'grand-thune-city-jour-' + st().day + '-' + (st().garde.n || 1) + '.jpg'; t.innerHTML = '<div class="ph-carte"><img alt="Ta photo" src="' + pO.url + '">' + (defis.length ? '<p class="ok">Défi réussi : ' + defis.map(function (i) { return esc(B.DP[i].n); }).join(', ') + '</p>' : '') + '<div class="row"><button class="btn small ghost" id="ph-re">Continuer</button><a class="btn small" id="ph-dl" download="' + nom + '" href="' + pO.url + '">Enregistrer</a></div><small>L’image reste sur ton appareil.</small></div>'; t.hidden = false;
+    S.play('tirage');
     $('ph-re').onclick = function () { S.play('click'); finTirage(); }; $('ph-dl').onclick = function () { S.play('click'); setTimeout(finTirage, 400); };
   }
   function finTirage() { if (!pO) return; $('ph-tirage').hidden = true; pO.tir = null; puces(); }

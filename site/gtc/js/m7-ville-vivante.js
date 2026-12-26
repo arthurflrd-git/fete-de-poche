@@ -28,7 +28,7 @@ var BetonVie = (function () {
     { id: 'a4m1', act: 3, n: 'La Dame au casque doré', who: 'mama', at: { place: 'garageport' }, lvl: 14, req: ['a3h'], reward: 9000, xp: 2200,
       intro: [['mama', 'Pendant que le Baron pleure dans ses coussins, une certaine Octavie Parpaing rachète les quais. Tous les quais.'], ['toi', 'Elle aime les bateaux ?'], ['mama', 'Elle aime les parkings. Suis sa berline, de loin. Trop près, elle te voit. Trop loin, c’est moi qui te vois.']],
       outro: [['mama', 'Une usine à biscuits transformée en usine à béton… On ne plaisante pas avec les biscuits.'], ['mama', 'Il nous faut des preuves. Je connais une journaliste. Elle écrit plus vite qu’elle ne respire.']],
-      steps: [{ k: 'filature', car: 'luxe', at: { pk: 'en2' }, col: '#E07B2A', par: [[4, 7], [4, 4], [6, 4], [6, 2]], to: { pk: 'us1' }, label: 'Suis la berline d’Octavie Parpaing sans te faire voir' },
+      steps: [{ k: 'filature', car: 'luxe', at: { pk: 'en2' }, col: '#E07B2A', par: [[5, 7], [4, 7], [4, 4], [6, 4], [6, 2]], to: { pk: 'us1' }, label: 'Suis la berline d’Octavie Parpaing sans te faire voir' },
         { k: 'goto', to: { place: 'en1' }, r: 70, label: 'Raconte tout à l’équipe à l’Entrepôt 14' }] },
     { id: 'a4m2', act: 3, n: 'À la une', who: 'pelagie', at: { place: 'superette' }, lvl: 14, req: ['a4m1'], reward: 9500, xp: 2300,
       intro: [['pelagie', 'Pélagie Plume, La Gazette des Marées. Tirage : 212 exemplaires, dont 40 lus.'], ['pelagie', 'Parpaing et le Baron se voient en cachette. Il me faut deux photos nettes. Pas de doigt devant l’objectif.'], ['toi', 'Et si je me fais remarquer ?'], ['pelagie', 'Souris et dis que tu vends des calendriers.']],
@@ -63,7 +63,7 @@ var BetonVie = (function () {
       intro: [['mama', 'Toute la ville manifeste ce soir. On a des banderoles, des merguez et la fanfare des Mouettes.'], ['mama', 'Ils connaissent un seul morceau, mais ils le jouent très fort. Escorte leur camion jusqu’au commissariat.']],
       outro: [['mama', 'Tu as entendu cette foule ? Et ce tuba ? Parpaing l’a entendu aussi. Elle veut te voir.']],
       steps: [{ k: 'escort', car: 'camion', at: { pk: 'fa2' }, to: { place: 'police' }, gang: 2, col: '#FFD23F', look: 'fanfare', label: 'Escorte le camion de la fanfare jusqu’au commissariat' },
-        { k: 'hold', at: { place: 'police' }, r: 120, t: 12, label: 'Fais du bruit devant le commissariat' },
+        { k: 'hold', at: { place: 'police' }, r: 120, t: 12, calme: true, cp: true, label: 'Fais du bruit devant le commissariat' },
         { k: 'lose', stars: 2, label: 'Tapage nocturne : sème la police' }] },
     { id: 'a5m1', act: 4, n: 'Un dîner en ville', who: 'parpaing', at: { place: 'vi1' }, lvl: 17, req: ['a4m7'], reward: 5000, xp: 2500,
       intro: [['parpaing', 'Vous m’avez suivie, photographiée et sabotée. Je vous veux dans mon équipe.'], ['parpaing', 'Dîner ce soir, Villa des Pins. Le dessert est en béton cellulaire, c’est très léger.']],
@@ -238,6 +238,7 @@ var BetonVie = (function () {
       var v = O.findPed(st, a.vip), i, n = 0;
       if (!v || v.mode === 'ko' || v.hp <= 0) return X.storyFail(st, (X.CAST[s.qui] || {}).n + ' est K.O. ! Rien de cassé, mais c’est fichu.');
       a.tgt = { x: v.x, y: v.y }; v.mode = 'pose'; v.vx = v.vy = 0;
+      if (st.wanted.lvl > 0) A.setWanted(st, 0); // comme pour les grands combats : la police attend dehors
       var d = O.minDist(st, v.x, v.y);
       if (d < 420) a.d.t -= dt; // le temps ne file que si tu es là
       a.d.l = d > 800 ? a.d.l + dt : 0; if (a.d.l > 15) return X.storyFail(st, 'Tu as abandonné ton poste.');

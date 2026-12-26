@@ -52,32 +52,38 @@ GTC3D.parties.cinema = function (ctx) {
   function epaule(S, L, s) { var dx = S.x - L.x, dy = S.y - L.y, d = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / d * s, ny = dx / d * s, g = sol(L.x, L.y), gs = sol(S.x, S.y); dx /= d; dy /= d;
     return plan([L.x - dx * 10 + nx * 6.4, L.y - dy * 10 + ny * 6.4, g + 17.6], [S.x - nx * 1.6, S.y - ny * 1.6, gs + 14.6], 14, 13, 9, { p2: [L.x - dx * 8 + nx * 6, L.y - dy * 8 + ny * 6, g + 17.3] }); }
   function serre(S, L, s) { var a = Math.atan2(L.y - S.y, L.x - S.x) + s * 0.52, g = sol(S.x, S.y); return plan([S.x + Math.cos(a) * 24, S.y + Math.sin(a) * 24, g + 16.6], [S.x, S.y, g + 15.9], 7.4, 7.6, 9, { p2: [S.x + Math.cos(a - s * 0.07) * 21, S.y + Math.sin(a - s * 0.07) * 21, g + 16.4] }); }
-  function detail(S, L, s) { var a = Math.atan2(L.y - S.y, L.x - S.x) + s * 0.95, g = sol(S.x, S.y); return plan([S.x + Math.cos(a) * 19, S.y + Math.sin(a) * 19, g + 7.4], [S.x, S.y, g + 13.2], 11, 11, 1.7, { p2: [S.x + Math.cos(a - s * 0.16) * 18, S.y + Math.sin(a - s * 0.16) * 18, g + 9] }); }
+  function detail(S, L, s) { var a = Math.atan2(L.y - S.y, L.x - S.x) + s * 0.95, g = sol(S.x, S.y); return plan([S.x + Math.cos(a) * 19, S.y + Math.sin(a) * 19, g + 8.4], [S.x, S.y, g + 15], 14, 14, 1.7, { p2: [S.x + Math.cos(a - s * 0.16) * 18, S.y + Math.sin(a - s * 0.16) * 18, g + 9] }); }
   function large(S, L, s, d) { var mx = (S.x + L.x) / 2, my = (S.y + L.y) / 2, a = Math.atan2(L.y - S.y, L.x - S.x) + s * (PI / 2 - 0.25), g = sol(S.x, S.y); return plan([mx + Math.cos(a + 0.35 * s) * 74, my + Math.sin(a + 0.35 * s) * 74, g + (D.haut || 46)], [mx, my, g + 17], 44, 34, d || 2, { p2: [mx + Math.cos(a) * 52, my + Math.sin(a) * 52, g + 15], c2: [mx, my, g + 11.5] }); }
   function seul(S, a, d) { var g = sol(S.x, S.y); return plan([S.x + Math.cos(a) * 58, S.y + Math.sin(a) * 58, g + (D.haut || 34)], [S.x, S.y, g + 14], 34, 32, d || 1.9, { p2: [S.x + Math.cos(a - 0.2) * 36, S.y + Math.sin(a - 0.2) * 36, g + 14], c2: [S.x, S.y, g + 12] }); }
   function noter(st, pl) { var a = pl.p2 || pl.p, c = pl.c2 || pl.c; return bloque(st, a[0], a[1], a[2], c[0], c[1], c[2]) + (pl.p2 ? bloque(st, pl.p[0], pl.p[1], pl.p[2], pl.c[0], pl.c[1], pl.c[2]) * 0.5 : 0); }
+  /* Chacun chez soi au téléphone : « (au téléphone) » en pleine scène, ou épilogue loin du rendez-vous. */
+  var CHEZ = { mama: 'garageport', ribaud: 'ga1', zezette: 'change', mollet: 'police', baron: 'vi1', parpaing: 'vi1', pelagie: 'superette', ondine: { dock: 'dk_ouest' } };
+  function auSec(q) { var t = ctx.solY(q.x, q.y) < -3 && V.landNear(q.x, q.y); if (!t && q.x > V.W * ctx.T) t = V.pushOut(q.x, q.y, 46); return t || q; } // au ponton, la scène se joue sur le quai ; sur l'île, à l'écart des stores
+  function chez(q, sinon) { var p = CHEZ[q] && typeof BetonEmpire !== 'undefined' && BetonEmpire.pos(CHEZ[q]); return auSec(p ? { x: p.x + 13, y: p.y - 6 } : sinon); }
+  function cadrer(st, k, A) { var b = 1e9, ba = 0, i, th, n; for (i = 0; i < 12; i++) { th = i * PI / 6 + (k === 'toi' ? st.player.a : 0.4); n = noter(st, seul(A, th)) + noter(st, serre(A, { x: A.x + Math.cos(th) * 15, y: A.y + Math.sin(th) * 15 }, 1)) - Math.min(G.recul(A.x, A.y, sol(A.x, A.y) + 16, th, 0, 160), 160) / 70; if (n < b) { b = n; ba = th; } } D.ang[k] = ba; A.a = ba + 0.3; }
   function visage(q) { return { x: q.x, y: q.y }; }
   /* qui : liste des personnages qui parlent ; lieu : {x, y} du rendez-vous. */
   function dialogue(st, o) {
-    if (!pret(st)) return false; var pj = st.player, qui = o.qui.filter(function (q, i, t) { return q !== 'toi' && t.indexOf(q) === i; }).slice(0, 3), lx = o.lieu.x + 13, ly = o.lieu.y - 6;
-    enAir(st); var dedans = !!st.rt.inside, face = !dedans && !(AIR && AIR.haut) && Math.hypot(pj.x - o.lieu.x, pj.y - o.lieu.y) < 300; D = { st: st, qui: {}, cote: 1, face: face, haut: 46, i: 0 };
+    if (!pret(st)) return false; var pj = st.player, qui = o.qui.filter(function (q, i, t) { return q !== 'toi' && t.indexOf(q) === i; }).slice(0, 3), base = auSec({ x: o.lieu.x + 13, y: o.lieu.y - 6 }), lx = base.x, ly = base.y, tels = o.tel || [], loins;
+    enAir(st); var dedans = !!st.rt.inside, face = !dedans && !(AIR && AIR.haut) && Math.hypot(pj.x - o.lieu.x, pj.y - o.lieu.y) < 300; D = { st: st, qui: {}, cote: 1, face: face, haut: 46, i: 0, ang: {} }; loins = face ? qui.filter(function (q) { return tels.indexOf(q) >= 0; }) : []; if (loins.length === qui.length) loins = []; qui = qui.filter(function (q) { return loins.indexOf(q) < 0; });
     F.acteurs.length = 0; F.sansMoi = face && !pj.car && !AIR; if (!qui.length && !face) { D = null; return false; }
     if (face) { // face à face : on cherche l'orientation et le côté de caméra les mieux dégagés
       var best = 1e9, bt = 0, bs = 1, i, s, th, cx, cy, S = { x: lx, y: ly }, L = { x: 0, y: 0 }, prefer = Math.atan2(pj.y - ly, pj.x - lx);
       for (i = 0; i < 12; i++) for (s = -1; s <= 1; s += 2) {
         th = prefer + i * PI / 6; cx = lx + Math.cos(th) * 15; cy = ly + Math.sin(th) * 15; L.x = cx; L.y = cy;
-        var n = (ctx.hauteurTuile(cx, cy) > 0 ? 40 : 0) + (sol(cx, cy) < -3 ? 40 : 0) + (obstacle(st, cx, cy, 20) ? 6 : 0) + Math.min(i, 12 - i) * 0.25 + noter(st, epaule(S, L, s)) + noter(st, epaule(L, S, -s)) + noter(st, serre(S, L, s)) + noter(st, serre(L, S, -s)) * 0.6 + noter(st, large(S, L, s)) * 0.8;
+        var n = (ctx.hauteurTuile(cx, cy) > 0 ? 40 : 0) + (sol(cx, cy) < -3 ? 40 : 0) + (obstacle(st, cx, cy, 20) ? 6 : 0) + Math.abs(sol(cx, cy) - sol(lx, ly)) * 2 + Math.min(i, 12 - i) * 0.25 + noter(st, epaule(S, L, s)) + noter(st, epaule(L, S, -s)) + noter(st, serre(S, L, s)) + noter(st, serre(L, S, -s)) * 0.6 + noter(st, large(S, L, s)) * 0.8;
         n -= Math.min(G.recul(lx, ly, sol(lx, ly) + 16, th, 0, 160), 160) / 60; // profondeur derrière celui qui parle
         if (n < best) { best = n; bt = th; bs = s; }
       }
       D.cote = bs; cx = Math.cos(bt); cy = Math.sin(bt); D.qui.toi = moiFilm(lx + cx * 15, ly + cy * 15, bt + PI);
       qui.forEach(function (q, i) { var c = cast(q), k = i ? (i % 2 ? 1 : -1) * 9.5 : 0; D.qui[q] = acteur(q, q, lx - cy * k * bs - cx * (i ? 4 : 0), ly + cx * k * bs - cy * (i ? 4 : 0), bt + (i ? (i % 2 ? -0.35 : 0.35) * bs : 0), { col: c.col, skin: c.skin }); });
-      F.vide = { x: lx + cx * 7, y: ly + cy * 7, r: 46 };
+      D.vide = F.vide = { x: lx + cx * 7, y: ly + cy * 7, r: 46 + Math.hypot(lx - o.lieu.x - 13, ly - o.lieu.y + 6) };
+      loins.forEach(function (q) { var c = cast(q), p = chez(q, { x: lx + 260, y: ly }); cadrer(st, q, D.qui[q] = acteur(q, q, p.x, p.y, 0, { col: c.col, skin: c.skin, tel: true })); });
     } else { // au téléphone : chacun chez soi
-      qui.forEach(function (q, i) { var c = cast(q); D.qui[q] = acteur(q, q, lx + (i ? (i % 2 ? 12 : -12) : 0), ly + (i ? 5 : 0), 0, { col: c.col, skin: c.skin, tel: !i }); });
+      var pris = []; qui.forEach(function (q) { var c = cast(q), p = q === o.who ? base : chez(q, base), n = pris.filter(function (z) { return Math.hypot(z.x - p.x, z.y - p.y) < 30; }).length; pris.push(p); D.qui[q] = acteur(q, q, p.x + (n ? (n % 2 ? 12 : -12) : 0), p.y + (n ? 5 : 0), 0, { col: c.col, skin: c.skin, tel: true }); });
       if (!dedans && !pj.car && !AIR) { D.qui.toi = moiFilm(pj.x, pj.y, pj.a, { tel: true }); F.sansMoi = true; }
-      F.vide = { x: lx, y: ly, r: 40 };
-      D.ang = {}; for (var k in D.qui) { var A = D.qui[k], b = 1e9, ba = 0; for (i = 0; i < 12; i++) { th = i * PI / 6 + (k === 'toi' ? pj.a : 0.4); n = noter(st, seul(A, th)) + noter(st, serre(A, { x: A.x + Math.cos(th) * 15, y: A.y + Math.sin(th) * 15 }, 1)) - Math.min(G.recul(A.x, A.y, sol(A.x, A.y) + 16, th, 0, 160), 160) / 70; if (n < b) { b = n; ba = th; } } D.ang[k] = ba; A.a = ba + 0.3; }
+      D.vide = F.vide = { x: lx, y: ly, r: 40 };
+      for (var k in D.qui) cadrer(st, k, D.qui[k]);
     }
     commencer('dialogue'); return true;
   }
@@ -87,8 +93,9 @@ GTC3D.parties.cinema = function (ctx) {
     if (!D.qui[qui] && qui === 'toi') S = D.qui[Object.keys(D.qui)[0]];
     var parle = D.qui[qui] === S;
     for (k in D.qui) { A = D.qui[k]; A.parle = A === S && parle; if (A.tel) A.geste = ''; else A.geste = A === S && parle ? (/ha ha|haha|hé hé|hi hi|rigol/.test(x) ? 'rit' : /jamais|pas question|impossible|aucun|personne|\bnon\b/.test(x) ? 'refuse' : /voilà|là-bas|regarde|va |file|fonce|rapporte|ramène|trouve|port|quai|gare/.test(x) ? 'montre' : 'parle') : 'ecoute'; }
-    if (D.face) {
-      L = S === D.qui.toi ? D.qui[avant] || D.qui[Object.keys(D.qui)[1]] : D.qui.toi; if (S !== D.qui.toi) avant = qui; for (k in D.qui) { A = D.qui[k]; A.vers = visage(A === S ? L : S); }
+    F.vide = S.tel && S !== D.qui.toi ? { x: S.x, y: S.y, r: 40 } : D.vide;
+    if (D.face && !(parle && S.tel)) {
+      L = S === D.qui.toi ? (D.qui[avant] && !D.qui[avant].tel ? D.qui[avant] : D.qui[Object.keys(D.qui)[1]]) : D.qui.toi; if (S !== D.qui.toi) avant = qui; for (k in D.qui) { A = D.qui[k]; A.vers = visage(A === S ? L : S); }
       s = S === D.qui.toi ? -D.cote : D.cote; // la caméra reste du même côté de la ligne des regards
       if (i === 0) liste = [large(S, L, s, 2), epaule(S, L, s)]; else if (total > 2 && i % 3 === 2) liste = [detail(S, L, s), serre(S, L, s)]; else liste = [i % 2 ? serre(S, L, s) : epaule(S, L, s)];
       if (liste.length === 1 && noter(D.st, liste[0]) > 3) liste[0] = noter(D.st, serre(S, L, s)) <= 3 ? serre(S, L, s) : large(S, L, s, 6);
@@ -106,7 +113,7 @@ GTC3D.parties.cinema = function (ctx) {
     if (k === 'succes') {
       if (st.rt.inside) return false; var au = pj.car && st.rt.playerCar; x = au ? au.x : pj.x; y = au ? au.y : pj.y; a = au ? au.a : pj.a; g = sol(x, y);
       if (!au && !AIR) { A = moiFilm(x, y, a, { geste: 'victoire' }); F.sansMoi = true; F.vide = { x: x, y: y, r: 26 }; }
-      var R = au ? 78 : 34, w = au ? 62 : 24, h = au ? 44 : 27, b = 1e9, bs = 1; for (i = -1; i <= 1; i += 2) { var n = bloque(st, x + Math.cos(a + 0.5 * i) * R, y + Math.sin(a + 0.5 * i) * R, g + 9, x, y, g + 13); if (n < b) { b = n; bs = i; } }
+      var R = au ? 78 : 34, w = au ? 62 : 24, h = au ? 44 : 27, b = 1e9, bs = 1, ab = a, mer = au && (V.CARS[au.type] || {}).boat; for (var tour = 0; tour < 8 && b > 0; tour++) for (i = -1; i <= 1; i += 2) { var at = a + (tour % 2 ? 1 : -1) * Math.ceil(tour / 2) * PI / 4, n = 0; [0.2, 0.75].forEach(function (z) { var ex = x + Math.cos(at + z * i) * R, ey = y + Math.sin(at + z * i) * R; n += bloque(st, ex, ey, g + 9, x, y, g + 13) + (mer && sol(ex, ey) > -3 ? 2 : 0); }); if (n < b) { b = n; bs = i; ab = at; } } a = ab;
       c = [plan([x + Math.cos(a + 0.75 * bs) * R, y + Math.sin(a + 0.75 * bs) * R, g + (au ? 12 : 5)], [x, y, g + (au ? 9 : 12.5)], w, h, 1.9, { p2: [x + Math.cos(a + 0.2 * bs) * R * 0.86, y + Math.sin(a + 0.2 * bs) * R * 0.86, g + (au ? 18 : 9)], lin: 1 })];
     } else {
       if (!dehors.ok) return false; x = dehors.x; y = dehors.y; a = dehors.a; if (dehors.auto) { i = V.pushOut(x - Math.sin(a) * 24, y + Math.cos(a) * 24, 8); x = i.x; y = i.y; } g = sol(x, y); F.vide = { x: x, y: y, r: 40 }; F.sansMoi = Math.hypot(pj.x - x, pj.y - y) < 80;

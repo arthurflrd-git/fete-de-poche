@@ -41,7 +41,7 @@ var BetonEmpire = (function () {
     { id: 'a1m3', act: 0, n: 'Tonton Ribaud', who: 'ribaud', at: { place: 'ga1' }, lvl: 3, req: ['a1m2'], reward: 2200, xp: 420, unlock: 'customs',
       intro: [['ribaud', 'Hé gamin ! Ma dépanneuse doit rejoindre le Garage de la Rocade, mais les Requins veulent me la piquer.'], ['ribaud', 'Escorte-moi et je bichonne tes caisses à vie : peinture, moteur, nitro…']],
       outro: [['ribaud', 'Merci ! Passe au Garage clandestin du port avec une voiture : le catalogue Ribaud Customs t\u2019est ouvert.']],
-      steps: [{ k: 'escort', car: 'camion', at: { pk: 'ga1' }, to: { place: 'ga2' }, gang: 2, col: '#FF8A3D', label: 'Escorte la dépanneuse de Tonton jusqu\u2019au Garage de la Rocade' }] },
+      steps: [{ k: 'escort', car: 'camion', at: { pk: 'ga1' }, to: { place: 'ga2' }, gang: 2, col: '#FF8A3D', look: 'depanneuse', label: 'Escorte la dépanneuse de Tonton jusqu\u2019au Garage de la Rocade' }] },
     { id: 'a2m1', act: 1, n: 'Zézette', who: 'zezette', at: { place: 'change' }, lvl: 5, req: ['a1m3'], reward: 2600, xp: 520, unlock: 'heist_diamant',
       intro: [['zezette', 'Moi c\u2019est Zézette. Je falsifie tout : billets, tableaux, permis de bateau…'], ['zezette', 'Les Requins gardent les plans de la Bijouterie Diamant Bleu au Hangar des Docks. Entre sans te faire voir.'], ['zezette', 'Un garde te tourne le dos ? Un petit coup sur la tête, c\u2019est permis. Il fera une sieste.']],
       outro: [['zezette', 'Les plans ! On va pouvoir préparer le casse du siècle. Enfin, de la semaine.']],
@@ -68,7 +68,7 @@ var BetonEmpire = (function () {
             { k: 'goto', to: { place: 'garageport' }, r: 90, time: 160, label: 'Rejoins le garage du port' }] },
         fracas: { n: 'Fracassante', d: 'Le fourgon dans la vitrine : alarme, vigiles et 3 étoiles. Plus simple, butin réduit.', reward: 11000,
           steps: [{ k: 'hold', at: { place: 'bijou' }, r: 75, t: 10, stars: 3, label: 'Remplis les sacs (reste près de la vitrine)' },
-            { k: 'fight', at: { place: 'bijou' }, n: 4, gang: 'dorval', label: 'Neutralise les vigiles' },
+            { k: 'fight', at: { place: 'bijou' }, n: 4, gang: 'dorval', stars: 3, cp: true, label: 'Neutralise les vigiles' },
             { k: 'lose', label: 'Sème la police' }] }
       } },
     { id: 'a2m4', act: 1, n: 'La Guerre des Docks', who: 'mama', at: { place: 'garageport' }, lvl: 7, req: ['a2h'], reward: 5000, xp: 800, unlock: 'turf',
@@ -108,7 +108,7 @@ var BetonEmpire = (function () {
             { k: 'lose', label: 'Disparais' }] },
         fracas: { n: 'Fracassante', d: 'On défonce le portail : sécurité privée, 4 étoiles, chaos garanti.', reward: 50000,
           steps: [{ k: 'fight', at: { place: 'vi2' }, n: 5, waves: 2, gang: 'dorval', label: 'Neutralise la sécurité du Baron' },
-            { k: 'hold', at: { place: 'vi2' }, r: 85, t: 15, stars: 4, label: 'Perce le coffre' },
+            { k: 'hold', at: { place: 'vi2' }, r: 85, t: 15, stars: 4, cp: true, label: 'Perce le coffre' },
             { k: 'lose', label: 'Sème la police (4 étoiles)' }] }
       } }
   ];
@@ -324,8 +324,11 @@ var BetonEmpire = (function () {
     var a = st.story.active, s = stepsOf(SM[e.id], a)[a.i], p = s && pos(s.at || s.to, a), pp = V.playerPos(st);
     if (p && !st.rt.inside && Math.hypot(p.x - pp.x, p.y - pp.y) > 700) {
       A.clearPolice(st); if (s.stars) A.setWanted(st, s.stars);
-      var o = s.at && s.at.dock || s.to && s.to.dock ? V.landNear(p.x, p.y) : spotNear(st, p.x, p.y, 260, 380);
+      var o = s.at && s.at.dock || s.to && s.to.dock ? V.landNear(p.x, p.y) : s.k === 'filature' ? spotNear(st, p.x, p.y, 480, 560) : spotNear(st, p.x, p.y, 260, 380); // filature : elle attend que tu approches
       if (o) { V.teleport(st, o.x, o.y); st.player.grace = 2; }
+    }
+    if (/^(filature|chase|escort)$/.test(s && s.k) && !st.player.car && !st.rt.inside) { // reprise à pied d'une étape qui se joue au volant : une voiture t'attend à côté
+      var g = placePres(st); if (g) V.makeCar(st, 'berline', g.x, g.y, g.a || 0, null, { pret: true, parked: true, col: '#3A86FF' });
     }
     return { ok: true };
   }
@@ -530,7 +533,7 @@ var BetonEmpire = (function () {
       case 'fight': {
         p = pos(s.at, a); a.tgt = { x: p.x, y: p.y };
         var left = 0;
-        for (i = 0; i < a.d.g.length; i++) if (alive(findPed(st, a.d.g[i]))) left++;
+        for (i = 0; i < a.d.g.length; i++) { var vg = findPed(st, a.d.g[i]); if (!alive(vg)) continue; left++; if (!vg.hostile && minDist(st, vg.x, vg.y) < 620) { vg.hostile = true; vg.mode = 'chase'; } } // calmé par la distance (mission lancée de loin) : il se réveille à ton arrivée
         if (s.calme && st.wanted.lvl > 0) A.setWanted(st, 0);
         a.left = left; a.prog = (a.d.wave - 1 + (1 - left / Math.max(1, a.d.g.length))) / (s.waves || 1);
         if (left === 0) { if (a.d.wave < (s.waves || 1)) { spawnWave(st, a, s); emit(st, 'wave', { n: a.d.wave }); } else nextStep(st, a); }

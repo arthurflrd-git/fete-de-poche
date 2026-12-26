@@ -557,7 +557,7 @@ body.touch .radio-chip span { display: none; }
 @media (max-height: 500px) { .alerte { max-width: 150px; padding: 3px 8px 5px; } .suc-pop { top: auto; bottom: calc(66px + var(--sab)); } .avec-suc .toasts, body.touch.avec-suc .toasts { bottom: calc(152px + var(--sab)); } }
 
 /* ---------- fenêtre ouverte : les messages passent en haut, jamais sur ses boutons ---------- */
-body.fenetre .toasts, body.touch.fenetre .toasts, body.touch.avec-suc.fenetre .toasts { bottom: auto; top: calc(6px + var(--sat)); width: min(520px, calc(100vw - 24px)); }
+body.tournage .toasts, body.touch.tournage .toasts, body.fenetre .toasts, body.touch.fenetre .toasts, body.touch.avec-suc.fenetre .toasts { bottom: auto; top: calc(6px + var(--sat)); width: min(520px, calc(100vw - 24px)); }
 body.fenetre .suc-pop { visibility: hidden; }
 .big-msg { text-align: center; }
 @media (max-width: 720px) { .big-msg { justify-content: flex-start; padding: calc(300px + var(--sat)) 10px 0; } .big-msg b { font-size: clamp(40px, 13vw, 54px); } }

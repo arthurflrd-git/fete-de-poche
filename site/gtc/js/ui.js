@@ -289,7 +289,7 @@ var BetonUI = (function () {
     if (SC() && !myCar() && near(BetonScene.boutique(), 50)) return { kind: 'friperie', label: 'Friperie', text: BetonScene.boutique().n + ' : vêtements, coiffures, accessoires' };
     var pl = V.nearPlace(st, myCar() ? 70 : 52), va = !myCar() && V.nearCar(st), pj = V.playerPos(st);
     if (pl && va && (!st.tuto.done && st.tuto.step === 6 || Math.hypot(va.x - pj.x, va.y - pj.y) < Math.hypot(pl.door.x - pj.x, pl.door.y - pj.y))) pl = null; // garée devant une porte : le plus proche l'emporte (la voiture d'abord si le tutoriel la demande)
-    if (pl && myCar() && st.story.active && E.PTYPES[pl.type] && !st.props[pl.id]) pl = null; // en mission, au volant : le bouton sert à sortir, pas à acheter la vitrine d'à côté
+    var but = st.story.active && st.story.active.tgt; if (pl && st.story.active && E.PTYPES[pl.type] && !st.props[pl.id] && (myCar() || but && Math.hypot(pl.door.x - but.x, pl.door.y - but.y) < 90)) pl = null; // en mission : au volant, le bouton sert à sortir ; à pied devant l'objectif, il ne propose pas d'acheter le lieu
     if (pl && pl.type === 'ile') return { kind: 'ile', label: 'Boutique', text: pl.name };
     if (pl && (E.PTYPES[pl.type] || pl.type === 'hopital' || pl.type === 'police')) {
       if (st.props[pl.id]) return { kind: 'place', place: pl, label: E.PTYPES[pl.type].grid ? 'Entrer' : 'Gérer', text: pl.name };
@@ -368,6 +368,7 @@ var BetonUI = (function () {
     sonI.type = pcS ? pcS.type : null; sonI.skid = !!(pcS && pcS.skid); sonI.boost = !!(pcS && pcS.boost > 0); sonI.freine = !!(pcS && pcS.brk);
     sonI.nuit = Math.min(1, V.light(st.clock).dark / 0.55); sonI.pluie = st.weather ? X.weatherFx(st).rain || 0 : 0; sonI.x = ppS.x; sonI.y = ppS.y;
     sonI.heli = !!st.rt.heli; sonI.para = !!st.player.para; sonI.alt = sonI.para ? 60 : pcS ? V.vol(pcS) : 0; sonI.gaz = pcS && V.CARS[pcS.type].vol ? (sonI.freine ? 0.25 : 0.75) : null; sonI.pause = paused; sonI.interieur = !!st.rt.inside || !!fOpen;
+    sonI.st = st; sonI.usine = fOpen; sonI.td = !$('td').hidden; sonI.cap = en3D() ? G3.camera.yaw : -Math.PI / 2; // sons du monde : audio.js, partie 8 bis
     S.loops(paused ? 0 : A.stars(st), pcS ? pcS.v : 0, !paused && !!pcS && !fOpen, sonI);
   });
 
@@ -379,6 +380,7 @@ var BetonUI = (function () {
       var e = evs[i], d = e.data;
       if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs|radar|repeche|accroche|pizza|large|esquiveOk|vetement|defiPhoto)$/.test(e.type)) continue;
       R.onEvent(st, e);
+      S.evenement(e, st);
       switch (e.type) {
         case 'level': bigMsg('Niveau ' + d.level, '+1 point de compétence'); S.play('level'); dotFlag = true; break;
         case 'buy': toast('Propriété acquise : ' + d.name, 'good'); S.play('buy'); hubProgress(); break;

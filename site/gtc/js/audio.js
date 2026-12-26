@@ -6,6 +6,7 @@
  *
  * Interface : play(nom, {vol, pan, loin, type}) · loops(étoiles, vitesse, enVoiture, {type, skid, boost, freine, nuit, pluie, x, y, port…})
  *   stopLoops · unlock · setOn/isOn · STATIONS, radioNext, radioSet, radioInfo · thunder
+ *   loops accepte aussi st, usine, td, cap (voir 8 bis) · evenement(e, st) avant de jouer le son d'un événement · play : r = vitesse de lecture
  *   setVolume('maitre'|'musique'|'effets'|'ambiance', 0-1) · getVolume · duck(actif) · titre(actif) · pas(sol, course) */
 var BetonAudio = (function () {
   'use strict';
@@ -203,6 +204,13 @@ var BetonAudio = (function () {
    *          c accords (x, o, - tient) · a arpège (n° de note de l'accord) · m mélodie (décalage d'octave) · h deuxième voix · w basse marchante.
    * forme : « partie lettre mesures pistes… » */
   var MORCEAUX = {
+    /* --- le trio du parc (concert de rue, joué dans l'espace) --- */
+    parc: { g: 1, t: 'Parking en la mineur', a: 'Le Trio du Banc Public', bpm: 92, fi: 'kg', s16: 0.56,
+      ac: { A: 'Am7|Dm7|G|CM7|FM7|Dm7|Em7|Am7', B: 'FM7|G|Em7|Am7|Dm7|G|CM7|Em7' },
+      mel: { A: 'E5.4 C5.2 A4.4 B4.2 C5.4|D5.6 C5.2 A4.8|B4.4 D5.2 G5.6 F5.2 D5.2|E5.12 -.4|A5.4 G5.2 E5.4 C5.2 E5.4|F5.6 E5.2 D5.8|E5.3 D5.3 B4.2 G4.8|A4.12 -.4', B: 'C6.6 A5.2 F5.8|B5.6 A5.2 G5.8|G5.3 A5.3 G5.2 E5.8|E5.4 D5.2 C5.2 A4.8|F5.4 A5.2 D5.6 F5.4|G5.4 F5.2 D5.6 B4.4|C5.4 E5.4 G5.8|E5.6 D5.2 B4.8' },
+      pistes: { g: { i: 'gn', c: 'x..o..x..o..x.o.', o: 60, v: 0.5 }, b: { i: 'bc', b: 'r-----5---r---o-', o: 33, v: 0.8 }, m: { i: 'gn', m: 0, v: 1.25 }, a: { i: 'gn', a: '0...2...1...3...', o: 69, v: 0.5 }, k: { i: 'to', p: 'X.....o...x.....', v: 0.7 }, s: { i: 'kg', p: '...o..x..o..x..o', v: 0.8 }, z: { i: 'ss', p: 'o.x.o.x.o.x.o.x.', v: 0.8 } },
+      forme: ['intro A 4 g', 'couplet A 8 k g b m', 'refrain B 8 k s g b m z', 'couplet A 8 k s g b m a', 'refrain B 8 k s g b m z', 'fin A 4 k g b'] },
+
     /* --- Thune FM : synthwave --- */
     mauve: { g: 0.94, t: 'Autoroute Mauve', a: 'Les Néons Timides', bpm: 104, cr: 'cr', fi: 'to',
       ac: { A: 'Em9|Em9|CM7|CM7|Am7|Am7|Bm7|D', B: 'CM7|D|Em|G|CM7|D|Bm7|Em', P: 'Am7|Bm7|CM7|D' },
@@ -447,7 +455,7 @@ var BetonAudio = (function () {
   }
   function gain(v, vers) { var g = ac.createGain(); g.gain.value = v; if (vers) g.connect(vers); return g; }
   function installe(c) {
-    ac = c; ech = {}; echO = 0; bus = {}; moteur = null; sirene = null; decor = null; voix = 0; lecteurs = {}; attente = []; dernier = {};
+    ac = c; ech = {}; echO = 0; bus = {}; moteur = null; sirene = null; decor = null; voix = 0; lecteurs = {}; attente = []; dernier = {}; mv = null; nbBo = 0; nbFx = 0;
     var lim = ac.createWaveShaper(), n = 1025, cb = new Float32Array(n), i, x, comp = ac.createDynamicsCompressor();
     for (i = 0; i < n; i++) { x = i / 512 - 1; var a = Math.abs(x); cb[i] = (x < 0 ? -1 : 1) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); }      // jamais plus de 0,95
     lim.curve = cb; lim.connect(ac.destination);
@@ -519,7 +527,7 @@ var BetonAudio = (function () {
     }
   };
   Lecteur.prototype.joue = function (e, t) {
-    var P = PERC[e.i], I = P || INST[e.i], s = ech[cleNote(e.i, e.m)]; if (!s) { this.prets = {}; return; } if (voix > MAXV) return;
+    var P = PERC[e.i], I = P || INST[e.i], s = ech[cleNote(e.i, e.m)]; if (!s) { this.prets = {}; return; } if (voix > (this.maxv || MAXV)) return;
     s.u = tours; if (t < ac.currentTime) t = ac.currentTime;
     var src = ac.createBufferSource(), g = ac.createGain(), v = I.v * e.v * (MORCEAUX[this.ids[this.i]].g || 1), r = P ? Math.pow(2, (e.m - 60) / 12) : mtof(e.m) / s.f, fin;
     src.buffer = s.b; src.playbackRate.value = r; g.gain.setValueAtTime(v, t);
@@ -627,23 +635,106 @@ var BetonAudio = (function () {
     accroche: { v: 0.14, n: 2, h: 0.1, g: function () { var d = vide(0.9); souffle(d, 0, 0.85, 0.7, 'bp', 1100, 2300, 1.2, 1, 0.1); ton(d, 0.05, 0.35, 700, 2400, 0.16, 's', 1); return ton(d, 0.42, 0.4, 2100, 500, 0.14, 's', 1); } }
   };
   FX.tonnerre = { v: 0.75, n: 2, h: 0.1, p: 2, g: function () { var d = vide(4.2), i; souffle(d, 0, 0.25, 0.5, 'bp', 1400, 500, 0.6, 4, 0.01); for (i = 0; i < 6; i++) souffle(d, i * 0.32 + al1() * 0.25, 1.6, 0.9 - i * 0.1, 'lp', 420 - i * 45, 70, 0.8, 4, 0.05); return d; } };
-  var ALIAS = { explosion: 'boom', porte: 'door', argent: 'coin', plouf: 'eau', echec: 'fail', klaxon: 'horn', pas: 'pas_bitume', spark: 'ricochet', glass: 'verre', splash: 'eau', roll: 'roulade', win: 'victoire' };
+
+  /* ================= 7 bis. rue, île, usine, défense, scène =================
+   * Même principe que FX. z : son compté dans la mémoire (oublié s'il ne sert plus) · sr : fréquence propre aux sons longs. */
+  /* Voix inventée, sans mot : une note glissée (H : hauteurs en Hz) à travers deux résonances (V : [grave, aigu] par étape). */
+  function voyelle(d, t0, dur, H, V, amp, souf) {
+    var i0 = Math.floor(t0 * SR), n = Math.min(d.length - i0, Math.floor(dur * SR)), s = new Float32Array(n), ta = table('scie', Math.max.apply(null, H), SR), ph = 0, i;
+    function entre(L, u, c) { var x = borne(u, 0, 0.9999) * (L.length - 1), k = Math.floor(x), a = L[k], b = L[k + 1] == null ? a : L[k + 1]; if (c != null) { a = a[c]; b = b[c]; } return a + (b - a) * (x - k); }
+    for (i = 0; i < n; i++) { var u = i / n; ph += entre(H, u) * (1 + 0.012 * Math.sin(i / SR * 36)) * 1024 / SR; if (ph >= 1024) ph -= 1024; s[i] = (ta[ph | 0] + al() * (souf || 0.05)) * Math.min(1, u * 9, (1 - u) * 5); }
+    var a = filtre(new Float32Array(s), 'bp', function (u) { return entre(V, u, 0); }, 5), b = filtre(s, 'bp', function (u) { return entre(V, u, 1); }, 8);
+    for (i = 0; i < n; i++) d[i0 + i] += (a[i] + b[i] * 0.6) * amp; return d;
+  }
+  function bois(d, t0, f, amp) { partiels(d, t0, f, [[1, 0.8, 30], [2.24, 0.4, 44], [3.7, 0.2, 70]], amp); return souffle(d, t0, 0.03, amp * 0.4, 'bp', 1400, 900, 1, 5); }
+  function un(L) { return L[Math.floor(al1() * L.length * 0.9999)]; }
+  var FXN = {
+    /* interface : information, retour en arrière */
+    nav: { v: 0.17, g: function () { return notes(vide(0.8), 'vb', [[0, 76, 0.45], [0.085, 83, 0.55]]); } },
+    retour: { v: 0.15, g: function () { return notes(vide(0.4), 'mr', [[0, 74, 0.6], [0.065, 67, 0.6]]); } },
+    /* rue */
+    klaxonrue: { v: 0.23, n: 6, h: 0.04, g: function () { var f = 300 + 230 * al1(), r = un([1.19, 1.26, 1.335, 1.5]), ti = un(['mi', 'creux', 'mi']), L = un([[0.3], [0.1, 0.24], [0.5], [0.09, 0.09, 0.2]]), d = vide(1.1), t = 0; L.forEach(function (x) { [f, f * r].forEach(function (h) { var c = corne(h, x, ti), i0 = Math.floor(t * SR); for (var i = 0; i < c.length && i0 + i < d.length; i++) d[i0 + i] += c[i]; }); t += x + 0.08; }); return d; } },
+    crieur: { v: 0.15, n: 4, h: 0.08, p: 0, a: 1, g: function () { var d = vide(1.2), f = 150 + 130 * al1(), k = 2 + Math.floor(al1() * 2), t = 0, i; for (i = 0; i < k; i++) { var u = i === k - 1 ? 0.42 : 0.16; voyelle(d, t, u, [f, f * (1.2 + 0.2 * al1()), f * 0.92], [un([[700, 1200], [520, 1800], [450, 900]]), un([[620, 1350], [430, 1900]])], 1); t += u + 0.05; } return d; } },
+    caisse: { v: 0.2, n: 3, h: 0.1, p: 0, a: 1, g: function () { var d = vide(0.5), i, t = 0; for (i = 0; i < 3; i++) { bois(d, t, 170 + 90 * al1(), 0.9 - i * 0.25); t += 0.05 + 0.09 * al1(); } return souffle(d, 0.02, 0.3, 0.12, 'bp', 1800, 900, 0.8, 3); } },
+    balance: { v: 0.09, n: 2, h: 0.08, p: 0, a: 1, g: function () { var d = vide(0.8), i; for (i = 0; i < 5; i++) partiels(d, i * 0.06 + al1() * 0.05, 1900 + al1() * 1500, [[1, 0.5, 15 + al1() * 12], [2.7, 0.25, 34]], 0.4 + 0.5 * al1()); return d; } },
+    sacpapier: { v: 0.1, n: 2, h: 0.1, p: 0, a: 1, g: function () { var d = vide(0.8), i; for (i = 0; i < 26; i++) souffle(d, al1() * 0.72, 0.012 + 0.03 * al1(), 0.2 + 0.6 * al1(), 'bp', 2600 + 2600 * al1(), 3400, 1.1, 4, 0.003); return d; } },
+    bac: { v: 0.17, n: 3, h: 0.08, p: 0, a: 1, g: function () { var d = vide(1.2), i, t = 0; for (i = 0; i < 4; i++) { ton(d, t, 0.13, 130 + 40 * al(), 62, 0.8 - i * 0.14, 's', 5); tole(d, t, 0.32 - i * 0.05, 170 + 90 * al1()); t += 0.11 + 0.14 * al1(); } return filtre(souffle(d, 0.05, 0.6, 0.3, 'bp', 1200, 500, 0.8, 4), 'lp', 3200, 0.6); } },
+    verin: { v: 0.11, h: 0.06, p: 0, a: 1, g: function () { var d = vide(2); ton(d, 0, 1.6, 118, 176, 0.5, 'd', 0.3); ton(d, 0, 1.6, 236, 352, 0.2, 's', 0.3); souffle(d, 0, 1.6, 0.35, 'bp', 700, 1500, 1.4, 0.4, 0.2); souffle(d, 1.58, 0.36, 0.7, 'bp', 3000, 1300, 1, 4, 0.01); ton(d, 1.55, 0.12, 110, 55, 0.8, 's', 5); return filtre(d, 'lp', 2400, 0.6); } },
+    jappe: { v: 0.17, n: 4, h: 0.1, p: 0, a: 1, g: function () { var d = vide(0.8), n = 1 + Math.floor(al1() * 2.99), f = 330 + 330 * al1(), i; for (i = 0; i < n; i++) { voyelle(d, i * 0.21, 0.13, [f * 1.1, f * 1.5, f * 0.8], [[620, 1350], [900, 1700], [600, 1200]], 1, 0.35); souffle(d, i * 0.21, 0.06, 0.12, 'bp', 1500, 900, 1, 4, 0.008); } return d; } },
+    halete: { v: 0.07, h: 0.08, p: 0, a: 1, g: function () { var d = vide(1.5), i; for (i = 0; i < 6; i++) { souffle(d, i * 0.23, 0.1, 0.8, 'bp', 1500, 1900, 1.4, 1.5, 0.04); souffle(d, i * 0.23 + 0.115, 0.1, 0.45, 'bp', 2300, 1700, 1.4, 1.5, 0.04); } return d; } },
+    miaou: { v: 0.09, n: 3, h: 0.08, p: 0, a: 1, g: function () { var f = 480 + 170 * al1(), u = 0.5 + 0.35 * al1(); return voyelle(vide(u + 0.05), 0, u, [f, f * 1.38, f * 1.25, f * 0.82], [[420, 2300], [950, 1900], [850, 1500], [430, 1000]], 1, 0.03); } },
+    ouvrepluie: { v: 0.15, n: 2, h: 0.1, p: 0, a: 1, g: function () { var d = vide(0.4); partiels(d, 0, 1, [[1700, 0.3, 90]], 1); souffle(d, 0.03, 0.14, 0.9, 'bp', 420, 1500, 0.8, 2, 0.05); ton(d, 0.14, 0.12, 190, 85, 0.8, 's', 5); return souffle(d, 0.15, 0.16, 0.35, 'bp', 1500, 700, 0.9, 5, 0.004); } },
+    /* île, vol, parachute, tremplins */
+    oiseauile: { v: 0.06, n: 5, h: 0.1, p: 0, a: 1, g: function () { var d = vide(1.5), f = 1500 + al1() * 1500, k = Math.floor(al1() * 3), i; if (k === 0) for (i = 0; i < 9; i++) ton(d, i * 0.062, 0.045, f * (i % 2 ? 1.12 : 1), f * (i % 2 ? 1.05 : 1.08), 0.5, 's', 0.8); else if (k === 1) { ton(d, 0, 0.3, f, f * 1.45, 0.5, 's', 0.4); ton(d, 0.36, 0.42, f * 1.5, f * 0.95, 0.5, 's', 1); } else for (i = 0; i < 3; i++) { ton(d, i * 0.4, 0.09, f * 0.8, f * 1.2, 0.5, 's', 0.4); ton(d, i * 0.4 + 0.12, 0.17, f * 1.25, f * 0.9, 0.5, 's', 1); } return d; } },
+    ressac: { v: 0.1, n: 2, h: 0.08, p: 0, a: 1, sr: 16000, g: function () { var d = vide(4.4, 16000); souffle(d, 0, 2.2, 0.75, 'lp', 300, 1500, 0.6, 1.2, 1.1, 16000); souffle(d, 0.9, 3.3, 0.8, 'bp', 2600, 900, 0.5, 3.2, 0.5, 16000); return fondu(d, 0.8, 16000); } },
+    hauban: { v: 0.06, n: 3, h: 0.1, p: 0, a: 1, g: function () { var d = vide(1), n = 2 + Math.floor(al1() * 3), t = 0, i; for (i = 0; i < n; i++) { partiels(d, t, 1250 + 500 * al1(), [[1, 0.6, 11], [2.71, 0.3, 19], [4.9, 0.1, 30]], 1 - i * 0.2); t += 0.12 + 0.17 * al1(); } return d; } },
+    poule: { v: 0.08, n: 3, h: 0.08, p: 0, a: 1, g: function () { var d = vide(1.3), i, t = 0; for (i = 0; i < 4; i++) { var u = i === 3 ? 0.26 : 0.07; voyelle(d, t, u, i === 3 ? [430, 720, 560] : [460, 400], [[650, 1500], [900, 1900]], 1, 0.2); t += u + 0.09 + 0.09 * al1(); } return d; } },
+    clocher: { v: 0.2, h: 0, p: 0, a: 1, sr: 16000, g: function () { var d = partiels(vide(4.8, 16000), 0, 349, [[0.5, 0.45, 0.9], [1, 0.8, 1.2], [1.19, 0.5, 1.7], [1.5, 0.3, 2.2], [2, 0.6, 2.4], [2.52, 0.22, 4], [3.01, 0.2, 5], [4.1, 0.12, 8]], 0.6, 16000); return fondu(souffle(d, 0, 0.03, 0.12, 'bp', 1800, 1400, 1, 5, 0.002, 16000), 1.2, 16000); } },
+    anneau: { v: 0.2, g: function () { var d = vide(1); souffle(d, 0, 0.5, 0.45, 'bp', 700, 3600, 1.3, 1.5, 0.12); partiels(d, 0.1, 1319, [[1, 0.3, 5], [1.5, 0.3, 6], [2, 0.22, 7], [3, 0.12, 10]], 1); return fondu(d, 0.2); } },
+    decolle: { v: 0.3, h: 0.03, p: 2, g: function () { var d = vide(2); souffle(d, 0, 1.9, 0.8, 'bp', 380, 1900, 0.7, 1.6, 0.35); ton(d, 0, 1.5, 78, 150, 0.45, 'd', 1.5); return notes(d, 'np', [[0.25, 62, 0.16, 1], [0.4, 69, 0.16, 0.9], [0.55, 74, 0.18, 0.9]]); } },
+    amerrit: { v: 0.34, h: 0.05, p: 2, g: function () { var d = vide(2.1), i; ton(d, 0, 0.22, 130, 48, 0.8, 's', 5); souffle(d, 0, 0.5, 0.9, 'bp', 520, 1900, 0.6, 3, 0.03); souffle(d, 0.2, 1.8, 0.65, 'bp', 2100, 900, 0.5, 3.4, 0.25); for (i = 0; i < 14; i++) { var t = 0.35 + al1() * 1.3, f = 300 + al1() * 600; ton(d, t, 0.05, f, f * 1.6, 0.09, 's', 3); } return fondu(d, 0.4); } },
+    atterrit: { v: 0.33, h: 0.05, p: 2, g: function () { var d = vide(1.3); [0, 0.19].forEach(function (t, i) { ton(d, t, 0.14, 120 - i * 15, 48, 0.9 - i * 0.3, 's', 5); souffle(d, t, 0.13, 0.5 - i * 0.15, 'bp', 1900, 1100, 2.2, 3, 0.004); }); return souffle(d, 0.2, 1, 0.3, 'lp', 900, 260, 0.7, 3, 0.1); } },
+    voile: { v: 0.32, h: 0.04, p: 2, g: function () { var d = vide(1.7), i; souffle(d, 0, 0.22, 0.45, 'bp', 1800, 3800, 1, 1, 0.12); ton(d, 0.24, 0.3, 125, 44, 1, 's', 4.5); souffle(d, 0.23, 0.35, 0.9, 'bp', 900, 380, 0.7, 4, 0.006); for (i = 0; i < 6; i++) souffle(d, 0.48 + i * 0.13 + al1() * 0.04, 0.1, 0.34 - i * 0.045, 'bp', 620, 420, 1, 3, 0.02); return souffle(d, 0.4, 1.25, 0.16, 'bp', 1200, 700, 0.8, 1.5, 0.2); } },
+    poseok: { v: 0.3, g: function () { var d = vide(1.2); ton(d, 0, 0.12, 115, 58, 0.7, 's', 5); souffle(d, 0, 0.16, 0.4, 'bp', 1500, 800, 0.8, 4, 0.004); souffle(d, 0.12, 0.8, 0.28, 'bp', 1500, 420, 0.8, 2.5, 0.15); return notes(d, 'vb', [[0.1, 71, 0.22], [0.2, 78, 0.25]]); } },
+    largue: { v: 0.26, h: 0.03, g: function () { var d = vide(1.5); partiels(d, 0, 1, [[640, 0.4, 40], [1380, 0.25, 60]], 1); ton(d, 0, 0.1, 150, 80, 0.7, 's', 5); return ton(d, 0.12, 1.3, 1500, 420, 0.2, 's', 1.2); } },
+    colis: { v: 0.3, h: 0.07, g: function () { var d = vide(0.6); ton(d, 0, 0.18, 140, 50, 1, 's', 5); bois(d, 0.005, 240, 0.5); return souffle(d, 0.02, 0.4, 0.4, 'bp', 1100, 420, 0.7, 4, 0.01); } },
+    envol: { v: 0.32, h: 0.05, g: function () { var d = vide(1); ton(d, 0, 0.1, 105, 60, 0.7, 's', 5); partiels(d, 0, 1, [[310, 0.25, 26], [720, 0.12, 40]], 1); return souffle(d, 0.03, 0.9, 0.7, 'bp', 480, 2100, 0.9, 1.4, 0.2); } },
+    recep: { v: 0.36, n: 2, h: 0.07, p: 2, g: function () { var d = vide(0.9); ton(d, 0, 0.24, 118, 40, 1, 's', 4.5); souffle(d, 0, 0.1, 0.6, 'bp', 900, 420, 0.8, 5, 0.003); tole(d, 0.02, 0.16, 150); [0.2, 0.36, 0.5].forEach(function (t, i) { ton(d, t, 0.09, 300 - i * 30, 360 - i * 30, 0.1 - i * 0.025, 's', 2); }); return souffle(d, 0.05, 0.3, 0.3, 'bp', 1700, 1100, 2.4, 3, 0.02); } },
+    /* usine */
+    vente: { v: 0.1, n: 5, g: function () { var f = un([67, 69, 72, 74, 76, 79]); return partiels(notes(vide(0.6), 'mr', [[0, f, 0.6]]), 0.03, mtof(f + 24), [[1, 0.16, 12], [2.76, 0.05, 24]], 1); } },
+    pose_tapis: { v: 0.17, n: 4, h: 0.08, g: function () { var d = vide(0.2); ton(d, 0, 0.05, 260, 170, 0.5, 's', 5); partiels(d, 0, 1, [[980 + 200 * al1(), 0.35, 60], [2100, 0.12, 90]], 1); return souffle(d, 0.015, 0.09, 0.2, 'bp', 1500, 2400, 1.4, 3, 0.01); } },
+    pose_machine: { v: 0.34, n: 2, h: 0.05, g: function () { var d = vide(0.6); ton(d, 0, 0.18, 128, 52, 1, 's', 5); tole(d, 0.01, 0.2, 190); [0.17, 0.26].forEach(function (t) { partiels(d, t, 1450, [[1, 0.2, 70], [1.6, 0.12, 90]], 1); }); return souffle(d, 0.03, 0.2, 0.25, 'bp', 1300, 700, 0.9, 4, 0.006); } },
+    pose_energie: { v: 0.28, g: function () { var d = vide(0.9); ton(d, 0, 0.16, 120, 55, 0.9, 's', 5); ton(d, 0.12, 0.6, 90, 200, 0.24, 'd', 0.8); return partiels(d, 0.5, 880, [[1, 0.18, 12], [1.5, 0.14, 14]], 1); } },
+    baisse: { v: 0.2, g: function () { var d = vide(1.2); ton(d, 0, 1.1, 230, 58, 0.6, 'd', 1.6); return filtre(ton(d, 0, 1.1, 463, 117, 0.2, 's', 1.6), 'lp', 1300, 0.7); } },
+    relance: { v: 0.18, g: function () { var d = vide(1); ton(d, 0, 0.8, 70, 220, 0.5, 'd', 0.8); filtre(d, 'lp', 1300, 0.7); return partiels(d, 0.6, 988, [[1, 0.16, 12]], 1); } },
+    m_papier: { v: 0.1, n: 2, h: 0.08, p: 0, a: 1, g: function () { var d = vide(0.5), i; for (i = 0; i < 4; i++) { souffle(d, i * 0.1, 0.07, 0.6, 'bp', 1500, 2700, 1.2, 1.5, 0.02); ton(d, i * 0.1 + 0.06, 0.03, 190, 130, 0.3, 's', 5); } return d; } },
+    m_presse: { v: 0.14, n: 2, h: 0.08, p: 0, a: 1, g: function () { var d = vide(0.6); souffle(d, 0, 0.13, 0.4, 'bp', 2200, 1200, 1, 2, 0.03); ton(d, 0.14, 0.17, 125, 56, 1, 's', 5); partiels(d, 0.14, 330, [[1, 0.2, 24], [2.3, 0.1, 34]], 1); return souffle(d, 0.26, 0.24, 0.3, 'bp', 1700, 2600, 1, 3, 0.02); } },
+    m_verre: { v: 0.07, n: 2, h: 0.08, p: 0, a: 1, g: function () { var d = vide(0.8), f = 1500 + 500 * al1(); souffle(d, 0, 0.3, 0.12, 'bp', 900, 1700, 2, 1, 0.1); partiels(d, 0.24, f, [[1, 0.5, 9], [2.32, 0.2, 15]], 1); return partiels(d, 0.34, f * 1.19, [[1, 0.3, 10]], 1); } },
+    m_puce: { v: 0.06, n: 3, h: 0.05, p: 0, a: 1, g: function () { var d = vide(0.5), i, f = un([660, 740, 880]); for (i = 0; i < 4; i++) ton(d, i * 0.08, 0.05, f * un([1, 1.25, 1.5]), f, 0.5, 's', 2); return d; } },
+    /* défense */
+    pose_tour: { v: 0.32, n: 2, h: 0.05, g: function () { var d = vide(0.6); ton(d, 0, 0.14, 150, 62, 0.9, 's', 5); bois(d, 0.005, 210, 0.4); return notes(d, 'mr', [[0.1, 72, 0.25], [0.17, 79, 0.28]]); } },
+    vague: { v: 0.25, p: 2, g: function () { var d = vide(3.4), t, i = 0; for (t = 0; t < 2.75; t += 0.172) { var k = 0.25 + 0.6 * t / 2.75; ton(d, t, 0.15, i % 4 ? 150 : 118, i % 4 ? 88 : 60, k * (i % 4 ? 0.55 : 1), 's', 5); souffle(d, t, 0.05, k * 0.22, 'bp', 900, 600, 1, 5, 0.003); i++; } notes(d, 'cu', [[2.75, 50, 0.3, 0.4], [2.75, 57, 0.28, 0.4]]); return ton(d, 2.75, 0.4, 100, 42, 0.9, 's', 4.5); } },
+    vaguefin: { v: 0.26, g: function () { return notes(vide(1.3), 'mr', [[0, 67, 0.5], [0.09, 72, 0.5], [0.18, 76, 0.55], [0.3, 84, 0.6]]); } },
+    tour_confettis: { v: 0.12, n: 4, h: 0.1, g: function () { var d = vide(0.3), i; ton(d, 0, 0.05, 420, 150, 0.8, 's', 5); souffle(d, 0, 0.04, 0.7, 'bp', 1200, 800, 1, 4); for (i = 0; i < 9; i++) souffle(d, 0.03 + al1() * 0.2, 0.015, 0.09 + 0.09 * al1(), 'bp', 3000 + 2500 * al1(), 3600, 1.6, 3, 0.002); return d; } },
+    tour_mousse: { v: 0.09, n: 3, h: 0.1, g: function () { var d = vide(0.5), i; souffle(d, 0, 0.42, 0.5, 'bp', 700, 1500, 1, 2, 0.06); for (i = 0; i < 7; i++) { var f = 320 + 420 * al1(); ton(d, 0.04 + al1() * 0.34, 0.04, f, f * 1.6, 0.22, 's', 3); } return d; } },
+    tour_petards: { v: 0.22, n: 3, h: 0.08, g: function () { var d = vide(0.7), i; ton(d, 0, 0.22, 150, 46, 1, 's', 4.5); souffle(d, 0, 0.2, 0.9, 'lp', 2200, 300, 0.7, 5, 0.002); for (i = 0; i < 5; i++) { var t = 0.12 + al1() * 0.4; souffle(d, t, 0.03, 0.35, 'bp', 1500, 900, 1, 5); ton(d, t, 0.03, 300, 130, 0.25, 's', 5); } return d; } },
+    tour_vigile: { v: 0.18, n: 3, h: 0.1, g: function () { var d = vide(0.26); ton(d, 0, 0.12, 175 + 30 * al(), 60, 1, 's', 5); return souffle(d, 0, 0.06, 0.6, 'bp', 1000, 450, 0.9, 5, 0.003); } },
+    fuite: { v: 0.13, n: 3, h: 0.12, g: function () { var d = vide(0.45), f = 420 + 160 * al1(), i; ton(d, 0, 0.13, f, f * 1.9, 0.45, 's', 1); for (i = 0; i < 4; i++) ton(d, 0.13 + i * 0.06, 0.04, 210, 120, 0.5 - i * 0.1, 's', 5); return d; } },
+    /* scène : cabine d'essayage, appareil photo, dialogues */
+    rideau: { v: 0.2, n: 2, h: 0.05, g: function () { var d = vide(0.8), i; for (i = 0; i < 9; i++) partiels(d, 0.02 + i * 0.052 + al1() * 0.012, 2300 + 700 * al1(), [[1, 0.13, 50], [1.7, 0.07, 70]], 1); return souffle(d, 0, 0.62, 0.55, 'bp', 1000, 2300, 0.8, 1, 0.18); } },
+    tissu: { v: 0.15, n: 4, h: 0.1, g: function () { var d = vide(0.5), t = 0.13 + 0.06 * al1(); souffle(d, 0, 0.17, 0.7, 'bp', 1300, 3000, 0.8, 1, 0.06); return souffle(d, t, 0.26, 0.6, 'bp', 2800, 1100, 0.8, 2, 0.05); } },
+    chausse: { v: 0.24, n: 2, h: 0.07, g: function () { var d = vide(0.5); [0, 0.2].forEach(function (t) { ton(d, t, 0.07, 170, 85, 0.8, 's', 5); bois(d, t, 290, 0.35); }); return d; } },
+    monture: { v: 0.13, h: 0.05, g: function () { var d = vide(0.3); partiels(d, 0, 1, [[1900, 0.4, 80], [3300, 0.2, 110]], 1); return partiels(d, 0.11, 1, [[2300, 0.5, 60], [3900, 0.2, 90]], 1); } },
+    objectif: { v: 0.13, g: function () { var d = vide(0.7); ton(d, 0.1, 0.42, 310, 540, 0.3, 'd', 0.3); souffle(d, 0.1, 0.42, 0.25, 'bp', 1900, 2600, 2, 0.3, 0.05); filtre(d, 'lp', 2600, 0.6); return partiels(d, 0.53, 1, [[1700, 0.4, 70], [900, 0.3, 60]], 1); } },
+    tirage: { v: 0.16, g: function () { var d = vide(0.9), i; for (i = 0; i < 9; i++) ton(d, i * 0.055, 0.04, 175, 165, 0.25, 'd', 1); souffle(d, 0, 0.55, 0.45, 'bp', 1500, 2700, 1, 0.6, 0.12); return partiels(d, 0.55, 1047, [[1, 0.3, 9], [1.5, 0.22, 11]], 1); } },
+    scene: { v: 0.09, g: function () { return fondu(notes(vide(1.6), 'na', [[0, 57, 0.4, 1.1], [0, 64, 0.35, 1.1], [0.06, 71, 0.25, 1]]), 0.5); } },
+    replique: { v: 0.09, n: 3, h: 0.02, g: function () { return notes(vide(0.4), 'mr', un([[[0, 64, 0.6], [0.07, 69, 0.4]], [[0, 67, 0.6], [0.07, 64, 0.4]], [[0, 62, 0.6], [0.07, 67, 0.4]]])); } }
+  };
+  FX.petarade = FX.retour;      // retour d'échappement : « retour » est maintenant le bouton « revenir » de l'interface
+  for (var nomN in FXN) { FXN[nomN].z = 1; FX[nomN] = FXN[nomN]; }
+  FX.klaxonloin.n = 5; FX.klaxonloin.g = function () { var d = vide(1.2), f = 330 + 200 * al1(), r = un([1.19, 1.26, 1.335, 1.5]), u = un([0.14, 0.22, 0.4]), a = corne(f, u), b = corne(f * r, u), i, j, n = Math.floor(al1() * 2.99); for (j = 0; j <= n; j++) for (i = 0; i < a.length; i++) { var q = Math.floor(j * (u + 0.08) * SR) + i; if (q < d.length) d[q] += a[i] + b[i]; } return fondu(filtre(d, 'lp', 850, 0.7), 0.05); };
+
+  var ALIAS = { explosion: 'boom', porte: 'door', argent: 'coin', plouf: 'eau', echec: 'fail', klaxon: 'horn', pas: 'pas_bitume', spark: 'ricochet', glass: 'verre', splash: 'eau', roll: 'roulade', win: 'victoire', esquive: 'swing' };
   var PREMIERS = ['click', 'door', 'coin', 'punch', 'swing', 'shot', 'crash', 'copshot', 'horn', 'star', 'error', 'checkpoint', 'mission', 'level', 'buy', 'boom', 'bad', 'clear', 'fail', 'alert', 'eau', 'roulade', 'pas_bitume', 'pas_herbe', 'pas_dalle', 'empty', 'place', 'remove', 'photo', 'tole', 'verre', 'tonnerre', 'victoire'];
   var attente = [], dernier = {}, nbFx = 0;
-  function sonFx(nom, k) { var c = 'fx_' + nom + k, s = ech[c]; if (!s) { s = ech[c] = { b: enBuffer(fondu(norme(FX[nom].g()), 0.012)) }; } s.u = Infinity; return s; }
+  function sonFx(nom, k) { var c = 'fx_' + nom + k, s = ech[c]; if (!s) { s = ech[c] = { b: enBuffer(fondu(norme(FX[nom].g()), 0.012, FX[nom].sr), FX[nom].sr) }; if (FX[nom].z) echO += s.b.length * 4; } s.u = FX[nom].z ? tours : Infinity; return s; }
   /* Le contexte tourne, ou un geste vient de le réveiller : sinon on ne garde pas de sons en retard. */
   function pret() { return essai || ac.state === 'running' || Date.now() - geste < 600; }
   function play(nom, o) {
-    if (!on) return; nom = ALIAS[nom] || nom; if (nom === 'horn') { var ty = o && o.type || etat.type; nom = { camion: 'horncamion', moto: 'hornmoto', bateau: 'hornbateau' }[famille(ty)] || nom; }
+    if (!on) return; nom = ALIAS[nom] || nom; if (nom === 'horn') { var ty = o && o.type || etat.type; nom = { camion: 'horncamion', moto: 'hornmoto', bateau: 'hornbateau' }[famille(ty)] || (o && o.loin != null ? 'klaxonrue' : nom); }
+    if (nom === 'coin' && etat.usine) { var U = etat.usine, tn = ac ? ac.currentTime : 0; if (tn < U.tv) return; U.tv = tn + 1.1 + Math.min(4, U.t / 70); nom = 'vente'; o = { vol: habitue(U.t) }; }      // à l'usine, les ventes tintent sans mitrailler
+    else if (nom === 'place') nom = etat.td ? 'pose_tour' : etat.usine ? sonPose() : nom;
     var F = FX[nom]; if (!F || !ctx() || !pret()) return;
     var t = essai ? ac.currentTime * 1000 : Date.now(); if (dernier[nom] && t - dernier[nom] < 45) return; dernier[nom] = t;
     if (nbFx > (F.p === 2 ? 20 : F.p === 0 ? 9 : 14)) return;
-    o = o || {};
+    if (F.p !== 2 && nbFx + nbBo + (lecteurs.rparc && lecteurs.rparc.actif ? voix : 0) > (F.p === 0 ? 19 : 22)) return;      // au plus 24 sources hors radio
+    o = o || {}; if (lieuK != null && (nom === 'klaxonrue' || nom === 'klaxonloin')) { o = { vol: o.vol, loin: o.loin, pan: lieuK }; lieuK = null; }
     var s = sonFx(nom, Math.floor(Math.random() * (F.n || 1))), src = ac.createBufferSource(), g = ac.createGain(), loin = borne(o.loin || 0, 0, 1), v = F.v * (o.vol == null ? 1 : o.vol) * Math.pow(1 - loin, 1.5), dest = F.a ? bus.ambiance : bus.effets, bout = g;
     if (!(v > 0.001)) return;
-    src.buffer = s.b; src.playbackRate.value = 1 + (F.h || 0) * (Math.random() * 2 - 1); g.gain.value = v; src.connect(g);
+    src.buffer = s.b; src.playbackRate.value = (o.r || 1) * (1 + (F.h || 0) * (Math.random() * 2 - 1)); g.gain.value = v; src.connect(g);
     if (loin > 0.25) { bout = ac.createBiquadFilter(); bout.type = 'lowpass'; bout.frequency.value = 7000 * Math.pow(0.12, loin); g.connect(bout); }
     bout.connect(o.pan ? panneau(borne(o.pan, -1, 1), dest) : dest);
+    if (BetonAudio.espion) BetonAudio.espion(nom, v);      // pour les tests
     src.start(); nbFx++; src.onended = function () { nbFx--; bout.disconnect(); };
   }
   function thunder() { play('tonnerre'); }
@@ -654,14 +745,14 @@ var BetonAudio = (function () {
   function Boucle(cle, fab, dest, type, f, q) { this.cle = 'bo_' + cle; this.fab = fab; this.g = gain(0, dest); this.f = ac.createBiquadFilter(); this.f.type = type || 'lowpass'; this.f.frequency.value = f || 8000; this.f.Q.value = q || 0.6; this.f.connect(this.g); this.s = null; this.r = 1; this.muet = 0; }
   Boucle.prototype.regle = function (v, tc, r, f) {
     if (v > 0.0004) {
-      this.muet = 0;
-      if (!this.s) { var b = ech[this.cle]; if (!b) { if (!essai && bati >= 1) return; bati++; b = this.batit(); } this.s = ac.createBufferSource(); this.s.buffer = b.b; this.s.loop = true; this.s.playbackRate.value = this.r = r || 1; if (f) { this.f.frequency.value = f; this.f.frequency.cible = f; } this.s.connect(this.f); this.s.start(0, Math.random() * b.b.duration * 0.9); }
+      this.muet = 0; if (this.z && ech[this.cle]) ech[this.cle].u = tours;
+      if (!this.s) { var b = ech[this.cle]; if (!b) { if (!essai && bati >= 1) return; bati++; b = this.batit(); } this.s = ac.createBufferSource(); this.s.buffer = b.b; this.s.loop = true; this.s.playbackRate.value = this.r = r || 1; if (f) { this.f.frequency.value = f; this.f.frequency.cible = f; } this.s.connect(this.f); this.s.start(0, Math.random() * b.b.duration * 0.9); nbBo++; }
       if (r) vers(this.s.playbackRate, r, 0.05); if (f) vers(this.f.frequency, f, 0.08);
       vers(this.g.gain, v, tc || 0.12);
-    } else if (this.s) { vers(this.g.gain, 0, tc || 0.12); if (!this.muet) this.muet = ac.currentTime; else if (ac.currentTime - this.muet > 1 + (tc || 0) * 4) { this.s.stop(); this.s.disconnect(); this.s = null; this.muet = 0; } }
+    } else if (this.s) { vers(this.g.gain, 0, tc || 0.12); if (!this.muet) this.muet = ac.currentTime; else if (ac.currentTime - this.muet > 1 + (tc || 0) * 4) { this.s.stop(); this.s.disconnect(); this.s = null; this.muet = 0; nbBo--; } }
   };
-  Boucle.prototype.batit = function () { return ech[this.cle] || (ech[this.cle] = { b: enBuffer(norme(this.fab())), u: Infinity }); };
-  var bati = 0;      // une seule boucle calculée par image : pas d'à-coup en montant en voiture
+  Boucle.prototype.batit = function () { var s = ech[this.cle]; if (!s) { s = ech[this.cle] = { b: enBuffer(norme(this.fab()), this.sr), u: this.z ? tours : Infinity }; if (this.z) echO += s.b.length * 4; } return s; };
+  var nbBo = 0, bati = 0;      // une seule boucle calculée par image : pas d'à-coup en montant en voiture
   function bruitRose() { return boucle(3.1, SR, function (d) { var a = 0, b = 0, c = 0, i, w; for (i = 0; i < d.length; i++) { w = al(); a = 0.997 * a + w * 0.045; b = 0.963 * b + w * 0.12; c = 0.57 * c + w * 0.35; d[i] = a + b + c + w * 0.12; } return d; }); }
   function gouttes() { return boucle(2.3, SR, function (d) { var i, s = d.length / SR; souffle(d, 0, s, 0.34, 'hp', 1800, 1800, 0.6, 0, 0.001); for (i = 0; i < 260; i++) { var f = 1400 + al1() * 3600; partiels(d, al1() * (s - 0.05), f, [[1, 0.2 + 0.4 * al1(), 130 + al1() * 160]], 1); } return d; }); }
   function grillons() { return boucle(2.4, SR, function (d) { [[4150, 0, 0.42, 0.5], [3720, 0.17, 0.61, 0.3], [4600, 0.3, 0.8, 0.22]].forEach(function (g) { for (var t = g[1]; t < 2.4; t += g[2]) for (var k = 0; k < 4; k++) ton(d, t + k * 0.034, 0.026, g[0], g[0] * 0.985, g[3], 's', 0.6); }); return d; }); }
@@ -720,7 +811,7 @@ var BetonAudio = (function () {
     }
     x = u / R[this.rap]; if (this.ch > 0.45 && x < 0.3) x = Math.max(x, 0.16 + this.ch * 0.16); if (o.boost) x *= 1.08; x = Math.min(x, 1.08);
     var chute = this.x - x; this.x += (x - this.x) * Math.min(1, dt * (now - this.chg < 0.3 ? 12 : 9));
-    if (M.ret && this.ch < 0.25 && this.x > 0.55 && acc < -0.1 && Math.random() < dt * 2.2 * M.ret) play('retour', { vol: 0.5 + 0.4 * Math.random() });
+    if (M.ret && this.ch < 0.25 && this.x > 0.55 && acc < -0.1 && Math.random() < dt * 2.2 * M.ret) play('petarade', { vol: 0.5 + 0.4 * Math.random() });
     var r = M.r0 + (M.r1 - M.r0) * this.x, trou = this.creux && now - this.creux < 0.14 ? 0.35 : 1, vm = M.v * (0.36 + 0.5 * this.ch + 0.14 * Math.min(1, this.x)), k = this.ch;
     r *= 1 + 0.012 * Math.sin(now * 5.3) * (1 - Math.min(1, this.x * 2));
     this.a.regle(vm * Math.sqrt(0.06 + 0.94 * k) * trou, 0.05, r, 260 + M.cl * (0.14 + 0.5 * k + 0.36 * this.x * k)); this.b.regle(vm * Math.sqrt(1 - 0.8 * k) * 0.72, 0.07, r, 240 + M.cl * (0.12 + 0.22 * this.x));
@@ -766,7 +857,7 @@ var BetonAudio = (function () {
     D.vent.regle(air > 0.05 ? air * (o.para ? 0.16 : 0.02 + 0.06 * rv) * (1 + 0.25 * Math.sin(now * 1.3)) : rv > 0.35 ? Math.pow((rv - 0.35) / 0.65, 1.6) * 0.075 * (o.boost ? 1.5 : 1) : 0, 0.2, 1, 480 + rv * 900 + 120 * Math.sin(now * 0.9));
     D.pneu.regle(Math.max(gl, fr) * borne(v / 130, 0, 1) * 0.13 * (1 - 0.6 * E.pluie), gl ? 0.05 : 0.09, 0.86 + Math.min(0.32, v / 1100) + 0.03 * Math.sin(now * 7));
     /* ville et météo : plus discrètes dans l'habitacle */
-    var hab = (voit ? 0.5 : 1) * (E.pause ? 0.4 : 1) * (o.interieur ? 0.35 : 1), jour = 1 - E.nuit, dens = E.quartier === 'centre' ? 1.25 : E.quartier === 'villas' ? 0.5 : 0.85;
+    var hab = (voit ? 0.5 : 1) * (E.pause ? 0.4 : 1) * (o.interieur ? 0.35 : 1), jour = 1 - E.nuit, dens = E.quartier === 'centre' ? 1.25 : E.quartier === 'villas' ? 0.5 : E.quartier === 'ile' ? 0.3 : 0.85;
     D.rumeur.regle(0.085 * hab * dens * (0.6 + 0.4 * jour) * (1 + 0.2 * Math.sin(now * 0.21)), 0.5, 1, 170 + 50 * jour);
     D.vagues.regle(E.eau > 0.05 ? E.eau * E.eau * 0.12 * hab * (0.5 + 0.5 * Math.pow(0.5 + 0.5 * Math.sin(now * 0.74), 2) + 0.15 * Math.sin(now * 1.9)) : 0, 0.35, 1, 420 + 260 * Math.sin(now * 0.74));
     D.pluie.regle(E.pluie > 0.03 ? (0.05 + 0.09 * E.pluie) * (voit ? 0.8 : 1) * (E.pause ? 0.4 : 1) * (o.interieur ? 0.4 : 1) : 0, 0.5, voit ? 0.7 : 1, voit || o.interieur ? 1700 : 7000);
@@ -782,6 +873,7 @@ var BetonAudio = (function () {
       if (E.px != null) { var dx = o.x - E.px, dy = o.y - E.py, vp = Math.sqrt(dx * dx + dy * dy) / dt; E.vp = (E.vp || 0) + ((vp > 320 ? 0 : vp) - (E.vp || 0)) * 0.5; if (E.vp > 14) { E.foulee = (E.foulee || 0) + dt * borne(1.5 + E.vp / 62, 1.6, 3.7); if (E.foulee >= 1) { E.foulee %= 1; pas(o.sol || (o.interieur ? 'bois' : solSous(o.x, o.y)), E.vp > 120, 0.85 + 0.3 * Math.random()); } } else E.foulee = 0.7; }
       E.px = o.x; E.py = o.y;
     } else E.px = null;
+    monde(o, now, dt, voit);
   }
   /* Petits événements de la ville, tirés au hasard. */
   function vie() {
@@ -790,10 +882,159 @@ var BetonAudio = (function () {
     function tire(p, nom, vol, loin) { if (Math.random() < p * h) play(nom, { vol: vol * c * (0.6 + 0.4 * Math.random()), pan: Math.random() * 1.6 - 0.8, loin: loin == null ? 0.3 * Math.random() : loin }); }
     tire(0.2 * jour * jour * sec * (E.quartier === 'centre' ? 0.5 : 1.2), 'oiseau', 1);
     tire((0.03 + 0.2 * eau) * jour, 'mouette', 0.5 + 0.5 * eau);
-    tire(0.045 * (0.4 + 0.6 * jour) * (E.quartier === 'centre' ? 1.6 : 0.8), 'klaxonloin', 1);
+    if (E.quartier !== 'ile') tire(0.045 * (0.4 + 0.6 * jour) * (E.quartier === 'centre' ? 1.6 : 0.8), 'klaxonloin', 1);
     tire(0.022 * E.nuit * sec, 'chien', 1, 0.35);
     tire(0.02 * (eau > 0.4 || E.quartier === 'port' ? 1 : 0), 'corneport', 1);
-    if (!E.etoiles) tire(0.011, 'sireneloin', 1, 0.2);
+    if (!E.etoiles && E.quartier !== 'ile') tire(0.011, 'sireneloin', 1, 0.2);
+  }
+
+
+  /* ================= 8 bis. le monde autour du joueur =================
+   * loops reçoit aussi : st (la partie, lue sans jamais être modifiée), usine (propriété ouverte), td (plan de défense ouvert), cap (direction de la caméra).
+   * Les boucles suivent le décor (foule, pluie sur les parapluies, benne, vent, usine, bottes) ; vieMonde tire les petits sons ; evenement précise les sons du jeu. */
+  function babil() {      // foule : seize voix sans mots, par quatre groupes de voyelles
+    var sr = 16000; return boucle(3.7, sr, function (d) {
+      var n = d.length;
+      [[560, 1500], [430, 1900], [650, 1150], [390, 850]].forEach(function (V) {
+        var b = new Float32Array(n), v, i;
+        for (v = 0; v < 4; v++) {
+          var f = 95 + al1() * 135, ta = table('scie', f * 1.2, sr), t = al1() * 0.5, ph = 0;
+          while (t < n / sr) { var u = 0.09 + 0.12 * al1(), h = f * (0.9 + 0.25 * al1()) * 1024 / sr, a = 0.35 + 0.65 * al1(), i0 = Math.floor(t * sr), m = Math.min(n - i0, Math.floor(u * sr)); for (i = 0; i < m; i++) { ph += h; if (ph >= 1024) ph -= 1024; b[i0 + i] += ta[ph | 0] * a * Math.sin(Math.PI * i / m); } t += u + (al1() < 0.22 ? 0.2 + 0.5 * al1() : 0.015); }
+        }
+        var c = filtre(new Float32Array(b), 'bp', V[0], 4, sr); filtre(b, 'bp', V[1], 6, sr); for (i = 0; i < n; i++) d[i] += c[i] + b[i] * 0.5;
+      });
+      return d;
+    });
+  }
+  function toile() { return boucle(1.9, 22050, function (d) { var i, s = d.length / 22050; souffle(d, 0, s, 0.05, 'bp', 700, 700, 0.6, 0, 0.001, 22050); for (i = 0; i < 95; i++) { var f = 230 + 330 * al1(); ton(d, al1() * (s - 0.06), 0.035 + 0.02 * al1(), f, f * 0.7, 0.2 + 0.7 * al1() * al1(), 's', 5, 22050); } return d; }); }
+  function ronron() { var sr = 16000; return boucle(3, sr, function (d) { var i, n = d.length; for (i = 0; i < n; i++) { var t = i / sr; d[i] = 0.3 * Math.sin(PI2 * 50 * t) + 0.24 * Math.sin(PI2 * 100 * t) + 0.12 * Math.sin(PI2 * 101 * t) + 0.09 * Math.sin(PI2 * 200 * t) + 0.04 * Math.sin(PI2 * 301 * t); } return souffle(d, 0, n / sr, 0.8, 'lp', 420, 420, 0.6, 0, 0.001, sr); }); }
+  function rouleaux() { var sr = 16000; return boucle(2, sr, function (d) { var i, n = d.length; souffle(d, 0, n / sr, 0.5, 'bp', 750, 750, 0.7, 0, 0.001, sr); for (i = 0; i < n; i++) d[i] *= 0.72 + 0.28 * Math.sin(PI2 * 6 * i / sr); for (i = 0; i < 17; i++) partiels(d, i * 0.125 + al1() * 0.02, 380 + 160 * al1(), [[1, 0.22, 60], [2.1, 0.08, 90]], 0.5 + 0.5 * al1(), sr); return d; }); }
+  function mecanique() { var sr = 16000; return boucle(5.6, sr, function (d) { for (var k = 0; k < 14; k++) { var t = k * 0.4 + 0.03 * al1(), q = k % 7; if (q === 0 || q === 3) { ton(d, t, 0.13, 108, 58, 0.7, 's', 5, sr); souffle(d, t, 0.05, 0.2, 'bp', 700, 420, 1, 4, 0.006, sr); } else if (q === 1 || q === 5) partiels(d, t, 260 + 90 * al1(), [[1, 0.3, 26], [2.2, 0.12, 40]], 0.8, sr); else if (q === 4) souffle(d, t, 0.3, 0.26, 'bp', 1500, 900, 1, 2.5, 0.05, sr); } return souffle(d, 0, d.length / sr, 0.05, 'bp', 500, 500, 0.7, 0, 0.001, sr); }); }
+  function marcheAuPas() { var sr = 16000; return boucle(1.92, sr, function (d) { for (var k = 0; k < 4; k++) for (var j = 0; j < 4; j++) { var t = k * 0.48 + 0.05 * al1(); ton(d, t, 0.08, 120 + 30 * al(), 62, 0.45, 's', 5, sr); souffle(d, t, 0.06, 0.4, 'bp', 700 + 300 * al1(), 500, 0.9, 5, 0.004, sr); } return d; }); }
+
+  var mv = null;
+  function monteMonde() {
+    function B(cle, fab, type, f, q, sr, partage) { var p = ac.createStereoPanner ? ac.createStereoPanner() : null, b; if (p) p.connect(bus.ambiance); b = new Boucle(cle, fab, p || bus.ambiance, type, f, q); b.p = p; b.sr = sr; b.z = !partage; return b; }
+    return { B: { foule: B('foule', babil, 'lowpass', 2600, 0.5, 16000), toile: B('toile', toile, 'lowpass', 2600, 0.5, 22050), benne: B('m0camion', boucleMoteur(MOTEURS.camion, false), 'lowpass', 520, 0.6, SR, 1), brise: B('rose', bruitRose, 'bandpass', 420, 0.6, SR, 1), feuilles: B('rose', bruitRose, 'highpass', 1900, 0.5, SR, 1),
+      ronron: B('ronron', ronron, 'lowpass', 520, 0.5, 16000), rouleaux: B('rouleaux', rouleaux, 'lowpass', 1500, 0.5, 16000), meca: B('meca', mecanique, 'lowpass', 1500, 0.5, 16000), bottes: B('bottes', marcheAuPas, 'lowpass', 1500, 0.5, 16000) },
+      ts: -9, foule: 0, pf: 0, chiens: [], para: {}, npara: 0, marche: null, conc: null, benne: null, tb: 0, air: null, h: null, coups: 0, tc: 0, tr: 0, u: null, td: null, vu: {} };
+  }
+  function regleP(b, v, tc, r, f, pan) { b.regle(v, tc, r, f); if (b.p && v > 0 && pan != null) vers(b.p.pan, borne(pan, -0.85, 0.85), 0.2); }
+  /* Où se trouve (x, y) pour l'oreille : loin 0-1 (portée R), pan selon la caméra. */
+  function oreille(x, y, R) { var E = etat, dx = x - E.ox, dy = y - E.oy, d = Math.sqrt(dx * dx + dy * dy); return { d: d, loin: Math.min(1, d / R), pan: (dy * Math.cos(E.cap) - dx * Math.sin(E.cap)) / (d + 40) * 0.8 }; }
+  function joueA(nom, x, y, R, vol) { var q = oreille(x, y, R); if (q.loin < 1) play(nom, { vol: vol * etat.hab, loin: q.loin, pan: q.pan }); }
+  /* Prépare les sons d'un lieu avant qu'ils servent : un par passage du minuteur. */
+  function prevoir(cle, noms) { if (essai || !mv || mv.vu[cle] && tours - mv.vu[cle] < 250) return; mv.vu[cle] = tours; noms.split(' ').forEach(function (n) { for (var k = 0; k < (FX[n].n || 1); k++) if (ech['fx_' + n + k]) ech['fx_' + n + k].u = tours; else attente.push({ batit: sonFx.bind(null, n, k) }); }); }
+  function habitue(t) { var u = borne((t - 60) / 200, 0, 1); return 1 - 0.42 * u * u * (3 - 2 * u); }      // l'oreille s'habitue : l'usine s'efface en quatre minutes
+
+  function scruter(st) {
+    var E = etat, M = mv, i, L = st.rt.peds || [], n = 0, pf = 0, np = 0, vus = {}, q, p; M.chiens.length = 0;
+    for (i = 0; i < L.length; i++) {
+      p = L[i]; if (p.dead || p.mode === 'ko' || Math.abs(p.x - E.ox) > 380 || Math.abs(p.y - E.oy) > 380) continue; q = oreille(p.x, p.y, 380); if (q.loin >= 1) continue;
+      var w = (1 - q.loin) * (1 - q.loin); if (p.kind === 'civ') { n += w; pf += w * q.pan; }
+      if (p.role === 'chien' || p.acc === 'chien') { if (M.chiens.length < 4) M.chiens.push(p); }
+      if (p.acc === 'parapluie') { if (q.d < 170) np += 1 - q.d / 170; if (M.para[p.id] === 0 && q.d < 220) joueA('ouvrepluie', p.x, p.y, 260, 1); vus[p.id] = 1; } else vus[p.id] = 0;
+    }
+    M.para = vus; M.foule = n; M.pf = n ? pf / n : 0; M.npara = E.pluie > 0.03 ? np : 0; if (M.chiens.length) prevoir('chien', 'jappe halete');
+    M.benne = null; L = st.rt.cars || []; for (i = 0; i < L.length; i++) if (L[i].service === 'benne' || L[i].look === 'benne') { q = oreille(L[i].x, L[i].y, 620); if (q.loin < 1) { M.benne = L[i]; prevoir('benne', 'bac verin'); } }
+    M.marche = M.conc = M.chat = null; if (E.pluie > 0.03 || typeof BetonRue === 'undefined' || !BetonRue.scenes || E.ile) return;
+    var ru = st.rt.guest ? null : st.rt.rue; L = BetonRue.scenes(st.day, st.clock);
+    for (i = 0; i < L.length; i++) {
+      p = L[i]; if (p.k === 'marche' && (!ru || ru.mar === p) && oreille(p.x, p.y, 560).loin < 1) { M.marche = p; prevoir('marche', 'crieur caisse balance sacpapier'); }
+      else if (p.k === 'concert' && (!ru || ru.conc === p) && oreille(p.x, p.y, 820).loin < 1) M.conc = p; else if (p.k === 'chat' && oreille(p.x, p.y, 300).loin < 1) { M.chat = p; prevoir('chat', 'miaou'); }
+    }
+  }
+  /* Le trio du parc joue « Parking en la mineur » : lecteur de musique branché sur le canal ambiance, placé dans l'espace. */
+  function concert(vol, q) {
+    var L = lecteurs.rparc; if (!L && vol < 0.002) return;
+    if (!L) { L = lecteur('rparc', ['parc']); L.libre = true; L.maxv = 11; L.g.disconnect(); if (L.e) L.e.disconnect(); L.e = L.e1 = L.e2 = null; L.flt = ac.createBiquadFilter(); L.flt.type = 'lowpass'; L.flt.frequency.value = 5000; L.pan = ac.createStereoPanner ? ac.createStereoPanner() : null; L.g.connect(L.flt); if (L.pan) { L.flt.connect(L.pan); L.pan.connect(bus.ambiance); } else L.flt.connect(bus.ambiance); }
+    if (vol < 0.002) { if (L.actif) L.arrete(0.3); return; }
+    if (!L.actif) { L.demarre(0.3); L.neuf = ac.currentTime; }
+    L.volume(Math.round(vol * 200) / 200, 0.3); vers(L.flt.frequency, 7000 * Math.pow(0.14, q.loin), 0.3); if (L.pan) vers(L.pan.pan, borne(q.pan, -0.8, 0.8), 0.25);
+  }
+  function monde(o, now, dt, voit) {
+    var E = etat, st = o.st && o.st.rt ? o.st : null; E.usine = E.td = null; if (!mv) { if (!st) return; mv = monteMonde(); }
+    var M = mv, B = M.B, k, q, dehors = !!st && !E.pause && !o.interieur && !o.td, hab = voit ? 0.45 : 1; E.ox = num(o.x, 0); E.oy = num(o.y, 0); E.cap = num(o.cap, -Math.PI / 2); E.hab = hab; E.ile = E.quartier === 'ile'; E.dehors = dehors;
+    if (dehors && now - M.ts > 0.25) { M.ts = now; scruter(st); } else if (!dehors) { M.para = {}; M.chiens.length = 0; M.benne = M.marche = M.conc = M.chat = null; M.foule = M.npara = 0; }
+    /* rue */
+    var fo = dehors ? Math.min(1, Math.max(0, M.foule - 0.25) / 6.5) : 0, qm = M.marche && oreille(M.marche.x, M.marche.y, 560), vm = qm ? Math.pow(1 - qm.loin, 1.5) : 0;
+    regleP(B.foule, (0.09 * Math.pow(fo, 0.75) + 0.04 * vm) * hab * (1 + 0.15 * Math.sin(now * 0.37)), 0.5, 1, 1500 + 1300 * Math.max(fo, vm), qm ? qm.pan * vm : M.pf * 0.6);
+    regleP(B.toile, M.npara > 0 ? 0.055 * Math.min(1, M.npara) * (0.4 + 0.6 * E.pluie) * (voit ? 0.2 : 1) : 0, 0.3, 1);
+    if (M.benne) { q = oreille(M.benne.x, M.benne.y, 620); regleP(B.benne, 0.09 * Math.pow(1 - q.loin, 1.6) * hab, 0.25, 0.55 + Math.min(0.5, Math.abs(M.benne.v || 0) / 190), 900 * Math.pow(0.3, q.loin), q.pan); } else B.benne.regle(0, 0.4);
+    q = M.conc && oreille(M.conc.x, M.conc.y, 820); concert(q ? 0.46 * Math.pow(1 - q.loin, 1.7) * hab * (E.etoiles || voit && radio.i >= 0 ? 0.2 : 1) : 0, q);
+    /* île : vent qui monte avec l'altitude du chemin, feuillage ; la voiture qui saute */
+    var ht = 0, V8 = typeof BetonLarge !== 'undefined' ? BetonLarge : null; if (dehors && E.ile && V8 && V8.sol) { ht = borne(V8.sol(E.ox, E.oy) / V8.HT, 0, 1); prevoir('ile', 'oiseauile ressac hauban poule clocher decolle'); }
+    var raf = 0.62 + 0.25 * Math.sin(now * 0.31) + 0.13 * Math.sin(now * 0.83 + 1), il = dehors && E.ile ? hab * (1 - 0.6 * Math.min(1, num(o.alt, 0) / 60)) : 0;
+    regleP(B.brise, il * raf * (0.028 + 0.055 * ht), 0.5, 1, 300 + 330 * raf + 260 * ht, 0.3 * Math.sin(now * 0.13)); regleP(B.feuilles, il * raf * 0.011 * (ht > 0.03 ? 1 : 0.4), 0.6, 1, null, -0.3 * Math.sin(now * 0.17));
+    var pc = voit && st ? st.rt.playerCar : null, vole = !!(pc && MOTEURS[pc.type] && /libellule|martinet/.test(pc.type)); E.vole = vole && pc.h > 0; if (vole) prevoir('vol', 'decolle amerrit atterrit voile anneau largue colis poseok');
+    if (pc && !vole) { var air = pc.h > 0 && pc.sx != null; if (air && M.air === false) play('envol', { vol: borne(Math.abs(pc.v) / 260, 0.45, 1) }); M.air = air; } else M.air = null;
+    /* cloche du village, une fois par heure du jeu */
+    if (dehors) { var h = Math.floor(st.clock / 60); if (M.h != null && h !== M.h && E.ile) M.coups = 1 + (h + 11) % 3; M.h = h; }
+    usine(o, st, now, dt); defense(o, st, now);
+  }
+  var MACH = { imprimante: 'm_papier', massicot: 'm_papier', chevalet: 'm_papier', encadreuse: 'm_papier', presse: 'm_presse', mouleuse: 'm_presse', emballeuse: 'm_presse', souffleuse: 'm_verre', melangeur: 'm_verre', graveuse: 'm_puce', assembleuse: 'm_puce', minage: 'm_puce', ecrin: 'm_puce' };
+  function usine(o, st, now, dt) {
+    var M = mv, B = M.B, g = st && o.usine && !E0() && !o.td && st.props && st.props[o.usine] && st.props[o.usine].grid, U = M.u, i, c;
+    if (!g) { B.ronron.regle(0, 0.25); B.rouleaux.regle(0, 0.2); B.meca.regle(0, 0.25); if (U && now - U.vu > 20) M.u = null; return; }
+    if (!U || U.id !== o.usine) { U = M.u = { id: o.usine, t: 0, ts: -9, made: [], ty: null, pose: null, tm: now + 1.5, tv: 0, tl: -99, bas: false, nb: 0, nw: 0 }; prevoir('usine', 'vente pose_tapis pose_machine pose_energie m_papier m_presse m_verre m_puce baisse relance'); }
+    U.vu = now; U.t += dt; etat.usine = U;
+    if (now - U.ts > 0.25) {
+      U.ts = now; U.nb = U.nw = 0; U.g = g; var pr = [], neuf = !U.ty; if (neuf) U.ty = [];
+      for (i = 0; i < g.cells.length; i++) { c = g.cells[i]; if (!c) { U.made[i] = 0; continue; } if (c.items) { if (c.items.length) U.nb++; } else { if (c.work) U.nw++; if (!neuf && U.made[i] != null && c.made > U.made[i] && MACH[c.t]) pr.push(i); U.made[i] = c.made || 0; } }
+      if (neuf) typesVus(U, g);
+      if (pr.length && now > U.tm) { i = pr[Math.floor(Math.random() * pr.length)]; play(MACH[g.cells[i].t], { vol: (0.55 + 0.45 * Math.random()) * habitue(U.t), pan: ((i % g.w + 0.5) / g.w - 0.5) * 1.3 }); U.tm = now + 1.7 + 2.6 * Math.random() + Math.min(4, U.t / 60); }
+      var r = g.pw ? g.pw.ratio : 1, bas = !!(g.nofuel || r < 0.97 && g.pw.cons > 0); if (bas !== U.bas && now - U.tl > 12) { if (U.t > 0.5) { play(bas ? 'baisse' : 'relance'); U.tl = now; } U.bas = bas; }
+    }
+    var k = habitue(U.t), taille = Math.min(1, g.w * g.h / 260), cour = U.bas ? 0.45 : 1, act = Math.min(1, U.nw / 26);
+    B.ronron.regle((0.045 + 0.025 * taille + 0.02 * act) * k * cour * (1 + 0.12 * Math.sin(now * 0.19)), 0.6, U.bas ? 0.86 : 1, 320 + 260 * act);
+    B.rouleaux.regle(U.nb ? (0.014 + 0.026 * Math.sqrt(Math.min(1, U.nb / 60))) * k * cour * (1 + 0.15 * Math.sin(now * 0.13 + 2)) : 0, 0.5, 0.94 + 0.12 * taille);
+    B.meca.regle(U.nw ? (0.026 + 0.034 * Math.pow(act, 0.6)) * k * cour * (1 + 0.2 * Math.sin(now * 0.11 + 4)) : 0, 0.6, 0.9 + 0.12 * act, 800 + 600 * act);
+  }
+  function E0() { return etat.pause; }
+  function typesVus(U, g) { for (var i = 0; i < g.cells.length; i++) U.ty[i] = g.cells[i] ? g.cells[i].t : ''; }
+  /* « place » dans l'usine : tapis, machine et énergie n'ont pas le même poids. */
+  function sonPose() {
+    var U = etat.usine, g = U && U.g, t = '', i; if (!g || !U.ty) return 'place';
+    for (i = 0; i < g.cells.length; i++) if (g.cells[i] && g.cells[i].t !== U.ty[i]) { t = g.cells[i].t; break; } typesVus(U, g);
+    return !t ? 'place' : /^tapis/.test(t) ? 'pose_tapis' : /generateur|solaire/.test(t) ? 'pose_energie' : 'pose_machine';
+  }
+  var TIR = { confettis: 0.17, mousse: 0.5, petards: 0.22, vigile: 0.26 };
+  function defense(o, st, now) {
+    var M = mv, b = M.B.bottes, td = st && o.td && !E0() && st.raid && st.raid.td, D = M.td, i, t; if (!td) { b.regle(0, 0.2); M.td = null; return; }
+    if (!D) { D = M.td = { cd: [], ids: null, vie: td.lives, t: {}, vague: -1, ph: td.phase, tf: 0, tt: 0 }; prevoir('td', 'vague pose_tour tour_confettis tour_mousse tour_petards tour_vigile fuite vaguefin'); }
+    etat.td = D; var n = {}; for (i = 0; i < td.tw.length; i++) n[td.tw[i][2]] = (n[td.tw[i][2]] || 0) + 1;
+    for (i = 0; i < td.tw.length; i++) { // une tour tire quand son attente repart de haut
+      t = td.tw[i]; if (D.cd[i] != null && t[4] > D.cd[i] + 0.02 && TIR[t[2]] && !(now - D.t[t[2]] < TIR[t[2]]) && now - D.tt > 0.07) { D.t[t[2]] = D.tt = now; play('tour_' + t[2], { vol: 0.5 + 0.5 / Math.sqrt(n[t[2]]), pan: ((t[0] + 0.5) / 12 - 0.5) * 1.2 }); } D.cd[i] = t[4];
+    }
+    if (td.phase === 'build' && td.bt < 3 && D.vague !== td.wave) { D.vague = td.wave; play('vague'); }
+    if (D.ph === 'wave' && td.phase === 'build') play('vaguefin'); D.ph = td.phase;
+    var ids = {}, parti = false; for (i = 0; i < td.en.length; i++) ids[td.en[i][0]] = 1; if (D.ids) for (i in D.ids) if (!ids[i]) parti = true; if (parti && td.lives === D.vie && now > D.tf) { play('fuite'); D.tf = now + 0.3; } D.ids = ids; D.vie = td.lives;
+    b.regle(td.en.length ? 0.035 + 0.05 * Math.min(1, td.en.length / 9) : 0, 0.3, 1 + 0.03 * Math.sin(now * 0.5));
+  }
+  /* Petits sons de la rue et de l'île, tirés au hasard autour du joueur. */
+  function vieMonde() {
+    var E = etat, M = mv, now = ac.currentTime, h = 0.1, q, s, p; if (lecteurs.rparc && lecteurs.rparc.actif) { q = lecteurs.rparc; q.prepare(essai ? 1e9 : 5); q.avance(); }
+    if (!M || !E.vif || E.pause || !E.dehors) return; function sort(x) { return Math.random() < x * h; }
+    if (M.marche && sort(0.75)) { s = M.marche.etals; p = s && s.length ? s[Math.floor(Math.random() * s.length)] : M.marche; joueA(['crieur', 'caisse', 'balance', 'sacpapier', 'crieur', 'balance'][Math.floor(Math.random() * 6)], p.x, p.y, 480, 0.45 + 0.3 * Math.random()); }
+    if (M.benne && now > M.tb) { M.tb = now + 3 + 4 * Math.random(); joueA(Math.random() < 0.6 ? 'bac' : 'verin', M.benne.x, M.benne.y, 520, 1); }
+    if (M.chiens.length && sort(0.2)) { p = M.chiens[Math.floor(Math.random() * M.chiens.length)]; joueA(Math.random() < 0.6 ? 'jappe' : 'halete', p.x, p.y, 300, 1); }
+    if (M.chat && sort(0.16)) joueA('miaou', M.chat.cx || M.chat.x, M.chat.cy || M.chat.y, 300, 1);
+    if (!E.ile) return; var jour = 1 - E.nuit, V8 = BetonLarge, al2 = function () { return Math.random() * 1.4 - 0.7; };
+    if (sort(0.26 * jour * (1 - E.pluie))) play('oiseauile', { vol: (0.5 + 0.5 * Math.random()) * E.hab, pan: al2(), loin: 0.35 * Math.random() });
+    if (E.eau > 0.4 && now > M.tr) { M.tr = now + 4.5 + 4 * Math.random(); play('ressac', { vol: E.eau * E.hab, pan: al2() * 0.7 }); }
+    q = oreille((V8.X0 + 2) * V8_T(), (V8.Y0 + 17) * V8_T(), 520); if (q.loin < 1 && sort(0.22)) play('hauban', { vol: E.hab, loin: q.loin, pan: q.pan });
+    q = oreille((V8.X0 + 14) * V8_T(), (V8.Y0 + 16) * V8_T(), 420); if (q.loin < 1 && sort(0.06 * jour)) play('poule', { vol: E.hab, loin: q.loin, pan: q.pan });
+    if (M.coups > 0 && now > M.tc) { M.coups--; M.tc = now + 2.1; joueA('clocher', (V8.X0 + 5.5) * V8_T(), (V8.Y0 + 24.5) * V8_T(), 1700, 1); }
+  }
+  function V8_T() { return BetonVille.T; }
+  /* Avant l'affichage d'un événement : donne à « large » le son qui lui va, et place dans l'espace ce qui n'est pas au centre. */
+  var LARGE = { decolle: 'decolle', para: 'voile', parapose: 'poseok', largue: 'largue' }, lieuK = null;
+  function evenement(e, st) {
+    var d = e && e.data; if (!d) return;
+    if (e.type === 'large') { if (d.k === 'pose') d.son = d.eau ? 'amerrit' : 'atterrit'; else if (d.k === 'recep') play('recep', { vol: 0.45 + 0.55 * borne(num(d.f, 0.5), 0, 1) }); else if (d.k === 'colis') play('colis', { vol: d.p ? 1 : 0.6 }); else if (LARGE[d.k] && d.son) d.son = LARGE[d.k]; }
+    else if (e.type === 'klaxon') lieuK = etat.ox != null ? oreille(d.x, d.y, 620).pan : 0;
+    else if (e.type === 'raceCp' && etat.vole) play('anneau', { r: 1 + 0.025 * Math.min(12, num(d.i, 0)) });
+    else if (e.type === 'tdWave' && etat.td && etat.td.vague !== d.n - 1) { etat.td.vague = d.n - 1; play('vague', { vol: 0.8 }); }
   }
 
   /* ================= 9. radio, poursuite, écran titre ================= */
@@ -804,7 +1045,7 @@ var BetonAudio = (function () {
     if (rad) { S = STATIONS[radio.i]; but = lecteur('r' + radio.i, [S.j, S.l[0], S.j, S.l[1]]); vol = 0.8 * S.g; }
     else if (ten) { but = lecteur('traque', ['traque']); vol = [0, 0.42, 0.42, 0.44, 0.46, 0.5][Math.round(E.etoiles)]; k = E.etoiles >= 4 ? 3 : E.etoiles >= 3 ? 2 : 1; if (but.niv !== k) { but.niv = k; but.prets = {}; } }
     else if (tit) { but = lecteur('titre', ['aube']); vol = 0.7; tc = 0.9; }
-    for (k in lecteurs) { L = lecteurs[k]; if (L !== but && L.actif) { L.arrete(L.nom === 'traque' ? 0.9 : 0.15); if (L.nom[0] !== 'r') L.base = null; } }
+    for (k in lecteurs) { L = lecteurs[k]; if (L !== but && L.actif && !L.libre) { L.arrete(L.nom === 'traque' ? 0.9 : 0.15); if (L.nom[0] !== 'r') L.base = null; } }
     if (!but) return;
     if (rad) but.niv = 9; else if (tit) but.niv = 9;
     if (!but.actif) { if (rad && radio.neuf) play('accroche', { vol: 0.7 }); but.demarre(rad ? (radio.neuf ? 0.7 : 0.1) : 0.15); radio.neuf = false; but.neuf = ac.currentTime; }
@@ -815,7 +1056,7 @@ var BetonAudio = (function () {
     tours++; if (!on || !ac || !essai && ac.state !== 'running') return;
     try {
       if (etat.vif && ac.currentTime - etat.t > 1.5) stopLoops();      // le jeu ne répond plus : on se tait
-      musiques(); vie();
+      musiques(); vie(); vieMonde(); if (tours % 100 === 0) menage();
       if (!essai && tours % 2 && attente.length) { var n = attente.shift(); if (typeof n === 'string') sonFx(n, 0); else n.batit(); }
     } catch (e) { if (typeof console !== 'undefined') console.warn('audio', e); }
   }
@@ -848,10 +1089,10 @@ var BetonAudio = (function () {
   function stopLoops() {
     if (!ac) return; var k;
     etat.vif = false; etat.px = null; coupeMoteur();
-    if (decor) for (k in decor) decor[k].regle(0, 0.05);
+    if (decor) for (k in decor) decor[k].regle(0, 0.05); if (mv) for (k in mv.B) mv.B[k].regle(0, 0.05); etat.usine = etat.td = null;
     mourants.forEach(function (m) { m.stop(); });
     for (k in lecteurs) if (lecteurs[k].actif && lecteurs[k].nom !== 'titre') { lecteurs[k].arrete(0.06); if (k[0] !== 'r') lecteurs[k].base = null; }
-    if (!essai) setTimeout(function () { if (!etat.vif && ac) { if (decor) for (var j in decor) decor[j].regle(0, 0); for (var i = mourants.length - 1; i >= 0; i--) if (mourants[i].stop()) mourants.splice(i, 1); } }, 1900);
+    if (!essai) setTimeout(function () { if (!etat.vif && ac) { if (decor) for (var j in decor) decor[j].regle(0, 0); if (mv) for (j in mv.B) mv.B[j].regle(0, 0); for (var i = mourants.length - 1; i >= 0; i--) if (mourants[i].stop()) mourants.splice(i, 1); } }, 1900);
   }
   var NOMS = { musique: 'musique', music: 'musique', effets: 'effets', sfx: 'effets', ambiance: 'ambiance', maitre: 'maitre', general: 'maitre' };
   function setVolume(cat, v) { cat = NOMS[cat]; if (!cat || !isFinite(v)) return; VOL[cat] = borne(+v, 0, 1); if (bus && ac) vers(bus[cat].gain, cat === 'maitre' && !on ? 0 : VOL[cat] * (cat === 'musique' ? baisse : 1), 0.06); }
@@ -867,7 +1108,7 @@ var BetonAudio = (function () {
   }
 
   return { STATIONS: STATIONS, radioNext: radioNext, radioSet: radioSet, radioInfo: radioInfo, thunder: thunder, unlock: unlock, play: play, setOn: setOn, loops: loops, stopLoops: stopLoops, isOn: function () { return on; },
-    setVolume: setVolume, getVolume: getVolume, duck: duck, titre: titre, pas: pas,
+    setVolume: setVolume, getVolume: getVolume, duck: duck, titre: titre, pas: pas, evenement: evenement,
     /* pour les tests : rendu dans un OfflineAudioContext */
-    _essai: function (c) { essai = true; etat.vif = false; etat.maj = etat.t = 0; etat.tq = -9; mourants = []; radio.i = -1; titreOn = false; baisse = 1; nbFx = 0; installe(c); return { tic: tic, sons: Object.keys(FX), morceaux: MORCEAUX, compile: compile, melodie: melodie, accord: accord, voix: function () { return { musique: voix, effets: nbFx, notes: Object.keys(ech).length, octets: echO }; }, instruments: Object.keys(INST), percus: Object.keys(PERC), sonFx: sonFx, moteurs: Object.keys(MOTEURS), boucles: function () { installeDecor(); var L = []; for (var k in decor) L.push([k, decor[k]]); for (k in MOTEURS) { var m = new Moteur(k); L.push(['moteur ' + k, m.a]); } return L; }, note: function (i, m) { return fabrique(cleNote(i, m), i, m); } }; } };
+    _essai: function (c) { essai = true; etat.vif = false; etat.maj = etat.t = 0; etat.tq = -9; mourants = []; radio.i = -1; titreOn = false; baisse = 1; nbFx = 0; installe(c); return { tic: tic, sons: Object.keys(FX), morceaux: MORCEAUX, compile: compile, melodie: melodie, accord: accord, voix: function () { return { musique: voix, effets: nbFx, notes: Object.keys(ech).length, octets: echO, boucles: nbBo }; }, instruments: Object.keys(INST), percus: Object.keys(PERC), sonFx: sonFx, moteurs: Object.keys(MOTEURS), boucles: function () { installeDecor(); var L = []; for (var k in decor) L.push([k, decor[k]]); for (k in MOTEURS) { var m = new Moteur(k); L.push(['moteur ' + k, m.a]); } mv = monteMonde(); for (k in mv.B) L.push(['monde ' + k, mv.B[k]]); return L; }, alias: ALIAS, fx: FX, note: function (i, m) { return fabrique(cleNote(i, m), i, m); } }; } };
 })();
