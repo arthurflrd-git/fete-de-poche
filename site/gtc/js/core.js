@@ -46,7 +46,8 @@ var BetonCore = (function () {
   function drain(st) { var rt = ensureRuntime(st), e = rt.events; rt.events = []; return e; }
 
   /* ---------- partie neuve ---------- */
-  function newGame(seed) {
+  /* region : où la partie commence (absent : Port-Lagune). */
+  function newGame(seed, region) {
     seed = (seed == null ? (Date.now() & 0x7fffffff) : seed) | 0;
     var st = {
       v: VERSION, seed: seed, rng: seed ^ 0x5bd1e995, t: 0, clock: 18 * 60 + 30, day: 1,
@@ -61,8 +62,9 @@ var BetonCore = (function () {
       tuto: { step: 0, done: false, t: 0 },
       stats: { sold: 0, earned: 0, laundered: 0, crimes: 0, busted: 0, ko: 0, missions: 0, play: 0, made: 0 },
       settings: { sound: true, shake: true },
-      savedAt: Date.now()
+      region: region || 'port-lagune', savedAt: Date.now()
     };
+    suivre(st);
     if (typeof BetonVille !== 'undefined') BetonVille.initState(st);
     if (typeof BetonEco !== 'undefined') BetonEco.init(st);
     if (typeof BetonAction !== 'undefined') BetonAction.init(st);
@@ -107,7 +109,10 @@ var BetonCore = (function () {
     tutorial(st, dt);
   }
   /* Morceaux du pas, réutilisés par la coop : le joueur courant, puis le monde partagé. */
+  /* Une seule région en mémoire : avant de toucher à une partie, le moteur se place dans la sienne. */
+  function suivre(st) { if (typeof BetonVille !== 'undefined') BetonVille.suivre(st); }
   function stepMe(st, dt, input) {
+    suivre(st);
     if (typeof BetonVille !== 'undefined') BetonVille.step(st, dt, input, 'me');
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, input, 'me');
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.stepMe(st, dt, input);
@@ -116,6 +121,7 @@ var BetonCore = (function () {
     if (typeof BetonScene !== 'undefined') BetonScene.stepMe(st, dt);
   }
   function stepWorld(st, dt) {
+    suivre(st);
     st.t += dt; st.stats.play += dt;
     st.clock += dt; // 1 minute de jeu par seconde réelle : une journée = 24 min
     if (st.clock >= 1440) { st.clock -= 1440; st.day++; emit(st, 'day', { day: st.day }); }
@@ -130,7 +136,7 @@ var BetonCore = (function () {
 
   /* Actions du joueur (achats, constructions…) : en solo directes, en coop exécutées par l'hôte. */
   function applyAction(s, name, a) {
-    a = a || {};
+    a = a || {}; suivre(s);
     var U = BetonUsine, E = BetonEco, A = BetonAction, V = BetonVille, g = a.pid && s.props[a.pid] && s.props[a.pid].grid, c;
     switch (name) {
       case 'buyProp': return E.buyProperty(s, a.pid);
@@ -155,6 +161,7 @@ var BetonCore = (function () {
     if (typeof BetonVie !== 'undefined') { var rv = BetonVie.action(s, name, a); if (rv) return rv; }
     if (typeof BetonLarge !== 'undefined') { var rl = BetonLarge.action(s, name, a); if (rl) return rl; }
     if (typeof BetonScene !== 'undefined') { var rs = BetonScene.action(s, name, a); if (rs) return rs; }
+    if (typeof BetonVoyage !== 'undefined') { var rg = BetonVoyage.action(s, name, a); if (rg) return rg; }
     return { ok: false, why: '?' };
   }
 
@@ -209,15 +216,20 @@ var BetonCore = (function () {
     st.savedAt = Date.now();
     var rt = st.rt;
     if (rt && typeof BetonVille !== 'undefined') BetonVille.beforeSave(st);
-    return JSON.stringify(st, function (k, v) { return k === 'rt' || k === 'live' ? undefined : v; });
+    return JSON.stringify(st, function (k, v) { return k === 'rt' || k === 'live' || k === 'regionPerdue' ? undefined : v; });
   }
+  function objet(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
   function deserialize(str) {
     var st = typeof str === 'string' ? JSON.parse(str) : str;
     if (!st || st.v !== VERSION || !st.player || !st.money) throw new Error('sauvegarde invalide');
-    var fresh = newGame(st.seed);
+    /* Région absente : partie d'avant les régions, donc Port-Lagune. Région inconnue de cette version : retour à Port-Lagune, au point
+     * de départ ; tout le reste (argent, propriétés, données des régions) est gardé. */
+    if (typeof BetonRegions !== 'undefined' && st.region !== undefined && !BetonRegions.fiche(st.region)) { st.regionPerdue = String(st.region).slice(0, 24) || '?'; st.region = BetonRegions.DEFAUT; st.player.x = null; st.player.car = null; st.waypoint = null; if (st.missions) { st.missions.active = null; st.missions.offers = []; } st.raid = null; }
+    if (st.regions !== undefined) { var rs = {}, rk; if (objet(st.regions)) for (rk in st.regions) if (rk !== '__proto__' && objet(st.regions[rk])) rs[rk] = st.regions[rk]; st.regions = rs; } // données de régions abîmées
+    var fresh = newGame(st.seed, st.region);
     // compléter les champs manquants (sauvegardes d'anciennes versions mineures)
     for (var k in fresh) if (!(k in st) && k !== 'rt') st[k] = fresh[k];
-    st.rt = null; ensureRuntime(st); reparer(st.player);
+    suivre(st); st.rt = null; ensureRuntime(st); reparer(st.player);
     if (typeof BetonEco !== 'undefined') BetonEco.afterLoad(st);
     if (typeof BetonVille !== 'undefined') BetonVille.afterLoad(st);
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.afterLoad(st);
@@ -248,6 +260,7 @@ var BetonCore = (function () {
 
   /* Production pendant l'absence (page fermée) : simulation grossière plafonnée à 15 min. */
   function offline(st, seconds) {
+    suivre(st);
     seconds = Math.max(0, Math.min(900, seconds || 0));
     if (seconds < 5 || typeof BetonUsine === 'undefined') return null;
     var before = st.money.sale + st.money.propre, made = st.stats.made;

@@ -1068,5 +1068,6 @@ GTC3D.parties.persos = function (ctx) {
     SEUIL = [260, 700, 950][q.niveau]; SEUIL2 = [330, 360, 540][q.niveau]; var m = q.niveau ? matN : matB, i; petits.m.material = q.niveau ? matNp : matBp; for (i = 1; i < pieces.length; i++) { if (!pieces[i].petit) pieces[i].m.material = m; if (pieces[i].g) forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
   }
   qualite(ctx.q);
-  return { maj: maj, evenement: evenement, qualite: qualite, etat: function (id) { var e = etats[id]; return e ? { tel: e.app.tel, haut: e.app.haut, coiffe: e.app.coiffe, tenue: e.app.tenue, v: e.v, sol: e.sol } : null; }, bilan: function () { var r = {}; pieces.forEach(function (p) { r[p.petit ? 'persos-' + p.nom : p.m.name] = [p.g ? p.petit ? p.g.tri : p.g.index.count / 3 : 0, p.n]; }); return { personnes: n, pieces: r }; } };
+  function region() { contacts = []; contactT = 0; actifs.length = 0; nA = 0; } // personnages d'histoire de l'ancienne région
+  return { maj: maj, region: region, evenement: evenement, qualite: qualite, etat: function (id) { var e = etats[id]; return e ? { tel: e.app.tel, haut: e.app.haut, coiffe: e.app.coiffe, tenue: e.app.tenue, v: e.v, sol: e.sol } : null; }, bilan: function () { var r = {}; pieces.forEach(function (p) { r[p.petit ? 'persos-' + p.nom : p.m.name] = [p.g ? p.petit ? p.g.tri : p.g.index.count / 3 : 0, p.n]; }); return { personnes: n, pieces: r }; } };
 };

@@ -135,7 +135,7 @@ var BetonSceneUI = (function () {
   function manque() { var g = st().garde, l = []; B.RAYONS.forEach(function (r) { if (!B.possede(g, gO.t[r.k])) l.push(B.IT[gO.t[r.k]]); }); return l; }
   function enregistrer() { if (manque().length) return; UI.act('vetPorter', { t: B.tenue(gO.t) }); }
   function dessinerGarde(neuf) {
-    var s = st(), g = s.garde, r = rayon(gO.r), h = '', i, L; gO.cle = cleGarde(); $('gr-t').textContent = gO.mag ? B.boutique().n : 'Ta garde-robe';
+    var s = st(), g = s.garde, r = rayon(gO.r), h = '', i, L; gO.cle = cleGarde(); $('gr-t').textContent = gO.mag && B.boutique() ? B.boutique().n : 'Ta garde-robe';
     $('gr-s').innerHTML = gO.mag ? 'Propre ' + fmt(s.money.propre) + ' · sale ' + fmt(s.money.sale) : 'Les nouveautés sont à la friperie des docks.';
     if (neuf) { $('gr-nav').innerHTML = [{ k: 'corps', n: 'Corps' }].concat(B.RAYONS).map(function (q) { return '<button data-r="' + q.k + '">' + icone(q.k) + '<span>' + q.n + '</span></button>'; }).join(''); }
     [].forEach.call($('gr-nav').children, function (b) { b.classList.toggle('on', b.getAttribute('data-r') === gO.r); });
@@ -151,7 +151,7 @@ var BetonSceneUI = (function () {
     var m = manque(), p = $('gr-pied'), prix = 0, bloc = null; m.forEach(function (e) { if (e.prix < 0) bloc = e; else prix += e.prix; });
     if (bloc) p.innerHTML = '<p>« ' + esc(bloc.n) + ' » se gagne : ' + esc(B.comment(bloc)) + '</p><button class="btn small ghost" id="gr-rem">Remettre</button>'; else if (m.length) p.innerHTML = '<button class="btn small ghost" id="gr-rem">Remettre</button><button class="btn" id="gr-ok"' + (s.money.propre + s.money.sale < prix ? ' disabled' : '') + '>Acheter · ' + fmt(prix) + '</button>'; else p.innerHTML = gO.mag ? '<p>Touche un article pour l’essayer.</p><button class="btn small" id="gr-fin">Terminé</button>' : '<button class="btn small ghost" id="gr-gps">Itinéraire friperie</button><button class="btn small" id="gr-fin">Terminé</button>';
     if ($('gr-rem')) $('gr-rem').onclick = function () { S.play('retour'); gO.t = B.tenue(st().garde.t); dessinerGarde(); montrer(); };
-    if ($('gr-ok')) $('gr-ok').onclick = acheter; if ($('gr-fin')) $('gr-fin').onclick = fermer; if ($('gr-gps')) $('gr-gps').onclick = function () { var b = B.boutique(); UI.act('waypoint', { w: { x: b.x, y: b.y, label: b.n } }); UI.toast('GPS : ' + b.n, 'info'); fermer(); };
+    if ($('gr-ok')) $('gr-ok').onclick = acheter; if ($('gr-fin')) $('gr-fin').onclick = fermer; if ($('gr-gps')) $('gr-gps').onclick = function () { var b = B.boutique(); if (!b) return UI.toast('La friperie est à ' + BetonRegions.fiche(BetonRegions.DEFAUT).n + '.', 'info'); UI.act('waypoint', { w: { x: b.x, y: b.y, label: b.n } }); UI.toast('GPS : ' + b.n, 'info'); fermer(); };
     if (neuf) montrer();
   }
   function acheter() { var l = manque(), i, r; for (i = 0; i < l.length; i++) { r = UI.act('vetAchat', { id: l[i].id }); if (UI.fail(r)) return; } var t = B.tenue(gO.t); UI.act('vetPorter', { t: t }); var c = cine(); if (c && c.mode() === 'essai') { c.essaiGeste('coucou'); setTimeout(function () { if (gO && cine()) cine().essaiGeste(''); }, 1400); } dessinerGarde(); }
@@ -240,5 +240,5 @@ var BetonSceneUI = (function () {
   }
   setTimeout(essais, 0);
 
-  return { titre: titre, arrivee: arrivee, replique: replique, finScene: finScene, sousTitres: sousTitres, moment: moment, allure: allure, attente: attente, bilan: bilan, bilanMetier: bilanMetier, ouvrirGarde: ouvrirGarde, ouvrirPhoto: ouvrirPhoto, ouvert: ouvert, fermer: fermer, declencher: declencher, calme: calme, fil: fil, taireFil: taireFil, appels: appels, toucheAppel: toucheAppel };
+  return { titre: titre, arrivee: arrivee, raccrocher: finAppel, replique: replique, finScene: finScene, sousTitres: sousTitres, moment: moment, allure: allure, attente: attente, bilan: bilan, bilanMetier: bilanMetier, ouvrirGarde: ouvrirGarde, ouvrirPhoto: ouvrirPhoto, ouvert: ouvert, fermer: fermer, declencher: declencher, calme: calme, fil: fil, taireFil: taireFil, appels: appels, toucheAppel: toucheAppel };
 })();

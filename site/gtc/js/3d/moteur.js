@@ -7,7 +7,8 @@ var GTC3D = (function () {
   var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
   var base = {}, k; for (k in BetonRender) base[k] = BetonRender[k];
   var V = BetonVille, T = V.T;
-  var ORDRE = ['ciel', 'monde', 'mobilier', 'ile', 'vehicules', 'persos', 'effets', 'reperes', 'cinema'];
+  /* Parties communes, créées une seule fois. Le décor d'une région (fiche.parties3d) vient après « ciel » ; il est créé et libéré avec elle. */
+  var AVANT = ['ciel'], APRES = ['vehicules', 'persos', 'effets', 'reperes', 'cinema'];
   var G = { parties: {}, pret: false, actif: false, voulu: true, erreur: null };
   var THREE, renderer, scene, camera, cv3, cvo, W = 1, H = 1, insts = [], ctx = null, haut = null;
   var OPT = { vue: '3d', gfx: 'auto', sens: 1 };
@@ -245,21 +246,62 @@ var GTC3D = (function () {
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, 2, 9000); scene.add(camera);
     cv3.addEventListener('webglcontextlost', function (e) { e.preventDefault(); G.actif = false; montrer(); });
     cv3.addEventListener('webglcontextrestored', function () { G.actif = OPT.vue === '3d'; montrer(); });
-    var c = V.city(); haut = new Float32Array(V.W * V.H);
-    c.blds.forEach(function (b) { for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) haut[y * V.W + x] = hauteur(b); });
     ctx = {
-      THREE: THREE, scene: scene, renderer: renderer, camera: camera, V: V, ville: c, T: T, q: Q, solY: solY, hauteur: hauteur, hauteurTuile: hauteurTuile,
-      TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, overlay: cvo, cam: C,
+      THREE: THREE, scene: scene, renderer: renderer, camera: camera, V: V, ville: null, T: T, q: Q, solY: solY, hauteur: hauteur, hauteurTuile: hauteurTuile,
+      TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, liberer: liberer, overlay: cvo, cam: C,
       vue: { st: null, dt: 0, t: 0, lum: null, meteo: null, x: 0, y: 0, demo: false, capot: false, W: 1, H: 1 }
     };
-    alleger(); choisirQualite();
+    plan(); alleger(); choisirQualite();
     if (!G.parties.ciel) secours();
-
-    ORDRE.forEach(function (n) {
-      if (!G.parties[n]) return;
-      try { var p = G.parties[n](ctx) || {}; ctx.p[n] = p; insts.push(p); } catch (e) { console.error('GTC3D ' + n + ' : ' + (e.stack || e)); }
-    });
+    AVANT.forEach(creer); V.region().parties3d.forEach(creerLocal); APRES.forEach(creer); ranger();
     redim(); mesure.repos = maintenant() + 3000; G.pret = true; G.actif = OPT.vue === '3d'; montrer();
+  }
+  function creer(n) {
+    if (!G.parties[n]) return;
+    try { ctx.p[n] = G.parties[n](ctx) || {}; } catch (e) { console.error('GTC3D ' + n + ' : ' + (e.stack || e)); }
+  }
+  function ranger() { insts = AVANT.concat(V.region().parties3d, APRES).map(function (n) { return ctx.p[n]; }).filter(Boolean); }
+
+  /* ---------- régions : une seule en mémoire, dans son propre groupe ---------- */
+  var posee = null, racine = null, change = null; // posee : région affichée ; racine : son groupe ; change : passage en cours
+  function plan() { // plan et hauteurs de la région en cours
+    var c = ctx.ville = V.city(); posee = V.region().id; haut = new Float32Array(V.W * V.H); racine = new THREE.Group(); racine.name = 'region-' + posee; scene.add(racine);
+    c.blds.forEach(function (b) { for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) haut[y * V.W + x] = hauteur(b); });
+  }
+  function creerLocal(n) { // tout ce que la partie ajoute va dans le groupe de la région
+    ctx.scene = racine; try { creer(n); } finally { ctx.scene = scene; } ranger();
+    /* À rang égal, three.js dessine d'abord le plus ancien : un décor recréé passerait sur les ombres et les repères. Un rien plus tôt suffit. */
+    racine.traverse(function (m) { if (m.renderOrder >= 2 && !m.userData.rang) { m.userData.rang = 1; m.renderOrder -= 0.001; } });
+  }
+  function vider() {
+    Object.keys(ctx.p).forEach(function (n) { if (AVANT.indexOf(n) >= 0 || APRES.indexOf(n) >= 0) return; var p = ctx.p[n]; if (p.liberer) p.liberer(); delete ctx.p[n]; });
+    if (racine) liberer(racine); racine = null; ctx.relief = null; ctx.ville = null; ctx.grade.x = 0; ranger();
+  }
+  /* Une étape par image, pour que l'écran de trajet reste vivant : libérer, chaque partie du décor, puis les parties communes se recalent. */
+  function changer(st) {
+    var id = st.region || BetonRegions.DEFAUT, e; if (!change && id === posee) return false; V.suivre(st);
+    if (!change || change.id !== id) { // première image : rien de lourd, l'écran de trajet doit d'abord apparaître
+      change = { id: id, i: 0, l: [function () { vider(); plan(); }].concat(V.region().parties3d.map(function (n) { return function () { creerLocal(n); }; }), function () {
+        ranger(); insts.forEach(function (p) { if (p.region) { try { p.region(); } catch (er) { console.error('GTC3D region : ' + (er.stack || er)); } } }); C.init = false;
+      }) }; return true;
+    }
+    e = change.l[change.i++]; e(); if (change.i >= change.l.length) { change = null; mesure = { l: [], av: 0, repos: maintenant() + 3000 }; } return true;
+  }
+  G.charge = function () { return on() && change ? change.i / change.l.length : null; };
+
+  /* Libère un objet et tout ce qu'il contient : géométries, matières, textures, sauf ce que le reste de la scène utilise encore. */
+  function liberer(o) {
+    if (o.parent) o.parent.remove(o); var a = ressources(o), b = ressources(scene); b.textures.add(ctx.env).add(ctx.texOmbre);
+    a.instances.forEach(function (m) { m.dispose(); }); a.textures.forEach(function (x) { if (!b.textures.has(x)) x.dispose(); });
+    a.matieres.forEach(function (x) { if (!b.matieres.has(x)) x.dispose(); }); a.geometries.forEach(function (x) { if (!b.geometries.has(x)) x.dispose(); });
+  }
+  function ressources(o) {
+    var R = { geometries: new Set(), matieres: new Set(), textures: new Set(), instances: [] };
+    function lire(u) { for (var k in u) if (u[k] && u[k].value && u[k].value.isTexture) R.textures.add(u[k].value); }
+    function matiere(m) { // textures posées sur la matière, dans ses uniformes, ou ajoutées à la compilation (onBeforeCompile)
+      if (R.matieres.has(m)) return; R.matieres.add(m); for (var k in m) if (m[k] && m[k].isTexture) R.textures.add(m[k]); lire(m.uniforms); lire(renderer.properties.get(m).uniforms);
+    }
+    o.traverse(function (m) { if (m.geometry) R.geometries.add(m.geometry); if (m.isInstancedMesh) R.instances.push(m); [].concat(m.material || [], m.customDepthMaterial || [], m.customDistanceMaterial || []).forEach(matiere); }); return R;
   }
   function secours() {
     var h = new THREE.HemisphereLight(0xbfd8ff, 0x5a5048, 0.9), d = new THREE.DirectionalLight(0xffe0b0, 1.1); d.position.set(0.5, 1, 0.3); scene.add(h, d); scene.background = new THREE.Color(0x7fb0d8);
@@ -313,8 +355,8 @@ var GTC3D = (function () {
   var enCours = null;
   function lancer() { return enCours || (enCours = charger().then(monter).catch(function (e) { enCours = null; G.erreur = e; console.warn('3D indisponible, vue de dessus conservée : ' + e.message); })); }
   BetonRender.resize = function () { base.resize(); redim(); };
-  BetonRender.draw = function (st, dt, opts) { if (on()) dessiner(st, dt, opts); else base.draw(st, dt, opts); };
-  BetonRender.onEvent = function (st, e) { if (!on()) return base.onEvent(st, e); for (var i = 0; i < insts.length; i++) if (insts[i].evenement) { try { insts[i].evenement(st, e); } catch (er) { console.error('GTC3D evenement : ' + er); } } };
+  BetonRender.draw = function (st, dt, opts) { if (!on()) base.draw(st, dt, opts); else if (!changer(st)) dessiner(st, dt, opts); };
+  BetonRender.onEvent = function (st, e) { if (!on()) return base.onEvent(st, e); if (change || (st.region || BetonRegions.DEFAUT) !== posee) return; for (var i = 0; i < insts.length; i++) if (insts[i].evenement) { try { insts[i].evenement(st, e); } catch (er) { console.error('GTC3D evenement : ' + er); } } };
   BetonRender.toWorld = function (x, y) {
     if (!on()) return base.toWorld(x, y);
     tmpV.set(x / W * 2 - 1, -(y / H) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();

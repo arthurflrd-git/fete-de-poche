@@ -9,7 +9,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const DIR = path.join(__dirname, '..', 'site', 'gtc', 'js');
-const FILES = ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm9-rue.js', 'm5-coop.js'];
+const FILES = ['core.js', 'm1-usine.js', 'regions.js', 'regions/port-lagune.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm9-rue.js', 'm11-voyage.js', 'm5-coop.js'];
 
 function load() {
   const ctx = { console, Math, JSON, Date };

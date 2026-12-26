@@ -91,7 +91,7 @@ var BetonCoop = (function () {
   }
   /* Ajoute (ou fait revenir) un joueur. Renvoie la fiche, ou null si la partie est pleine. */
   function addPlayer(st, id, name, me) {
-    var c = coop(st), r = c.players[id];
+    var c = coop(st), r = c.players[id]; V.suivre(st);
     if (!r && online(st).length >= MAX) return null;
     if (r && !r.online && online(st).length >= MAX) return null;
     var keep = c.cur; sync(st);
@@ -116,7 +116,7 @@ var BetonCoop = (function () {
   }
   function removePlayer(st, id) {
     var c = coop(st), r = c.players[id]; if (!r || !r.online || id === c.host) return;
-    var keep = c.cur === id ? c.host : c.cur;
+    var keep = c.cur === id ? c.host : c.cur; V.suivre(st);
     swapIn(st, id);
     V.lacherVehicule(st);
     st.rt.inside = null;
@@ -163,7 +163,7 @@ var BetonCoop = (function () {
   }
   /* Un pas de simulation coop (côté hôte). inputs : { id: input } — sinon r.input. */
   function step(st, dt, inputs) {
-    Core.ensureRuntime(st);
+    Core.ensureRuntime(st); V.suivre(st);
     if (!(dt > 0)) return;
     if (dt > 0.05) dt = 0.05;
     var c = coop(st), ids = online(st), rt = st.rt, i, r, mark;
@@ -222,7 +222,7 @@ var BetonCoop = (function () {
     var c = coop(st), ids = online(st), keep = c.cur;
     for (var i = 0; i < ids.length; i++) { swapIn(st, ids[i]); V.beforeSave(st); }
     swapIn(st, keep);
-    return JSON.stringify(st, function (k, v) { return k === 'rt' || k === 'live' || k === 'input' || k === 'claim' ? undefined : v; });
+    return JSON.stringify(st, function (k, v) { return k === 'rt' || k === 'live' || k === 'input' || k === 'claim' || k === 'regionPerdue' ? undefined : v; });
   }
   function deserializeWorld(str) {
     var raw = typeof str === 'string' ? JSON.parse(str) : str;
@@ -233,6 +233,7 @@ var BetonCoop = (function () {
     for (var id in players) {
       var r = players[id]; r.online = id === host; r.live = freshLive(); r.input = {}; r.claim = null;
       if (!r.s || !r.s.player) { delete players[id]; continue; }
+      if (st.regionPerdue) { r.s.player.x = null; r.s.player.car = null; r.s.waypoint = null; } // région inconnue de cette version : départ au point de départ
       Core.reparer(r.s.player);
       var o = id === host && r.s.player.car ? V.pushOut(r.s.player.x, r.s.player.y, 8) : V.aTerre(r.s.player.x, r.s.player.y); r.s.player.x = o.x; r.s.player.y = o.y;
       if (!r.s.missions) r.s.missions = { offers: [], active: null, done: 0, refresh: 0 };
@@ -264,6 +265,8 @@ var BetonCoop = (function () {
   /* ================= instantanés ================= */
   function sliceFor(st, id) { var c = coop(st); return c.cur === id ? { s: { player: st.player, xp: st.xp, xpFrac: st.xpFrac, level: st.level, sp: st.sp, waypoint: st.waypoint, missions: st.missions, job: st.job }, live: st.rt } : c.players[id]; }
   function storyLite(st) { var a = st.story && st.story.active; return a ? { id: a.id, i: a.i, t: r1(a.t), ts: r1(a.ts), app: a.app, tgt: a.tgt, prog: r2(a.prog || 0), tl: a.tl != null ? r1(a.tl) : null, left: a.left || 0, sub: a.sub || null, drop: a.drop || null, tcar: a.tcar || 0, mcar: a.mcar || 0, ally: a.ally || 0, vip: a.vip || 0, j: a.j || null, an: a.an || undefined, larg: a.larg || undefined, col: a.col || undefined, d: a.larg ? { i: a.d.i } : undefined, objs: a.objs ? a.objs.filter(function (o) { return !o.pris; }).map(function (o) { return { k: o.k, x: Math.round(o.x), y: Math.round(o.y), h: o.h || 0 }; }) : null } : null; }
+  /* Région de la partie dans les messages : rien pour Port-Lagune (aucun octet de plus), son identifiant ailleurs. */
+  function regionCode(st) { return st.region && st.region !== BetonRegions.DEFAUT ? st.region : undefined; }
   function fastSnap(st, id, withGrid) {
     var rt = st.rt, r = sliceFor(st, id), me = r.s.player, live = r.live, pc = live.playerCar;
     var cx = pc && me.car ? pc.x : me.x, cy = pc && me.car ? pc.y : me.y, R = 1700, i;
@@ -278,7 +281,7 @@ var BetonCoop = (function () {
     }
     for (i = 0; i < rt.bullets.length; i++) { var q = rt.bullets[i]; b.push([r1(q.x), r1(q.y), Math.round(q.vx), Math.round(q.vy), q.from, q.arme || 0]); }
     var snap = {
-      k: 's', t: r2(st.t), clock: r2(st.clock), day: st.day, money: [Math.round(st.money.propre), Math.round(st.money.sale)],
+      k: 's', rg: regionCode(st), t: r2(st.t), clock: r2(st.clock), day: st.day, money: [Math.round(st.money.propre), Math.round(st.money.sale)],
       w: [r2(st.wanted.lvl), st.wanted.seen ? 1 : 0, r1(st.wanted.unseen || 0)], rn: typeof BetonVie !== 'undefined' && st.vie ? BetonVie.rencLite(st) : null, raid: st.raid, heli: rt.heli ? [r1(rt.heli.x), r1(rt.heli.y), r1(rt.heli.a)] : null,
       pl: mates(st, id), cars: cars, peds: peds, b: b,
       me: { player: me, xp: r.s.xp, xpFrac: r.s.xpFrac, level: r.s.level, sp: r.s.sp, waypoint: r.s.waypoint, missions: r.s.missions, job: r.s.job || null, inside: live.inside || null, carId: pc && me.car ? pc.id : 0, gps: live.gps || null },
@@ -291,7 +294,7 @@ var BetonCoop = (function () {
   function gardes(st) { var c = coop(st), o = {}, ids = online(st); for (var i = 0; i < ids.length; i++) o[ids[i]] = c.cur === ids[i] ? st.garde : c.players[ids[i]].s.garde; return o; }
   function slowSnap(st) {
     var story = st.story ? { done: st.story.done, flags: st.story.flags, preps: st.story.preps } : null;
-    return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null, vie: st.vie || null, large: st.large || null, echec: st.rt && st.rt.echec || null, gardes: gardes(st) };
+    return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null, vie: st.vie || null, large: st.large || null, regions: st.regions || undefined, echec: st.rt && st.rt.echec || null, gardes: gardes(st) };
   }
 
   /* ----- allègement : après un envoi complet, seules les valeurs changées partent (liaison fiable et ordonnée).
@@ -389,9 +392,10 @@ var BetonCoop = (function () {
         attackPressed: !!i.attackPressed || !!prev.attackPressed, enter: !!i.enter || !!prev.enter, weapon: typeof i.weapon === 'string' && Object.prototype.hasOwnProperty.call(A.WEAPONS, i.weapon) ? i.weapon : prev.weapon || null, esquive: !!i.esquive || !!prev.esquive,
         aim: i.aim && isFinite(i.aim.x) && isFinite(i.aim.y) ? { x: nb(i.aim.x, 1e5), y: nb(i.aim.y, 1e5) } : null, face: typeof i.face === 'number' && isFinite(i.face) ? i.face : null, aiming: !!i.aiming
       };
-      if (m.c && isFinite(m.c.x) && isFinite(m.c.y)) r.claim = { x: +m.c.x, y: +m.c.y, a: nb(m.c.a, 1e4), m: nb(m.c.m, 2), car: m.c.car && isFinite(m.c.car.x) && isFinite(m.c.car.y) ? { x: +m.c.car.x, y: +m.c.car.y, a: nb(m.c.car.a, 1e4), v: nb(m.c.car.v, 1e4), h: Math.max(0, Math.min(900, nb(m.c.car.h, 1e4))) } : null };
+      if (m.rg !== regionCode(st)) { r.claim = null; r.input.enter = r.input.attackPressed = false; } // commande partie avant le voyage : position d'une autre région
+      else if (m.c && isFinite(m.c.x) && isFinite(m.c.y)) r.claim = { x: +m.c.x, y: +m.c.y, a: nb(m.c.a, 1e4), m: nb(m.c.m, 2), car: m.c.car && isFinite(m.c.car.x) && isFinite(m.c.car.y) ? { x: +m.c.car.x, y: +m.c.car.y, a: nb(m.c.car.a, 1e4), v: nb(m.c.car.v, 1e4), h: Math.max(0, Math.min(900, nb(m.c.car.h, 1e4))) } : null };
     } else if (m.k === 'act') {
-      var res = applyAs(st, p.id, String(m.n || ''), sain(m.a, 0) || {});
+      var res = m.rg !== regionCode(st) && /^(waypoint|voyage)$/.test(m.n) ? { ok: false, why: 'Le groupe est déjà parti' } : applyAs(st, p.id, String(m.n || ''), sain(m.a, 0) || {});
       this.tr.send(peer, { k: 'ar', q: m.q, n: m.n, r: res });
       this.slowT = SLOW_MS; // l'état partagé a pu changer : prochain envoi complet tout de suite
     }
@@ -444,6 +448,7 @@ var BetonCoop = (function () {
     else if (m.k === 'welcome') {
       var st;
       try { st = deserializeWorld(m.world); } catch (e) { this.emit('end', 'Monde reçu illisible.'); return; }
+      if (st.regionPerdue) { this.emit('end', 'Cette partie est dans une région que ta version ne connaît pas : recharge la page.'); return; }
       st.coop.cur = st.coop.host; swapIn(st, m.id);
       st.rt.inside = null; st.rt.playerCar = null; st.player.car = null;
       st.rt.cars = []; st.rt.peds = []; st.rt.mates = []; st.rt.guest = true; st.rt.myCol = st.coop.players[m.id] ? st.coop.players[m.id].col : '#5EF0FF';
@@ -456,7 +461,7 @@ var BetonCoop = (function () {
       if (m.story && s.story) { s.story.done = m.story.done; s.story.flags = m.story.flags; s.story.preps = m.story.preps; }
       if (m.side) s.side = m.side; if (m.garage) s.garage = m.garage; if (m.staff) s.staff = m.staff; if (m.decor) s.decor = m.decor; if (m.bourse) s.bourse = m.bourse;
       if (m.turf && s.turf) s.turf.d = m.turf;
-      if (m.vie) s.vie = m.vie; if (m.large) s.large = m.large; s.rt.echec = m.echec || null;
+      if (m.vie) s.vie = m.vie; if (m.regions) s.regions = m.regions; if (m.large) s.large = m.large; s.rt.echec = m.echec || null;
       if (m.gardes && typeof BetonScene !== 'undefined') for (var gi in m.gardes) { // même tenue : on garde l'objet, l'affichage ne recommence pas
         var rg = s.coop.players[gi], ng = m.gardes[gi]; if (!ng) continue; if (!rg) rg = s.coop.players[gi] = { id: gi, s: {} };
         var vg = gi === this.id ? s.garde : rg.s.garde; ng = BetonScene.nettoyer(ng); if (vg && BetonScene.code(vg.t) === BetonScene.code(ng.t)) ng.t = vg.t; rg.s.garde = ng; if (gi === this.id) s.garde = ng;
@@ -465,8 +470,15 @@ var BetonCoop = (function () {
     else if (m.k === 'ar') { var cb = this.pending[m.q]; delete this.pending[m.q]; if (cb) cb(m.r || {}); this.emit('actResult', m); }
     else if (m.k === 'bye') { this.emit('end', m.why || 'Partie terminée.'); }
   };
+  /* L'hôte a emmené le groupe : même nettoyage que chez lui, et l'interpolation repart de zéro. */
+  Guest.prototype.changerRegion = function (id, me) {
+    var st = this.st, p = me.player; if (!BetonRegions.fiche(id)) { this.emit('end', 'Le groupe est parti dans une région que ta version ne connaît pas : recharge la page.'); return false; }
+    BetonVoyage.installer(st, id); this.buf = []; this.myCarId = 0; this.insideT = 0; this.oneshot = {};
+    st.player.car = null; st.player.para = null; st.player.x = p.x; st.player.y = p.y; st.player.a = p.a; st.rt.mates = []; return true;
+  };
   Guest.prototype.applyFast = function (m, now) {
     var st = this.st, rt = st.rt, me = m.me;
+    if (m.rg !== regionCode(st)) { if (!this.changerRegion(m.rg || BetonRegions.DEFAUT, me)) return; rt = st.rt; }
     st.t = m.t; st.clock = m.clock; st.day = m.day;
     st.money.propre = m.money[0]; st.money.sale = m.money[1];
     st.wanted.lvl = m.w[0]; st.wanted.seen = !!m.w[1]; st.wanted.unseen = m.w[2] || 0; rt.renc = m.rn || null;
@@ -543,7 +555,7 @@ var BetonCoop = (function () {
   };
   /* Image côté invité : prédiction locale de son perso, interpolation du reste, envoi des commandes. */
   Guest.prototype.frame = function (dt, input, now) {
-    var st = this.st; if (!st) return;
+    var st = this.st; if (!st) return; V.suivre(st);
     now = now || Date.now();
     input = input || {};
     for (var k = 0; k < ONESHOT.length; k++) if (input[ONESHOT[k]]) this.oneshot[ONESHOT[k]] = input[ONESHOT[k]];
@@ -561,13 +573,13 @@ var BetonCoop = (function () {
       this.oneshot = {};
       var pl = st.player, pc = st.rt.playerCar;
       var claim = { x: r1(pl.x), y: r1(pl.y), a: r2(pl.a), m: r2(pl.moving || 0), car: pl.car && pc ? { x: r1(pc.x), y: r1(pc.y), a: r2(pc.a), v: r1(pc.v), h: r1(pc.h || 0) } : null };
-      this.tr.send({ k: 'in', i: out, c: claim });
+      this.tr.send({ k: 'in', rg: regionCode(st), i: out, c: claim });
     }
   };
   Guest.prototype.act = function (name, args, cb) {
     var q = ++this.q; this.pending[q] = cb || null;
     if (name === 'waypoint') { this.st.waypoint = args && args.w; this.wpT = Date.now(); }
-    this.tr.send({ k: 'act', q: q, n: name, a: args || {} });
+    this.tr.send({ k: 'act', rg: regionCode(this.st), q: q, n: name, a: args || {} });
     return q;
   };
 

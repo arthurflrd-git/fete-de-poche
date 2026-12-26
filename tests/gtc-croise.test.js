@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert'), DIR = path.join(__dirname, '..', 'site', 'gtc', 'js');
 const c = { console, Math, JSON, Date }; c.globalThis = c; vm.createContext(c);
-['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm8-large.js', 'm9-rue.js', 'm10-scene.js', 'm5-coop.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), c, { filename: f }));
+['core.js', 'm1-usine.js', 'regions.js', 'regions/port-lagune.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm8-large.js', 'm9-rue.js', 'm10-scene.js', 'm11-voyage.js', 'm5-coop.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), c, { filename: f }));
 const { Core, V, X, C, L, A, E, B } = vm.runInContext('({ Core: BetonCore, V: BetonVille, X: BetonEmpire, C: BetonCoop, L: BetonLarge, A: BetonAction, E: BetonEco, B: BetonScene })', c);
 const T = V.T, DT = 1 / 30;
 let nb = 0; const test = (nom, f) => { try { f(); nb++; console.log('  ok  ' + nom); } catch (e) { process.exitCode = 1; console.error('ÉCHEC ' + nom + '\n   ' + (e.message.slice(0, 400) + '\n' + (e.stack || '')).split('\n').slice(0, 4).join('\n   ')); } };

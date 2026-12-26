@@ -14,6 +14,10 @@ var BetonRue = (function () {
   var Core = BetonCore, V = BetonVille, T = V.T, P = V.P, NB = V.NB, PI = Math.PI, COTE = 11 * T;
   var DV = [[1, 0], [0, 1], [-1, 0], [0, -1]], BERLINE = V.CARS.berline;
   function borne(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* Nouvelle région : autre taille de ville, et tout ce qui a été calculé sur l'ancien plan est à refaire. */
+  BetonRegions.sur(function () { NB = V.NB; PORTES = LIEUX = LIV = TOITS = null; memoS = { k: -1, l: [] }; });
+  /* Ambiance d'un quartier (densité de passants et de voitures) : son nom à Port-Lagune, « genre » dans la fiche d'une autre région. */
+  function genre(d) { var q = V.DISTRICTS[d]; return q && q.genre || d; }
   function rue(st) { var rt = st.rt; return rt.rue || (rt.rue = { rng: (st.seed ^ 0x3C6EF372) | 0, trav: [], pied: [], route: [], sir: [], lent: 0, bT: 0, vu: null, sc: {}, plein: {} }); }
   function R(st) { return Core.rnd(rue(st)); }
   function au(st, L) { return L[floor(R(st) * L.length)]; }
@@ -196,14 +200,14 @@ var BetonRue = (function () {
   /* ================= densités de la journée ================= */
   function foule(st) { var h = heure(st), n = h < 5 ? 12 : h < 7 ? 16 : h < 9.5 ? 28 : h < 11.5 ? 26 : h < 14.5 ? 32 : h < 17 ? 27 : h < 20.5 ? 31 : h < 23 ? 24 : 16; return round(n * (pleut(st) ? 0.7 : 1)); }
   function trafic(st) { var h = heure(st); return h < 5 ? 9 : h < 7 ? 12 : h < 9.5 ? 18 : h < 16.5 ? 16 : h < 19.5 ? 18 : h < 23 ? 14 : 11; }
-  function attrait(d, h) { // probabilité d'accepter un passant dans ce quartier à cette heure
+  function attrait(d, h) { d = genre(d); // probabilité d'accepter un passant dans ce quartier à cette heure
     if (d === 'centre') return 1; if (d === 'villas') return h > 7 && h < 20 ? 0.5 : 0.15; if (d === 'banlieue') return h > 6.5 && h < 21 ? 0.8 : 0.25;
     return d === 'port' ? (h > 19 || h < 2 ? 0.9 : 0.55) : h > 6 && h < 19 ? 0.55 : 0.12;
   }
   function pleut(st) { var k = st.weather && st.weather.k; return k === 'pluie' || k === 'orage'; }
   /* Densité voulue autour d'un joueur : passants à moins de 350, voitures à moins de 500. */
   var DENS_P = { centre: 12.5, port: 8.5, banlieue: 8, villas: 6, industrie: 6 }, DENS_V = { centre: 7.8, port: 7, banlieue: 6.5, villas: 5.5, industrie: 7 };
-  function besoin(st, x, y) { var D = V.districtAt(x, y); return { p: round((DENS_P[D] || 6) * max(0.42, foule(st) / 32)), v: round((DENS_V[D] || 6) * max(0.5, trafic(st) / 17)) }; }
+  function besoin(st, x, y) { var D = genre(V.districtAt(x, y)); return { p: round((DENS_P[D] || 6) * max(0.42, foule(st) / 32)), v: round((DENS_V[D] || 6) * max(0.5, trafic(st) / 17)) }; }
   /* Un joueur peut-il voir ce point ? Regard depuis lui et depuis les places possibles de sa caméra. */
   var OEIL = [[0, 0], [95, 0], [-95, 0], [0, 95], [0, -95]];
   function vu(st, x, y, loin, sauf) { // sauf : le joueur qui vient d'arriver, son écran change de toute façon
@@ -272,7 +276,7 @@ var BetonRue = (function () {
     for (var t = 0; t < 14; t++) {
       var a = R(st) * 2 * PI, r = r0 + R(st) * (r1 - r0), n = V.ringNearest(ref.x + cos(a) * r, ref.y + sin(a) * r), D = V.blockDistrict(n.bx, n.by), p = V.ringPos(n.bx, n.by, n.s), d = hypot(p.x - q.x, p.y - q.y);
       if (neuf && enVue && t < 12 && !(devant(q, p.x, p.y) && V.los(q.x, q.y, p.x, p.y))) continue;
-      if (D === 'port' && (n.bx === 7 && n.by >= 6 || n.bx === 6 && n.by === 7) || d > 1150 || neuf && d < 45 || r0 > 100 && R(st) > attrait(D, h) || vu(st, p.x, p.y, 850, neuf && q)) continue;
+      if (V.bassin(n.bx, n.by) || d > 1150 || neuf && d < 45 || r0 > 100 && R(st) > attrait(D, h) || vu(st, p.x, p.y, 850, neuf && q)) continue;
       var sens = 0; if (enVue && !neuf) { for (var z2 = -1; z2 < 2; z2 += 2) { var f1 = V.ringPos(n.bx, n.by, n.s + z2 * 130), f2 = V.ringPos(n.bx, n.by, n.s + z2 * 210); if (V.los(q.x, q.y, f1.x, f1.y) && devant(q, f1.x, f1.y) || V.los(q.x, q.y, f2.x, f2.y) && devant(q, f2.x, f2.y)) sens = z2; } if (!sens && t < 10) continue; } // juste derrière un coin, en marche vers la rue du joueur
       ru.passe = !!sens; ru.neuf = neuf && V.anchors(st).length < 2; var o = V.creerPassant(st, n.bx, n.by, n.s, p.x, p.y), w = V.ringPos(n.bx, n.by, n.s + 40), z = V.ringPos(n.bx, n.by, n.s - 40); ru.neuf = ru.passe = false;
       if (sens) { o.dir = sens; o.t0 = st.t + 12; } // le temps d'arriver au coin
@@ -299,11 +303,11 @@ var BetonRue = (function () {
   function lieux() {
     if (LIEUX) return LIEUX; var v = V.city(), L = LIEUX = { abris: [], terrasses: [], marches: [] }, bx, by, c, k;
     function pris(l, a, b, d, s, r) { return l.some(function (o) { return o.bx === a && o.by === b && o.c === d && abs(o.s - s) < r; }); }
-    [[3, 3, 2, 80, 44], [4, 6, 1, 146, 8]].forEach(function (m) { // marché du matin : allée sud du parc et place du port, un jour sur deux
+    if (V.a('marches')) [[3, 3, 2, 80, 44], [4, 6, 1, 146, 8]].forEach(function (m) { // marché du matin : allée sud du parc et place du port, un jour sur deux
       var E = []; for (k = 0; k < 6; k++) { var s3 = m[3] + k * 36 + (k > 2 ? m[4] : 0), q3 = point(m[0], m[1], m[2], s3, 43); q3.bx = m[0]; q3.by = m[1]; q3.c = m[2]; q3.s = s3; q3.n = k; E.push(q3); } L.marches.push(E);
     });
     for (by = 0; by < NB; by++) for (bx = 0; bx < NB; bx++) for (c = 0; c < 4; c++) {
-      var D = V.blockDistrict(bx, by); if (!(D === 'centre' && (bx * 5 + by * 3 + c) % 4 === 0 || (D === 'banlieue' && (bx + by * 3 + c) % 7 === 0))) continue;
+      var D = genre(V.blockDistrict(bx, by)); if (!(D === 'centre' && (bx * 5 + by * 3 + c) % 4 === 0 || (D === 'banlieue' && (bx + by * 3 + c) % 7 === 0))) continue;
       var s = 176 + (c % 2 ? 0 : -46), q = point(bx, by, c, s, 27); if (pres(v.places, q.x, q.y, 55) || hypot(q.x - v.spawn.x, q.y - v.spawn.y) < 40) continue;
       q.bx = bx; q.by = by; q.c = c; q.s = s; L.abris.push(q);
     }
@@ -321,12 +325,12 @@ var BetonRue = (function () {
     var h = horloge / 60, v = V.city(), L = [], lx = lieux(), k, q, n; memoS.k = cle; memoS.l = L;
     if (!LIV) LIV = v.places.filter(function (p) { return /shop|pizzeria|laverie|bronzage|maison|villa|concession/.test(p.type); });
     function garage(p) { for (var i = 0; i < v.parking.length; i++) if (v.parking[i].id === 'pk_' + p.id) return v.parking[i]; return null; }
-    if (h >= 6.5 && h < 12.5) { var M = lx.marches[jour % 2]; L.push({ id: 'marche' + jour, k: 'marche', x: (M[2].x + M[3].x) / 2, y: (M[2].y + M[3].y) / 2, a: M[0].a, etals: M }); }
-    if (h >= 16.5 && h < 23) { n = melange(jour, 3) % 4; q = (3 * P + 8) * T; L.push({ id: 'concert' + jour, k: 'concert', x: q + [0, 0, 112, -112][n], y: q + [-112, 112, 0, 0][n], a: [-PI / 2, PI / 2, 0, PI][n] }); }
-    if (h >= 8.5 && h < 19) for (k = 0; k < 2; k++) { n = floor(h / 2); var p = LIV[melange(jour * 31 + n, k + 11) % LIV.length], g = garage(p); if (g && !L.some(function (o) { return o.lieu === p.id; })) L.push({ id: 'livreur' + jour + '_' + n + '_' + k, k: 'livreur', x: g.x, y: g.y, a: g.a, lieu: p.id, porte: p.door, pk: g.id }); }
-    if (h >= 10 && h < 21) { n = floor(h / 3); var p2 = LIV[melange(jour * 17 + n, 5) % LIV.length], g2 = garage(p2); if (g2 && !L.some(function (o) { return o.lieu === p2.id; })) L.push({ id: 'dispute' + jour + '_' + n, k: 'dispute', x: g2.x, y: g2.y, a: g2.a, lieu: p2.id, pk: g2.id }); }
+    if (h >= 6.5 && h < 12.5 && lx.marches.length) { var M = lx.marches[jour % 2]; L.push({ id: 'marche' + jour, k: 'marche', x: (M[2].x + M[3].x) / 2, y: (M[2].y + M[3].y) / 2, a: M[0].a, etals: M }); }
+    if (h >= 16.5 && h < 23 && V.a('concerts')) { n = melange(jour, 3) % 4; q = (3 * P + 8) * T; L.push({ id: 'concert' + jour, k: 'concert', x: q + [0, 0, 112, -112][n], y: q + [-112, 112, 0, 0][n], a: [-PI / 2, PI / 2, 0, PI][n] }); }
+    if (h >= 8.5 && h < 19 && LIV.length) for (k = 0; k < 2; k++) { n = floor(h / 2); var p = LIV[melange(jour * 31 + n, k + 11) % LIV.length], g = garage(p); if (g && !L.some(function (o) { return o.lieu === p.id; })) L.push({ id: 'livreur' + jour + '_' + n + '_' + k, k: 'livreur', x: g.x, y: g.y, a: g.a, lieu: p.id, porte: p.door, pk: g.id }); }
+    if (h >= 10 && h < 21 && LIV.length) { n = floor(h / 3); var p2 = LIV[melange(jour * 17 + n, 5) % LIV.length], g2 = garage(p2); if (g2 && !L.some(function (o) { return o.lieu === p2.id; })) L.push({ id: 'dispute' + jour + '_' + n, k: 'dispute', x: g2.x, y: g2.y, a: g2.a, lieu: p2.id, pk: g2.id }); }
     if ((h >= 8 && h < 11) || (h >= 14 && h < 19)) {
-      var T2 = toits(), t = T2[melange(jour, h < 12 ? 21 : 22) % T2.length]; L.push({ id: 'chat' + jour + (h < 12 ? 'm' : 'a'), k: 'chat', x: t.x, y: t.y, a: t.a, cx: t.cx, cy: t.cy, b: t.b });
+      var T2 = toits(), t = T2.length && T2[melange(jour, h < 12 ? 21 : 22) % T2.length]; if (t) L.push({ id: 'chat' + jour + (h < 12 ? 'm' : 'a'), k: 'chat', x: t.x, y: t.y, a: t.a, cx: t.cx, cy: t.cy, b: t.b });
     }
     return L;
   }
@@ -376,7 +380,7 @@ var BetonRue = (function () {
   /* Au coin de la rue : traverser tout droit ? */
   function coin(st, p, a) {
     var dx = round(cos(a)), dy = round(sin(a)), bx = p.bx + dx, by = p.by + dy; if (bx < 0 || by < 0 || bx >= NB || by >= NB) return false;
-    if (p.kind === 'gang') { var qg = V.blockDistrict(bx, by); if (qg !== 'port' && qg !== 'banlieue' || R(st) > 0.42) return false; } // les bandes restent sur leur territoire
+    if (p.kind === 'gang') { var qg = genre(V.blockDistrict(bx, by)); if (qg !== 'port' && qg !== 'banlieue' || R(st) > 0.42) return false; } // les bandes restent sur leur territoire
     var pr = 0.42, et, eq, da = V.distAll(st, p.x, p.y); if (p.kind === 'civ' && rue(st).videP && da > 150 && da < 1300) { var tq = V.ringPos(p.bx, p.by, round(p.s / COTE) * COTE + p.dir * 150); et = ecartVue(st, p.x + dx * 170, p.y + dy * 170); eq = ecartVue(st, tq.x, tq.y); pr = et < eq ? 0.9 : 0.1; if (min(et, eq) > da + 250 && R(st) < 0.7) { p.dir = -p.dir; return false; } } // le quartier du joueur attire
     if (p.kind === 'civ' && R(st) > pr) return false;
     var c = round(p.s / COTE) * COTE, q = V.ringPos(p.bx, p.by, c + (p.dir > 0 ? -0.01 : 0.01)), mx = q.x + dx * 48, my = q.y + dy * 48, i = round((mx / T - 1) / P), j = round((my / T - 1) / P), ex = mx - V.nodeXY(i), ey = my - V.nodeXY(j), b = abs(ex) > abs(ey) ? (ex > 0 ? 0 : 2) : ey > 0 ? 1 : 3;
@@ -464,7 +468,7 @@ var BetonRue = (function () {
       if (art && !p.gene && hypot(p.x - art.x, p.y - art.y) < 75) { p.gene = 40; if (R(st) < 0.7) { poser(p, 'public', atan2(art.y - p.y, art.x - p.x), aime(st), 7 + R(st) * 8); continue; } }
       if (ru.conc && !p.gene && abs(p.x - ru.conc.x) + abs(p.y - ru.conc.y) < 210) { p.gene = 60; if (R(st) < 0.5 && ru.conc.n < 7) { spectateur(st, p, ru.conc); continue; } }
       if (ru.mar && !p.gene && h > 7 && abs(p.x - ru.mar.x) + abs(p.y - ru.mar.y) < 130) { p.gene = 25; if (R(st) < 0.75) { var et = ru.mar.etals[floor(R(st) * 6)], dl = (R(st) - 0.5) * 20; aller(st, p, et.x + cos(et.a) * 15 - sin(et.a) * dl, et.y + sin(et.a) * 15 + cos(et.a) * dl, 55, function (s2, q2) { poser(q2, 'etal', et.a + PI, R(s2) < 0.5 ? 'parle' : 'ecoute', 5 + R(s2) * 8); if (R(s2) < 0.6 && !q2.acc) q2.acc = 'cabas'; }); continue; } }
-      if (!p.role && !p.gene && h > 8 && h < 22 && R(st) < 0.05 && V.blockDistrict(p.bx, p.by) === 'centre' && enVue(st, p.x, p.y)) { var qv = V.ringPos(p.bx, p.by, p.s); p.gene = 25; if (min(p.s % COTE, COTE - p.s % COTE) > 50 && V.tileAt(qv.x - sin(qv.a) * 26, qv.y + cos(qv.a) * 26) === V.BUILD) { poser(p, 'pause', qv.a + PI / 2, R(st) < 0.3 ? 'montre' : '', 6 + R(st) * 12); continue; } } // lèche-vitrine
+      if (!p.role && !p.gene && h > 8 && h < 22 && R(st) < 0.05 && genre(V.blockDistrict(p.bx, p.by)) === 'centre' && enVue(st, p.x, p.y)) { var qv = V.ringPos(p.bx, p.by, p.s); p.gene = 25; if (min(p.s % COTE, COTE - p.s % COTE) > 50 && V.tileAt(qv.x - sin(qv.a) * 26, qv.y + cos(qv.a) * 26) === V.BUILD) { poser(p, 'pause', qv.a + PI / 2, R(st) < 0.3 ? 'montre' : '', 6 + R(st) * 12); continue; } } // lèche-vitrine
       if (p.role === 'chien' && R(st) < 0.03) { poser(p, 'pause', p.a, '', 2.5 + R(st) * 3); if (R(st) < 0.4) bulle(st, p, au(st, TXT.chien)); }
       else if (p.role === 'jogging' && R(st) < 0.004) bulle(st, p, au(st, TXT.jogging));
       else if (!p.role && !p.gene && R(st) < 0.0025 && h > 7 && h < 22) { // une course à faire dans la boutique d'à côté

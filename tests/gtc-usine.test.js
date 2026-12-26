@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert'), DIR = path.join(__dirname, '..', 'site', 'gtc', 'js');
 const c = { console, Math }; vm.createContext(c);
-['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', '3d/usine-modeles.js', '3d/usine.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), c, { filename: f }));
+['core.js', 'm1-usine.js', 'regions.js', 'regions/port-lagune.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', '3d/usine-modeles.js', '3d/usine.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), c, { filename: f }));
 const { P, M, U, X, E, Core } = vm.runInContext('({ P: BetonPlan3D, M: BetonUsineModeles, U: BetonUsine, X: BetonEmpire, E: BetonEco, Core: BetonCore })', c);
 let n = 0; const test = (nom, f) => { try { f(); n++; console.log('  ok  ' + nom); } catch (e) { process.exitCode = 1; console.error('ÉCHEC ' + nom + '\n', e); } };
 const ECRANS = [[1280, 520], [390, 600], [360, 420], [844, 212], [1920, 860]], GRILLES = [[8, 6], [12, 7], [16, 10], [28, 17]];

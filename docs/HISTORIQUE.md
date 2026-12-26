@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : système de régions (branche `gtc-vice-bay`, pas encore publiée)
+
+- Port-Lagune devient la première région d'un jeu qui peut en avoir plusieurs ; rien ne change à l'écran.
+- Une seule région en mémoire, chargée et libérée proprement. Voyages prévus par autoroute, tunnel, train ou ferry.
+- Les anciennes sauvegardes s'ouvrent telles quelles ; la région est maintenant notée dans la partie.
+- Mode d'emploi : `docs/REGIONS.md`. Essais : `tests/gtc-regions.test.js`, `tests/gtc-regions.e2e.js`.
+
 ## Grand Thune City : norme graphique réaliste (branche `gtc-vice-bay`, pas encore publiée)
 
 - Essai sur deux îlots de Port-Lagune (laverie, bureau de change) : façades en relief et usées, vitrines à vraie profondeur, bitume et trottoirs patinés, enseignes sobres, couleurs moins saturées.

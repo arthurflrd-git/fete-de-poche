@@ -843,7 +843,7 @@ var BetonAudio = (function () {
     if (!decor) { installeDecor(); if (!essai) attente.unshift(decor.rouler, decor.pneu, decor.s1, decor.pluie, decor.nuit, decor.s2); }
     vitesse = num(vitesse, 0); E.vit = vitesse; if (o.type) E.type = o.type; E.pause = !!o.pause; E.nuit = borne(num(o.nuit, 0), 0, 1); E.pluie = borne(num(o.pluie, 0), 0, 1);
     var D = decor, xy = typeof o.x === 'number' && typeof o.y === 'number', v = Math.abs(vitesse), voit = E.voiture && !E.pause, fam = famille(E.type), mer = fam === 'bateau' && voit;
-    if (!(now - E.tq < 0.8)) { E.tq = now; E.eau = o.port != null ? borne(num(o.port, 0), 0, 1) : xy ? eauProche(o.x, o.y) : 0.12; var V = ville(); try { E.quartier = xy && V && V.districtAt ? V.districtAt(o.x, o.y) : ''; } catch (e) { E.quartier = ''; } }
+    if (!(now - E.tq < 0.8)) { E.tq = now; E.eau = o.port != null ? borne(num(o.port, 0), 0, 1) : xy ? eauProche(o.x, o.y) : 0.12; var V = ville(); try { E.quartier = xy && V && V.districtAt ? V.districtAt(o.x, o.y) : ''; E.quartier = E.quartier && (V.DISTRICTS[E.quartier] || {}).genre || E.quartier; } catch (e) { E.quartier = ''; } }
     /* moteur */
     if (voit) {
       if (!moteur || moteur.nom !== fam) { coupeMoteur(); moteur = new Moteur(fam); }

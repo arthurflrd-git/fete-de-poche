@@ -101,7 +101,7 @@ GTC3D.parties.ciel = function (ctx) {
     return tex(d, N, N);
   }
   var MARGE = 16; // tuiles de mer autour de la ville dans la carte des côtes
-  var LARGE = typeof BetonLarge !== 'undefined' ? BetonLarge : null, EST = LARGE ? LARGE.ILE.x0 + LARGE.ILE.W + 8 - V.W : MARGE; // la carte s'étend à l'est jusqu'à l'île
+  var LARGE, EST; function est() { LARGE = V.a('large') ? BetonLarge : null; EST = LARGE ? LARGE.ILE.x0 + LARGE.ILE.W + 8 - V.W : MARGE; } est(); // la carte s'étend à l'est jusqu'à l'île
   function terre(x, y) { // l'île a une côte arrondie, la ville suit ses tuiles
     if (LARGE && x > LARGE.X0 * T) { var u = x / T - LARGE.X0, v = y / T - LARGE.Y0; return LARGE.marge(u, v) > -0.36; }
     return V.tileAt(x, y) !== V.WATER;
@@ -128,8 +128,9 @@ GTC3D.parties.ciel = function (ctx) {
     uHalo: f1(), uDisque: f1(), uLuneK: f1(), uBrume: f1(), uDens: f1(), uNuit: f1(), uCouv: f1(), uGris: f1(), uFlash: f1(), uT: f1(), uExpo: f1(1), uPluie: f1(), uTp: f1(),
     uVent: { value: new THREE.Vector2() }, uEclairD: v3(),
     uBruit: { value: texBruit() }, uVagues: { value: texVagues() }, uCote: { value: texCote() },
-    uCoteR: { value: new THREE.Vector4(MARGE * T, MARGE * T, 1 / ((V.W + MARGE + EST) * T), 1 / ((V.H + MARGE * 2) * T)) }
+    uCoteR: { value: new THREE.Vector4() }, uCentre: { value: new THREE.Vector2(CX, CY) } // centre de la ville : l'horizon l'entoure
   };
+  function cadrerCote() { U.uCoteR.value.set(MARGE * T, MARGE * T, 1 / ((V.W + MARGE + EST) * T), 1 / ((V.H + MARGE * 2) * T)); } cadrerCote();
   var COMMUN = [
     'precision highp float;',
     'uniform vec3 uZen,uMid,uHor,uGlow,uNl,uNs,uDeep,uClair,uSolC,uDirC,uAmb,uSol,uLune,uLum,uEclairD;',
@@ -248,7 +249,7 @@ GTC3D.parties.ciel = function (ctx) {
         tri(p0, p1, P2, [nx, ny, nz], [nx, ny, nz], [nx, ny, nz], co, co, co, [g, 0, 0], [g, 0, 1], [g, L, 1]); tri(p0, P2, P3, [nx, ny, nz], [nx, ny, nz], [nx, ny, nz], co, co, co, [g, 0, 0], [g, L, 1], [g, L, 0]);
       }
     }
-    function polaire(deg, r) { var a = deg * PI / 180; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; }
+    function polaire(deg, r) { var a = deg * PI / 180; return [C0.x + Math.cos(a) * r, C0.y + Math.sin(a) * r]; }
     var SABLE = [0.78, 0.68, 0.5], HERBE = [0.25, 0.42, 0.24], FORET = [0.13, 0.27, 0.19], ROCHE = [0.42, 0.37, 0.36];
     function mel(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
     /* Île : grille ovale tournée vers la ville, crêtes par somme de bosses. L largeur, E épaisseur, H hauteur. */
@@ -317,13 +318,13 @@ GTC3D.parties.ciel = function (ctx) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dat, 3)); return g;
   }
-  var VS_HOR = 'attribute vec3 color,aD; varying vec3 vP,vN,vC,vD; void main(){ vP=position; vN=normal; vC=color; vD=aD; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }';
+  var VS_HOR = 'attribute vec3 color,aD; varying vec3 vP,vN,vC,vD; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; vN=normal; vC=color; vD=aD; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }';
   var FS_HOR = [
-    'varying vec3 vP,vN,vC,vD;',
+    'varying vec3 vP,vN,vC,vD; uniform vec2 uCentre;',
     'void main(){',
     '  vec3 w=vP-cameraPosition; float D=length(w); vec3 v=w/D, n=normalize(vN), a=vC, em=vec3(0.); float g=floor(vD.x+.5);',
-    '  if(g<.5&&vD.y<-.5){ vec2 m=vec2(atan(vP.x-1824.,vP.z-1824.)*4700.+vP.y*.25,vP.y*1.15+length(vP.xz-1824.)*.35); float b=texture2D(uBruit,m*.0011).g, b2=texture2D(uBruit,m*.0043).r; float b3=texture2D(uBruit,m*.0105).g; a=mix(a,vec3(.12,.25,.17),smoothstep(.45,.75,b2*.6+b*.4)*smoothstep(330.,120.,vP.y)*step(9.,vP.y)*.8); a*=.5+.4*b+.35*b2+.3*b3; n=normalize(n+vec3(b-.5+(b3-.5)*.7,(b2-.5)*.4,b2-.5)*.8);',
-    '    vec2 q=vec2(atan(vP.x-1824.,vP.z-1824.)*200.,vP.y/13.),ce=floor(q); em=vec3(1.,.74,.42)*step(.93,grain(ce))*smoothstep(.45,.15,length((fract(q)-.5)*vec2(1.,1.)))*smoothstep(150.,20.,vP.y)*step(8.,vP.y)*1.3; }',
+    '  if(g<.5&&vD.y<-.5){ vec2 m=vec2(atan(vP.x-uCentre.x,vP.z-uCentre.y)*4700.+vP.y*.25,vP.y*1.15+length(vP.xz-uCentre)*.35); float b=texture2D(uBruit,m*.0011).g, b2=texture2D(uBruit,m*.0043).r; float b3=texture2D(uBruit,m*.0105).g; a=mix(a,vec3(.12,.25,.17),smoothstep(.45,.75,b2*.6+b*.4)*smoothstep(330.,120.,vP.y)*step(9.,vP.y)*.8); a*=.5+.4*b+.35*b2+.3*b3; n=normalize(n+vec3(b-.5+(b3-.5)*.7,(b2-.5)*.4,b2-.5)*.8);',
+    '    vec2 q=vec2(atan(vP.x-uCentre.x,vP.z-uCentre.y)*200.,vP.y/13.),ce=floor(q); em=vec3(1.,.74,.42)*step(.93,grain(ce))*smoothstep(.45,.15,length((fract(q)-.5)*vec2(1.,1.)))*smoothstep(150.,20.,vP.y)*step(8.,vP.y)*1.3; }',
     '  if(g==1.){ vec2 q=vec2(mod(vD.y,1000.)/15.,vD.z/21.); vec2 ce=floor(q),fr=fract(q); float r=grain(ce+floor(vD.y/1000.)*7.+floor(vC.r*90.)); float fe=step(.2,fr.x)*step(.3,fr.y); a=mix(a,a*.55+uMid*.25,fe*.7); em=mix(vec3(1.,.74,.42),vec3(.6,.82,1.),step(.8,fract(r*13.)))*fe*step(.6,r)*(.3+.6*fract(r*7.)); }',
     '  if(g==2.){ float l=fract(vD.y/60.); em=vec3(1.,.76,.42)*(.3+.9*smoothstep(.34,.1,abs(l-.5))); }',
     '  if(g==5.) em=vec3(.55,.85,1.)*.85;',
@@ -333,12 +334,12 @@ GTC3D.parties.ciel = function (ctx) {
     '  float nt=g==3.?max(uNuit,.35):smoothstep(.35,.95,uNuit); c+=em*nt*(1.-f*.8)*.95; gl_FragColor=vec4(c,1.);',
     '}'].join('\n');
   /* Horizon découpé en 8 secteurs vus du centre de la ville : seuls ceux du champ sont dessinés. */
-  var triH = (function () {
+  var C0 = { x: 1824, y: 1824, W: 114 }, secteurs = [], triH = (function () {
     var g = horizon(), p = g.attributes.position.array, NS = 8, sacs = [], mh = mat(VS_HOR, FS_HOR, { side: THREE.DoubleSide }), i, k; for (i = 0; i < NS; i++) sacs.push([]);
-    for (i = 0; i < p.length; i += 9) sacs[Math.floor((Math.atan2(p[i + 2] + p[i + 5] + p[i + 8] - 5472, p[i] + p[i + 3] + p[i + 6] - 5472) / PI + 1) / 2 * NS) % NS].push(i);
+    for (i = 0; i < p.length; i += 9) sacs[Math.floor((Math.atan2(p[i + 2] + p[i + 5] + p[i + 8] - C0.y * 3, p[i] + p[i + 3] + p[i + 6] - C0.x * 3) / PI + 1) / 2 * NS) % NS].push(i);
     sacs.forEach(function (l) {
       if (!l.length) return; var s = new THREE.BufferGeometry(), nm; for (nm in g.attributes) { var a = g.attributes[nm].array, b = new Float32Array(l.length * 9); for (k = 0; k < l.length; k++) b.set(a.subarray(l[k], l[k] + 9), k * 9); s.setAttribute(nm, new THREE.BufferAttribute(b, 3)); }
-      var o = poser(s, mh, 890); o.frustumCulled = true; o.name = 'ciel-horizon';
+      var o = poser(s, mh, 890); o.frustumCulled = true; o.name = 'ciel-horizon'; secteurs.push(o);
     });
     return p.length / 9;
   })();
@@ -549,5 +550,15 @@ GTC3D.parties.ciel = function (ctx) {
     var st0 = typeof BetonUI !== 'undefined' && BetonUI.state && BetonUI.state(), hd = st0 && st0.clock != null ? st0.clock : 1130;
     maj({ st: { clock: hd, player: {} }, dt: 0, lum: V.light(hd), meteo: null, x: CX, y: CY, demo: true }); M.init = false; vuSol = 0;
   } catch (e) { console.error('GTC3D ciel : ' + (e.stack || e)); }
-  return { maj: maj, qualite: regler, triangles: { horizon: triH } };
+  /* Horizon : modelé autour d'une ville de 114 tuiles (Port-Lagune), puis recentré sur la région, écarté si elle est plus grande (1,2 fois au plus :
+   * au-delà il sortirait de la portée de vue) ; fiche.horizon === false : aucun. */
+  function placerHorizon() {
+    var k = Math.max(1, Math.min(1.2, V.W / C0.W)); U.uCentre.value.set(CX, CY);
+    secteurs.forEach(function (o) { o.visible = V.region().horizon !== false; o.matrix.makeScale(k, k, k).setPosition(CX - C0.x * k, 0, CY - C0.y * k); o.updateMatrixWorld(true); });
+  }
+  placerHorizon();
+  function region() {
+    CX = V.W * T / 2; CY = V.H * T / 2; est(); U.uCote.value.dispose(); U.uCote.value = texCote(); cadrerCote(); placerHorizon();
+  }
+  return { maj: maj, region: region, qualite: regler, triangles: { horizon: triH } };
 };

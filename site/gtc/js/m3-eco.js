@@ -85,6 +85,9 @@ var BetonEco = (function () {
     industrie: { boitier: 1.2, puce: 1.1, liasse: 0.9, tableau: 0.9 }
   };
 
+  /* Une nouvelle région donne les goûts de ses quartiers dans sa fiche (« gout »). */
+  function gouts(d) { return TASTE[d] || (BetonVille.DISTRICTS[d] || {}).gout || {}; }
+
   /* ---------- modificateurs issus des recherches ---------- */
   var modCache = { key: '', m: null };
   function mods(st) {
@@ -144,7 +147,7 @@ var BetonEco = (function () {
     var keys = sellables();
     BetonVille.DLIST.forEach(function (d) {
       m.d[d] = {};
-      keys.forEach(function (k) { m.d[d][k] = (TASTE[d][k] || 1) * (0.9 + BetonCore.rnd(st) * 0.2); });
+      keys.forEach(function (k) { m.d[d][k] = (gouts(d)[k] || 1) * (0.9 + BetonCore.rnd(st) * 0.2); });
     });
     keys.forEach(function (k) { m.g[k] = 1; m.hist[k] = []; });
     st.market = m;
@@ -152,9 +155,9 @@ var BetonEco = (function () {
   }
   function marketTick(st) {
     var m = st.market, R = BetonCore.rnd, keys = sellables();
-    BetonVille.DLIST.forEach(function (d) {
+    Object.keys(m.d).forEach(function (d) { // tous les quartiers déjà connus : les usines d'une autre région vendent toujours
       keys.forEach(function (k) {
-        var tgt = TASTE[d][k] || 1, f = m.d[d][k];
+        var tgt = gouts(d)[k] || 1, f = m.d[d][k];
         f += (tgt - f) * 0.06 + (R(st) - 0.5) * 0.07;
         m.d[d][k] = Math.max(0.55, Math.min(1.7, f));
       });
@@ -229,6 +232,7 @@ var BetonEco = (function () {
     var def = BetonVille.propDef(pid);
     if (!def || !PTYPES[def.type]) return { ok: false, why: 'Pas à vendre' };
     if (st.props[pid]) return { ok: false, why: 'Déjà à toi' };
+    if (!BetonVille.propIci(pid)) return { ok: false, why: 'Ce lieu est dans une autre région' };
     var t = PTYPES[def.type];
     if (st.level < t.lvl) return { ok: false, why: 'Réputation ' + t.lvl + ' requise' };
     var pr = propPrice(st, pid);
@@ -374,12 +378,13 @@ var BetonEco = (function () {
     var R = st.research;
     if (R.cur) { R.cur.t += seconds; if (R.cur.t >= NODE[R.cur.id].time) { var id = R.cur.id; R.cur = null; complete(st, id); } }
   }
+  /* Le marché connaît les quartiers de la région en cours (arrivée dans une région, chargement). */
+  function ouvrirMarche(st) { var keys = sellables(); BetonVille.DLIST.forEach(function (d) { st.market.d[d] = st.market.d[d] || {}; keys.forEach(function (k) { if (st.market.d[d][k] == null) st.market.d[d][k] = 1; }); }); }
   function afterLoad(st) {
     modCache.key = '';
     if (!st.market) init(st);
     // nouveaux produits ajoutés depuis la sauvegarde
-    var keys = sellables();
-    BetonVille.DLIST.forEach(function (d) { st.market.d[d] = st.market.d[d] || {}; keys.forEach(function (k) { if (st.market.d[d][k] == null) st.market.d[d][k] = 1; }); });
+    var keys = sellables(); ouvrirMarche(st);
     keys.forEach(function (k) { if (st.market.g[k] == null) st.market.g[k] = 1; if (!st.market.hist[k]) st.market.hist[k] = []; });
     applyGridSizes(st);
   }
@@ -398,6 +403,6 @@ var BetonEco = (function () {
     xpNeed: xpNeed, addXP: addXP, init: init, price: price, avgPrice: avgPrice, rawCost: rawCost, bestDistrict: bestDistrict, sellables: sellables,
     factoryCtx: factoryCtx, gridSize: gridSize, propPrice: propPrice, canBuy: canBuy, buyProperty: buyProperty,
     buildMachine: buildMachine, destroyMachine: destroyMachine, upgradeMachine: upgradeMachine,
-    nodeState: nodeState, research: research, step: step, stepSlow: stepSlow, afterLoad: afterLoad, summary: summary, countProps: countProps, maxHp: maxHp, propValue: propValue, EVENTS: EVENTS
+    nodeState: nodeState, research: research, step: step, stepSlow: stepSlow, afterLoad: afterLoad, ouvrirMarche: ouvrirMarche, summary: summary, countProps: countProps, maxHp: maxHp, propValue: propValue, EVENTS: EVENTS
   };
 })();

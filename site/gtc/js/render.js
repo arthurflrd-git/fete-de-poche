@@ -138,7 +138,7 @@ var BetonRender = (function () {
   /* Île du large (vue 2D de secours) : tuiles, bâtiments et tremplins à plat. */
   var ICOL = { 1: '#8A7F74', 2: '#A9814F', 3: '#5FA656', 6: '#CDBB94' };
   function dessinIle(x0, y0, x1, y1) {
-    var L = typeof BetonLarge !== 'undefined' ? BetonLarge : null; if (!L) return; var I = L.ILE, k;
+    var L = V().a('large') ? BetonLarge : null; if (!L) return; var I = L.ILE, k;
     if (x1 > I.x0 * T && x0 < (I.x0 + I.W) * T) {
       for (var y = Math.max(0, Math.floor(y0 / T) - I.y0); y < Math.min(I.H, Math.ceil(y1 / T) - I.y0); y++) for (var x = Math.max(0, Math.floor(x0 / T) - I.x0); x < Math.min(I.W, Math.ceil(x1 / T) - I.x0); x++) {
         var v = I.tiles[y * I.W + x]; if (v === 5) continue; ctx.fillStyle = v === 3 && L.marge(x + 0.5, y + 0.5) < 1.4 ? '#E8D29A' : ICOL[v] || '#8A7F74'; ctx.fillRect((I.x0 + x) * T, (I.y0 + y) * T, T + 0.6, T + 0.6);
@@ -596,6 +596,7 @@ var BetonRender = (function () {
     }
     // raid
     if (st.raid) { var rd = V().propDef(st.raid.pid); pin(rd.door.x, rd.door.y - 10 * s, '#FF2D55', '!', s * 1.2, t); }
+    acces(st).forEach(function (l) { if (inView(l.ici.x, l.ici.y, x0, y0, x1, y1, 80)) pin(l.ici.x, l.ici.y - 8 * s, VOYAGE, '⇄', s * 1.2, t); });
     var Xm = X(); if (Xm && st.story) drawEmpireMarkers(st, Xm, x0, y0, x1, y1, t, s);
   }
   function inView(x, y, x0, y0, x1, y1, m) { return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m; }
@@ -608,7 +609,7 @@ var BetonRender = (function () {
       ctx.fillStyle = ch.col; ctx.globalAlpha = 0.3 + 0.2 * Math.sin(t * 4); circle(p.x, p.y, 28); ctx.fill(); ctx.globalAlpha = 1;
       pin(p.x, p.y - 8 * s, ch.col, initial(ch.n), s * 1.25, t);
     });
-    if (!j) Xm.ACTIVITIES.forEach(function (ac) {
+    if (!j) Xm.activites().forEach(function (ac) {
       if (st.level < ac.lvl) return;
       var p = Xm.pos(ac.start); if (!inView(p.x, p.y, x0, y0, x1, y1, 60)) return;
       pin(p.x + 18, p.y - 4 * s, ac.k === 'course' ? '#5EF0FF' : ac.k === 'taxi' ? '#FFD23F' : '#FF8A3D', ac.k === 'course' ? '⚑' : ac.k === 'taxi' ? 'T' : 'P', s * 0.9, t);
@@ -880,12 +881,13 @@ var BetonRender = (function () {
   }
 
   /* ---------- mini-carte et carte ---------- */
-  var mapCache = null;
+  var mapCache = null; // carte de la région en cours
+  BetonRegions.sur(function () { mapCache = null; });
   var MINI = { 1: '#4A4458', 2: '#7D7690', 3: '#3F7E3F', 4: '#C9BEDF', 5: '#2C7FA8', 6: '#5A5470' };
   function mapImage() {
     if (mapCache) return mapCache;
     var c = V().city(), s = 4, cvs = document.createElement('canvas'); cvs.width = cvs.height = c.W * s;
-    var g = cvs.getContext('2d'), DC = ['#6B5B95', '#3D7EA6', '#7FB069', '#B8E0A0', '#C49A5B'];
+    var g = cvs.getContext('2d'), DC = V().DLIST.map(function (d) { return V().DISTRICTS[d].mini; });
     for (var y = 0; y < c.W; y++) for (var x = 0; x < c.W; x++) {
       var v = c.tiles[y * c.W + x], col = MINI[v];
       if (v === 4) col = DC[c.dist[y * c.W + x]];
@@ -898,7 +900,7 @@ var BetonRender = (function () {
   /* L'île sur les cartes : même style, dessinée à sa place, à l'est. */
   var ileCache = null;
   function carteIle(g) {
-    var L = typeof BetonLarge !== 'undefined' ? BetonLarge : null; if (!L) return; var I = L.ILE, s = 6;
+    var L = V().a('large') ? BetonLarge : null; if (!L) return; var I = L.ILE, s = 6;
     if (!ileCache) {
       ileCache = document.createElement('canvas'); ileCache.width = I.W * s; ileCache.height = I.H * s; var k = ileCache.getContext('2d'), x, y;
       for (y = 0; y < I.H * s; y++) for (x = 0; x < I.W * s; x++) { // côte arrondie, relief ombré
@@ -910,6 +912,8 @@ var BetonRender = (function () {
     }
     g.drawImage(ileCache, I.x0 * T, I.y0 * T, I.W * T, I.H * T);
   }
+  var VOYAGE = '#C9A2FF'; // accès aux autres régions (autoroute, tunnel, gare, ferry)
+  function acces(st) { return typeof BetonVoyage !== 'undefined' ? BetonVoyage.acces(st) : []; }
   function carteAnneau(g, st) { // prochain anneau, bouée ou cible
     var p = st.job && st.job.tgt && /anneaux|largage|tourile/.test(st.job.k) ? st.job.tgt : st.story && st.story.active && (st.story.active.an || st.story.active.larg) ? st.story.active.tgt : null; if (!p) return;
     g.strokeStyle = '#5EF0FF'; g.lineWidth = 18; g.beginPath(); g.arc(p.x, p.y, 60, 0, 7); g.stroke();
@@ -929,6 +933,7 @@ var BetonRender = (function () {
       var col = st.props[p.id] ? '#3DFFA2' : BetonEco.PTYPES[p.type] ? '#FFD23F' : p.type === 'hopital' ? '#FF5470' : p.type === 'police' ? '#6CA8FF' : null;
       if (!col) return; g.fillStyle = col; g.strokeStyle = '#000'; g.lineWidth = 12; g.beginPath(); g.arc(p.door.x, p.door.y, 34, 0, 7); g.fill(); g.stroke();
     });
+    acces(st).forEach(function (l) { g.fillStyle = VOYAGE; g.strokeStyle = '#000'; g.lineWidth = 12; g.beginPath(); g.arc(l.ici.x, l.ici.y, 42, 0, 7); g.fill(); g.stroke(); });
     st.rt.cars.forEach(function (k) { if (k.drv === 'cop' || k.drv === 'gang') { g.fillStyle = k.drv === 'gang' ? '#3DFFA2' : (Math.floor(t * 6) % 2 ? '#FF2D55' : '#2D7BFF'); g.beginPath(); g.arc(k.x, k.y, 30, 0, 7); g.fill(); } });
     st.rt.peds.forEach(function (k) { if (k.kind === 'cop' && k.mode !== 'ko') { g.fillStyle = '#6CA8FF'; g.beginPath(); g.arc(k.x, k.y, 20, 0, 7); g.fill(); } });
     var Xm = X();
@@ -961,7 +966,7 @@ var BetonRender = (function () {
     var pr = window.devicePixelRatio > 1 ? 2 : 1, u = pr / sc;
     // noms de quartiers
     g.font = '900 ' + (15 * u) + 'px Bungee, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    var LBL = [['Colline des Villas', 1.3, 1.1], ['Zone industrielle', 6.4, 1.1], ['Centre-ville', 4, 4], ['Les Mouettes', 1.2, 6.4], ['Le Port', 6.4, 6.0]];
+    var LBL = (V().region().etiquettes || []).slice();
     if (il) LBL.push([il.n, (il.x0 + il.W / 2) / c.P, (il.y0 + il.H * 0.62) / c.P]);
     LBL.forEach(function (l) { var x = l[1] * c.P * T, y = l[2] * c.P * T; g.lineWidth = 5 * u; g.strokeStyle = 'rgba(22,15,36,.85)'; g.strokeText(l[0].toUpperCase(), x, y); g.fillStyle = 'rgba(255,248,236,.92)'; g.fillText(l[0].toUpperCase(), x, y); });
     var Xm = X();
@@ -986,9 +991,10 @@ var BetonRender = (function () {
     if (Xm && st.story) {
       var mk = function (x, y, col, gl, lab) { var r2 = 12 * u; g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 2.5 * u; g.beginPath(); g.arc(x, y, r2, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#160F24'; g.font = '900 ' + (12 * u) + 'px Rubik, sans-serif'; g.fillText(gl, x, y + u); view.hits.push({ x: x, y: y, r: r2 * 1.6, poi: { name: lab, x: x, y: y } }); };
       if (!st.story.active) Xm.availableStories(st).forEach(function (m) { var p = Xm.pos(m.at); mk(p.x, p.y - 30, Xm.CAST[m.who].col, '!', 'Mission : ' + m.n); });
-      if (!st.job) Xm.ACTIVITIES.forEach(function (ac) { if (st.level < ac.lvl) return; var p = Xm.pos(ac.start); mk(p.x + 40, p.y, ac.k === 'course' ? '#5EF0FF' : ac.k === 'taxi' ? '#FFD23F' : '#FF8A3D', ac.k === 'course' ? '⚑' : ac.k === 'taxi' ? 'T' : 'P', ac.n); });
-      if (typeof BetonScene !== 'undefined') { var fr = BetonScene.boutique(); mk(fr.x, fr.y, '#FF9EC8', 'F', fr.n); }
+      if (!st.job) Xm.activites().forEach(function (ac) { if (st.level < ac.lvl) return; var p = Xm.pos(ac.start); mk(p.x + 40, p.y, ac.k === 'course' ? '#5EF0FF' : ac.k === 'taxi' ? '#FFD23F' : '#FF8A3D', ac.k === 'course' ? '⚑' : ac.k === 'taxi' ? 'T' : 'P', ac.n); });
+      var fr = typeof BetonScene !== 'undefined' && BetonScene.boutique(); if (fr) { mk(fr.x, fr.y, '#FF9EC8', 'F', fr.n); }
       c.docks.concat(il ? il.docks : []).forEach(function (d) { mk(d.x, d.y, '#3A86FF', '⚓', d.n + ' (bateaux)'); });
+      acces(st).forEach(function (l) { mk(l.ici.x, l.ici.y, VOYAGE, '⇄', l.n + ' vers ' + l.dest.n); });
       if (il) { il.places.forEach(function (p) { mk(p.door.x, p.door.y, '#2EC4B6', 'B', p.name); }); BetonLarge.SPOTS.forEach(function (q) { if (V().CARS[q.t].vol && (q.t !== 'martinet' || st.large && st.large.martinet)) mk(q.x, q.y, '#FFB35C', '✈', V().CARS[q.t].n); }); BetonLarge.RAMPES.forEach(function (r) { mk(r.x, r.y, '#FF8A3D', '◢', 'Tremplin : ' + r.n); }); }
     }
     if (st.waypoint) { g.fillStyle = '#FF3D8B'; g.strokeStyle = '#fff'; g.lineWidth = 3 * u; g.beginPath(); g.arc(st.waypoint.x, st.waypoint.y, 9 * u, 0, 7); g.fill(); g.stroke(); }

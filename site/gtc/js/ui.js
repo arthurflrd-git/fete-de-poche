@@ -77,7 +77,8 @@ var BetonUI = (function () {
     $('title').classList.remove('show'); $('title').hidden = true;
     $('hud').hidden = false;
     document.body.classList.toggle('coop', session.kind !== 'solo');
-    session.save(); hubProgress(true);
+    session.save(); hubProgress(true); mapView = { zoom: 1 };
+    if (st.regionPerdue) { delete st.regionPerdue; toast('Ta partie était dans une région absente de cette version : te revoilà à ' + V.region().n + '. Rien n’est perdu.', 'info', 7000); }
     if (!st.tuto.done) showTuto(); else $('banner').hidden = true;
     S.unlock(); if (SC()) SC().arrivee();
   }
@@ -112,6 +113,7 @@ var BetonUI = (function () {
     if (k === 'tab') e.preventDefault();
     if (mode !== 'game') return;
     setTouch(false);
+    if (trajet.on) return; // rien ne se commande derrière l'écran de trajet
     if (fOpen && !anyOverlay()) { factoryKey(k, e); return; }
     if (!$('td').hidden && $('phone').hidden && $('pause').hidden && $('dlg').hidden && toucheTD(k)) { e.preventDefault(); return; }
     if (k === 'escape') {
@@ -274,8 +276,8 @@ var BetonUI = (function () {
     if (!st.story) return null;
     var r = myCar() ? 80 : 56, i;
     var garage = garageLa(); if (garage && !(!st.story.active && X.availableStories(st).some(function (m) { return near(X.pos(m.at), r); }))) return { kind: 'customs', label: 'Garage', text: 'Ribaud Customs : peinture, moteur, nitro…' };
-    if (!st.story.active) { var av = X.availableStories(st); for (i = 0; i < av.length; i++) if (near(X.pos(av[i].at), r)) return { kind: 'story', m: av[i], label: 'Mission', text: av[i].n + ' (' + X.CAST[av[i].who].n + ')' }; }
-    if (!st.job && !st.story.active && !A.stars(st)) for (i = 0; i < X.ACTIVITIES.length; i++) { var ac = X.ACTIVITIES[i]; if (st.level >= ac.lvl && near(X.pos(ac.start), r + 10)) return { kind: 'job', ac: ac, label: 'Activité', text: ac.n }; }
+    var av; if (!st.story.active) { av = X.availableStories(st); for (i = 0; i < av.length; i++) if (near(X.pos(av[i].at), r)) return { kind: 'story', m: av[i], label: 'Mission', text: av[i].n + ' (' + X.CAST[av[i].who].n + ')' }; }
+    if (!st.job && !st.story.active && !A.stars(st)) for (i = 0, av = X.activites(); i < av.length; i++) { var ac = av[i]; if (st.level >= ac.lvl && near(X.pos(ac.start), r + 10)) return { kind: 'job', ac: ac, label: 'Activité', text: ac.n }; }
     return null;
   }
   /* En l'air (engin volant ou parachute) : une seule action utile à la fois. */
@@ -286,6 +288,7 @@ var BetonUI = (function () {
     if (enVol()) { var lg = st.job && st.job.k === 'largage' ? st.job : st.story && st.story.active && st.story.active.larg ? st.story.active : null; return lg ? { kind: 'largue', label: 'Larguer', text: lg.col ? 'Le colis descend…' : 'Quand le rond touche la cible' } : { kind: 'car', label: 'Sauter', text: 'Sauter en parachute' }; }
     if (myCar() && st.rt.playerCar.h > 0) return null;
     var ec = empireContext(); if (ec) return ec;
+    var vg = BetonVoyage.pres(st); if (vg && !(myCar() && BetonVoyage.refus(st, vg))) return { kind: 'voyage', v: vg, label: 'Partir', text: vg.n + ' vers ' + vg.dest.n }; // au volant et départ impossible : le bouton sert à descendre
     if (SC() && !myCar() && near(BetonScene.boutique(), 50)) return { kind: 'friperie', label: 'Friperie', text: BetonScene.boutique().n + ' : vêtements, coiffures, accessoires' };
     var pl = V.nearPlace(st, myCar() ? 70 : 52), va = !myCar() && V.nearCar(st), pj = V.playerPos(st);
     if (pl && va && (!st.tuto.done && st.tuto.step === 6 || Math.hypot(va.x - pj.x, va.y - pj.y) < Math.hypot(pl.door.x - pj.x, pl.door.y - pj.y))) pl = null; // garée devant une porte : le plus proche l'emporte (la voiture d'abord si le tutoriel la demande)
@@ -302,7 +305,7 @@ var BetonUI = (function () {
     return null;
   }
   function interact() {
-    if (!st || paused || st.rt.inside) return;
+    if (!st || paused || trajet.on || st.rt.inside) return;
     var c = context();
     if (!c) return;
     if (c.kind === 'car') { enterQueued = true; return; }
@@ -313,7 +316,29 @@ var BetonUI = (function () {
     if (c.kind === 'job') return openActivity(c.ac.id);
     if (c.kind === 'customs') return openCustoms();
     if (c.kind === 'friperie') return SC().ouvrirGarde(true);
+    if (c.kind === 'voyage') return partir(c.v);
     openPlace(c.place);
+  }
+
+  /* ================= voyages entre régions ================= */
+  function partir(v) {
+    var non = BetonVoyage.refus(st, v), go = function () { fail(act('voyage', { l: v.id, de: V.region().id })); }; if (non) return fail({ ok: false, why: non });
+    if (session.kind === 'solo') go(); else confirmBox(v.n + ' vers ' + v.dest.n, 'Tout le groupe voyage ensemble. On y va ?', 'Partir', go);
+  }
+  /* GPS vers un lieu d'une région : ailleurs, il vise l'accès qui y mène. */
+  function gpsVers(region, w) {
+    if (region === V.region().id) { act('waypoint', { w: w }); return true; }
+    var n = BetonRegions.fiche(region).n, l = BetonVoyage.vers(st, region); if (!l) { toast(w.label + ' : c’est à ' + n + '.', 'info'); return false; }
+    act('waypoint', { w: { x: l.ici.x, y: l.ici.y, label: l.n + ' vers ' + n } }); toast(w.label + ' : c’est à ' + n + '. GPS vers le départ.', 'info'); return true;
+  }
+  /* Écran de trajet : il couvre l'image tant que la nouvelle région n'est pas prête (G3.charge). Seul, la partie attend derrière. */
+  var trajet = { on: false, fin: 0 };
+  function ouvrirTrajet(dit, n) { trajet.on = true; trajet.fin = performance.now() + (dit ? 1700 : 300); $('tr-dit').textContent = dit || 'Chargement…'; $('tr-nom').textContent = n; $('tr-bar').style.width = '0%'; $('trajet').classList.add('la'); }
+  function enTrajet() {
+    var c = G3 && G3.charge ? G3.charge() : null, s = st || demo; if (!trajet.on && c != null) ouvrirTrajet('', BetonRegions.fiche(s.region || BetonRegions.DEFAUT).n);
+    if (!trajet.on) return false; $('tr-bar').style.width = Math.round((c == null ? 1 : c) * 100) + '%';
+    if (c == null && performance.now() > trajet.fin) { trajet.on = false; $('trajet').classList.remove('la'); }
+    return trajet.on;
   }
 
   /* Actions de jeu : en solo elles s'appliquent directement, en coop elles partent à l'hôte. */
@@ -335,7 +360,7 @@ var BetonUI = (function () {
   }
   try { new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},50)'], { type: 'text/javascript' }))).onmessage = relais; } catch (e) { setInterval(relais, 50); }
   Core.startLoop(function (dt) {
-    imageT = performance.now();
+    imageT = performance.now(); var route = enTrajet();
     if (mode === 'title') {
       if (SC()) SC().titre();
       demo.demoT += dt;
@@ -351,15 +376,15 @@ var BetonUI = (function () {
     if (locked() && (anyOverlay() || fOpen)) { captif = true; freeMouse(); }
     else if (captif && !anyOverlay() && !fOpen) { captif = false; if (en3D() && !isTouch) lockMouse(); } // fenêtre refermée : la souris reprend la caméra
     var allure = SC() && session.canPause ? SC().allure() : 1; dt *= allure; // plan de réussite au ralenti, K.O. et arrestation figés (seul)
-    if ((!paused || !session.canPause) && allure > 0) {
+    if ((!paused && !route || !session.canPause) && allure > 0) {
       var inp = buildInput(); inp.esquive = esquiveQueued; esquiveQueued = false;
-      if (paused) inp = { mx: 0, my: 0 };
+      if (paused || route) inp = { mx: 0, my: 0 };
       session.step(Math.min(dt, 0.1), inp);
       handleEvents(Core.drain(st));
     }
     if (!$('td').hidden && U3 && U3.actif()) { /* ville en pause : le plan de défense est dessiné par updateHudFast */ }
     else if (fOpen) drawFactory(dt);
-    else R.draw(st, paused && session.canPause ? 0 : dt);
+    else R.draw(st, (paused || route) && session.canPause ? 0 : dt);
     hudT -= dt;
     updateHudFast();
     if (hudT <= 0) { hudT = 0.12; updateHud(); }
@@ -367,7 +392,7 @@ var BetonUI = (function () {
     var pcS = myCar() ? st.rt.playerCar : null, ppS = V.playerPos(st), sonI = sonInfo;
     sonI.type = pcS ? pcS.type : null; sonI.skid = !!(pcS && pcS.skid); sonI.boost = !!(pcS && pcS.boost > 0); sonI.freine = !!(pcS && pcS.brk);
     sonI.nuit = Math.min(1, V.light(st.clock).dark / 0.55); sonI.pluie = st.weather ? X.weatherFx(st).rain || 0 : 0; sonI.x = ppS.x; sonI.y = ppS.y;
-    sonI.heli = !!st.rt.heli; sonI.para = !!st.player.para; sonI.alt = sonI.para ? 60 : pcS ? V.vol(pcS) : 0; sonI.gaz = pcS && V.CARS[pcS.type].vol ? (sonI.freine ? 0.25 : 0.75) : null; sonI.pause = paused; sonI.interieur = !!st.rt.inside || !!fOpen;
+    sonI.heli = !!st.rt.heli; sonI.para = !!st.player.para; sonI.alt = sonI.para ? 60 : pcS ? V.vol(pcS) : 0; sonI.gaz = pcS && V.CARS[pcS.type].vol ? (sonI.freine ? 0.25 : 0.75) : null; sonI.pause = paused || route; sonI.interieur = !!st.rt.inside || !!fOpen;
     sonI.st = st; sonI.usine = fOpen; sonI.td = !$('td').hidden; sonI.cap = en3D() ? G3.camera.yaw : -Math.PI / 2; // sons du monde : audio.js, partie 8 bis
     S.loops(paused ? 0 : A.stars(st), pcS ? pcS.v : 0, !paused && !!pcS && !fOpen, sonI);
   });
@@ -420,6 +445,7 @@ var BetonUI = (function () {
         case 'horn': S.play('horn'); break;
         case 'klaxon': { var kp = BetonVille.playerPos(st), kd = Math.hypot(d.x - kp.x, d.y - kp.y); if (kd < 620) S.play(kd < 300 ? 'horn' : 'klaxonloin', kd < 300 ? { type: 'berline', loin: kd / 500, vol: 0.6 } : null); break; } // un habitant s'impatiente
         case 'nowitness': if (st.tuto.done && Math.random() < 0.5) toast('Personne n’a rien vu…', 'info', 1800); break;
+        case 'voyage': closeAll(); if (SC()) SC().raccrocher(); mapView = { zoom: 1 }; ouvrirTrajet(d.dit, d.n); S.play('notif'); R.cam.init = false; break;
         case 'coop': toast(d.text, d.kind || 'info'); break;
         case 'storyStart': S.play('mission'); if (d.intro) talk(d.intro, d.n, null, d.id); break;
         case 'storyStep': flashBandeau(); S.play('checkpoint'); break; // le bandeau affiche déjà la consigne
@@ -994,7 +1020,7 @@ var BetonUI = (function () {
     if (a === 'accept') { r = act('accept', { i: +arg }); if (!fail(r)) closePhone(); }
     else if (a === 'abandon') act('abandon');
     else if (a === 'launder') { r = act('launder', { f: +arg }); if (r && r.ok === false) toast('Rien à blanchir.', 'bad'); else if (r && r.got) toast('Blanchi : +' + fmt(r.got) + ' propres', 'good'); }
-    else if (a === 'gps') { var d = V.propDef(arg); act('waypoint', { w: { x: d.door.x, y: d.door.y, label: d.name } }); toast('GPS : ' + d.name, 'info'); closePhone(); }
+    else if (a === 'gps') { var d = V.propDef(arg); if (V.propIci(arg)) toast('GPS : ' + d.name, 'info'); if (gpsVers(BetonRegions.regionDuLieu(arg), { x: d.door.x, y: d.door.y, label: d.name })) closePhone(); }
     else if (a === 'buy') { r = act('shop', { id: arg }); if (!fail(r)) { toast('Acheté !', 'good'); S.play('coin'); } }
     else if (a === 'cleargps') { act('waypoint', { w: null }); if (SC()) SC().taireFil(); }
     else if (a === 'guide') { OPTS.guide = OPTS.guide === false; saveOpts(); }
@@ -1012,7 +1038,7 @@ var BetonUI = (function () {
     else if (a === 'research') { r = act('research', { id: arg }); if (!fail(r)) S.play('research'); selNode = arg; }
     else if (a === 'node') selNode = arg;
     else if (a === 'story') { closePhone(); openStory(arg); return; }
-    else if (a === 'storygps') { var sp0 = X.pos(X.SM[arg].at); act('waypoint', { w: { x: sp0.x, y: sp0.y, label: X.SM[arg].n } }); toast('GPS : ' + X.CAST[X.SM[arg].who].n, 'info'); closePhone(); return; }
+    else if (a === 'storygps') { var sm0 = X.SM[arg], sp0 = X.pos(sm0.at) || {}; if (V.ici(sm0)) toast('GPS : ' + X.CAST[sm0.who].n, 'info'); if (gpsVers(sm0.region || BetonRegions.DEFAUT, { x: sp0.x, y: sp0.y, label: sm0.n })) closePhone(); return; }
     else if (a === 'storyabort') { confirmBox('Abandonner la mission ?', 'Tu pourras la relancer plus tard.', 'Abandonner', function () { act('storyAbort'); }); return; }
     else if (a === 'job') { closePhone(); openActivity(arg); return; }
     else if (a === 'jobgps') { var jp = X.pos(X.AM[arg].start); act('waypoint', { w: { x: jp.x, y: jp.y, label: X.AM[arg].n } }); closePhone(); return; }
@@ -1038,7 +1064,7 @@ var BetonUI = (function () {
   /* --- carte --- */
   var mapView = { zoom: 1 };
   function tabMap() {
-    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button>' + (V.city().ile ? '<button class="btn small ghost" data-act="mapile">Ville / Île</button>' : '') + '<button class="btn small ghost" data-act="turfmap">Territoires : ' + (mapView.turf ? 'oui' : 'non') + '</button></div><div class="legend">' + [['#FF3D8B', '!', 'Mission'], ['#5EF0FF', '⚑', 'Course'], ['#FF8A3D', 'P', 'Boulot'], ['#FF8A3D', '◢', 'Tremplin'], ['#FFB35C', '✈', 'Avion'], ['#3A86FF', '⚓', 'Bateau'], ['#FF9EC8', 'F', 'Vêtements'], ['#FFD23F', '€', 'À vendre'], ['#9C8FB8', '€', 'Plus tard'], ['#3DFFA2', '⌂', 'À toi'], ['#FF5470', '+', 'Soins'], ['#6CA8FF', '★', 'Police']].map(function (l) { return '<span><i style="background:' + l[0] + '">' + l[1] + '</i>' + l[2] + '</span>'; }).join('') + '</div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
+    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button>' + (V.city().ile ? '<button class="btn small ghost" data-act="mapile">Ville / Île</button>' : '') + '<button class="btn small ghost" data-act="turfmap">Territoires : ' + (mapView.turf ? 'oui' : 'non') + '</button></div><div class="legend">' + [['#FF3D8B', '!', 'Mission'], ['#5EF0FF', '⚑', 'Course'], ['#FF8A3D', 'P', 'Boulot'], ['#FF8A3D', '◢', 'Tremplin'], ['#FFB35C', '✈', 'Avion'], ['#3A86FF', '⚓', 'Bateau'], ['#FF9EC8', 'F', 'Vêtements'], ['#FFD23F', '€', 'À vendre'], ['#9C8FB8', '€', 'Plus tard'], ['#3DFFA2', '⌂', 'À toi'], ['#FF5470', '+', 'Soins'], ['#6CA8FF', '★', 'Police']].concat(BetonVoyage.acces(st).length ? [['#C9A2FF', '⇄', 'Départ']] : []).map(function (l) { return '<span><i style="background:' + l[0] + '">' + l[1] + '</i>' + l[2] + '</span>'; }).join('') + '</div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
   }
   function drawPhoneMap() {
     var cv = $('ph-map'); if (!cv) return;
@@ -1260,6 +1286,7 @@ var BetonUI = (function () {
         var s2 = X.storyState(st, m.id), ch = X.CAST[m.who];
         var badge = s2 === 'done' ? '<span class="ok">Réussie</span>' : s2 === 'active' ? '<span class="tag">En cours</span>' : s2 === 'level' ? '<small class="warn">Réputation ' + m.lvl + '</small>' : s2 === 'locked' ? '<small class="muted">Verrouillée</small>' : '';
         var btns = s2 === 'available' ? '<button class="btn small ghost" data-act="storygps" data-arg="' + m.id + '">GPS</button><button class="btn small" data-act="story" data-arg="' + m.id + '">Voir</button>' : '';
+        if (s2 === 'available' && !V.ici(m)) { badge = '<small class="muted">À ' + esc(BetonRegions.fiche(m.region || BetonRegions.DEFAUT).n) + '</small>'; btns = '<button class="btn small ghost" data-act="storygps" data-arg="' + m.id + '">GPS</button>'; }
         return '<div class="prop story-row ' + s2 + (nx && nx.id === m.id ? ' next' : '') + '"><div class="sr-l"><canvas data-face="' + m.who + '" width="64" height="64"></canvas><div><b>' + esc(m.n) + '</b><small>' + esc(ch.n) + (m.heist ? ' · CASSE' : m.prep ? ' · préparation' : '') + '</small></div></div><div class="pr">' + badge + btns + '</div></div>';
       }).join(''));
     });
@@ -1270,22 +1297,22 @@ var BetonUI = (function () {
   function tabActivities() {
     var h = '';
     if (st.job) { var jt = X.jobText(st); h += section('En cours', '<div class="card hot"><b>' + esc(jt.title) + '</b><p>' + esc(jt.text) + '</p><button class="btn small ghost" data-act="jobabort">Arrêter</button></div>'); }
-    h += section('Courses, petits boulots', X.ACTIVITIES.map(function (ac) {
+    h += section('Courses, petits boulots', X.activites().map(function (ac) {
       var lock = st.level < ac.lvl, best = st.side.best[ac.id];
       return '<div class="prop"><div><b>' + esc(ac.n) + ' ' + medalTxt(st.side.medals[ac.id]) + '</b><small>' + esc(ac.d) + '</small>' + (best ? '<small>Record : ' + scoreTxt(ac, best) + '</small>' : '') + (lock ? '<small class="warn">Réputation ' + ac.lvl + '</small>' : '') + '</div><div class="pr"><button class="btn small ghost" data-act="jobgps" data-arg="' + ac.id + '">GPS</button><button class="btn small" data-act="job" data-arg="' + ac.id + '"' + (lock || st.job ? ' disabled' : '') + '>Voir</button></div></div>';
     }).join(''));
-    h += section('Radars <small class="muted">bronze ' + BetonVie.SEUILS[0] + ' · argent ' + BetonVie.SEUILS[1] + ' · or ' + BetonVie.SEUILS[2] + ' km/h</small>', BetonVie.RADARS.map(function (r) {
+    if (V.a('radars')) h += section('Radars <small class="muted">bronze ' + BetonVie.SEUILS[0] + ' · argent ' + BetonVie.SEUILS[1] + ' · or ' + BetonVie.SEUILS[2] + ' km/h</small>', BetonVie.RADARS.map(function (r) {
       var v = st.vie.radars[r.i]; return '<div class="prop"><div><b>' + esc(r.n) + ' ' + medalTxt(BetonVie.medailleRadar(v || 0)) + '</b><small>' + (v ? 'Record : ' + v + ' km/h' : 'Jamais flashé') + '</small></div><div class="pr"><button class="btn small ghost" data-act="radargps" data-arg="' + r.i + '">GPS</button></div></div>';
     }).join(''));
-    if (typeof BetonLarge !== 'undefined' && st.large) {
+    if (V.a('large') && st.large) {
       var PL = BetonLarge.PALIERS; h += section('Tremplins <small class="muted">bronze ' + PL[0] + ' m · argent ' + PL[1] + ' m · or ' + PL[2] + ' m</small>', BetonLarge.RAMPES.map(function (r) {
         var v = st.large.sauts[r.id] || 0; return '<div class="prop"><div><b>' + esc(r.n) + ' ' + medalTxt([null, 'bronze', 'argent', 'or'][BetonLarge.medSaut(v)]) + '</b><small>' + (v ? 'Record : ' + BetonLarge.txtM(v) : 'Jamais sauté') + '</small></div><div class="pr"><button class="btn small ghost" data-act="rampegps" data-arg="' + r.i + '">GPS</button></div></div>';
       }).join(''));
       h += section('Île Bigorne', '<div class="card"><b>' + st.large.obj.length + '/5 bigornes d’or</b><small class="muted"> · ' + (st.large.martinet ? 'Martinet débloqué' : 'Martinet : réussis « Baptême de l’air » ou l’argent aux anneaux') + '</small></div>');
     }
-    var nr = st.vie.n.renc || 0; h += section('Rencontres de rue', '<div class="card"><b>' + nr + ' coup' + (nr > 1 ? 's' : '') + ' de main</b><p class="muted small">Voleurs, touristes perdus, ballons envolés… Quand la rue a besoin de toi, un bandeau violet apparaît. Rien d’obligatoire.</p></div>');
+    var nr = st.vie.n.renc || 0; if (V.a('rencontres')) h += section('Rencontres de rue', '<div class="card"><b>' + nr + ' coup' + (nr > 1 ? 's' : '') + ' de main</b><p class="muted small">Voleurs, touristes perdus, ballons envolés… Quand la rue a besoin de toi, un bandeau violet apparaît. Rien d’obligatoire.</p></div>');
     var g = st.side.gold.length;
-    h += section('Billets dorés', '<div class="card"><b>' + g + ' / 24 trouvés</b><div class="pbar"><i style="width:' + Math.round(g / 24 * 100) + '%"></i></div><p class="muted small">Des billets dorés sont cachés dans les recoins de la ville (trottoirs, parcs, quais). +500 € chacun, et une récompense secrète pour la collection complète.</p></div>');
+    if (V.a('billets')) h += section('Billets dorés', '<div class="card"><b>' + g + ' / 24 trouvés</b><div class="pbar"><i style="width:' + Math.round(g / 24 * 100) + '%"></i></div><p class="muted small">Des billets dorés sont cachés dans les recoins de la ville (trottoirs, parcs, quais). +500 € chacun, et une récompense secrète pour la collection complète.</p></div>');
     h += section('Radio', '<div class="row wrap">' + S.STATIONS.map(function (s2, i) { var on = S.radioInfo() && S.radioInfo().st.id === s2.id; return '<button class="btn small ' + (on ? '' : 'ghost') + '" data-act="radio" data-arg="' + i + '">' + esc(s2.n) + '</button>'; }).join('') + '<button class="btn small ghost" data-act="radio" data-arg="-1">Couper</button></div><p class="muted small">La radio joue en voiture. Touche R (PC) ou le bandeau radio pour changer de station.</p>');
     return h;
   }
@@ -1295,9 +1322,9 @@ var BetonUI = (function () {
     for (d in tu.d) if (tu.d[d].g === 'joueur') owned++;
     h += section('Bilan', '<div class="money-big"><div><i>Fortune nette</i><b>' + fmt(X.netWorth(st)) + '</b></div><div><i>Progression</i><b>' + X.completion(st) + ' %</b></div><div><i>Salaires</i><b>' + fmt(X.payroll(st)) + '/min</b></div><div><i>Racket</i><b>' + fmt(owned * 4 * 60) + '/min</b></div></div>');
     // territoires
-    var trows = Object.keys(tu.d).map(function (dn) {
+    var trows = Object.keys(tu.d).filter(function (dn) { return V.DISTRICTS[dn]; }).map(function (dn) {
       var o = tu.d[dn], gg = X.GANGS[o.g];
-      return '<div class="prop' + (o.g === 'joueur' ? ' own' : '') + '"><div><b><i class="gdot" style="background:' + gg.col + '"></i>' + esc(V.DISTRICTS[dn].n) + '</b><small>Contrôlé par : ' + esc(gg.n) + (o.g === 'joueur' ? ' · +10 % de ventes · 4 €/s' : '') + '</small></div><div class="pr">' + (o.g === 'joueur' ? '<span class="ok">À toi</span>' : '<button class="btn small" data-act="turf" data-arg="' + dn + '"' + (X.turfOpen(st) && !tu.war ? '' : ' disabled') + '>Attaquer</button>') + '</div></div>';
+      return '<div class="prop' + (o.g === 'joueur' ? ' own' : '') + '"><div><b><i class="gdot" style="background:' + gg.col + '"></i>' + esc(V.DISTRICTS[dn].n) + '</b><small>Contrôlé par : ' + esc(gg.n) + (o.g === 'joueur' ? ' · +10 % de ventes · 4 €/s' : '') + '</small></div><div class="pr">' + (o.g === 'joueur' ? '<span class="ok">À toi</span>' : '<button class="btn small" data-act="turf" data-arg="' + dn + '"' + (X.turfOpen(st) && !tu.war && V.a('territoires') ? '' : ' disabled') + '>Attaquer</button>') + '</div></div>';
     }).join('');
     h += section('Territoires', (X.turfOpen(st) ? '' : '<p class="warn small">Débloqué après « La Guerre des Docks » (acte II) ou à la réputation 9.</p>') + '<button class="btn small ghost" data-act="turfmap">Voir sur la carte</button>' + trows);
     // personnel
@@ -1307,7 +1334,7 @@ var BetonUI = (function () {
         var S2 = X.STAFF[k]; return o[k] ? '<button class="chip on" data-act="fire" data-arg="' + pid + ':' + k + '" title="Renvoyer">' + esc(S2.n) + ' <em>' + S2.pay + ' €/min</em> ✕</button>' : '<button class="chip" data-act="hire" data-arg="' + pid + ':' + k + '" title="' + esc(S2.d) + '">+ ' + esc(S2.n) + ' <em>' + fmt(S2.pay * 8) + '</em></button>';
       }).join('');
       var fu = X.facadeUpCost(st, pid);
-      return '<div class="card"><b>' + esc(def.name) + '</b> <small class="muted">' + esc(t.n) + (t.facade ? ' · niveau ' + (p.lv || 1) + ' · ' + (t.facade * X.facadeMul(st, pid)).toFixed(0) + ' €/s' : '') + '</small><div class="chips" style="margin-top:8px">' + chips + '</div>' + (fu != null ? '<div class="row" style="margin-top:8px"><span class="muted small">Rénover la façade (blanchit plus vite)</span><button class="btn small" data-act="facadeup" data-arg="' + pid + '">' + fmt(fu) + '</button></div>' : '') + '</div>';
+      return '<div class="card"><b>' + esc(def ? def.name : 'Bien d’une autre région') + '</b> <small class="muted">' + esc(t.n) + (t.facade ? ' · niveau ' + (p.lv || 1) + ' · ' + (t.facade * X.facadeMul(st, pid)).toFixed(0) + ' €/s' : '') + '</small><div class="chips" style="margin-top:8px">' + chips + '</div>' + (fu != null ? '<div class="row" style="margin-top:8px"><span class="muted small">Rénover la façade (blanchit plus vite)</span><button class="btn small" data-act="facadeup" data-arg="' + pid + '">' + fmt(fu) + '</button></div>' : '') + '</div>';
     }).join('');
     h += section('Personnel & façades', prow || '<p class="muted">Achète des propriétés pour embaucher (Gérant, Guetteur, Livreur, Vigile, Comptable).</p>');
     // villa
@@ -1433,10 +1460,11 @@ var BetonUI = (function () {
       '<p class="muted">Les propriétés s’achètent avec de l’argent <b>propre</b>. Tes usines rapportent de l’argent <b>sale</b> : blanchis-le via des commerces de façade ou en express.</p>' +
       '<div class="row wrap"><span>Blanchiment express (frais ' + Math.round(fee * 100) + ' %) :</span><button class="btn small" data-act="launder" data-arg="0.25">25 %</button><button class="btn small" data-act="launder" data-arg="0.5">50 %</button><button class="btn small" data-act="launder" data-arg="1">Tout</button></div>');
     var rows = '';
-    V.city().places.filter(function (p) { return E.PTYPES[p.type]; }).sort(function (a, b) { return (st.props[b.id] ? 1 : 0) - (st.props[a.id] ? 1 : 0) || E.PTYPES[a.type].price - E.PTYPES[b.type].price; }).forEach(function (p) {
+    var ailleurs = Object.keys(st.props).filter(function (id) { return !V.propIci(id); }).map(V.propDef).filter(Boolean); // biens possédés dans une autre région
+    V.city().places.concat(ailleurs).filter(function (p) { return E.PTYPES[p.type]; }).sort(function (a, b) { return (st.props[b.id] ? 1 : 0) - (st.props[a.id] ? 1 : 0) || E.PTYPES[a.type].price - E.PTYPES[b.type].price; }).forEach(function (p) {
       var t = E.PTYPES[p.type];
       var o = st.props[p.id], gs = t.grid ? E.gridSize(st, p.type) : null;
-      var line = '<div class="prop' + (o ? ' own' : '') + '"><div><b>' + esc(p.name) + '</b><small>' + esc(t.n) + ' · ' + esc(V.DISTRICTS[p.d].n) + (t.grid ? ' · grille ' + gs.w + '×' + gs.h : ' · ' + t.facade + ' €/s') + '</small>';
+      var line = '<div class="prop' + (o ? ' own' : '') + '"><div><b>' + esc(p.name) + '</b><small>' + esc(t.n) + ' · ' + esc(V.DISTRICTS[p.d].n) + (V.propIci(p.id) ? '' : ' · ' + esc(BetonRegions.fiche(BetonRegions.regionDuLieu(p.id)).n)) + (t.grid ? ' · grille ' + gs.w + '×' + gs.h : ' · ' + t.facade + ' €/s') + '</small>';
       if (o) line += o.grid ? '<small>Chaleur ' + heatBar(o.heat) + ' · ventes ' + fmt(o.earned || 0) + '</small>' : '<small>Blanchi : ' + fmt(o.earned || 0) + '</small>';
       line += '</div><div class="pr">' + (o ? '<span class="ok">À toi</span>' : '<span class="price">' + fmt(E.propPrice(st, p.id)) + '</span>' + (t.lvl > st.level ? '<small>Réputation ' + t.lvl + '</small>' : '')) + '<button class="btn small ghost" data-act="gps" data-arg="' + p.id + '">GPS</button></div></div>';
       rows += line;

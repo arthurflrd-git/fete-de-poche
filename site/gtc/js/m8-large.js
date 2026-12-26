@@ -125,7 +125,7 @@ var BetonLarge = (function () {
       for (var j = Math.floor((r.y - e) / T); j <= Math.floor((r.y + e) / T); j++) for (var i = Math.floor((r.x - e) / T); i <= Math.floor((r.x + e) / T); i++) CASES[i + j * 4096] = r;
     });
   }
-  function rampeProche(x, y) { return CASES[Math.floor(x / T) + Math.floor(y / T) * 4096] || null; }
+  function rampeProche(x, y) { return ICI && CASES[Math.floor(x / T) + Math.floor(y / T) * 4096] || null; } // tremplins de Port-Lagune seulement
   function dessus(r, x, y, b) { var u = (x - r.x) * r.c + (y - r.y) * r.s, w = -(x - r.x) * r.s + (y - r.y) * r.c; return abs(u) <= r.l / 2 + (b || 0) && abs(w) <= r.w / 2 + (b || 0) ? u : null; }
   /* Hauteur ajoutée par un tremplin en (x, y). */
   function hRampe(x, y) { var r = rampeProche(x, y); if (!r) return 0; var u = dessus(r, x, y); return u == null ? 0 : r.h * (u / r.l + 0.5); }
@@ -133,13 +133,14 @@ var BetonLarge = (function () {
   /* Sol affiché : route 0, trottoir 1,6, mer −7, relief de l'île, tremplins. */
   function sol(x, y) {
     var t = V.tileAt(x, y); if (t === WATER) return MER;
-    return (x > X0 * T ? relief(x, y) : t === ROAD ? 0 : 1.6) + hRampe(x, y);
+    return (ICI && x > X0 * T ? relief(x, y) : t === ROAD ? 0 : 1.6) + hRampe(x, y);
   }
   /* Sommet du bâtiment à cet endroit (0 : rien) — mêmes hauteurs que la 3D. */
-  var HV = null;
+  var HV = null, ICI = V.a('large'); // ICI : l'île et les tremplins existent dans la région en cours
+  BetonRegions.sur(function () { HV = null; ICI = V.a('large'); });
   function hBat(b) { return b.landmark ? 760 : b.kind === 'tower' ? b.z * 2.1 : b.kind === 'shop' ? b.z * 1.5 : b.z; }
   function toitT(tx, ty) {
-    if (tx < 0 || ty < 0 || tx >= V.W || ty >= V.H) { tx -= X0; ty -= Y0; return tx < 0 || ty < 0 || tx >= N || ty >= N ? 0 : HB[ty * N + tx]; }
+    if (tx < 0 || ty < 0 || tx >= V.W || ty >= V.H) { if (!ICI) return 0; tx -= X0; ty -= Y0; return tx < 0 || ty < 0 || tx >= N || ty >= N ? 0 : HB[ty * N + tx]; }
     if (!HV) { HV = new Float32Array(V.W * V.H); V.city().blds.forEach(function (b) { for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) HV[y * V.W + x] = hBat(b); }); }
     return HV[ty * V.W + tx];
   }
@@ -218,8 +219,8 @@ var BetonLarge = (function () {
     var C = V.CARS[c.type], mm = V.carMods(st, c), vmax = C.v * mm.v, bas = !!input.hb || !input.abs && thr < -0.75, haut = !!input.nitro, fx = cos(c.a), fy = sin(c.a), ml = hyp(input.mx || 0, input.my || 0);
     if (input.abs) { steer = ml > 0.15 ? borne(V.angDiff(Math.atan2(input.my, input.mx), c.a) * 1.4, -1, 1) : 0; thr = ml > 0.15 ? ml : 0; }
     // bords de la carte : le vent ramène doucement vers le large
-    var x1 = (V.W + ILE.mer - 7) * T, x0 = -29 * T, y1 = (V.H + 29) * T, dehors = c.x > x1 || c.x < x0 || c.y > y1 || c.y < x0;
-    if (dehors) { steer = borne(V.angDiff(Math.atan2(V.H * T / 2 - c.y, (V.W + 20) * T / 2 - c.x), c.a) * 1.6, -1, 1); if (!c.vent) dire(st, { text: 'Le vent te ramène vers Port-Lagune.', son: 'nav' }); c.vent = 1; } else c.vent = 0;
+    var x1 = (V.W + (ICI ? ILE.mer : 36) - 7) * T, x0 = -29 * T, y1 = (V.H + 29) * T, dehors = c.x > x1 || c.x < x0 || c.y > y1 || c.y < x0;
+    if (dehors) { steer = borne(V.angDiff(Math.atan2(V.H * T / 2 - c.y, (V.W + 20) * T / 2 - c.x), c.a) * 1.6, -1, 1); if (!c.vent) dire(st, { text: 'Le vent te ramène vers ' + V.region().n + '.', son: 'nav' }); c.vent = 1; } else c.vent = 0;
     // vitesse : lâcher le joystick suffit pour voler droit
     var but = vmax * (thr > 0.05 ? 0.74 + 0.26 * min(1, thr) : thr < -0.05 ? 0.58 : 0.8); if (bas) but = min(but, vmax * 0.72);
     c.v += (but - c.v) * min(1, dt * 1.1); c.vol = (c.vol || 0) + (steer - (c.vol || 0)) * min(1, dt * 4.5);
@@ -530,7 +531,7 @@ var BetonLarge = (function () {
   function stepMe(st, dt) {
     if (!st.large) afterLoad(st); ILE.direct = false; var L = st.large, c = piloteVol(st), pl = st.player, i, q, x, y;
     if (c && pl.aile !== c.id) { pl.aile = c.id; if ((L.vols || 0) < 3) dire(st, { k: 'aide', text: 'Gaz à fond : tu décolles tout seul. Frein : descendre. Relâche : tu voles droit.', son: 'nav' }); } else if (!c) pl.aile = 0;
-    if (st.rt.inside) return; x = c ? c.x : pl.x; y = c ? c.y : pl.y; if (st.player.car && st.rt.playerCar) { x = st.rt.playerCar.x; y = st.rt.playerCar.y; }
+    if (st.rt.inside || !ICI) return; x = c ? c.x : pl.x; y = c ? c.y : pl.y; if (st.player.car && st.rt.playerCar) { x = st.rt.playerCar.x; y = st.rt.playerCar.y; }
     if (x < X0 * T - 60) return; var h = c ? V.vol(c) : pl.para ? 99 : 0; if (h > 60) return;
     for (i = 0; i < OBJETS.length; i++) if (L.obj.indexOf(i) < 0) { q = OBJETS[i]; if (abs(q.x - x) < 34 && abs(q.y - y) < 34) {
       L.obj.push(i); st.money.propre += 800; E.addXP(st, 80); var tous = L.obj.length === OBJETS.length; if (tous) st.money.propre += 15000;

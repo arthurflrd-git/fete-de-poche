@@ -219,7 +219,8 @@ var BetonEmpire = (function () {
     if (ref === 'drop') return a && a.drop ? a.drop : null;
     if (typeof ref === 'string') ref = { place: ref };
     var c = V.city(), i, o = ref.off || [0, 0];
-    if (ref.place) { var d = V.propDef(ref.place); return { x: d.door.x + o[0], y: d.door.y + o[1] }; }
+    if (ref.place) { if (!V.propIci(ref.place)) return null; var d = V.propDef(ref.place); // lieu d'une autre région : pas de position ici
+      return { x: d.door.x + o[0], y: d.door.y + o[1] }; }
     if (ref.pk) { for (i = 0; i < c.parking.length; i++) if (c.parking[i].id === 'pk_' + ref.pk) return { x: c.parking[i].x + o[0], y: c.parking[i].y + o[1], a: c.parking[i].a }; }
     if (ref.dock) { for (i = 0; i < c.docks.length; i++) if (c.docks[i].id === ref.dock) return { x: c.docks[i].x + o[0], y: c.docks[i].y + o[1], a: c.docks[i].a }; }
     if (ref.node) return { x: V.nodeXY(ref.node[0]), y: V.nodeXY(ref.node[1]) };
@@ -285,10 +286,13 @@ var BetonEmpire = (function () {
     return 'available';
   }
   function nextStory(st) { for (var i = 0; i < STORY.length; i++) { var s = storyState(st, STORY[i].id); if (s === 'available' || s === 'level' || s === 'active') return STORY[i]; } return null; }
-  function availableStories(st) { return STORY.filter(function (m) { return storyState(st, m.id) === 'available'; }); }
+  /* Missions et activités : region: '…' dans leur fiche dit où elles se jouent (rien = Port-Lagune). */
+  function activites() { return ACTIVITIES.filter(V.ici); }
+  function availableStories(st) { return STORY.filter(function (m) { return V.ici(m) && storyState(st, m.id) === 'available'; }); }
   function stepsOf(m, a) { return m.approaches ? m.approaches[a.app].steps : m.steps; }
   function storyStart(st, id, app, reprise) {
     var m = SM[id]; if (!m) return { ok: false, why: 'Mission inconnue' };
+    if (!V.ici(m)) return { ok: false, why: 'Cette mission t\u2019attend à ' + BetonRegions.fiche(m.region || BetonRegions.DEFAUT).n };
     var s = storyState(st, id);
     if (s === 'done') return { ok: false, why: 'Déjà réussie' };
     if (s === 'locked') return { ok: false, why: 'Termine d\u2019abord les missions précédentes' };
@@ -570,8 +574,9 @@ var BetonEmpire = (function () {
 
   /* ================= activités (personnelles) ================= */
   function raceCps(act) {
-    if (act.boat) {
-      var W = V.W, H = V.H, d = pos({ dock: 'dk_est' });
+    if (act.cps && act.cps[0] && act.cps[0].x != null) return act.cps.map(function (q) { return { x: q.x, y: q.y }; }); // points exacts, en mer par exemple
+    if (act.boat) { // tour de la ville, départ d'un ponton à l'est
+      var W = V.W, H = V.H, d = pos(act.start);
       return [{ x: (W + 8) * T, y: (H + 8) * T }, { x: -8 * T, y: (H + 8) * T }, { x: -8 * T, y: -8 * T }, { x: (W + 8) * T, y: -8 * T }, { x: d.x + 60, y: d.y }];
     }
     return act.cps.map(function (n) { return { x: V.nodeXY(n[0]), y: V.nodeXY(n[1]) }; });
@@ -581,6 +586,8 @@ var BetonEmpire = (function () {
   function jobStart(st, id) {
     var act = AM[id]; if (!act) return { ok: false, why: 'Activité inconnue' };
     if (st.job) return { ok: false, why: 'Termine d\u2019abord ton activité en cours' };
+    if (!V.ici(act)) return { ok: false, why: 'Cette activité t\u2019attend à ' + BetonRegions.fiche(act.region || BetonRegions.DEFAUT).n };
+    if (act.k === 'radars' && !V.a('radars') || /^(anneaux|largage|tourile)$/.test(act.k) && !V.a('large')) return { ok: false, why: 'Cette activité n\u2019existe qu\u2019à ' + BetonRegions.fiche(BetonRegions.DEFAUT).n };
     if (st.level < act.lvl) return { ok: false, why: 'Réputation ' + act.lvl + ' requise' };
     var pc = st.rt.playerCar, car = st.player.car && pc, isBoat = car && V.CARS[pc.type].boat;
     var j = { k: act.k, id: id, t: 0, n: 0, earned: 0 };
@@ -618,13 +625,14 @@ var BetonEmpire = (function () {
     j.tgt = { x: Math.round(p.x), y: Math.round(p.y) }; j.time = Math.round(d / 135 + 14); j.t = 0;
   }
   function ringPoint(st, x, y, dmin, dmax) {
+    var b = null, be = 1e9, e;
     for (var k = 0; k < 60; k++) {
       var bx = Math.floor(R(st) * V.NB), by = Math.floor(R(st) * V.NB);
-      if (bx === 7 && by >= 6 || bx === 6 && by === 7) continue;
+      if (V.bassin(bx, by)) continue;
       var p = V.ringPos(bx, by, R(st) * 44 * T), d = Math.hypot(p.x - x, p.y - y);
-      if (d >= dmin && d <= dmax) return p;
+      if (d >= dmin && d <= dmax) return p; e = d < dmin ? dmin - d : d - dmax; if (e < be) { be = e; b = p; }
     }
-    return V.ringPos(3, 3, 10);
+    return V.ici() || !b ? V.ringPos(Math.min(3, V.NB - 1), Math.min(3, V.NB - 1), 10) : b; // ailleurs : l'essai le moins loin du compte
   }
   function jobEnd(st, ok, why) {
     var j = st.job; if (!j) return;
@@ -728,11 +736,12 @@ var BetonEmpire = (function () {
   /* ================= billets dorés ================= */
   var GOLD = null;
   function goldSpots() {
+    if (!V.a('billets')) return [];
     if (GOLD) return GOLD;
     var r = Core.makeRng(4242), out = [], used = {};
     while (out.length < 24) {
       var bx = Math.floor(r() * V.NB), by = Math.floor(r() * V.NB), k = bx + ',' + by;
-      if (bx === 7 && by >= 6 || bx === 6 && by === 7) continue;
+      if (V.bassin(bx, by)) continue;
       if ((used[k] || 0) >= 1 && out.length < 40) { if (r() < 0.8) continue; }
       used[k] = (used[k] || 0) + 1;
       var p = V.ringPos(bx, by, r() * 44 * T);
@@ -968,6 +977,7 @@ var BetonEmpire = (function () {
   function turfOpen(st) { return !!st.story.flags.turf || st.level >= 9; }
   function turfStart(st, d) {
     var t = st.turf; if (!t.d[d]) return { ok: false, why: '?' };
+    if (!V.a('territoires')) return { ok: false, why: 'Ce quartier est dans une autre région' };
     if (!turfOpen(st)) return { ok: false, why: 'Termine « La Guerre des Docks » (ou réputation 9)' };
     if (t.d[d].g === 'joueur') return { ok: false, why: 'Ce quartier est déjà à toi' };
     if (t.war) return { ok: false, why: 'Une guerre est déjà en cours' };
@@ -990,6 +1000,7 @@ var BetonEmpire = (function () {
     // revenus du racket
     var owned = 0; for (d in t.d) if (t.d[d].g === 'joueur') owned++;
     if (owned) st.money.sale += owned * 4 * dt;
+    if (!V.a('territoires')) return; // joueur ailleurs : le racket rapporte, la guerre attend
     if (w) {
       p = turfPoint(w.d);
       if (st.stats.busted + st.stats.ko > (rt.turfBK != null ? rt.turfBK : (rt.turfBK = st.stats.busted + st.stats.ko))) { rt.turfBK = null; turfEnd(st, w); t.war = null; emit(st, 'turfFail', { n: V.DISTRICTS[w.d].n }); return; }
@@ -1255,7 +1266,7 @@ var BetonEmpire = (function () {
     CAST: CAST, ACTS: ACTS, STORY: STORY, SM: SM, ACTIVITIES: ACTIVITIES, AM: AM, PAINTS: PAINTS, UPGRADES: UPGRADES, STAFF: STAFF, DECOR: DECOR,
     SYMS: SYMS, GANGS: GANGS, WEATHER: WEATHER, TOWERS: TOWERS, COPS: COPS, WAVES: WAVES, TDW: TDW, TDH: TDH, TD_PATHS: TD_PATHS,
     init: init, afterLoad: afterLoad, step: step, stepMe: stepMe, stepSlow: stepSlow, action: action, pos: pos,
-    storyState: storyState, storyStart: storyStart, storyAbort: storyAbort, storyText: storyText, nextStory: nextStory, availableStories: availableStories, stepsOf: stepsOf,
+    storyState: storyState, storyStart: storyStart, storyAbort: storyAbort, storyText: storyText, nextStory: nextStory, availableStories: availableStories, activites: activites, stepsOf: stepsOf,
     jobStart: jobStart, jobAbort: jobAbort, jobText: jobText, raceCps: raceCps, medals: medals, goldSpots: goldSpots,
     customsOpen: customsOpen, paint: paint, upgradeCar: upgradeCar, upgradeCost: upgradeCost, repairCar: repairCar, garageStore: garageStore, garageCall: garageCall, garageSell: garageSell,
     hire: hire, fire: fire, payroll: payroll, staffOf: staffOf, propMods: propMods, facadeMul: facadeMul, raidChance: raidChance, facadeUp: facadeUp, facadeUpCost: facadeUpCost,

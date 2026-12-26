@@ -570,7 +570,7 @@ var BetonAction = (function () {
     st.stats.busted++;
     failMission(st, 'Arrêté : contrat perdu.');
     clearPolice(st);
-    var d = V().propDef('police');
+    var d = V().lieu('police');
     V().teleport(st, d.door.x, d.door.y + 10);
     st.player.hp = Math.max(st.player.hp, 50);
     BetonCore.emit(st, 'busted', { fee: paid });
@@ -580,10 +580,10 @@ var BetonAction = (function () {
     st.stats.ko++;
     failMission(st, 'K.O. : contrat perdu.');
     clearPolice(st);
-    var pp = { x: st.player.x, y: st.player.y }, spot = V().propDef('hopital'), bd = 1e9;
+    var pp = { x: st.player.x, y: st.player.y }, spot = V().lieu('hopital', st.player.x, st.player.y), bd = 1e9;
     for (var pid in st.props) {
       var t = BetonEco.PTYPES[st.props[pid].type];
-      if (t && t.safe) { var d = V().propDef(pid), dd = Math.hypot(d.door.x - pp.x, d.door.y - pp.y); if (dd < bd) { bd = dd; spot = d; } }
+      if (t && t.safe && V().propIci(pid)) { var d = V().propDef(pid), dd = Math.hypot(d.door.x - pp.x, d.door.y - pp.y); if (dd < bd) { bd = dd; spot = d; } }
     }
     V().teleport(st, spot.door.x, spot.door.y + 10);
     st.player.hp = BetonEco.maxHp(st); st.player.armor = 0; st.player.grace = 3;
@@ -616,7 +616,7 @@ var BetonAction = (function () {
       st.raidCd = 10;
       for (var pid in st.props) {
         var p = st.props[pid];
-        if (!p.grid || p.heat < 75) continue;
+        if (!p.grid || p.heat < 75 || !V().propIci(pid)) continue; // pas de descente dans une région où le joueur n'est pas
         if (BetonCore.rnd(st) < 0.3 * (p.heat >= 90 ? 2 : 1) * (typeof BetonEmpire !== 'undefined' ? BetonEmpire.raidChance(st, pid) : 1)) {
           var d = V().propDef(pid);
           st.raid = { pid: pid, t: 90, spawned: false, name: d.name };
@@ -628,7 +628,7 @@ var BetonAction = (function () {
     var r = st.raid; if (!r) return;
     if (r.td) return; // défense en mode « plan de bataille » : gérée par le module empire
     var def = V().propDef(r.pid), pp = V().playerPos(st);
-    if (!st.props[r.pid]) { st.raid = null; return; }
+    if (!st.props[r.pid] || !V().propIci(r.pid)) { st.raid = null; return; }
     r.t -= dt;
     var near = Math.hypot(def.door.x - pp.x, def.door.y - pp.y) < 320 && !enHaut(st) || rt.inside === r.pid;
     if (near && !r.spawned) {
@@ -673,17 +673,19 @@ var BetonAction = (function () {
     var NB = V().NB;
     for (var i = 0; i < 40; i++) {
       var bx = BetonCore.rint(st, 0, NB - 1), by = BetonCore.rint(st, 0, NB - 1);
-      if (bx === 7 && by >= 6 || bx === 6 && by === 7) continue;
+      if (V().bassin(bx, by)) continue;
       var p = V().ringPos(bx, by, BetonCore.rnd(st) * 44 * V().T), d = Math.hypot(p.x - fx, p.y - fy);
       if (d >= dmin && d <= dmax) return { x: p.x, y: p.y };
     }
-    return { x: fx + dmin, y: fy };
+    if (V().ici()) return { x: fx + dmin, y: fy };
+    var o = V().aTerre(fx + dmin < (V().W - 2) * V().T ? fx + dmin : fx - dmin, fy); return { x: o.x, y: o.y };
   }
   function genOffers(st) {
     var M = st.missions, pp = { x: st.player.x, y: st.player.y }, mul = (1 + st.level * 0.12) * (1 + (BetonEco.mods(st).contract || 0));
     var types = ['livraison', 'braquage', 'convoyage'], offers = [];
-    var shops = V().city().places.filter(function (p) { return p.type === 'shop'; });
+    var L = V().city().places, shops = L.filter(function (p) { return p.type === 'shop'; }), drop = L.filter(function (p) { return p.type === 'drop'; })[0];
     for (var i = 0; i < 3; i++) {
+      if (types[i] === 'braquage' && !shops.length || types[i] === 'convoyage' && !drop) continue; // région sans commerce ou sans garage
       var t = types[i], o = { type: t, id: st.t + ':' + i };
       if (t === 'livraison') {
         var a = randomPoint(st, pp.x, pp.y, 400, 1400), b = randomPoint(st, a.x, a.y, 1000, 2300), d = Math.hypot(b.x - a.x, b.y - a.y);
@@ -694,7 +696,7 @@ var BetonAction = (function () {
         o.shop = s.id; o.a = { x: s.door.x, y: s.door.y }; o.reward = Math.round(1200 * mul / 10) * 10; o.lvl = 2;
         o.title = s.name; o.txt = 'Butin ≈ ' + BetonCore.fmt(o.reward) + ' · 2 étoiles garanties';
       } else {
-        var c = randomPoint(st, pp.x, pp.y, 600, 1500), drop = V().propDef('garageport');
+        var c = randomPoint(st, pp.x, pp.y, 600, 1500);
         o.a = c; o.b = { x: drop.door.x, y: drop.door.y }; o.car = BetonCore.rnd(st) < 0.5 ? 'sport' : 'luxe';
         o.reward = Math.round(2200 * mul / 10) * 10;
         o.title = V().CARS[o.car].n + ' à « emprunter »'; o.txt = 'Payé selon l\u2019état de la voiture';

@@ -105,6 +105,7 @@ var BetonScene = (function () {
   /* La friperie « Mouette chic » : un étal contre le pignon d’un hangar des docks, à deux rues du départ. */
   var bout = null;
   function boutique() {
+    if (!V.a('friperie')) return null; // elle est à Port-Lagune
     if (bout) return bout; var c = V.city(), b = null, bd = 1e9;
     c.blds.forEach(function (q) { if (q.place || q.kind !== 'hangar' || q.x * T < c.spawn.x) return; var x = q.x * T, y = (q.y + q.h / 2) * T, d = Math.hypot(x - c.spawn.x, y - c.spawn.y); if (d < bd && V.tileAt(x - 16, y) !== V.BUILD) { bd = d; b = q; } });
     var m = b || c.blds[0]; return (bout = { id: 'friperie', n: 'Friperie Mouette chic', x: m.x * T - 21, y: (m.y + m.h / 2) * T, a: Math.PI });

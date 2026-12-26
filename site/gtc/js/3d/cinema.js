@@ -217,8 +217,8 @@ GTC3D.parties.cinema = function (ctx) {
 
   /* ================= étal de la friperie =================
    * Deux objets seulement : le stand (couleurs par sommet) et ses deux panneaux peints. */
-  (function () {
-    if (typeof BetonScene === 'undefined') return; var b = BetonScene.boutique(), pos = [], nor = [], col = [], g = new THREE.Group(), c = new THREE.Color(), i, m4 = new THREE.Matrix4(), eu = new THREE.Euler();
+  function etal() {
+    var b = typeof BetonScene !== 'undefined' && BetonScene.boutique(); if (!b) return null; var pos = [], nor = [], col = [], g = new THREE.Group(), c = new THREE.Color(), i, m4 = new THREE.Matrix4(), eu = new THREE.Euler();
     function bloc(geo, x, h, z, teinte, rx, rz) { // x : vers la rue, z : le long du mur
       geo = geo.toNonIndexed(); eu.set(rx || 0, 0, rz || 0); m4.makeRotationFromEuler(eu); m4.setPosition(x, h, z); geo.applyMatrix4(m4); c.set(teinte).convertSRGBToLinear(); var p = geo.attributes.position.array, n = geo.attributes.normal.array, k; for (k = 0; k < p.length; k++) { pos.push(p[k]); nor.push(n[k]); } for (k = 0; k < p.length / 3; k++) col.push(c.r, c.g, c.b);
     }
@@ -234,8 +234,10 @@ GTC3D.parties.cinema = function (ctx) {
     var cv = document.createElement('canvas'), x; cv.width = 512; cv.height = 96; x = cv.getContext('2d'); function peindre() { x.fillStyle = '#23405a'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#d9b46a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 84); x.fillStyle = '#f0dfb8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '46px Bungee, sans-serif'; x.fillText('MOUETTE CHIC', 256, 52, 470); }
     peindre(); var tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4; if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { peindre(); tx.needsUpdate = true; });
     var ens = new THREE.Mesh(new THREE.PlaneGeometry(34, 6.4), new THREE.MeshLambertMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.3 })); ens.position.set(4.4, 27.4, 0); ens.rotation.y = PI / 2; g.add(ens);
-    g.position.set(b.x - Math.cos(b.a) * RECUL_ETAL, sol(b.x, b.y), b.y - Math.sin(b.a) * RECUL_ETAL); g.rotation.y = -b.a; ctx.scene.add(g); g.updateMatrixWorld(true); g.matrixAutoUpdate = false;
-  })();
+    g.position.set(b.x - Math.cos(b.a) * RECUL_ETAL, sol(b.x, b.y), b.y - Math.sin(b.a) * RECUL_ETAL); g.rotation.y = -b.a; ctx.scene.add(g); g.updateMatrixWorld(true); g.matrixAutoUpdate = false; return g;
+  }
+  var etalage = etal();
+  function region() { if (mode) finir(true); titres = null; AIR = null; dehors.ok = false; if (etalage) ctx.liberer(etalage); etalage = etal(); }
 
   /* ================= conduite ================= */
   function pret() { return G.is3D(); }
@@ -263,5 +265,5 @@ GTC3D.parties.cinema = function (ctx) {
     tourner: function (dx) { E.v = dx * 0.55; E.a += dx * 0.012; E.tenir = 1.6; }, zone: function (z) { E.zone = z; }, poser: function (p) { A.pose = p; }, appareil: A,
     _a: function (a) { E.a = a; E.v = 0; }, calmer: function (v) { calme = !!v; }, coupe: function (f) { surCoupe = f; }, acteurs: function () { return F.acteurs; }, plan: function () { return ip; }
   };
-  return { maj: maj };
+  return { maj: maj, region: region };
 };

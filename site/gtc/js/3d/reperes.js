@@ -246,7 +246,12 @@ GTC3D.parties.reperes = function (ctx) {
   function barre(x, y, w, p) { g.fillStyle = 'rgba(22,15,36,.88)'; rond(x - w / 2, y - 4.5, w, 9, 4.5); g.fill(); g.fillStyle = p > 0.4 ? VERT : ROUGE; if (p > 0.02) { rond(x - w / 2 + 2, y - 2.5, Math.max(5, (w - 4) * Math.min(1, p)), 5, 2.5); g.fill(); } }
 
   /* ---------- lieux ---------- */
-  var lieux = ville.places.map(function (p) { return { p: p, f: fiche(), h: sol2(p.door.x, p.door.y) }; }), docks = ville.docks.map(function (d) { return { d: d, f: fiche() }; });
+  var lieux, docks, departs; // departs : accès aux autres régions
+  function relever() {
+    lieux = ville.places.map(function (p) { return { p: p, f: fiche(), h: sol2(p.door.x, p.door.y) }; }); docks = ville.docks.map(function (d) { return { d: d, f: fiche() }; });
+    departs = typeof BetonRegions !== 'undefined' ? BetonRegions.liens(V.region().id).map(function (l) { return { l: l, f: fiche() }; }) : [];
+  }
+  relever();
   var FRIPE = fiche(), fBut = fiche(), fConv = fiche(), fRaid = fiche(), fFuite = fiche(), fAllie = fiche(), fPorte = fiche(), fZone = fiche(), fVigie = fiche(), fVip = fiche(), fRenc = fiche(), fRadars = [];
   function loin(x, y) { return hyp(x - vue.x, y - vue.y); }
   function lieu(x, y, col, r, H1, a, ph) { var d = loin(x, y); if (d > 1100) return; var f = 1 - borne((d - 700) / 400, 0, 1); sol(0, x, y, r, col, 0.85 * f * a, ph); colonne(x, y, r * 0.55, H1, col, 0.55 * f * a); }
@@ -262,7 +267,8 @@ GTC3D.parties.reperes = function (ctx) {
       if (!col) continue;
       lieu(p.door.x, p.door.y, col, 20, 42, 0.9, i * 0.37); if (d < PORTEE) epingle(l.f, p.door.x, p.door.y, 33, col, ic, i, false, 0.92);
     }
-    if (typeof BetonScene !== 'undefined') { var fr = BetonScene.boutique(), df = loin(fr.x, fr.y); if (df < 1100) { lieu(fr.x, fr.y, '#FF9EC8', 20, 42, 0.9, 0.6); if (df < PORTEE) epingle(FRIPE, fr.x, fr.y, 33, '#FF9EC8', 'F', 60, false, 0.92); } }
+    for (i = 0; i < departs.length; i++) { var q = departs[i].l.ici, dq = loin(q.x, q.y); if (dq > 1100) continue; lieu(q.x, q.y, '#C9A2FF', 34, 150, 1, i * 0.3); if (dq < PORTEE) epingle(departs[i].f, q.x, q.y, 42, '#C9A2FF', '⇄', 90 + i, false, 1.15); }
+    var fr = typeof BetonScene !== 'undefined' && BetonScene.boutique(); if (fr) { var df = loin(fr.x, fr.y); if (df < 1100) { lieu(fr.x, fr.y, '#FF9EC8', 20, 42, 0.9, 0.6); if (df < PORTEE) epingle(FRIPE, fr.x, fr.y, 33, '#FF9EC8', 'F', 60, false, 0.92); } }
     if (X && st.story) for (i = 0; i < docks.length; i++) { var k = docks[i].d, dd = loin(k.x, k.y); if (dd > 1100) continue; lieu(k.x, k.y, '#3A86FF', 24, 46, 0.9, i * 0.4); if (dd < PORTEE) epingle(docks[i].f, k.x, k.y, 30, '#3A86FF', 'ancre', 40 + i, false, 0.92); }
   }
 
@@ -307,7 +313,7 @@ GTC3D.parties.reperes = function (ctx) {
       for (i = 0; i < dispo.length; i++) { var m = dispo[i], q = cache[m.id] || (cache[m.id] = X.pos(m.at)), ch = X.CAST[m.who]; if (!fDispo[i]) fDispo[i] = fiche(); if (!ch.ini) ch.ini = initiale(ch.n); lieu(q.x, q.y, ch.col, 28, 130, 1, i * 0.3); if (loin(q.x, q.y) < PORTEE) epingle(fDispo[i], q.x, q.y, 40, ch.col, ch.ini, 150 + i, false, 1.2); }
     }
     if (!j) {
-      if (!acts) acts = X.ACTIVITIES.map(function (ac) { var p = X.pos(ac.start), me = METIER[ac.k] || METIER0; fActs.push(fiche()); return { x: p.x + 18, y: p.y, lvl: ac.lvl, col: me[0], ic: me[1] }; });
+      if (!acts) acts = X.activites().map(function (ac) { var p = X.pos(ac.start), me = METIER[ac.k] || METIER0; fActs.push(fiche()); return { x: p.x + 18, y: p.y, lvl: ac.lvl, col: me[0], ic: me[1] }; });
       for (i = 0; i < acts.length; i++) { var ac = acts[i]; if (st.level < ac.lvl) continue; lieu(ac.x, ac.y, ac.col, 24, 80, 0.95, i * 0.21); if (loin(ac.x, ac.y) < PORTEE) epingle(fActs[i], ac.x, ac.y, 34, ac.col, ac.ic, 100 + i, false, 1); }
     }
     if (course) {
@@ -322,7 +328,7 @@ GTC3D.parties.reperes = function (ctx) {
     if (z) { var tp = cache['t' + z.d] || (cache['t' + z.d] = X.turfPoint(z.d)), zc = tu.war ? ROSE : ROUGE; colonne(tp.x, tp.y, 380, 46, zc, 0.85, 1, 26); sol(4, tp.x, tp.y, 386, zc, 0.95, 6.366, 0, 2.5); epingle(fZone, tp.x, tp.y, 40, zc, 'duel', 192, true, 1.15); }
     var re = st.rt.renc; // rencontre de rue
     if (re) { if (!j && !a) { lieu(re.x, re.y, '#B388FF', 26, 120, 1, 0.4); epingle(fRenc, re.x, re.y, 36 + (re.objs && re.objs[0] && re.objs[0].h || 0), '#B388FF', re.e ? '!' : '?', 188, true, 1.05); } if (re.objs) objets(re.objs); }
-    var ra = typeof BetonVie !== 'undefined' && BetonVie.RADARS, au = st.player.car && st.rt.playerCar, tour = j && j.k === 'radars';
+    var ra = typeof BetonVie !== 'undefined' && V.a('radars') && BetonVie.RADARS, au = st.player.car && st.rt.playerCar, tour = j && j.k === 'radars';
     if (ra && au && !V.CARS[au.type].boat) for (i = 0; i < ra.length; i++) { // radars : utiles seulement au volant
       if (!fRadars[i]) fRadars[i] = fiche(); if (loin(ra[i].x, ra[i].y) > PORTEE || (tour && j.fl && j.fl[i])) continue;
       sol(4, ra[i].x, ra[i].y, 45, '#C9D6E3', tour ? 0.9 : 0.5, 3.183, 0, 2.4); if (!(tour && proche(j.tgt, ra[i], 20))) epingle(fRadars[i], ra[i].x, ra[i].y, 34, '#C9D6E3', 'photo', 60 + i, false, 0.85);
@@ -424,5 +430,8 @@ GTC3D.parties.reperes = function (ctx) {
     var ef = ctx.partie('effets'); if (ef && ef.dessinerTextes) ef.dessinerTextes(g);
     g.globalAlpha = 1;
   }
-  return { maj: maj };
+  function region() { // les lieux, missions et billets retenus étaient ceux de l'ancienne région
+    ville = ctx.ville; relever(); cache = {}; dispo = []; dispoSt = null; acts = null; fActs = []; fRadars = []; liste.length = 0; if (ors) { ctx.liberer(ors); ors = null; } cacher();
+  }
+  return { maj: maj, region: region };
 };

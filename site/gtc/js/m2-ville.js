@@ -1,21 +1,13 @@
 /* Grand Thune City — MODULE 2 « La ville et les déplacements ».
- * Ville de Port-Lagune (générée de façon déterministe) : 5 quartiers, routes à double sens, trottoirs,
+ * Moteur commun à toutes les régions (plans : regions.js et regions/<id>.js) : routes à double sens, trottoirs,
  * piétons et circulation, voitures (vitesse / tenue de route), entrée dans les propriétés, GPS, cycle jour/nuit.
  * Sans DOM. Les flics et gangs (module 4) réutilisent piétons, voitures, collisions, ligne de vue et champ de poursuite.
  */
 var BetonVille = (function () {
   'use strict';
-  var T = 32, P = 14, NB = 8, W = NB * P + 2, H = W;
+  var Rg = BetonRegions, T = Rg.T, P = Rg.P, NB = 0, W = 0, H = 0; // NB, W, H : taille de la région en cours
   var ROAD = 1, WALK = 2, GRASS = 3, BUILD = 4, WATER = 5, PLAZA = 6;
 
-  var DISTRICTS = {
-    centre: { n: 'Centre-ville', i: 0, ground: '#3A3350', mini: '#6B5B95' },
-    port: { n: 'Le Port', i: 1, ground: '#3D4148', mini: '#3D7EA6' },
-    banlieue: { n: 'Les Mouettes (banlieue)', i: 2, ground: '#4E8A4A', mini: '#7FB069' },
-    villas: { n: 'Colline des Villas', i: 3, ground: '#5FA052', mini: '#B8E0A0' },
-    industrie: { n: 'Zone industrielle', i: 4, ground: '#4A4540', mini: '#C49A5B' }
-  };
-  var DLIST = ['centre', 'port', 'banlieue', 'villas', 'industrie'];
 
   var CARS = {
     citadine: { n: 'Puce', v: 235, acc: 210, grip: 6, steer: 2.8, hp: 90, len: 36, wid: 20 },
@@ -36,205 +28,36 @@ var BetonVille = (function () {
   var WGRIP = 1;
   var TOLE = 0.45; // la voiture du joueur encaisse mieux les chocs : une poursuite dure, sans finir à pied au bout de dix secondes
   function setGrip(g) { WGRIP = g > 0 ? g : 1; }
-  var CAR_COLS = ['#FF4F9A', '#2EC4B6', '#FFD23F', '#F25F5C', '#3A86FF', '#F7F7F2', '#8338EC', '#FB8B24', '#06D6A0', '#222831'];
+  var CAR_COLS = Rg.CAR_COLS;
   var SHIRTS = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#A06CD5', '#F7FFF7', '#FF9F1C', '#2EC4B6', '#E71D36', '#5BC0EB', '#9BC53D'];
   var SKINS = ['#F1C27D', '#E0AC69', '#C68642', '#8D5524', '#FFDBAC'];
 
-  /* ---------- lieux nommés (bloc, emplacement) ---------- */
-  var PLACES = [
-    { id: 'pl1', type: 'planque', name: 'Arrière-boutique Néon', b: [3, 4], s: 3 },
-    { id: 'pl2', type: 'planque', name: 'Pavillon des Mouettes', b: [1, 5], s: 0 },
-    { id: 'pl3', type: 'planque', name: 'Cabanon de l\u2019Écluse', b: [6, 2], s: 1 },
-    { id: 'ga1', type: 'garage', name: 'Garage Ribaud', b: [2, 6], s: 2 },
-    { id: 'ga2', type: 'garage', name: 'Garage de la Rocade', b: [6, 3], s: 0 },
-    { id: 'en1', type: 'entrepot', name: 'Entrepôt 14', b: [6, 1], s: 0 },
-    { id: 'en2', type: 'entrepot', name: 'Hangar des Docks', b: [5, 6], s: 0 },
-    { id: 'ma1', type: 'maison', name: 'Maison des Lilas', b: [1, 6], s: 1 },
-    { id: 'ma2', type: 'maison', name: 'Maison du Canal', b: [0, 5], s: 3 },
-    { id: 'vi1', type: 'villa', name: 'Villa Azur', b: [1, 1], s: 0 },
-    { id: 'vi2', type: 'villa', name: 'Villa des Pins', b: [0, 2], s: 0 },
-    { id: 'us1', type: 'usine', name: 'Ancienne Biscuiterie', b: [7, 0], s: 0 },
-    { id: 'us2', type: 'usine', name: 'Usine de la Pointe', b: [5, 0], s: 0 },
-    { id: 'fa1', type: 'laverie', name: 'Laverie Bulle d\u2019Or', b: [4, 2], s: 0 },
-    { id: 'fa2', type: 'pizzeria', name: 'Pizzeria Bella Néon', b: [2, 3], s: 1 },
-    { id: 'fa3', type: 'bronzage', name: 'Salon Tropical', b: [5, 4], s: 2 },
-    { id: 'fa4', type: 'concession', name: 'Auto Prestige 77', b: [4, 5], s: 3 },
-    { id: 'hopital', type: 'hopital', name: 'Hôpital Sainte-Lumière', b: [3, 2], s: 0 },
-    { id: 'police', type: 'police', name: 'Commissariat central', b: [5, 3], s: 1 },
-    { id: 'bijou', type: 'shop', name: 'Bijouterie Diamant Bleu', b: [3, 5], s: 0 },
-    { id: 'superette', type: 'shop', name: 'Supérette 24/24', b: [2, 2], s: 2 },
-    { id: 'change', type: 'shop', name: 'Bureau de change', b: [4, 3], s: 1 },
-    { id: 'station', type: 'shop', name: 'Station Carbu+', b: [2, 5], s: 1 },
-    { id: 'garageport', type: 'drop', name: 'Garage clandestin du port', b: [6, 6], s: 0 }
-  ];
-
-  function blockDistrict(bx, by) {
-    if (bx >= 2 && bx <= 5 && by >= 2 && by <= 5) return 'centre';
-    if (bx < 4 && by < 4) return 'villas';
-    if (bx >= 4 && by < 4) return 'industrie';
-    if (bx >= 4) return 'port';
-    return 'banlieue';
+  /* ---------- région en cours (une seule en mémoire) ----------
+   * Le plan est reconstruit à la demande, jamais sauvegardé. Des régions quittées, il ne reste que la liste de leurs lieux (prix, usines). */
+  var DISTRICTS = Rg.QUARTIERS, DLIST = [], PLACES = [], REG = null, CITY = null, ILES = {}, INDEX = {}, ILE = null;
+  function city() { if (!CITY) { if (!REG) activer(Rg.DEFAUT); CITY = REG.construire(REG); CITY.region = REG.id; CITY.ile = ILE; } return CITY; }
+  function blockDistrict(bx, by) { return REG.quartier(bx, by); }
+  function noter(id, plan) { var o = {}, k, p; for (k in plan.props) { p = plan.props[k]; o[k] = { id: p.id, type: p.type, name: p.name, d: p.d, door: p.door, ailleurs: id }; } return (INDEX[id] = o); }
+  function activer(id) {
+    var f = Rg.fiche(id) || Rg.fiche(Rg.DEFAUT); if (!f) throw new Error('aucune région déclarée'); if (REG === f) return f;
+    if (CITY && !INDEX[REG.id]) noter(REG.id, CITY);
+    REG = f; CITY = null; NB = f.NB; W = H = f.W; DLIST = f.ordre; PLACES = f.lieux; ILE = ILES[f.id] || null; Rg.prevenir(f.id); return f;
   }
-
-  /* ---------- génération de la ville (mise en cache, pas sauvegardée) ---------- */
-  var CITY = null;
-  function city() { if (!CITY) { CITY = build(); CITY.ile = ILE; } return CITY; }
-
-  function build() {
-    var rnd = (typeof BetonCore !== 'undefined') ? BetonCore.makeRng(20261223) : Math.random;
-    var tiles = new Uint8Array(W * H), dist = new Uint8Array(W * H);
-    var blds = [], trees = [], lamps = [], places = [], props = {}, decos = [], parking = [];
-    var x, y, i;
-    function set(tx, ty, v) { if (tx >= 0 && ty >= 0 && tx < W && ty < H) tiles[ty * W + tx] = v; }
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-      var road = (x % P) < 2 || (y % P) < 2;
-      tiles[y * W + x] = road ? ROAD : WALK;
-      var bx = Math.min(NB - 1, Math.floor(x / P)), by = Math.min(NB - 1, Math.floor(y / P));
-      dist[y * W + x] = DISTRICTS[blockDistrict(bx, by)].i;
-    }
-    var named = {};
-    PLACES.forEach(function (p) { named[p.b[0] + ',' + p.b[1] + ',' + p.s] = p; });
-    var palettes = {
-      centre: { roofs: ['#5B4B8A', '#3E6A8A', '#7A4E7A', '#2F7F86', '#5E5A7A', '#8A5A6A'], walls: ['#2B2440', '#22304A', '#3A2540'] },
-      banlieue: { roofs: ['#D2693C', '#C0503A', '#E08A4A', '#B85C38'], walls: ['#F4E3C3', '#EBD5B0', '#F1DCC8'] },
-      villas: { roofs: ['#F5F1E8', '#EDE6D8', '#FFF6EA'], walls: ['#D9CFC0', '#CFC4B2'] },
-      industrie: { roofs: ['#8A8378', '#7A746A', '#9C8E70', '#6E6A66'], walls: ['#5A544C', '#4E4A44'] },
-      port: { roofs: ['#4C6A7A', '#5A6670'], walls: ['#36444C'] }
-    };
-    var CONT = ['#E63946', '#F4A261', '#2A9D8F', '#457B9D', '#E9C46A', '#8D5BC1', '#F15BB5'];
-
-    function addBuilding(rx, ry, rw, rh, z, d, kind, slotKey, lx, ly) {
-      var pal = palettes[d], p = named[slotKey];
-      var b = {
-        x: rx, y: ry, w: rw, h: rh, z: z, d: d, kind: kind,
-        roof: pal.roofs[Math.floor(rnd() * pal.roofs.length)], wall: pal.walls[Math.floor(rnd() * pal.walls.length)],
-        seed: Math.floor(rnd() * 1e6)
-      };
-      for (var yy = ry; yy < ry + rh; yy++) for (var xx = rx; xx < rx + rw; xx++) set(xx, yy, BUILD);
-      if (p) {
-        b.place = p.id; b.name = p.name;
-        var cx = rx + rw / 2, cy = ry + rh / 2, door;
-        if (ry + rh === ly + 10) door = [Math.floor(cx), ly + 10];
-        else if (ry === ly) door = [Math.floor(cx), ly - 1];
-        else if (rx === lx) door = [lx - 1, Math.floor(cy)];
-        else door = [lx + 10, Math.floor(cy)];
-        var def = {
-          id: p.id, type: p.type, name: p.name, d: d, bld: blds.length,
-          door: { x: (door[0] + 0.5) * T, y: (door[1] + 0.5) * T }, center: { x: cx * T, y: cy * T }
-        };
-        places.push(def); props[p.id] = def;
-        // place de stationnement sur la voie la plus proche de la porte
-        var px = def.door.x, py = def.door.y, a = 0;
-        if (door[1] === ly + 10) { py = (ly + 11.75) * T; a = 0; }
-        else if (door[1] === ly - 1) { py = (ly - 2.75) * T; a = Math.PI; }
-        else if (door[0] === lx - 1) { px = (lx - 2.75) * T; a = -Math.PI / 2; }
-        else { px = (lx + 11.75) * T; a = Math.PI / 2; }
-        parking.push({ id: 'pk_' + p.id, x: px + Math.cos(a) * 40, y: py + Math.sin(a) * 40, a: a });
-      }
-      blds.push(b);
-      return b;
-    }
-
-    for (var by2 = 0; by2 < NB; by2++) for (var bx2 = 0; bx2 < NB; bx2++) {
-      var d = blockDistrict(bx2, by2), lx = bx2 * P + 3, ly = by2 * P + 3, key = bx2 + ',' + by2 + ',';
-      var ground = d === 'banlieue' || d === 'villas' ? GRASS : PLAZA;
-      for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) set(lx + x, ly + y, ground);
-      // lampadaires aux coins des trottoirs
-      [[lx - 1, ly - 1], [lx + 10, ly - 1], [lx - 1, ly + 10], [lx + 10, ly + 10], [lx + 4, ly - 1], [lx + 4, ly + 10]].forEach(function (c) {
-        lamps.push({ x: (c[0] + 0.5) * T, y: (c[1] + 0.5) * T });
-      });
-      if (bx2 === 3 && by2 === 3) { // Parc central
-        for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) set(lx + x, ly + y, (x === 4 || x === 5 || y === 4 || y === 5) ? PLAZA : GRASS);
-        decos.push({ k: 'fountain', x: (lx + 5) * T, y: (ly + 5) * T });
-        for (i = 0; i < 16; i++) {
-          var tx = lx + 0.6 + rnd() * 8.8, ty = ly + 0.6 + rnd() * 8.8;
-          if (Math.abs(tx - lx - 5) < 1.6 || Math.abs(ty - ly - 5) < 1.6) continue;
-          trees.push({ x: tx * T, y: ty * T, r: 14 + rnd() * 10 });
-        }
-        continue;
-      }
-      if (d === 'port' && (bx2 === 7 && by2 >= 6 || bx2 === 6 && by2 === 7)) { // bassins
-        for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) set(lx + x, ly + y, WATER);
-        decos.push({ k: 'boat', x: (lx + 3 + rnd() * 4) * T, y: (ly + 2 + rnd() * 6) * T, a: rnd() * Math.PI, c: CAR_COLS[Math.floor(rnd() * CAR_COLS.length)] });
-        decos.push({ k: 'boat', x: (lx + 2 + rnd() * 6) * T, y: (ly + 2 + rnd() * 6) * T, a: rnd() * Math.PI, c: CAR_COLS[Math.floor(rnd() * CAR_COLS.length)] });
-        continue;
-      }
-      if (d === 'centre') {
-        var slots = [[0, 0, 5, 5], [5, 0, 5, 5], [0, 5, 5, 5], [5, 5, 5, 5]];
-        slots.forEach(function (s, si) {
-          var k = key + si, isNamed = !!named[k];
-          var inset = !isNamed && rnd() < 0.35 ? 1 : 0;
-          var sx = s[0] + (inset && s[0] === 0 ? 0 : inset ? 1 : 0), sw = s[2] - inset;
-          var sy = s[1] + (inset && s[1] === 0 ? 0 : inset ? 1 : 0), sh = s[3] - inset;
-          var z = isNamed ? 60 + rnd() * 40 : 70 + rnd() * 190;
-          addBuilding(lx + sx, ly + sy, sw, sh, z, d, isNamed ? 'shop' : 'tower', k, lx, ly);
-        });
-      } else if (d === 'banlieue') {
-        [[0, 0], [6, 0], [0, 6], [6, 6]].forEach(function (s, si) {
-          addBuilding(lx + s[0], ly + s[1], 4, 4, 30 + rnd() * 18, d, 'house', key + si, lx, ly);
-        });
-        for (i = 0; i < 5; i++) trees.push({ x: (lx + 4.2 + rnd() * 1.6) * T, y: (ly + 0.8 + rnd() * 8.4) * T, r: 11 + rnd() * 8 });
-      } else if (d === 'villas') {
-        addBuilding(lx + 2, ly, 6, 5, 48 + rnd() * 14, d, 'villa', key + 0, lx, ly);
-        for (y = 6; y < 8; y++) for (x = 3; x < 7; x++) set(lx + x, ly + y, WATER);
-        decos.push({ k: 'pool', x: (lx + 3) * T, y: (ly + 6) * T, w: 4 * T, h: 2 * T });
-        for (i = 0; i < 9; i++) {
-          var vx = lx + 0.5 + rnd() * 9, vy = ly + 0.5 + rnd() * 9;
-          if (vx > lx + 1.6 && vx < lx + 8.4 && vy < ly + 8.6) continue;
-          trees.push({ x: vx * T, y: vy * T, r: 13 + rnd() * 10 });
-        }
-      } else if (d === 'industrie') {
-        if (named[key + 0] && named[key + 0].type === 'usine') {
-          addBuilding(lx, ly + 3, 10, 7, 95, d, 'factory', key + 0, lx, ly);
-          decos.push({ k: 'chimney', x: (lx + 2) * T, y: (ly + 1.5) * T });
-          decos.push({ k: 'chimney', x: (lx + 7) * T, y: (ly + 1.5) * T });
-        } else {
-          addBuilding(lx, ly, 10, 4, 60 + rnd() * 30, d, 'warehouse', key + 0, lx, ly);
-          addBuilding(lx, ly + 6, 10, 4, 60 + rnd() * 30, d, 'warehouse', key + 1, lx, ly);
-          decos.push({ k: 'chimney', x: (lx + 1.5 + rnd() * 7) * T, y: (ly + 5) * T });
-        }
-      } else if (d === 'port') {
-        addBuilding(lx, ly, 10, 3, 52, d, 'hangar', key + 0, lx, ly);
-        for (var row = 5; row < 10; row += 2) {
-          var cx2 = 0;
-          while (cx2 < 10) {
-            var len = rnd() < 0.5 ? 2 : 3;
-            if (cx2 + len > 10) break;
-            if (rnd() < 0.8) {
-              var cb = addBuilding(lx + cx2, ly + row, len, 1, 22 + Math.floor(rnd() * 2) * 16, d, 'container', 'x', lx, ly);
-              cb.roof = CONT[Math.floor(rnd() * CONT.length)]; cb.wall = '#20252B';
-            }
-            cx2 += len + (rnd() < 0.4 ? 1 : 0);
-          }
-        }
-        decos.push({ k: 'crane', x: (lx + 8.5) * T, y: (ly + 4) * T, a: rnd() * Math.PI * 2 });
-      }
-    }
-    var spawn = { x: (4 * P + 2 + 0.5) * T, y: (4 * P + 8) * T };
-    // monuments (décor, sans collision)
-    var pk3 = 3 * P + 3;
-    decos.push({ k: 'wheel', x: (pk3 + 1.6) * T, y: (pk3 + 1.6) * T, n: 'Grande Roue' });
-    decos.push({ k: 'statue', x: (pk3 + 8.2) * T, y: (pk3 + 8.2) * T, n: 'Statue de la Thune' });
-    decos.push({ k: 'phare', x: (W + 5) * T, y: (H - 3) * T, n: 'Phare de la Pointe' });
-    var tallest = null;
-    blds.forEach(function (b) { if (b.d === 'centre' && b.kind === 'tower' && (!tallest || b.z > tallest.z)) tallest = b; });
-    if (tallest) { tallest.landmark = 'Tour Thune'; tallest.z = Math.max(tallest.z, 300); }
-    // pontons : bateaux amarrés en pleine mer, au bord de la ville
-    var docks = [
-      { id: 'dk_est', x: (W + 0.75) * T, y: (6 * P + 8) * T, a: Math.PI / 2, n: 'Ponton du Port' },
-      { id: 'dk_nord', x: (2 * P + 8) * T, y: -0.75 * T, a: 0, n: 'Ponton des Villas' },
-      { id: 'dk_ouest', x: -0.75 * T, y: (5 * P + 8) * T, a: -Math.PI / 2, n: 'Ponton des Mouettes' }
-    ];
-    return {
-      T: T, P: P, NB: NB, W: W, H: H, tiles: tiles, dist: dist, blds: blds, trees: trees, lamps: lamps,
-      places: places, props: props, decos: decos, parking: parking, spawn: spawn, docks: docks
-    };
-  }
+  /* À appeler avant tout calcul sur une partie : place le moteur dans la région de cette partie (ne coûte rien si elle y est déjà). */
+  function suivre(st) { var r = st.region || Rg.DEFAUT; if (!REG || REG.id !== r) { if (!Rg.fiche(r)) { r = Rg.DEFAUT; if (REG && REG.id === r) return REG; } activer(r); } return REG; }
+  function region() { if (!REG) activer(Rg.DEFAUT); return REG; }
+  /* Le contenu « nom » (histoire, territoires, large…) existe-t-il ici ? */
+  function a(nom) { return !!region().systemes[nom]; }
+  /* Un contenu déclaré avec region: '…' (mission, activité) se joue-t-il ici ? Sans mention : Port-Lagune. */
+  function ici(o) { return (o && o.region || Rg.DEFAUT) === region().id; }
+  function bassin(bx, by) { return REG.bassin(bx, by); }
+  /* Premier lieu de ce type dans la région (commissariat, hôpital) ; à défaut, le point de départ. */
+  /* Lieu de ce type dans la région : le plus proche de (x, y), ou le premier sans position ; aucun : le point de départ. */
+  function lieu(type, x, y) { var L = city().places.filter(function (p) { return p.type === type; }), c = CITY; if (x != null) L.sort(function (a, b) { return Math.hypot(a.door.x - x, a.door.y - y) - Math.hypot(b.door.x - x, b.door.y - y); }); return L[0] || { id: '', type: type, name: REG.n, d: DLIST[0], door: { x: c.spawn.x, y: c.spawn.y } }; }
 
   /* ---------- île du large (posée par m8-large.js ; sans lui, rien ne change) ----------
    * ILE = { x0, y0, W, H (tuiles), tiles, docks, places, parking, relief(x, y), mer } : mer = tuiles navigables ajoutées à l'est. */
-  var ILE = null;
-  function poserIle(o) { ILE = o; if (CITY) CITY.ile = o; }
+  function poserIle(o, rid) { rid = rid || Rg.DEFAUT; ILES[rid] = o; if (REG && REG.id === rid) { ILE = o; if (CITY) CITY.ile = o; } }
   function tuileIle(tx, ty) {
     if (!ILE) return 0;
     tx -= ILE.x0; ty -= ILE.y0;
@@ -500,7 +323,12 @@ var BetonVille = (function () {
     var o = pushOut(st.player.x, st.player.y, 8);
     st.player.x = o.x; st.player.y = o.y;
   }
-  function propDef(id) { return city().props[id] || null; }
+  /* Fiche d'un lieu, même s'il est dans une autre région (« ailleurs » donne alors laquelle : ses coordonnées ne valent que là-bas). */
+  function propDef(id) {
+    var c = city(), r, f; if (c.props[id]) return c.props[id]; r = Rg.regionDuLieu(id); if (!r || r === REG.id) return null;
+    f = Rg.fiche(r); return (INDEX[r] || noter(r, f.construire(f)))[id] || null;
+  }
+  function propIci(id) { return !!city().props[id]; }
 
   /* ---------- interactions ---------- */
   function playerPos(st) { var pc = st.rt.playerCar; return pc && st.player.car ? { x: pc.x, y: pc.y } : { x: st.player.x, y: st.player.y }; }
@@ -574,7 +402,7 @@ var BetonVille = (function () {
   }
   /* Entrer dans une propriété (le joueur disparaît de la rue). */
   function enterProperty(st, pid) {
-    if (!st.props[pid]) return false;
+    if (!st.props[pid] || !propIci(pid)) return false;
     if (st.player.car && !exitCar(st)) return false;
     var d = propDef(pid);
     st.rt.inside = pid; st.player.para = null;
@@ -591,8 +419,8 @@ var BetonVille = (function () {
   /* Durée de la roulade : le joueur est invulnérable tant que st.player.roule > 0. */
   var ROULE = 0.35;
   function pontonProche(x, y) {
-    var dk = city().docks, best = dk[0], bd = 1e9; if (ILE) dk = dk.concat(ILE.docks);
-    dk.forEach(function (d) { if (d.id.indexOf('dk') !== 0) return; var k = Math.hypot(d.x - x, d.y - y); if (k < bd) { bd = k; best = d; } });
+    var dk = city().docks, best = dk[0] || { x: city().spawn.x, y: city().spawn.y, n: REG.n }, bd = 1e9; if (ILE) dk = dk.concat(ILE.docks);
+    dk.forEach(function (d) { if (ILE && d.id.indexOf('dk') !== 0) return; var k = Math.hypot(d.x - x, d.y - y); if (k < bd) { bd = k; best = d; } });
     return best;
   }
   /* Une place à pied, sur la terre ferme : en pleine mer, le ponton le plus proche. */
@@ -646,7 +474,7 @@ var BetonVille = (function () {
   /* Une voiture d'habitant sur le tronçon qui part du carrefour (ni, nj) dans la direction d. */
   function creerTrafic(st, ni, nj, d, x, y) {
       var R = BetonCore.rnd, ti = ni + DV[d][0], tj = nj + DV[d][1];
-      var dist = districtAt(x, y), roll = R(st), type;
+      var dist = districtAt(x, y), roll = R(st), type; dist = (DISTRICTS[dist] || {}).genre || dist;
       if (dist === 'villas') type = roll < 0.35 ? 'luxe' : roll < 0.6 ? 'sport' : 'berline';
       else if (dist === 'industrie' || dist === 'port') type = roll < 0.45 ? 'van' : roll < 0.7 ? 'muscle' : 'citadine';
       else type = roll < 0.34 ? 'citadine' : roll < 0.68 ? 'berline' : roll < 0.8 ? 'muscle' : roll < 0.88 ? 'moto' : roll < 0.95 ? 'van' : 'sport';
@@ -719,7 +547,7 @@ var BetonVille = (function () {
     var R = BetonCore.rnd;
     for (var tries = 0; tries < 8; tries++) {
       var bx = Math.floor(R(st) * NB), by = Math.floor(R(st) * NB);
-      if (blockDistrict(bx, by) === 'port' && (bx === 7 && by >= 6 || bx === 6 && by === 7)) continue;
+      if (bassin(bx, by)) continue;
       var s = R(st) * ringLen(), p = ringPos(bx, by, s), dd = Math.hypot(p.x - px, p.y - py);
       if (dd < (near ? 0 : 560) || dd > 1150) continue;
       return creerPassant(st, bx, by, s, p.x, p.y);
@@ -728,8 +556,8 @@ var BetonVille = (function () {
   }
   /* Un passant à cet endroit du trottoir : habitant, ou membre d'une bande selon le quartier. */
   function creerPassant(st, bx, by, s, x, y) {
-      var R = BetonCore.rnd, kind = 'civ', dist = blockDistrict(bx, by);
-      if ((dist === 'port' || dist === 'banlieue') && R(st) < 0.16 && !(rueM() && rueM().bandes(st, x, y))) kind = 'gang';
+      var R = BetonCore.rnd, kind = 'civ', dist = blockDistrict(bx, by); dist = (DISTRICTS[dist] || {}).genre || dist;
+      if (/^(port|banlieue)$/.test(dist) && R(st) < 0.16 && !(rueM() && rueM().bandes(st, x, y))) kind = 'gang';
       var ped = makePed(st, kind, x, y, { bx: bx, by: by, s: s });
       if (kind === 'gang') { ped.col = dist === 'port' ? '#1F8A70' : '#8E2DE2'; ped.gang = dist === 'port' ? 'requins' : 'viperes'; ped.hp = ped.maxhp = 50; ped.spd = 28; }
       if (rueM()) rueM().naitre(st, ped);
@@ -1022,9 +850,12 @@ var BetonVille = (function () {
     }
   }
 
+  activer(Rg.DEFAUT);
   return {
-    ROULE: ROULE, T: T, P: P, NB: NB, W: W, H: H, ROAD: ROAD, WALK: WALK, GRASS: GRASS, BUILD: BUILD, WATER: WATER, PLAZA: PLAZA,
-    DISTRICTS: DISTRICTS, DLIST: DLIST, CARS: CARS, PLACES: PLACES,
+    ROULE: ROULE, T: T, P: P, ROAD: ROAD, WALK: WALK, GRASS: GRASS, BUILD: BUILD, WATER: WATER, PLAZA: PLAZA,
+    get NB() { return NB; }, get W() { return W; }, get H() { return H; }, get DLIST() { return DLIST; }, get PLACES() { return PLACES; }, // toujours ceux de la région en cours
+    activer: activer, suivre: suivre, region: region, a: a, ici: ici, bassin: bassin, lieu: lieu, propIci: propIci,
+    DISTRICTS: DISTRICTS, CARS: CARS,
     city: city, tileAt: tileAt, solidTile: solidTile, districtAt: districtAt, pushOut: pushOut, los: los,
     flowField: flowField, flowStep: flowStep, route: route, light: light, ringPos: ringPos,
     makePed: makePed, makeCar: makeCar, drive: drive, carWalls: carWalls, carRadius: carRadius, angDiff: angDiff, scare: scare,

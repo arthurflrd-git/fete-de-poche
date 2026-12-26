@@ -489,5 +489,8 @@ GTC3D.parties.effets = function (ctx) {
   }
   function qualite(q) { dens = [0.45, 0.75, 1][q.niveau]; }
   if (ctx.q) qualite(ctx.q);
-  return { maj: maj, evenement: evenement, qualite: qualite, texte: texte, particule: particule, eclat: eclat, explosion: explosion, dessinerTextes: dessinerTextes };
+  function region() { // plus aucune trace de l'ancienne rue : particules, pneus, débris, textes, bulles
+    n = 0; for (var i = 0; i < sol.I.length; i += 4) sol.I[i] = -999; sol.lo = 0; sol.hi = NQ - 1; suivis.forEach(function (s) { s.id = -1; }); D.forEach(function (d) { d.vie = 0; }); txt.forEach(function (x) { x.vie = 0; }); bulles.length = 0; L.t = 0;
+  }
+  return { maj: maj, region: region, evenement: evenement, qualite: qualite, texte: texte, particule: particule, eclat: eclat, explosion: explosion, dessinerTextes: dessinerTextes };
 };

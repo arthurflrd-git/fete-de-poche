@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert'), DIR = path.join(__dirname, '..', 'site', 'gtc', 'js');
 function charger(sans) {
   const c = { console, Math, JSON, Date }; c.globalThis = c; vm.createContext(c);
-  ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm8-large.js', 'm9-rue.js', 'm10-scene.js', 'm5-coop.js'].filter((f) => f !== sans).forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), c, { filename: f }));
+  ['core.js', 'm1-usine.js', 'regions.js', 'regions/port-lagune.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm8-large.js', 'm9-rue.js', 'm10-scene.js', 'm11-voyage.js', 'm5-coop.js'].filter((f) => f !== sans).forEach((f) => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), c, { filename: f }));
   return vm.runInContext('({ Core: BetonCore, V: BetonVille, X: BetonEmpire, C: BetonCoop, L: typeof BetonLarge === "undefined" ? null : BetonLarge })', c);
 }
 const { Core, V, X, C, L } = charger(), T = V.T, DT = 1 / 60;
