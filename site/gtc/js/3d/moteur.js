@@ -251,7 +251,7 @@ var GTC3D = (function () {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, 2, 9000); scene.add(camera);
     cv3.addEventListener('webglcontextlost', function (e) { e.preventDefault(); G.actif = false; montrer(); });
-    cv3.addEventListener('webglcontextrestored', function () { CH.oublier(); G.actif = G.pret && OPT.vue === '3d'; montrer(); });
+    cv3.addEventListener('webglcontextrestored', function () { CH.reprendre(); G.actif = G.pret && OPT.vue === '3d'; montrer(); });
     ctx = {
       THREE: THREE, scene: scene, renderer: renderer, camera: camera, V: V, ville: null, T: T, q: Q, solY: solY, hauteur: hauteur, hauteurTuile: hauteurTuile,
       TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, liberer: liberer, ressources: ressources, classer: classer, foyer: foyer, flux: null, chantier: null, overlay: cvo, cam: C,
@@ -266,7 +266,9 @@ var GTC3D = (function () {
   function* demarrer() {
     if (!G.parties.ciel) secours(); plan(); yield;
     for (var i = 0; i < AVANT.length; i++) yield* partie(AVANT[i]);
-    yield* decor(); for (i = 0; i < APRES.length; i++) yield* partie(APRES[i]);
+    yield* decor();
+    while (V.region().id !== posee) { yield* refaire(); } // la partie reprise est dans une autre région : on ne garde rien de la première
+    for (i = 0; i < APRES.length; i++) yield* partie(APRES[i]);
     yield* achever();
   }
   function* decor() { var l = V.region().parties3d; for (var i = 0; i < l.length; i++) yield* partie(l[i], true); }
@@ -278,6 +280,7 @@ var GTC3D = (function () {
     try {
       r = pas(function () { return G.parties[n](ctx); });
       if (r && typeof r.next === 'function') for (g = r; ;) {
+        if (locale && V.region().id !== posee) { r = null; break; } // région quittée en plein travail
         q = pas(function () { return g.next(); }); if (q.done) { r = q.value; break; }
         if (q.value && q.value.partie) { r = q.value.partie; CH.tache(n, suite(n, g, pas, locale), { rang: 4, groupe: locale ? 'region' : '' }); break; }
         yield q.value;
@@ -288,7 +291,7 @@ var GTC3D = (function () {
     if (locale) classer(racine); ranger(); CH.sous = n + ' (programmes)'; CH.demanderScene(); yield;
   }
   function* suite(n, g, pas, locale) {
-    var q; try { while (!(q = pas(function () { return g.next(); })).done) yield q.value; } finally { g.return(); }
+    var q; try { while (!(q = pas(function () { return g.next(); })).done) { yield q.value; if (locale && V.region().id !== posee) return; } } finally { g.return(); }
     if (q.value && q.value !== ctx.p[n]) { ctx.p[n] = q.value; if (locale) classer(racine); ranger(); } // la partie provisoire laisse la place
     CH.demanderScene(); yield* CH.programmes(); yield* CH.textures(scene, ressources);
   }
@@ -317,14 +320,16 @@ var GTC3D = (function () {
     CH.avancer(22); return true;
   }
   function* passage() {
-    yield; yield* CH.programmes(); vider(); CH.oublier(); yield; plan(); yield; /* un programme en pleine compilation ne se supprime pas proprement : on le laisse finir */ yield* decor(); ranger();
-    for (var i = 0; i < insts.length; i++) if (insts[i].region) { try { insts[i].region(); } catch (er) { console.error('GTC3D region : ' + (er.stack || er)); } yield; }
-    C.init = false; yield* achever();
+    yield; yield* refaire(); C.init = false; yield* achever();
   }
-  /* Avancement (0 à 1) d'un chargement qui empêche encore de jouer, sinon null : démarrage, autre région, ou quartier du joueur pas encore construit. */
+  function* refaire() { // un programme en pleine compilation ne se supprime pas proprement : on le laisse finir
+    yield* CH.programmes(); vider(); CH.oublier(); yield; plan(); yield; yield* decor(); ranger();
+    for (var i = 0; i < insts.length; i++) if (insts[i].region) { try { insts[i].region(); } catch (er) { console.error('GTC3D region : ' + (er.stack || er)); } yield; }
+  }
   /* Temps donné aux travaux pendant un chargement : autant que le reste de l'image. Un appareil lent ne passe donc pas son temps à redessiner l'attente. */
   var finTravail = 0; function partTravaux(mini, maxi) { var t = maintenant(), d = Math.min(maxi, Math.max(mini, t - finTravail)); setTimeout(function () { finTravail = maintenant(); }, 0); return d; }
   var retard = false, enPlan = false; // enPlan : la partie a commencé en vue de dessus (téléchargement lent) ; la 3D se prépare sans l'interrompre
+  /* Avancement (0 à 1) d'un chargement qui empêche encore de jouer, sinon null : démarrage, autre région, ou quartier du joueur pas encore construit. */
   function perdue() { return !renderer || renderer.getContext().isContextLost(); }
   G.charge = function () { if (OPT.vue !== '3d' || perdue() || enPlan && !G.pret) return null; return !G.pret || change || retard || fige ? Math.min(0.97, 1 - Math.exp(-etapes / (V.region().etapes || 110))) : null; };
   /* Travaux de fond encore en cours (0 à 1), ou null : la ville est complète. */
@@ -409,6 +414,8 @@ var GTC3D = (function () {
     if (CH.reste() || retard) { if ((retard = !demo && enRetard())) { CH.avancer(40); return; } }
     dessiner(st, dt, opts); if (CH.reste()) CH.avancer(demo ? 12 : dt > 0.03 ? 3 : 5); // en jouant : quelques millisecondes par image
   };
+  /* Usine ou plan de défense à l'écran : la ville n'est pas dessinée, mais ses travaux continuent. */
+  G.travailler = function () { if (CH && CH.reste() && OPT.vue === '3d' && !perdue()) CH.avancer(!G.pret ? partTravaux(40, 90) : fige ? 10 : 4); };
   BetonRender.onEvent = function (st, e) { if (!on()) return base.onEvent(st, e); if (change || (st.region || BetonRegions.DEFAUT) !== posee) return; for (var i = 0; i < insts.length; i++) if (insts[i].evenement) { try { insts[i].evenement(st, e); } catch (er) { console.error('GTC3D evenement : ' + er); } } };
   BetonRender.toWorld = function (x, y) {
     if (!on()) return base.toWorld(x, y);

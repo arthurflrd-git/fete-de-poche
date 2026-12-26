@@ -80,7 +80,8 @@ GTC3D.creerChantier = function (ctx, renderer, scene, camera) {
   /* Envoie les textures une par une : la première image n'a plus rien à préparer. */
   var envoyees = new WeakSet();
   function* textures(racine, lire) { var l = []; lire(racine || scene).textures.forEach(function (t) { if (!envoyees.has(t) && t.image && !t.isDepthTexture && !t.isRenderTargetTexture && t.version > 0) l.push(t); }); for (var i = 0; i < l.length; i++) { envoyees.add(l[i]); renderer.initTexture(l[i]); yield; } }
-  function oublier() { vus.clear(); envoyees = new WeakSet(); } // réglage qui change tous les programmes, ou carte graphique réinitialisée
+  function reprendre() { encours = []; matieres = []; PAR = gl.getExtension('KHR_parallel_shader_compile'); oublier(); } // carte graphique réinitialisée : ce qu'on attendait d'elle n'existe plus
+  function oublier() { vus.clear(); envoyees = new WeakSet(); } // réglage qui change tous les programmes
 
   /* ================= secteurs =================
    * o : { n (blocs par côté de la ville), cote (blocs par secteur), pas (unités par bloc), charge, libere (distances), foyer() → {x, y},
@@ -112,6 +113,6 @@ GTC3D.creerChantier = function (ctx, renderer, scene, camera) {
   }
 
   var API = { ATTENTE: ATTENTE, sous: '', tache: tache, avancer: avancer, annuler: annuler, reste: function () { return taches.length; }, part: function () { return total ? faites / total : 1; }, journal: journal,
-    demander: demander, demanderScene: demanderScene, programmes: programmes, enCours: function () { return encours.length; }, textures: textures, preparer: preparer, oublier: oublier, secteurs: secteurs };
+    demander: demander, demanderScene: demanderScene, programmes: programmes, enCours: function () { return encours.length; }, textures: textures, preparer: preparer, oublier: oublier, reprendre: reprendre, secteurs: secteurs };
   return API;
 };

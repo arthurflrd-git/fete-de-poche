@@ -382,7 +382,8 @@ var BetonUI = (function () {
       session.step(Math.min(dt, 0.1), inp);
       handleEvents(Core.drain(st));
     }
-    if (!$('td').hidden && U3 && U3.actif()) { /* ville en pause : le plan de défense est dessiné par updateHudFast */ }
+    var ailleurs = !$('td').hidden && U3 && U3.actif(); if (G3 && G3.travailler && (ailleurs || fOpen)) G3.travailler();
+    if (ailleurs) { /* ville en pause : le plan de défense est dessiné par updateHudFast */ }
     else if (fOpen) drawFactory(dt);
     else R.draw(st, (paused || route) && session.canPause ? 0 : dt);
     hudT -= dt;

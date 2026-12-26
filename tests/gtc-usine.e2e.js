@@ -5,7 +5,7 @@
 const assert = require('assert'), N = require('../tools/navigateur.js'), IPS = process.argv.includes('--ips');
 async function page(br, url, mob, o) {
   const p = await br.newPage(); if (mob) await N.phone(p, o || {}); else { await p.setViewport({ width: 1280, height: 720 }); p.erreurs = []; p.on('pageerror', (e) => p.erreurs.push(String(e.stack || e).slice(0, 400))); p.on('console', (m) => { if (m.type() === 'error' && !/favicon|net::ERR|404/.test(m.text())) p.erreurs.push(m.text().slice(0, 400)); }); }
-  await p.goto(url, { waitUntil: 'load' }); await p.waitForFunction(() => GTC3D.pret || GTC3D.erreur, { timeout: 60000 }); return p;
+  await p.goto(url, { waitUntil: 'load' }); await p.waitForFunction(() => (GTC3D.pret || GTC3D.erreur) && !document.getElementById('trajet').classList.contains('la'), { timeout: 60000 }); return p;
 }
 const salle = (p) => p.waitForFunction(() => document.body.classList.contains('salle3d') && BetonUsine3D.scene().v && BetonUsine3D.scene().v.cam && Math.abs(BetonUsine3D.scene().v.yaw - BetonUsine3D.scene().v.q * Math.PI / 2) < 1e-3, { timeout: 20000 });
 /* Pixel d'une case, vérifié avec la caméra de three.js : le calcul et l'image doivent coïncider. */

@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : chargement progressif (branche `gtc-vice-bay`, pas encore publiée)
+
+- La ville se construit par morceaux, le quartier du joueur d'abord ; la page ne se fige plus au démarrage.
+- On joue plus tôt, le reste arrive en jouant. Même ville, mêmes images.
+- Changer de qualité ne fige plus le jeu : un court écran de chargement s'affiche.
+- Mode d'emploi et mesures : `docs/CHARGEMENT.md`. Essais : `tests/gtc-chargement.test.js`, `tests/gtc-chargement.e2e.js`.
+
 ## Grand Thune City : système de régions (branche `gtc-vice-bay`, pas encore publiée)
 
 - Port-Lagune devient la première région d'un jeu qui peut en avoir plusieurs ; rien ne change à l'écran.

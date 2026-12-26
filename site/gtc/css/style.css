@@ -566,8 +566,8 @@ body.fenetre .suc-pop { visibility: hidden; }
 /* ================= mise en scène (scene-ui.js) ================= */
 .voile { position: fixed; inset: 0; z-index: 19; background: #0D0718; opacity: 0; pointer-events: none; }
 /* trajet entre deux régions : route de nuit qui défile, nom de la destination */
-.trajet { position: fixed; inset: 0; z-index: 65; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: linear-gradient(180deg, #0D0718, #2A1848 58%, #0D0718 58.2%); opacity: 0; visibility: hidden; transition: opacity .5s ease-in, visibility 0s .5s; }
-.trajet.la { opacity: 1; visibility: visible; transition: none; }
+.trajet { pointer-events: none; position: fixed; inset: 0; z-index: 65; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: linear-gradient(180deg, #0D0718, #2A1848 58%, #0D0718 58.2%); opacity: 0; visibility: hidden; transition: opacity .5s ease-in, visibility 0s .5s; }
+.trajet.la { pointer-events: auto; opacity: 1; visibility: visible; transition: none; }
 .trajet b { font-family: Bungee, sans-serif; font-weight: 400; font-size: clamp(30px, 9vw, 60px); line-height: 1.05; color: #FFF8EC; }
 .trajet span { font-size: 18px; font-weight: 700; color: #FFD23F; }
 .tr-piste { width: min(340px, 70vw); height: 8px; border-radius: 8px; background: rgba(255, 248, 236, .16); overflow: hidden; }

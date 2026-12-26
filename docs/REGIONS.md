@@ -20,6 +20,7 @@ Port-Lagune est la première région. **Une seule région est en mémoire à la 
    - `NB` : nombre de blocs de côté (ville carrée). Tuile de 32 et rues tous les 14 : communs à toutes les régions.
    - `genre` d'un quartier : `centre`, `banlieue`, `port`, `villas` ou `industrie`. Il choisit passants, trafic et ambiance.
    - `horizon: false` : pas d'îles ni de pont au loin.
+   - `flux` : distances de chargement et de libération d'une grande ville (voir `CHARGEMENT.md`).
    - `construire(fiche)` rend `{ T, P, NB, W, H, tiles, dist, blds, trees, lamps, places, props, decos, parking, spawn, docks }`. Modèle court et complet : `region-essai.js`.
    - Chaque bloc fait 14 tuiles : rues sur les rangs 0 et 1, trottoir au rang 2, bâtiments ou bassin du rang 3 au rang 12.
    - Types de lieux utiles au jeu : `hopital`, `police`, `shop`, `garage`, `drop` (sans lui, pas de convoyage), et les propriétés de `BetonEco.PTYPES`. S'il manque un hôpital ou un commissariat, le point de départ le remplace.

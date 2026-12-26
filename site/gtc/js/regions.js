@@ -5,7 +5,8 @@
  *
  * Fiche : { id, n (nom affiché), NB (blocs de côté), quartiers { id: { n, i, ground, mini, genre?, gout? } }, ordre [quartiers, dans
  *   l'ordre de leur numéro i], lieux [{ id, type, name, b, s }], quartier(bx, by) → id, bassin(bx, by) → vrai si bloc sans rue ni
- *   passant, construire(fiche) → plan de la ville, systemes { nom: true }, parties3d [noms de GTC3D.parties] }
+ *   passant, construire(fiche) → plan de la ville, systemes { nom: true }, parties3d [noms de GTC3D.parties],
+ *   flux? { proche, charge, libere } : distances de chargement d'une grande ville (docs/CHARGEMENT.md) }
  * Les identifiants de lieux et de quartiers sont uniques dans tout le jeu : ils servent de clés dans les sauvegardes.
  */
 var BetonRegions = (function () {
