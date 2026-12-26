@@ -71,6 +71,7 @@ var BetonAction = (function () {
   function setWanted(st, lvl) {
     var b = stars(st);
     st.wanted.lvl = Math.max(0, lvl); st.wanted.unseen = 0;
+    if (stars(st) > b) { var pp = V().playerPos(st); st.wanted.lx = pp.x; st.wanted.ly = pp.y; } // alerte donnée ici : la police sait où chercher
     if (stars(st) !== b) BetonCore.emit(st, 'stars', { n: stars(st), up: stars(st) > b });
   }
 

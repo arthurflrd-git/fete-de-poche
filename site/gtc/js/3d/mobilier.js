@@ -526,7 +526,7 @@ GTC3D.parties.mobilier = function (ctx) {
     });
     [[70, 27, PI / 2 * 3], [-104, 27, PI / 2 * 3], [104, -27, PI / 2], [-70, -27, PI / 2], [27, 78, PI], [27, -110, PI], [-27, 110, 0], [-27, -78, 0]].forEach(function (b) { mettre('banc', c + b[0], d + b[1], SOL, b[2], 1); ombrePose(c + b[0], d + b[1], b[2], 12, 28, 0.6); });
     [[88, 28], [-88, -28], [-28, 92], [28, -94]].forEach(function (b) { var it = mettre('poubelle', c + b[0], d + b[1], SOL, 0, 1); ombrePose(c + b[0], d + b[1], 0, 10, 10, 0.6); renversable(it, 3, 11, 'leger'); });
-    [[132, 44, -PI / 2, 0], [-44, 132, 0, 3]].forEach(function (k) { mettre('kiosque', c + k[0], d + k[1], SOL, k[2], 1, [k[3] / 8, 0, 0]); ombrePose(c + k[0], d + k[1], 0, 44, 44, 0.6); });
+    [[132, 44, -PI / 2, 0], [44, -132, PI, 3]].forEach(function (k) { mettre('kiosque', c + k[0], d + k[1], SOL, k[2], 1, [k[3] / 8, 0, 0]); ombrePose(c + k[0], d + k[1], 0, 44, 44, 0.6); });
     [[44, -58], [58, -76], [80, -58]].forEach(function (k, i2) { mettre('terrasse', c + k[0] + 14, d + k[1] - 8, SOL, i2, 1, PAR[i2]); ombrePose(c + k[0] + 14, d + k[1] - 8, 0, 28, 28, 0.5); });
     [[-132, 118], [122, -128], [-92, 96], [66, 130], [134, -58]].forEach(function (k, i3) { arbre(i3 % 2 ? 'arbreB' : 'arbreA', c + k[0], d + k[1], entre(0.95, 1.2)); });
   }
@@ -661,7 +661,7 @@ GTC3D.parties.mobilier = function (ctx) {
     for (k = 0; k < bandes.length; k++) { b = bandes[k]; var db = Math.hypot(b.x - x, b.y - y); b.repos -= dt; if (b.qui < 0 && db < 460 && db > (b.repos > -900 && b.repos > 0 ? 1e9 : 120) && !nuit) { var libres = 0; for (i = 0; i < NPI; i++) if (pigeons[i].b < 0) libres++; if (libres >= b.n) { b.qui = 0; for (i = 0; i < NPI && b.qui < b.n; i++) { p = pigeons[i]; if (p.b >= 0) continue; p.b = k; p.e = 0; p.x = b.x + (alea() - 0.5) * 46; p.y = b.y + (alea() - 0.5) * 46; if (!libre(p.x, p.y)) { p.x = b.x; p.y = b.y; } p.h = SOL; p.a = alea() * 6.28; p.t = alea() * 3; b.qui++; } } } else if (b.qui >= 0 && (db > 560 || b.fini || nuit)) { for (i = 0; i < NPI; i++) if (pigeons[i].b === k) pigeons[i].b = -1; b.qui = -1; b.fini = false; } }
     for (i = 0; i < NPI; i++) {
       p = pigeons[i]; if (p.b < 0) { poserOiseau(NMO + i, 0, -500, 0, 0, 0, 0, 0.01, 0, 0); continue; } b = bandes[p.b]; var dx = p.x - x, dy = p.y - y, dd = Math.sqrt(dx * dx + dy * dy) || 1; p.t -= dt;
-      if (p.e === 0) { if (dd < peur + (i % 4) * 7) { p.e = 1; p.t = entre(9, 13); var an = Math.atan2(dy, dx) + entre(-0.6, 0.6), vv = entre(70, 105); p.vx = Math.cos(an) * vv; p.vy = Math.sin(an) * vv; p.vh = entre(55, 80); b.repos = 45; } else { if (p.t < 0) { p.t = entre(0.6, 3); p.pas = alea() < 0.6 ? entre(4, 9) : 0; p.a += entre(-1.4, 1.4); } if (p.pas > 0) { var nx = p.x + Math.cos(p.a) * p.pas * dt, ny = p.y + Math.sin(p.a) * p.pas * dt; if (Math.abs(nx - b.x) < 34 && Math.abs(ny - b.y) < 34 && libre(nx, ny)) { p.x = nx; p.y = ny; } else p.a += PI * 0.7; } poserOiseau(NMO + i, p.x, p.h + 1.7, p.y, p.a, 0, p.pas > 0 ? 0 : -0.35 * Math.max(0, Math.sin(t * 7 + i)), 0.62, 0, 0); continue; } }
+      if (p.e === 0) { if (dd < peur + (i % 4) * 7) { p.e = 1; p.t = entre(9, 13); var an = Math.atan2(dy, dx) + entre(-0.6, 0.6), vv = entre(70, 105); p.vx = Math.cos(an) * vv; p.vy = Math.sin(an) * vv; p.vh = entre(55, 80); b.repos = 45; } else { if (p.t < 0) { p.t = entre(0.6, 3); p.pas = alea() < 0.6 ? entre(4, 9) : 0; p.a += entre(-1.4, 1.4); } if (p.pas > 0) { var nx = p.x + Math.cos(p.a) * p.pas * dt, ny = p.y + Math.sin(p.a) * p.pas * dt; if (Math.abs(nx - b.x) < 34 && Math.abs(ny - b.y) < 34 && libre(nx, ny)) { p.x = nx; p.y = ny; } else p.a += PI * 0.7; } poserOiseau(NMO + i, p.x, p.h + 2.1, p.y, p.a, 0, p.pas > 0 ? 0.42 + 0.12 * Math.sin(t * 14 + i) : 0.45 - 0.95 * Math.max(0, Math.sin(t * 2.2 + i * 1.7) - 0.45), 0.62, 0, 0); /* posé : buste redressé, ou qui picore */ continue; } }
       p.vh += ((p.h > 130 ? 0 : 28) - p.vh) * Math.min(1, dt * 0.9); var tr = (i % 2 ? 0.35 : -0.35) * dt, vx = p.vx * Math.cos(tr) - p.vy * Math.sin(tr); p.vy = p.vx * Math.sin(tr) + p.vy * Math.cos(tr); p.vx = vx; p.x += p.vx * dt; p.y += p.vy * dt; p.h += p.vh * dt; if (ctx.hauteurTuile(p.x, p.y) > p.h) p.h += 160 * dt; p.p += dt * 26; if (p.t < 0) b.fini = true;
       poserOiseau(NMO + i, p.x, p.h, p.y, Math.atan2(p.vy, p.vx), 0, 0.25, 0.62, p.p, 0.8);
     }
@@ -859,7 +859,7 @@ GTC3D.parties.mobilier = function (ctx) {
     if (phare) { phare.mat.uniforms.uA.value = t * 0.55; phare.f.visible = n > 0.05; } majOiseaux(vue, dt); majQuartier(vue, dt); majBallon(dt);
   }
   return {
-    maj: maj,
+    maj: maj, vegetation: { types: types, vert: MVEG, touffe: MTOUFFE, profondeur: PROF, halo: MHALO, haut: VH }, // modèles repris par l'île
     evenement: function (st, e) { var d = e && e.data, k = e && e.type; if (d && k === 'carDead' && d.x != null) souffle(d.x, d.y, 80); },
     qualite: function () { liste.forEach(ombrer); groupes.forEach(function (m) { m.castShadow = !!m.userData.ombre && ctx.q.ombres; m.receiveShadow = ctx.q.ombres; }); dern.t = 99; },
     /* pour les autres parties et les vérifications */

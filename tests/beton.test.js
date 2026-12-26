@@ -9,7 +9,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const DIR = path.join(__dirname, '..', 'site', 'gtc', 'js');
-const FILES = ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm5-coop.js'];
+const FILES = ['core.js', 'm1-usine.js', 'm2-ville.js', 'm3-eco.js', 'm4-action.js', 'm6-empire.js', 'm7-ville-vivante.js', 'm9-rue.js', 'm5-coop.js'];
 
 function load() {
   const ctx = { console, Math, JSON, Date };
@@ -883,7 +883,7 @@ function robotPas(st, mem) {
   else if (s.k === 'deliver') { const c = carOf(st, a.mcar), p = X.pos(s.to, a); if (!pc) V.enterCar(st, c); if (a.sub !== 'cops') poserVoiture(c, p.x, p.y); A.setWanted(st, 0); }
   else if (s.k === 'goto') { const p = X.pos(s.to, a); V.teleport(st, p.x, p.y); }
   else if (s.k === 'lose') A.setWanted(st, 0);
-  else if (s.k === 'hold') { const p = X.pos(s.at, a); if (mem.n === 1) V.teleport(st, p.x, p.y); }
+  else if (s.k === 'hold') { const p = X.pos(s.at, a); if (mem.n === 1) V.teleport(st, p.x, p.y); if (mem.n % 10 === 0) st.rt.peds.forEach((q) => { if (q.kind === 'cop' && Math.hypot(q.x - pl.x, q.y - pl.y) < 45) { q.mode = 'ko'; q.ko = 6; } }); } // un joueur ne se laisse pas menotter sans rien faire
   else if (s.k === 'escort') { const c = carOf(st, a.ally); if (mem.n % 10 === 1) V.teleport(st, c.x + 60, c.y + 40); c.hp = c.maxhp; assomme(st, () => true); }
   else if (s.k === 'fight') { const p = X.pos(s.at, a); if (mem.n === 1) V.teleport(st, p.x, p.y); if (mem.n % 30 === 0) assomme(st, () => true); }
   else if (s.k === 'stealth') { const p = X.pos(s.at, a); st.rt.peds.forEach((q) => { if (q.guard) { q.mode = 'ko'; q.ko = 60; } }); if (mem.n === 1 || mem.n === 30) V.teleport(st, p.x, p.y); }

@@ -297,12 +297,39 @@ GTC3D.parties.effets = function (ctx) {
     o.x = x; o.y = y; o.h = (h == null ? Math.max(0, solY(x, y)) + 27 : h) + dec; o.s = String(s); o.col = col || '#FFD23F'; o.vie = 1.6;
   }
   function dessinerTextes(g) {
+    dessinerBulles(g);
     for (var i = 0; i < txt.length; i++) {
       var o = txt[i]; if (o.vie <= 0) continue;
       GTC3D.projeter(o.x, o.y, o.h, pr); if (!pr.devant || pr.d > 900) continue;
       var pop = Math.min(1, (1.6 - o.vie) * 7), k = Math.max(0.72, Math.min(1.1, 1.25 - pr.d / 700)) * (0.6 + 0.4 * pop + Math.sin(pop * Math.PI) * 0.25);
       g.save(); g.translate(pr.x, pr.y); g.scale(k, k); g.globalAlpha = Math.min(1, o.vie * 2.2);
       g.font = '400 21px Bungee, Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = '#160F24'; g.strokeText(o.s, 0, 0); g.fillStyle = o.col; g.fillText(o.s, 0, 0); g.restore();
+    }
+  }
+
+  /* ---------- bulles de la rue : une phrase courte au-dessus de celui qui parle ---------- */
+  var bulles = [], LB = 25;
+  function bulleRue(d) {
+    if (!d || !d.txt) return; var mots = String(d.txt).split(' '), l = [''], i; for (i = 0; i < mots.length; i++) { if (mots[i].length > 2 && l[l.length - 1] && (l[l.length - 1] + ' ' + mots[i]).length > LB) l.push(''); l[l.length - 1] += (l[l.length - 1] ? ' ' : '') + mots[i]; }
+    for (i = bulles.length - 1; i >= 0; i--) if (d.id && bulles[i].id === d.id) bulles.splice(i, 1); if (bulles.length > 4) bulles.shift();
+    bulles.push({ id: d.id || 0, x: d.x, y: d.y, l: l, t: 0, vie: 1.9 + String(d.txt).length * 0.05, p: null, w: 0 });
+  }
+  function majBulles(st, dt) {
+    for (var i = bulles.length - 1; i >= 0; i--) {
+      var b = bulles[i], L = st.rt.peds, j; b.t += dt; if (b.t > b.vie) { bulles.splice(i, 1); continue; } if (!b.id) continue;
+      if (!b.p || b.p.id !== b.id || L.indexOf(b.p) < 0) { b.p = null; for (j = 0; j < L.length; j++) if (L[j].id === b.id) { b.p = L[j]; break; } }
+      if (b.p) { b.x = b.p.x; b.y = b.p.y; if (b.p.mode === 'ko') b.t = b.vie; }
+    }
+  }
+  function dessinerBulles(g) {
+    var mises = [], i, j; for (i = bulles.length - 1; i >= 0; i--) {
+      var b = bulles[i], h = Math.max(0, solY(b.x, b.y)) + 24; GTC3D.projeter(b.x, b.y, h, pr); if (!pr.devant || pr.d > 430) continue;
+      var k = Math.max(0.74, Math.min(1.06, 1.2 - pr.d / 620)), a = Math.min(1, b.t * 7, (b.vie - b.t) * 4) * Math.min(1, (430 - pr.d) / 70), H = b.l.length * 16 + 13, x = pr.x, y = pr.y - 8 * k, W;
+      g.save(); g.font = '700 14px Rubik, sans-serif'; if (!b.w) for (j = 0; j < b.l.length; j++) b.w = Math.max(b.w, g.measureText(b.l[j]).width); W = b.w + 22;
+      for (j = 0; j < mises.length; j++) if (Math.abs(mises[j][0] - x) < (mises[j][2] + W * k) / 2 && Math.abs(mises[j][1] - y) < 46) y = mises[j][1] - 50 * k; mises.push([x, y, W * k]);
+      g.globalAlpha = Math.max(0, a); g.translate(x, y); g.scale(k * (0.8 + 0.2 * Math.min(1, b.t * 7)), k * (0.8 + 0.2 * Math.min(1, b.t * 7)));
+      g.beginPath(); var x0 = -W / 2, y0 = -H - 8, r = 10; g.moveTo(x0 + r, y0); g.arcTo(-x0, y0, -x0, y0 + H, r); g.arcTo(-x0, y0 + H, x0, y0 + H, r); g.lineTo(7, y0 + H); g.lineTo(0, 0); g.lineTo(-5, y0 + H); g.arcTo(x0, y0 + H, x0, y0, r); g.arcTo(x0, y0, -x0, y0, r); g.closePath();
+      g.fillStyle = '#FFFDF4'; g.strokeStyle = '#160F24'; g.lineWidth = 2.5; g.lineJoin = 'round'; g.fill(); g.stroke(); g.fillStyle = '#231A35'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (j = 0; j < b.l.length; j++) g.fillText(b.l[j], 0, y0 + 15 + j * 16); g.restore();
     }
   }
 
@@ -326,6 +353,7 @@ GTC3D.parties.effets = function (ctx) {
       case 'carDead': p = null; for (i = 0; i < st.rt.cars.length; i++) if (Math.abs(st.rt.cars[i].x - d.x) < 14 && Math.abs(st.rt.cars[i].y - d.y) < 14) p = st.rt.cars[i]; explosion(d.x, d.y, p && p.type === 'police' ? '#F4F4F8' : p && p.col); break;
       case 'loot': texte(d.x, d.y, '+' + d.amount + ' €', '#7CFFB2'); gerbe(CO, d.x, d.y, 12, 5, '#7CFFB2', 40, 0.9, 4.5, 60); break;
       case 'hurt': secouer(2.5); break;
+      case 'bulle': bulleRue(d); break;
       case 'swing': naitre(AR, d.x + Math.cos(d.a) * 11, d.y + Math.sin(d.a) * 11, sommet(d.x, d.y) + 13, 0, 0, 0, 0.14, 19, '#FFFFFF', -Math.PI / 2 + (R() - 0.5) * 1.2); break;
       case 'heist': p = V.playerPos(st); texte(p.x, p.y, '+' + Math.round(d.amount) + ' €', '#7CFFB2'); fete(p.x, p.y, 16); break;
       case 'gold': eclat(d.x, d.y, sommet(d.x, d.y) + 12, '#FFD23F', 1.2); texte(d.x, d.y, d.n + '/' + d.total, '#FFD23F'); break;
@@ -453,7 +481,7 @@ GTC3D.parties.effets = function (ctx) {
     sol.m.visible = true; temps += dt; vx0 = vue.x; vy0 = vue.y;
     humide = ctx.humide != null ? ctx.humide : vue.meteo && vue.meteo.rain > 0.1 ? 1 : 0;
     if (dt > 0) {
-      vehicules(st, dt); avancer(dt); majDebris(dt);
+      majBulles(st, dt); vehicules(st, dt); avancer(dt); majDebris(dt);
       L.t = Math.max(0, L.t - dt); lampe.intensity = L.t > 0 ? L.f * (L.t / L.d) * (0.85 + R() * 0.3) : 0;
       for (var i = 0; i < txt.length; i++) if (txt[i].vie > 0) { txt[i].vie -= dt; txt[i].h += dt * (txt[i].vie > 1.1 ? 22 : 8); }
     }

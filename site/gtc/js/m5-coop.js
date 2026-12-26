@@ -75,7 +75,7 @@ var BetonCoop = (function () {
     st.money.propre = 4000;
     var c = coop(st), id = cleanId(host.id) || newId();
     c.host = id;
-    var s = blankSlice(st, st.player, host.me);
+    var s = blankSlice(st, st.player, host.me || (host.garde ? { garde: host.garde } : null)); // sa tenue le suit ; son niveau repart de zéro avec le monde
     s.player = st.player; s.player.hp = 100;
     c.players[id] = { id: id, name: cleanName(host.name), col: COLORS[0], online: true, joined: 0, s: s, live: freshLive() };
     c.cur = null; swapIn(st, id);
@@ -266,7 +266,7 @@ var BetonCoop = (function () {
     }
     for (i = 0; i < rt.peds.length; i++) {
       var p = rt.peds[i]; if (Math.abs(p.x - cx) > R || Math.abs(p.y - cy) > R) continue;
-      peds.push([p.id, p.kind, p.col, p.skin, r1(p.x), r1(p.y), r2(p.a || 0), p.mode, p.hostile ? 1 : 0, r1(p.vx || 0), r1(p.vy || 0), p.gang || 0, Math.round(p.hp), p.guard ? r2(p.susp || 0) : -1, p.swat ? 1 : p.fare ? 2 : p.ami ? 3 : 0, p.geste || p.qui || p.petit || p.patient || p.renc ? { g: p.geste, q: p.qui, p: p.petit ? 1 : 0, m: p.patient ? 1 : 0, r: p.renc || 0 } : 0]);
+      peds.push([p.id, p.kind, p.col, p.skin, r1(p.x), r1(p.y), r2(p.a || 0), p.mode, p.hostile ? 1 : 0, r1(p.vx || 0), r1(p.vy || 0), p.gang || 0, Math.round(p.hp), p.guard ? r2(p.susp || 0) : -1, p.swat ? 1 : p.fare ? 2 : p.ami ? 3 : 0, p.geste || p.qui || p.petit || p.patient || p.renc || p.acc || p.assis ? { g: p.geste, a: p.acc || undefined, s: p.assis || undefined, q: p.qui, p: p.petit ? 1 : 0, m: p.patient ? 1 : 0, r: p.renc || 0 } : 0]);
     }
     for (i = 0; i < rt.bullets.length; i++) { var q = rt.bullets[i]; b.push([r1(q.x), r1(q.y), Math.round(q.vx), Math.round(q.vy), q.from, q.arme || 0]); }
     var snap = {
@@ -483,7 +483,7 @@ var BetonCoop = (function () {
     for (j = 0; j < b.peds.length; j++) {
       var pb = b.peds[j], p = oldP[pb[0]] || { t: Math.random() * 10 }, pa = prevP[pb[0]];
       p.id = pb[0]; p.kind = pb[1]; p.col = pb[2]; p.skin = pb[3]; p.a = pb[6]; p.mode = pb[7]; p.hostile = !!pb[8]; p.vx = pb[9]; p.vy = pb[10]; p.gang = pb[11] || undefined; p.hp = pb[12];
-      p.guard = pb[13] >= 0; p.susp = pb[13] >= 0 ? pb[13] : 0; p.swat = pb[14] === 1; p.fare = pb[14] === 2; p.ami = pb[14] === 3; var xp = pb[15] || {}; p.geste = xp.g; p.qui = xp.q; p.petit = !!xp.p; p.patient = !!xp.m; p.renc = xp.r || undefined;
+      p.guard = pb[13] >= 0; p.susp = pb[13] >= 0 ? pb[13] : 0; p.swat = pb[14] === 1; p.fare = pb[14] === 2; p.ami = pb[14] === 3; var xp = pb[15] || {}; p.geste = xp.g; p.qui = xp.q; p.petit = !!xp.p; p.patient = !!xp.m; p.renc = xp.r || undefined; p.acc = xp.a; p.assis = xp.s;
       if (pa) { p.x = pa[4] + (pb[4] - pa[4]) * k; p.y = pa[5] + (pb[5] - pa[5]) * k; p.a = lerpA(pa[6], pb[6], k); } else { p.x = pb[4]; p.y = pb[5]; }
       peds.push(p);
     }
