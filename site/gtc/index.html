@@ -102,6 +102,7 @@
   <div class="f-stage"><canvas id="f-canvas"></canvas>
     <div class="f-float">
       <button id="f-rot" class="round" aria-label="Tourner (R)"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M19 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="f-cam" class="round" aria-label="Tourner la vue (V)"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 4.2v9L12 20.5l-7.5-4.3v-9zM4.5 7.2L12 11.5l7.5-4.3M12 11.5v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
       <button id="f-zin" class="round" aria-label="Zoomer">+</button>
       <button id="f-zout" class="round" aria-label="Dézoomer">−</button>
     </div>
@@ -141,7 +142,9 @@
     <button id="td-wave" class="btn small">Envoyer la vague</button>
     <button id="td-close" class="round" aria-label="Fermer">✕</button>
   </header>
-  <div class="td-stage"><canvas id="td-canvas"></canvas></div>
+  <div class="td-stage"><canvas id="td-canvas"></canvas>
+    <div class="f-float"><button id="td-cam" class="round" aria-label="Tourner la vue (V)"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 4.2v9L12 20.5l-7.5-4.3v-9zM4.5 7.2L12 11.5l7.5-4.3M12 11.5v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></button></div>
+  </div>
   <nav id="td-tools" class="td-tools" aria-label="Défenses"></nav>
 </section>
 
@@ -155,6 +158,7 @@
     <p id="pause-sum" class="muted"></p>
     <button id="p-resume" class="btn big">Reprendre</button>
     <button id="p-phone" class="btn">Téléphone</button>
+    <button id="p-photo" class="btn ghost">Mode photo</button>
     <button id="p-tuto" class="btn ghost" hidden>Passer le tutoriel</button>
     <button id="p-sound" class="btn ghost">Son : activé</button>
     <button id="p-quit" class="btn ghost">Écran titre</button>
@@ -168,7 +172,7 @@
       <dt>Espace en voiture</dt><dd>frein à main</dd>
       <dt>E</dt><dd>entrer, acheter, monter, descendre</dd>
       <dt>1 à 6</dt><dd>armes</dd>
-      <dt>V · R</dt><dd>caméra · radio</dd>
+      <dt>V · R · O</dt><dd>caméra · radio · mode photo</dd>
       <dt>M · Tab</dt><dd>carte · téléphone</dd>
       <dt>H · G · C · B</dt><dd>histoire, activités, contrats, business</dd>
     </dl>
@@ -197,10 +201,12 @@
 <script src="js/3d/effets.js"></script>
 <script src="js/3d/reperes.js"></script>
 <script src="js/3d/cinema.js"></script>
+<script src="js/3d/usine-modeles.js"></script>
 <script src="js/3d/usine.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/m5-coop.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/scene-ui.js"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="js/coop-net.js"></script>

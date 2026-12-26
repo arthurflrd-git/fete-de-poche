@@ -135,6 +135,24 @@ var BetonRender = (function () {
   GCOL[3] = ['#4F9C4C', '#4F9C4C', '#5BA650', '#6DBE5C', '#6A8F4A'];        // herbe
   GCOL[6] = ['#4B4263', '#55606A', '#8E8676', '#B9B09A', '#5E584F'];        // dalle / cour
   GCOL[5] = ['#2C8FB8', '#2470A0', '#3FB6D6', '#45C8E8', '#2C8FB8'];        // eau
+  /* Île du large (vue 2D de secours) : tuiles, bâtiments et tremplins à plat. */
+  var ICOL = { 1: '#8A7F74', 2: '#A9814F', 3: '#5FA656', 6: '#CDBB94' };
+  function dessinIle(x0, y0, x1, y1) {
+    var L = typeof BetonLarge !== 'undefined' ? BetonLarge : null; if (!L) return; var I = L.ILE, k;
+    if (x1 > I.x0 * T && x0 < (I.x0 + I.W) * T) {
+      for (var y = Math.max(0, Math.floor(y0 / T) - I.y0); y < Math.min(I.H, Math.ceil(y1 / T) - I.y0); y++) for (var x = Math.max(0, Math.floor(x0 / T) - I.x0); x < Math.min(I.W, Math.ceil(x1 / T) - I.x0); x++) {
+        var v = I.tiles[y * I.W + x]; if (v === 5) continue; ctx.fillStyle = v === 3 && L.marge(x + 0.5, y + 0.5) < 1.4 ? '#E8D29A' : ICOL[v] || '#8A7F74'; ctx.fillRect((I.x0 + x) * T, (I.y0 + y) * T, T + 0.6, T + 0.6);
+      }
+      L.BATS.forEach(function (b) { ctx.fillStyle = b.t; ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.fillRect((I.x0 + b.u) * T, (I.y0 + b.v) * T, b.w * T, b.h * T); ctx.strokeRect((I.x0 + b.u) * T, (I.y0 + b.v) * T, b.w * T, b.h * T); });
+    }
+    for (k = 0; k < L.RAMPES.length; k++) { var r = L.RAMPES[k]; if (r.x < x0 - 60 || r.x > x1 + 60 || r.y < y0 - 60 || r.y > y1 + 60) continue; ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.a); ctx.fillStyle = '#FF8A3D'; ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.fillRect(-r.l / 2, -r.w / 2, r.l, r.w); ctx.strokeRect(-r.l / 2, -r.w / 2, r.l, r.w); ctx.fillStyle = '#FFF4E0'; ctx.beginPath(); ctx.moveTo(r.l / 2 - 6, 0); ctx.lineTo(-4, -10); ctx.lineTo(-4, 10); ctx.fill(); ctx.restore(); }
+  }
+  function drawAvion(c, t, C, dead) {
+    var L = C.len, k = 1 + (c.h || 0) / 500, b = c.type === 'martinet' ? 0.95 : 1.05; ctx.fillStyle = 'rgba(12,8,24,.3)'; ctx.beginPath(); ctx.ellipse(c.x + (c.h || 0) * 0.4, c.y + (c.h || 0) * 0.5, L * 0.7, L * 0.5, c.a, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(k, k); ctx.strokeStyle = OUT; ctx.lineWidth = 2.4;
+    ctx.fillStyle = '#F4F1EA'; roundRect(-L * 0.3, -12, L * 0.7, 6, 3); ctx.fill(); ctx.stroke(); roundRect(-L * 0.3, 6, L * 0.7, 6, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = dead ? '#2A2430' : c.col; roundRect(-4, -L * b, 16, L * b * 2, 6); ctx.fill(); ctx.stroke(); roundRect(-L * 0.62, -L * 0.3, 10, L * 0.6, 4); ctx.fill(); ctx.stroke(); roundRect(-L * 0.6, -4, L * 1.1, 8, 4); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
   function drawGround(st, x0, y0, x1, y1, t) {
     var c = V().city(), Wt = c.W;
     var tx0 = Math.max(0, Math.floor(x0 / T)), ty0 = Math.max(0, Math.floor(y0 / T)), tx1 = Math.min(Wt - 1, Math.floor(x1 / T)), ty1 = Math.min(Wt - 1, Math.floor(y1 / T));
@@ -151,6 +169,7 @@ var BetonRender = (function () {
       for (var j = 0; j < arr.length; j += 2) ctx.rect(arr[j] * T, arr[j + 1] * T, T + 0.6, T + 0.6);
       ctx.fill();
     }
+    dessinIle(x0, y0, x1, y1);
     // reflets sur l'eau
     ctx.strokeStyle = 'rgba(200,245,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
     for (var ty2 = ty0; ty2 <= ty1; ty2++) for (var tx2 = tx0; tx2 <= tx1; tx2++) {
@@ -431,6 +450,7 @@ var BetonRender = (function () {
   function drawCar(c, t) {
     var C = V().CARS[c.type], L = C.len, Wd = C.wid, col = c.type === 'police' ? '#F4F4F8' : c.col, dead = c.hp <= 0;
     if (C.boat) return drawBoat(c, t, C, dead);
+    if (C.vol) return drawAvion(c, t, C, dead);
     if (C.moto) return drawMoto(c, t, C, dead);
     carShadow(c, L, Wd, 7);
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
@@ -875,6 +895,25 @@ var BetonRender = (function () {
     c.blds.forEach(function (b) { g.strokeRect(b.x * s + 0.5, b.y * s + 0.5, b.w * s - 1, b.h * s - 1); });
     mapCache = cvs; return cvs;
   }
+  /* L'île sur les cartes : même style, dessinée à sa place, à l'est. */
+  var ileCache = null;
+  function carteIle(g) {
+    var L = typeof BetonLarge !== 'undefined' ? BetonLarge : null; if (!L) return; var I = L.ILE, s = 6;
+    if (!ileCache) {
+      ileCache = document.createElement('canvas'); ileCache.width = I.W * s; ileCache.height = I.H * s; var k = ileCache.getContext('2d'), x, y;
+      for (y = 0; y < I.H * s; y++) for (x = 0; x < I.W * s; x++) { // côte arrondie, relief ombré
+        var u = x / s, v = y / s, m = L.marge(u, v), t = I.tiles[Math.floor(v) * I.W + Math.floor(u)], h = L.relief((I.x0 + u) * T, (I.y0 + v) * T); if (m < 0 && t === 5) continue;
+        var l = Math.max(0, Math.min(1, h / 176)), o = L.relief((I.x0 + u - 0.4) * T, (I.y0 + v - 0.4) * T) - h, c = t === 1 ? [120, 108, 96] : t === 2 ? [150, 112, 66] : t === 6 ? [196, 178, 140] : m < 1.1 ? [232, 208, 150] : [78 + l * 90, 140 + l * 14, 74 + l * 66];
+        o = Math.max(-34, Math.min(34, -o * 1.6)); k.fillStyle = 'rgb(' + Math.round(c[0] + o) + ',' + Math.round(c[1] + o) + ',' + Math.round(c[2] + o) + ')'; k.fillRect(x, y, 1, 1);
+      }
+      L.BATS.forEach(function (b) { k.fillStyle = b.c; k.fillRect(b.u * s, b.v * s, b.w * s, b.h * s); k.strokeStyle = 'rgba(0,0,0,.45)'; k.lineWidth = 1; k.strokeRect(b.u * s + 0.5, b.v * s + 0.5, b.w * s - 1, b.h * s - 1); });
+    }
+    g.drawImage(ileCache, I.x0 * T, I.y0 * T, I.W * T, I.H * T);
+  }
+  function carteAnneau(g, st) { // prochain anneau, bouée ou cible
+    var p = st.job && st.job.tgt && /anneaux|largage|tourile/.test(st.job.k) ? st.job.tgt : st.story && st.story.active && (st.story.active.an || st.story.active.larg) ? st.story.active.tgt : null; if (!p) return;
+    g.strokeStyle = '#5EF0FF'; g.lineWidth = 18; g.beginPath(); g.arc(p.x, p.y, 60, 0, 7); g.stroke();
+  }
   function drawMini(mc, st, t) {
     var g = mc.getContext('2d'), w = mc.width, h = mc.height, img = mapImage(), c = V().city(), s = img.width / (c.W * T);
     var pp = V().playerPos(st), pcm = st.player.car && st.rt.playerCar, scale = w / (pcm ? 1300 + Math.min(900, Math.abs(pcm.v) * 2.2) : 1300); // plus large à grande vitesse
@@ -883,7 +922,7 @@ var BetonRender = (function () {
     g.fillStyle = '#1E6E96'; g.fillRect(0, 0, w, h);
     g.translate(w / 2, h / 2); g.scale(scale, scale); g.translate(-pp.x, -pp.y);
     g.imageSmoothingEnabled = false;
-    g.drawImage(img, 0, 0, img.width / s, img.height / s);
+    g.drawImage(img, 0, 0, img.width / s, img.height / s); carteIle(g); carteAnneau(g, st);
     var gp = st.rt.gps;
     if (gp && gp.pts.length > 1) { g.strokeStyle = '#FF3D8B'; g.lineWidth = 30; g.lineJoin = 'round'; g.beginPath(); g.moveTo(gp.pts[0].x, gp.pts[0].y); gp.pts.forEach(function (p) { g.lineTo(p.x, p.y); }); g.stroke(); }
     c.places.forEach(function (p) {
@@ -911,16 +950,19 @@ var BetonRender = (function () {
   }
   function drawMap(mc, st, t, view) {
     var g = mc.getContext('2d'), w = mc.width, h = mc.height, img = mapImage(), c = V().city(), M = c.W * T;
-    var sc = Math.min(w, h) / M * (view.zoom || 1) * 0.96, ox = w / 2 - (view.cx != null ? view.cx : M / 2) * sc, oy = h / 2 - (view.cy != null ? view.cy : M / 2) * sc;
+    // carte large : ville et île côte à côte ; en hauteur : l'une ou l'autre (bouton « Île », ou là où se trouve le joueur)
+    var il = c.ile, tout = il && w / h > 1.35, vi = il && !tout && (view.ile != null ? view.ile : V().playerPos(st).x > (c.W + 14) * T), MX = tout ? (il.x0 + il.W + 3) * T : M;
+    var sc = (tout ? Math.min(w / MX, h / M) : vi ? Math.min(w, h) / (il.W + 8) / T : Math.min(w, h) / M) * (view.zoom || 1) * 0.96, ox = w / 2 - (view.cx != null ? view.cx : vi ? (il.x0 + il.W / 2) * T : MX / 2) * sc, oy = h / 2 - (view.cy != null ? view.cy : vi ? (il.y0 + il.H / 2) * T : M / 2) * sc;
     view.sc = sc; view.ox = ox; view.oy = oy;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#16405A'; g.fillRect(0, 0, w, h);
     g.setTransform(sc, 0, 0, sc, ox, oy);
     g.imageSmoothingEnabled = sc * T < 6 ? true : false;
-    g.drawImage(img, 0, 0, M, M);
+    g.drawImage(img, 0, 0, M, M); carteIle(g);
     var pr = window.devicePixelRatio > 1 ? 2 : 1, u = pr / sc;
     // noms de quartiers
     g.font = '900 ' + (15 * u) + 'px Bungee, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     var LBL = [['Colline des Villas', 1.3, 1.1], ['Zone industrielle', 6.4, 1.1], ['Centre-ville', 4, 4], ['Les Mouettes', 1.2, 6.4], ['Le Port', 6.4, 6.0]];
+    if (il) LBL.push([il.n, (il.x0 + il.W / 2) / c.P, (il.y0 + il.H * 0.62) / c.P]);
     LBL.forEach(function (l) { var x = l[1] * c.P * T, y = l[2] * c.P * T; g.lineWidth = 5 * u; g.strokeStyle = 'rgba(22,15,36,.85)'; g.strokeText(l[0].toUpperCase(), x, y); g.fillStyle = 'rgba(255,248,236,.92)'; g.fillText(l[0].toUpperCase(), x, y); });
     var Xm = X();
     if (Xm && st.turf && view.turf) {
@@ -945,7 +987,9 @@ var BetonRender = (function () {
       var mk = function (x, y, col, gl, lab) { var r2 = 12 * u; g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 2.5 * u; g.beginPath(); g.arc(x, y, r2, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#160F24'; g.font = '900 ' + (12 * u) + 'px Rubik, sans-serif'; g.fillText(gl, x, y + u); view.hits.push({ x: x, y: y, r: r2 * 1.6, poi: { name: lab, x: x, y: y } }); };
       if (!st.story.active) Xm.availableStories(st).forEach(function (m) { var p = Xm.pos(m.at); mk(p.x, p.y - 30, Xm.CAST[m.who].col, '!', 'Mission : ' + m.n); });
       if (!st.job) Xm.ACTIVITIES.forEach(function (ac) { if (st.level < ac.lvl) return; var p = Xm.pos(ac.start); mk(p.x + 40, p.y, ac.k === 'course' ? '#5EF0FF' : ac.k === 'taxi' ? '#FFD23F' : '#FF8A3D', ac.k === 'course' ? '⚑' : ac.k === 'taxi' ? 'T' : 'P', ac.n); });
-      c.docks.forEach(function (d) { mk(d.x, d.y, '#3A86FF', '⚓', 'Ponton (bateaux)'); });
+      if (typeof BetonScene !== 'undefined') { var fr = BetonScene.boutique(); mk(fr.x, fr.y, '#FF9EC8', 'F', fr.n); }
+      c.docks.concat(il ? il.docks : []).forEach(function (d) { mk(d.x, d.y, '#3A86FF', '⚓', d.n + ' (bateaux)'); });
+      if (il) { il.places.forEach(function (p) { mk(p.door.x, p.door.y, '#2EC4B6', 'B', p.name); }); BetonLarge.SPOTS.forEach(function (q) { if (V().CARS[q.t].vol && (q.t !== 'martinet' || st.large && st.large.martinet)) mk(q.x, q.y, '#FFB35C', '✈', V().CARS[q.t].n); }); BetonLarge.RAMPES.forEach(function (r) { mk(r.x, r.y, '#FF8A3D', '◢', 'Tremplin : ' + r.n); }); }
     }
     if (st.waypoint) { g.fillStyle = '#FF3D8B'; g.strokeStyle = '#fff'; g.lineWidth = 3 * u; g.beginPath(); g.arc(st.waypoint.x, st.waypoint.y, 9 * u, 0, 7); g.fill(); g.stroke(); }
     var pp = V().playerPos(st), a = st.player.car && st.rt.playerCar ? st.rt.playerCar.a : st.player.a;

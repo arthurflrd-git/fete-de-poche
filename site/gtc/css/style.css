@@ -90,6 +90,7 @@ button { font-family: inherit; color: inherit; }
 .alert div { display: flex; gap: 8px; }
 .district { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font: 400 clamp(22px, 5vw, 38px)/1 var(--disp); color: var(--paper); -webkit-text-stroke: 1.5px var(--ink); text-shadow: 0 4px 0 var(--ink), 0 0 20px rgba(255, 61, 139, .6); opacity: 0; pointer-events: none !important; white-space: nowrap; }
 .district.show { animation: district 3s ease forwards; }
+.district.vol { opacity: 1; animation: none; top: 13%; font-size: 20px; -webkit-text-stroke: 0; }
 .prompt { position: absolute; bottom: calc(26px + var(--sab)); left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 14px; background: rgba(22, 15, 36, .88); border: 2px solid var(--sun); font-size: 16px; white-space: nowrap; pointer-events: none !important; }
 .prompt kbd { display: inline-block; font: 400 14px/1 var(--disp); padding: 4px 7px; border-radius: 6px; background: var(--sun); color: var(--ink); margin-right: 4px; }
 .prompt b { color: var(--sun); }
@@ -254,6 +255,10 @@ body.touch .keys { display: none; }
 .f-money .c { color: var(--mint); } .f-money .d { color: var(--orange); }
 .f-stage { position: relative; flex: 1; min-height: 0; }
 #f-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+/* Vue 3D : l'usine et le plan de défense sont dessinés par le moteur, derrière le canvas des gestes. */
+body.salle3d #factory, body.salle3d .td { background: transparent; }
+body.salle3d #city-ov, body.salle3d #hud { visibility: hidden; }
+body:not(.salle3d) #f-cam, body:not(.salle3d) #td-cam { display: none; }
 .f-float { position: absolute; right: calc(10px + var(--sar)); top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .f-hint { position: absolute; left: 50%; bottom: 10px; transform: translate(-50%, 20px); width: min(560px, calc(100% - 20px)); padding: 10px 14px; border-radius: 14px; background: rgba(22, 15, 36, .92); border: 2px solid var(--cyan); font-size: 14px; font-weight: 700; text-align: center; opacity: 0; transition: .3s; pointer-events: none; }
 .f-hint.show { opacity: 1; transform: translate(-50%, 0); }

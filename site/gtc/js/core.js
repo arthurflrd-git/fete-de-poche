@@ -68,6 +68,8 @@ var BetonCore = (function () {
     if (typeof BetonAction !== 'undefined') BetonAction.init(st);
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.init(st);
     if (typeof BetonVie !== 'undefined') BetonVie.init(st);
+    if (typeof BetonLarge !== 'undefined') BetonLarge.init(st);
+    if (typeof BetonScene !== 'undefined') BetonScene.init(st);
     ensureRuntime(st);
     return st;
   }
@@ -110,6 +112,8 @@ var BetonCore = (function () {
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, input, 'me');
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.stepMe(st, dt, input);
     if (typeof BetonVie !== 'undefined') BetonVie.stepMe(st, dt, input);
+    if (typeof BetonLarge !== 'undefined') BetonLarge.stepMe(st, dt, input);
+    if (typeof BetonScene !== 'undefined') BetonScene.stepMe(st, dt);
   }
   function stepWorld(st, dt) {
     st.t += dt; st.stats.play += dt;
@@ -119,6 +123,7 @@ var BetonCore = (function () {
     if (typeof BetonAction !== 'undefined') BetonAction.step(st, dt, null, 'world');
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.step(st, dt);
     if (typeof BetonVie !== 'undefined') BetonVie.step(st, dt);
+    if (typeof BetonLarge !== 'undefined') BetonLarge.step(st, dt);
     if (typeof BetonEco !== 'undefined') BetonEco.step(st, dt);
     stepFactories(st, dt);
   }
@@ -148,6 +153,8 @@ var BetonCore = (function () {
     }
     if (typeof BetonEmpire !== 'undefined') { var r = BetonEmpire.action(s, name, a); if (r) return r; }
     if (typeof BetonVie !== 'undefined') { var rv = BetonVie.action(s, name, a); if (rv) return rv; }
+    if (typeof BetonLarge !== 'undefined') { var rl = BetonLarge.action(s, name, a); if (rl) return rl; }
+    if (typeof BetonScene !== 'undefined') { var rs = BetonScene.action(s, name, a); if (rs) return rs; }
     return { ok: false, why: '?' };
   }
 
@@ -215,6 +222,8 @@ var BetonCore = (function () {
     if (typeof BetonVille !== 'undefined') BetonVille.afterLoad(st);
     if (typeof BetonEmpire !== 'undefined') BetonEmpire.afterLoad(st);
     if (typeof BetonVie !== 'undefined') BetonVie.afterLoad(st);
+    if (typeof BetonLarge !== 'undefined') BetonLarge.afterLoad(st);
+    if (typeof BetonScene !== 'undefined') BetonScene.afterLoad(st);
     munitions(st.player);
     return st;
   }

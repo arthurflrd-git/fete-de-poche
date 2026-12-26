@@ -75,9 +75,11 @@ var BetonAction = (function () {
   }
 
   /* ---------- dégâts ---------- */
+  /* Altitude du joueur au-dessus du sol (vol, saut, parachute) : hors de portée des tirs et des agents au-delà de 40. */
+  function altitude(st) { var pl = st.player, c = pl.car && st.rt.playerCar; return c ? V().vol(c) : pl.para ? pl.para.h - V().relief(pl.x, pl.y) : 0; }
   function hurtPlayer(st, dmg, fx, fy) {
     var pl = st.player, rt = st.rt;
-    if (rt.inside || pl.grace > 0) return;
+    if (rt.inside || pl.grace > 0 || altitude(st) > 40) return;
     if (pl.roule > 0 && !pl.car) { BetonCore.emit(st, 'esquiveOk', { x: pl.x, y: pl.y }); return; }
     if (pl.car && rt.playerCar) {
       var c = rt.playerCar; c.hp = Math.max(0, c.hp - dmg * 0.4 / (1 + mods(st).carHp));
@@ -314,6 +316,7 @@ var BetonAction = (function () {
     else ch.stuck = 0;
     if (!st.player.car && dist < 70) thr = -0.6;
     if (c.colle > 0) { c.colle -= dt; if (c.v > 70) thr = -0.4; else thr *= 0.5; }
+    if (typeof BetonLarge !== 'undefined') steer = Math.max(-1, Math.min(1, steer + BetonLarge.ecart(c))); // contourne les tremplins
     V2.drive(c, thr, steer, false, dt);
     V2.carWalls(st, c);
     return dist;
@@ -325,7 +328,7 @@ var BetonAction = (function () {
     // vision
     var seen = false;
     if (lvl > 0 && !rt.inside) {
-      if (anyCopSees(st, vision)) seen = true;
+      if (altitude(st) < 90 && anyCopSees(st, vision)) seen = true;
       if (rt.heli && Math.hypot(rt.heli.x - pp.x, rt.heli.y - pp.y) < 130) seen = true;
     }
     if (lvl > 0) {
@@ -452,7 +455,7 @@ var BetonAction = (function () {
       }
     }
     // arrestation
-    if (nearArrest && stars(st) > 0) { rt.arrest = (rt.arrest || 0) + dt; if (rt.arrest > 1.3) busted(st); }
+    if (nearArrest && stars(st) > 0 && altitude(st) < 20) { rt.arrest = (rt.arrest || 0) + dt; if (rt.arrest > 1.3) busted(st); }
     else rt.arrest = Math.max(0, (rt.arrest || 0) - dt * 2);
   }
   /* Imprécision des ennemis : faible de près, forte de loin et contre une cible qui court ou roule vite. */

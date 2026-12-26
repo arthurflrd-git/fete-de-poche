@@ -7,6 +7,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = UI.esc, fmt = Core.fmt;
   var me = C.loadMe();
+  function armoire(m) { // les vêtements gagnés en solo suivent le joueur en coop
+    try { var s = typeof BetonScene !== 'undefined' && BetonCore.hasSave() && BetonCore.load(); if (s && s.garde) m.garde = BetonScene.fusion(m.garde, s.garde); } catch (e) { /* sauvegarde solo absente ou illisible */ } return m;
+  }
   if (!me.name && UI.opts.name) me.name = UI.opts.name;
   var cur = null; // { kind:'host'|'guest', net, host|guest, code, players }
 
@@ -38,8 +41,8 @@
     $('cp-back').onclick = close;
     $('cp-create').onclick = function () {
       if (!setName()) return;
-      if (info) UI.confirmBox('Nouvelle partie coop', 'Le monde coop sauvegardé sera remplacé au premier enregistrement. Continuer ?', 'Créer', function () { hostStart(C.newWorld(null, me)); });
-      else hostStart(C.newWorld(null, me));
+      if (info) UI.confirmBox('Nouvelle partie coop', 'Le monde coop sauvegardé sera remplacé au premier enregistrement. Continuer ?', 'Créer', function () { hostStart(C.newWorld(null, armoire(me))); });
+      else hostStart(C.newWorld(null, armoire(me)));
     };
     if ($('cp-resume')) $('cp-resume').onclick = function () {
       if (!setName()) return;
@@ -138,7 +141,7 @@
     stopNet();
     cur = { kind: 'guest', code: code, players: [] };
     lobbyGuest('Connexion à la partie ' + code + '…');
-    var g = new C.Guest(null, me);
+    var g = new C.Guest(null, armoire(me));
     var net = Net.join(code, {
       onOpen: function () { g.hello(); lobbyGuest('Connecté ! En attente que l’hôte lance la partie…'); },
       onMessage: function (m) { g.onMessage(m, Date.now()); },
@@ -174,10 +177,10 @@
     var c = cur, g = c.guest;
     return {
       kind: 'guest', me: me.id, canPause: false,
-      save: function () { if (!g.st) return false; C.meFromSlice(me, { level: g.st.level, xp: g.st.xp, xpFrac: g.st.xpFrac, sp: g.st.sp }); return C.saveMe(me); },
+      save: function () { if (!g.st) return false; C.meFromSlice(me, { level: g.st.level, xp: g.st.xp, xpFrac: g.st.xpFrac, sp: g.st.sp, garde: g.st.garde }); return C.saveMe(me); },
       step: function (dt, inp) { g.frame(dt, inp, Date.now()); },
       act: function (name, args) { g.act(name, args); return { ok: true, pending: true }; },
-      leave: function () { C.meFromSlice(me, { level: g.st.level, xp: g.st.xp, xpFrac: g.st.xpFrac, sp: g.st.sp }); C.saveMe(me); c.leaving = true; stopNet(); },
+      leave: function () { C.meFromSlice(me, { level: g.st.level, xp: g.st.xp, xpFrac: g.st.xpFrac, sp: g.st.sp, garde: g.st.garde }); C.saveMe(me); c.leaving = true; stopNet(); },
       hudExtra: function () { tag(c.code, (g.buf.length ? [{ name: me.name, col: g.st.coop.players[me.id] ? g.st.coop.players[me.id].col : '#fff' }].concat(g.buf[g.buf.length - 1].pl) : [])); },
       optionsExtra: function () {
         var list = [{ id: me.id, name: me.name, col: '#fff' }].concat(g.buf.length ? g.buf[g.buf.length - 1].pl : []);

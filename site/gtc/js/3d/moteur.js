@@ -111,6 +111,7 @@ var GTC3D = (function () {
     return by;
   }
   function majCamera(st, dt, demo) {
+    if (G.prise && G.prise(st, dt, demo)) { ctx.vue.capot = false; return; } // la mise en scène (partie « cinema ») tient la caméra
     var portrait = H > W;
     if (demo) {
       var a = st.demoT * 0.045, r = 1120, cx = V.W * T / 2;
@@ -260,16 +261,18 @@ var GTC3D = (function () {
   }
 
   /* ---------- image ---------- */
+  var SEREIN = { rain: 0, fog: 0, cloud: 0.2, grip: 1 };
   function dessiner(st, dt, opts) {
-    var v = ctx.vue; opts = opts || {};
-    v.st = st; v.dt = dt; v.t = st.t; v.reel = (v.reel || 0) + dt; v.demo = !!opts.demo; v.lum = V.light(st.clock);
+    /* G.sujet, posé par « cinema » : point filmé {x, y}, heure imposée (cabine d'essayage), rue (l'écran titre filme au ras du sol). */
+    var v = ctx.vue, sj = G.sujet, heure = st.clock; opts = opts || {}; if (sj && sj.heure != null) st.clock = sj.heure;
+    v.st = st; v.dt = dt; v.t = st.t; v.reel = (v.reel || 0) + dt; v.demo = !!opts.demo && !(sj && sj.rue); v.film = !!sj; v.lum = V.light(st.clock);
     v.meteo = typeof BetonEmpire !== 'undefined' && st.weather ? BetonEmpire.weatherFx(st) : { rain: 0, fog: 0, cloud: 0, grip: 1 };
-    v.orage = !!(st.weather && st.weather.k === 'orage');
-    majCamera(st, dt, opts.demo);
-    if (opts.demo) { v.x = V.W * T / 2; v.y = v.x; } else { v.x = C.x; v.y = C.y; }
+    v.orage = !!(st.weather && st.weather.k === 'orage'); if (sj && sj.heure != null) { v.meteo = SEREIN; v.orage = false; }
+    majCamera(st, dt, opts.demo); if (G.retour) G.retour(camera);
+    if (sj) { v.x = sj.x; v.y = sj.y; } else if (opts.demo) { v.x = V.W * T / 2; v.y = v.x; } else { v.x = C.x; v.y = C.y; }
     camera.updateMatrixWorld();
     for (var i = 0; i < insts.length; i++) if (insts[i].maj) { try { insts[i].maj(v); } catch (e) { if (!insts[i]._err) { insts[i]._err = 1; console.error('GTC3D maj : ' + (e.stack || e)); } } }
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); st.clock = heure;
     surveiller();
   }
   /* Projette un point du monde (x, y ville, h hauteur) à l'écran. z > 1 : derrière la caméra. */
@@ -306,11 +309,16 @@ var GTC3D = (function () {
   BetonRender.floatText = function (x, y, txt, col) { var e = ctx && ctx.p.effets; if (on() && e && e.texte) e.texte(x, y, txt, col); else base.floatText(x, y, txt, col); };
   BetonRender.cam = { get init() { return C.init; }, set init(v) { C.init = v; base.cam.init = v; } };
 
-  G.is3D = on; G.camera = C; G.regarder = regarder; G.changerCamera = changerCamera; G.viser = viser; G.projeter = projeter; G.opt = OPT;
+  G.is3D = on; G.surveiller = surveiller; G.camera = C; G.regarder = regarder; G.changerCamera = changerCamera; G.viser = viser; G.projeter = projeter; G.opt = OPT;
   G.reglerVue = function (vue) { OPT.vue = vue; if (vue === '3d' && !G.pret) lancer(); else { G.actif = vue === '3d'; montrer(); } };
   G.reglerGfx = function (g) { OPT.gfx = g; if (renderer) choisirQualite(); };
   G.viseur = function (v) { C.viseOn = !!v; };
   G.ctx = function () { return ctx; };
+  G.recul = recul; G.touche = touche;
+  /* Photo : image rendue en grand (côté long demandé) et recopiée tout de suite, avant que le navigateur ne vide la toile. */
+  G.photographier = function (st, opts, cote, recevoir) {
+    var pr = renderer.getPixelRatio(), k = cote / Math.max(W, H); try { renderer.setPixelRatio(k); renderer.setSize(W, H, false); dessiner(st, 0, opts); recevoir(cv3); } finally { renderer.setPixelRatio(pr); renderer.setSize(W, H, false); }
+  };
   G.stats = function () { return renderer ? { appels: renderer.info.render.calls, triangles: renderer.info.render.triangles, geos: renderer.info.memory.geometries, textures: renderer.info.memory.textures, q: Q } : null; };
   return G;
 })();

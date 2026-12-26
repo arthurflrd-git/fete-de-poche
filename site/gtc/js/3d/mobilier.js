@@ -166,7 +166,8 @@ GTC3D.parties.mobilier = function (ctx) {
     ' if (uCible.w > .5) { vec2 v = uCible.xz - c.xz; float l = max(length(v), 1.); v /= l; float s = dot(q, v), ligne = mix(c.y, uCible.y, clamp(s / l, 0., 1.));',
     '  if (s > 0. && s < l && top > ligne - 3. && o.y < ligne) g = min(g, max(step(3., abs(q.x * v.y - q.y * v.x) - .3 * aH.y * e), step(l - 7., s))); }',
     ' transformed *= g; }', '#endif'].join('\n');
-  var PHASE = 'float feuU(float ax) { return mod(uFeux + ax, 24.); }\n';
+  /* Cycle des feux de la simulation (m9-rue.js) : même décalage par carrefour, retrouvé d'après la position de l'objet. */
+  var PHASE = 'float feuU(float ax, vec2 o) { vec2 n = floor((o / 32. - 1.) / 14. + .5); return mod(uFeux + ax + mod((n.x + n.y) * 20., 24.), 24.); }\n';
   function matiere(genre, instance) {
     var veg = genre === 'veg', m = new THREE.MeshLambertMaterial({ map: veg ? tFeuille : tObjet, vertexColors: true, alphaTest: veg ? 0.5 : 0.4, side: veg ? THREE.DoubleSide : THREE.FrontSide });
     m.onBeforeCompile = function (sh) {
@@ -179,7 +180,7 @@ GTC3D.parties.mobilier = function (ctx) {
           'if (code < .5) vEm *= uNuit;',
           'else if (code < 1.5) {}',
           'else if (code < 2.5) vEm *= smoothstep(.55, .6, fract(uT * .55 + orig.x * .013));',
-          'else if (code > 9.5 && code < 14.5) { float u = feuU(ax), on;',
+          'else if (code > 9.5 && code < 14.5) { float u = feuU(ax, orig), on;',
           ' if (code < 10.5) on = step(11.4, u); else if (code < 11.5) on = step(9.4, u) * step(u, 11.4); else if (code < 12.5) on = step(u, 9.4); else { float pv = step(13., u) * step(u, 21.5); on = code < 13.5 ? 1. - pv : pv; }',
           ' vEm *= on; vColor *= mix(.22, 1., on); }',
           'else if (code > 19.5 && code < 21.5) vEm *= uNuit * (.35 + .65 * smoothstep(.35, .5, abs(fract((code - 20.) * 6. - uT * .22) - .5) * 2.));',
@@ -206,7 +207,7 @@ GTC3D.parties.mobilier = function (ctx) {
     return new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vQ; varying vec4 vC; uniform float uT, uFeux, uNuit, uJour;\n' + PHASE + BR_V + vs, fragmentShader: 'varying vec2 vQ; varying vec4 vC; uniform float uT, uNuit, uJour, uMouille;\n' + BR_F + fs, transparent: true, depthWrite: false, fog: true, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, side: o.side || THREE.FrontSide, toneMapped: false, polygonOffset: !!o.sol, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
   /* halos : matrice = [taille, code, 0] + position ; code 10 = feu tricolore (couleur et hauteur selon la phase) */
-  var MHALO = lueur('void main() { vec3 c = instanceMatrix[3].xyz; float s = instanceMatrix[0].x, code = instanceMatrix[0].y; vC = vec4(instanceColor, 1.); if (code > 9.5) { float u = feuU(code > 10.5 ? 12. : 0.); if (u < 9.4) { c.y -= 4.6; vC.rgb = vec3(.1, 1., .42); } else if (u < 11.4) vC.rgb = vec3(1., .62, .1); else { c.y += 4.6; vC.rgb = vec3(1., .12, .08); } } else if (code > 1.5) vC.a = smoothstep(.55, .6, fract(uT * .55 + c.x * .013)); vec4 mvPosition = viewMatrix * vec4(c, 1.); float d = -mvPosition.z; mvPosition.xyz *= 1. - 5. / max(d, 20.); s *= 1. + d * .0011; mvPosition.xy += position.xy * s; vQ = position.xy * 2.; vC.a *= smoothstep(15., 70., d) * uNuit; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+  var MHALO = lueur('void main() { vec3 c = instanceMatrix[3].xyz; float s = instanceMatrix[0].x, code = instanceMatrix[0].y; vC = vec4(instanceColor, 1.); if (code > 9.5) { float u = feuU(code > 10.5 ? 12. : 0., c.xz); if (u < 9.4) { c.y -= 4.6; vC.rgb = vec3(.1, 1., .42); } else if (u < 11.4) vC.rgb = vec3(1., .62, .1); else { c.y += 4.6; vC.rgb = vec3(1., .12, .08); } } else if (code > 1.5) vC.a = smoothstep(.55, .6, fract(uT * .55 + c.x * .013)); vec4 mvPosition = viewMatrix * vec4(c, 1.); float d = -mvPosition.z; mvPosition.xyz *= 1. - 5. / max(d, 20.); s *= 1. + d * .0011; mvPosition.xy += position.xy * s; vQ = position.xy * 2.; vC.a *= smoothstep(15., 70., d) * uNuit; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     'void main() { float d = length(vQ); if (d > 1.) discard; float a = pow(1. - d, 2.6) * .55 + exp(-d * d * 60.) * .9; gl_FragColor = vec4(vC.rgb * a * vC.a * (.35 + .65 * voile()), 1.); }', { add: true });
   /* flaque de lampadaire : une nappe à hauteur de trottoir, une à hauteur de chaussée ; chacune ne garde que son sol, donc rien ne flotte devant les roues */
   var MFLAQUE = lueur('varying vec3 vS; void main() { vec4 w = instanceMatrix * vec4(position, 1.), mvPosition = viewMatrix * w; vQ = uv * 2. - 1.; vC = vec4(instanceColor, uNuit); vS = vec3(w.xz, normal.y); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
@@ -414,7 +415,7 @@ GTC3D.parties.mobilier = function (ctx) {
   function arbre(esp, x, y, s) {
     var a = alea() * 6.283, c = choix(TV), sol = ctx.solY(x, y), cl; sol = sol < 0 ? SOL : sol;
     if (esp === 'arbreB') c = choix(FL); cl = esp === 'arbreB' ? fois(c, 0.95) : [VH[0] * c[0] * 0.9, VH[1] * c[1] * 0.9, VH[2] * c[2] * 0.9];
-    var sy = s * entre(0.94, 1.12), l = esp === 'pin' ? 'loinPin' : esp === 'palmier' ? 'loinPalmier' : 'loinArbre'; var dr = (x - ROUE.x + y - ROUE.y) / Math.SQRT2; if (dr > 18 && dr < 125 && Math.abs(x - ROUE.x - y + ROUE.y) / Math.SQRT2 < 58) return; // l'enseigne de la grande roue reste lisible
+    var sy = s * entre(0.94, 1.12), l = esp === 'pin' ? 'loinPin' : esp === 'palmier' ? 'loinPalmier' : 'loinArbre'; var dr = (x - ROUE.x + y - ROUE.y) / Math.SQRT2; if (dr > 18 && dr < 125 && Math.abs(x - ROUE.x - y + ROUE.y) / Math.SQRT2 < 58) return; if (presDe(ETALS, x, y, 26)) return; // l'enseigne de la grande roue reste lisible
     mettre(esp, x, y, sol, a, s, c, sy); mettre(l, x, y, sol, a, s, cl, esp === 'arbreB' ? sy * 0.88 : sy);
     ombrePose(x, y, 0, 30 * s, 30 * s, 0.3); ombrePose(x, y, 0, 8 * s, 8 * s, 0.6);
   }
@@ -427,8 +428,17 @@ GTC3D.parties.mobilier = function (ctx) {
   function petit(nom, bx, by, c, s, d, bande, e, o) {
     if (!reserver(bx, by, c, s, d, bande)) return null; o = o || {}; var q = pt(bx, by, c, s, e), it = mettre(nom, q.x, q.y, SOL, q.a + (o.a || 0), o.s || 1, o.c); it.omb = ombrePose(q.x, q.y, q.a, o.ox || 9, o.oy || 9, o.of || 0.6); return it;
   }
+  /* Abribus, terrasses et marché : positions fixées par la simulation (des gens s'y installent), réservées avant tout le reste. */
+  var LX = typeof BetonRue !== 'undefined' ? BetonRue.lieux() : { abris: [], terrasses: [], marches: [] }, ETALS = LX.marches.reduce(function (l, m) { return l.concat(m); }, []);
+  function placerLieux() {
+    LX.abris.forEach(function (l) {
+      var q = pt(l.bx, l.by, l.c, l.s, 25.4), n = bloc(l.bx, l.by).p[l.c]; n.push([l.s, 25, 1]); mettre('abri', q.x, q.y, SOL, q.a, 1, [Math.floor(alea() * 8) / 8, 0, 0]); ombrePose(q.x, q.y, q.a, 24, 60, 0.6);
+      q = pt(l.bx, l.by, l.c, l.s + 34, 4.5); if (reserver(l.bx, l.by, l.c, l.s + 34, 4, 0)) renversable(mettre('panneau', q.x, q.y, SOL, q.a - PI / 2, 1, [6 / 8, 0, 0]), 1.5, 30, 'mat');
+    });
+    LX.terrasses.forEach(function (l) { var t = mettre('terrasse', l.x, l.y, SOL, l.a, 0.82, choix(PAR)); bloc(l.bx, l.by).p[l.c].push([l.s, 11, 1]); t.omb = ombrePose(l.x, l.y, l.a, 22, 24, 0.5); renversable(t, 5, 24, 'leger'); });
+  }
   function placer() {
-    var bx, by, c, i, s, it, q;
+    var bx, by, c, i, s, it, q; placerLieux();
     // lampadaires de la ville, repoussés au bord du trottoir
     ville.lamps.forEach(function (l) {
       var tx = Math.floor(l.x / T), ty = Math.floor(l.y / T), b = Math.floor(tx / P), d = Math.floor(ty / P), ix = tx - b * P - 2, iy = ty - d * P - 2, gx = ix < 6, gy = iy < 6, coin = (ix === 0 || ix === 11) && (iy === 0 || iy === 11), dist = V.districtAt(l.x, l.y), style = dist === 'villas' || dist === 'banlieue' || (b === 3 && d === 3) ? 'lampB' : 'lampA', q2;
@@ -465,15 +475,14 @@ GTC3D.parties.mobilier = function (ctx) {
       else if (alea() < 0.12) for (s = entre(80, 260), i = 0; i < 4; i++) { it = petit('cone', bx, by, c, s + i * 12, 4, 0, 5); if (it) renversable(it, 2, 8, 'cone'); }
       // côté façade
       if (bassin) { for (i = 0; i < 2; i++) petit('banc', bx, by, c, 78 + i * 152, 11, 1, 27, { ox: 12, oy: 26, a: PI }); continue; }
-      if (D === 'centre' && (bx * 5 + by * 3 + c) % 4 === 0 || (D === 'banlieue' && (bx + by * 3 + c) % 7 === 0)) { it = petit('abri', bx, by, c, 176 + (c % 2 ? 0 : -46), 25, 1, 25.4, { ox: 24, oy: 60, c: [Math.floor(alea() * 8) / 8, 0, 0] }); if (it) { q = pt(bx, by, c, 176 + (c % 2 ? 0 : -46) + 34, 4.5); if (reserver(bx, by, c, 176 + (c % 2 ? 0 : -46) + 34, 4, 0)) renversable(mettre('panneau', q.x, q.y, SOL, q.a - PI / 2, 1, [6 / 8, 0, 0]), 1.5, 30, 'mat'); } }
       if (D === 'centre' && !parc) { for (i = 0; i < 2; i++) { if (alea() < 0.6) petit('banc', bx, by, c, i ? entre(210, 340) : entre(50, 160), 12, 1, 27, { ox: 12, oy: 26 }); if (alea() < 0.75) bacFleuri(bx, by, c, i ? entre(200, 344) : entre(40, 170)); } }
       if (D === 'banlieue') { for (i = 0; i < 4; i++) { s = [38, 151, 233, 346][i]; if (alea() < 0.75 && reserver(bx, by, c, s, 10, 1)) { q = pt(bx, by, c, s, 27.5); mettre('massif', q.x, q.y, SOL - 0.8, alea() * 6, 0.62, choix(MF)); ombrePose(q.x, q.y, 0, 15, 15, 0.55); } } if (alea() < 0.4) petit('banc', bx, by, c, 192, 12, 1, 27, { ox: 12, oy: 26 }); }
     }
     interieurs();
-    // propriétés commerçantes : terrasses de part et d'autre de la porte
+    // propriétés commerçantes : bacs fleuris de part et d'autre de la porte (les terrasses sont posées par placerLieux)
     ville.places.forEach(function (p) {
       if (!/pizzeria|bronzage|laverie|shop|concession/.test(p.type)) return; var ic = Math.floor(p.door.x / T) , jc = Math.floor(p.door.y / T), b = Math.floor(ic / P), d = Math.floor(jc / P), ix = ic - b * P - 2, iy = jc - d * P - 2, c2 = iy === 0 ? 0 : iy === 11 ? 2 : ix === 0 ? 3 : 1, s0 = (c2 % 2 ? iy : ix) * T + 16, k;
-      for (k = 0; k < 4; k++) { var ss = s0 + [-52, 52, -78, 78][k]; if (p.type !== 'pizzeria' && k > 1) { bacFleuri(b, d, c2, ss); continue; } if (reserver(b, d, c2, ss, 11, 1)) { var q3 = pt(b, d, c2, ss, 26.5), t3 = mettre('terrasse', q3.x, q3.y, SOL, q3.a, 0.82, choix(PAR)); t3.omb = ombrePose(q3.x, q3.y, q3.a, 22, 24, 0.5); renversable(t3, 5, 24, 'leger'); } }
+      if (p.type !== 'pizzeria') for (k = 0; k < 2; k++) bacFleuri(b, d, c2, s0 + (k ? 78 : -78));
     });
     ville.trees.forEach(function (t, i) {
       var x = t.x, y = t.y, D2 = V.districtAt(x, y), dx = x - ROUE.x, dy = y - ROUE.y, n = (dx + dy) / Math.SQRT2; if (Math.abs(n) < 40 && Math.abs(dx - dy) / Math.SQRT2 < 130) { var po = (n < 0 ? -40 - n : 40 - n) / Math.SQRT2; x += po; y += po; }
@@ -486,7 +495,7 @@ GTC3D.parties.mobilier = function (ctx) {
   function bacFleuri(bx, by, c, s) { if (!reserver(bx, by, c, s, 15, 1)) return; var q = pt(bx, by, c, s, 27), k, cl = choix(MF); mettre('bac', q.x, q.y, SOL, q.a, 1); ombrePose(q.x, q.y, q.a, 15, 34, 0.6); for (k = -1; k <= 1; k++) mettre('massif', q.x - Math.sin(q.a) * k * 8.5, q.y + Math.cos(q.a) * k * 8.5, SOL + 6.6, alea() * 6, 0.5, cl); }
   function libre(x, y) { return tuile(x, y) !== V.BUILD && tuile(x, y) !== V.WATER && tuile(x, y) !== V.ROAD; }
   function rangHaie(x0, y0, x1, y1) { // haie droite découpée en segments de 32
-    var L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(L / 31)), a = Math.atan2(y1 - y0, x1 - x0) - PI / 2, i; for (i = 0; i < n; i++) { var k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; if (!libre(x, y) || presDe(ville.places, x, y, 46)) continue; mettre('haie', x, y, SOL, a, L / n / 31, choix(TV), 1); ombrePose(x, y, a, 18, 40, 0.5); }
+    var L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(L / 31)), a = Math.atan2(y1 - y0, x1 - x0) - PI / 2, i; for (i = 0; i < n; i++) { var k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; if (!libre(x, y) || presDe(ville.places, x, y, 46) || presDe(ETALS, x, y, 30)) continue; mettre('haie', x, y, SOL, a, L / n / 31, choix(TV), 1); ombrePose(x, y, a, 18, 40, 0.5); }
   }
   function interieurs() {
     for (var by = 0; by < NB; by++) for (var bx = 0; bx < NB; bx++) {
@@ -502,7 +511,7 @@ GTC3D.parties.mobilier = function (ctx) {
         for (i = 0; i < 9; i++) { x = X + (2.3 + i * 0.68) * T; y = Y + 5.25 * T; if (i % 4 !== 2) mettre('massif', x, y, SOL, alea() * 6, entre(0.6, 0.85), choix(MF)); } for (i = 0; i < 4; i++) { x = X + (i % 2 ? 1.6 : 8.4) * T; y = Y + (1 + Math.floor(i / 2) * 2.4) * T; mettre('massif', x, y, SOL, alea() * 6, 0.9, choix(MF)); }
       } else if (D === 'industrie' || D === 'port') {
         var ind = D === 'industrie', usine = ind && tuile(X + 30, Y + 40) !== V.BUILD, murs = usine ? [[2.62, -1]] : ind ? [[4.36, 1], [5.64, -1]] : [[3.36, 1], [6.36, 1], [8.36, 1]];
-        murs.forEach(function (m) { for (k = 0; k < (ind ? 5 : 4); k++) { x = X + (0.8 + k * (ind ? 2.05 : 2.6) + alea() * 0.8) * T; y = Y + m[0] * T; if (alea() < 0.3 || !libre(x, y) || presDe(ville.decos, x, y, 40) || presDe(ville.places, x, y, 50)) continue; if (!ind && !libre(x, y + m[1] * 26)) continue; var pal = alea() < 0.5; mettre(pal ? 'palettes' : 'caisses', x, y, SOL, PI / 2 * (alea() < 0.5 ? 1 : -1) + entre(-0.12, 0.12), pal ? 0.95 : 0.86, choix([lin('#2f6f9f'), lin('#a33b2c'), lin('#3f7f55')])); ombrePose(x, y, PI / 2, 26, 40, 0.6); } });
+        murs.forEach(function (m) { for (k = 0; k < (ind ? 5 : 4); k++) { x = X + (0.8 + k * (ind ? 2.05 : 2.6) + alea() * 0.8) * T; y = Y + m[0] * T; if (alea() < 0.3 || !libre(x, y) || presDe(ETALS, x, y, 34) || presDe(ville.decos, x, y, 40) || presDe(ville.places, x, y, 50)) continue; if (!ind && !libre(x, y + m[1] * 26)) continue; var pal = alea() < 0.5; mettre(pal ? 'palettes' : 'caisses', x, y, SOL, PI / 2 * (alea() < 0.5 ? 1 : -1) + entre(-0.12, 0.12), pal ? 0.95 : 0.86, choix([lin('#2f6f9f'), lin('#a33b2c'), lin('#3f7f55')])); ombrePose(x, y, PI / 2, 26, 40, 0.6); } });
       }
     }
   }
@@ -714,6 +723,127 @@ GTC3D.parties.mobilier = function (ctx) {
     for (i = 0; i < MJ; i++) if (jets[i].t > 0) { jets[i].t -= dt; if (jets[i].t <= 0) reglerJet(i, 0, -9999, false); }
   }
 
+  /* ================= vie du quartier : chiens, chats, parapluies, colis, étals du marché =================
+   * Trois lots seulement. Chaque lot contient plusieurs modèles ; l'exemplaire dit lequel il montre (aVie.y), les autres se replient.
+   * Tout est déduit de la simulation : passant.acc et passant.geste, BetonRue.scenes(jour, horloge). */
+  var iBete, iObjet, iEtal = null, nBe = 0, nOb = 0, MAXB = 40, MAXO = 72;
+  function lot(M, n, nom) {
+    var g = M.fin(), vie = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), m = new THREE.MeshLambertMaterial({ map: tObjet, vertexColors: true }), p = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), me;
+    vie.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aVie', vie);
+    function choisir(sh, couleur) { // aVie : x phase, y modèle, z amplitude de la marche, w battement de queue
+      unis(sh); sh.vertexShader = 'attribute vec4 aX, aVie; uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
+        '#include <begin_vertex>', 'if (abs(aX.y - aVie.y) > .5) transformed *= 0.;',
+        'if (aX.w > 2.5) { float d = length(position.xz) * .3; transformed.z += sin(uT * aVie.w + aVie.x) * d; }',
+        'else if (aX.w > .5) { float h = max(0., uv2h() - position.y); transformed.x += sin(aVie.x + (aX.w - 1.) * 3.14159) * aVie.z * h; transformed.y += max(0., cos(aVie.x + (aX.w - 1.) * 3.14159)) * aVie.z * h * .3; }'
+      ].join('\n')).replace('void main() {', 'float uv2h() { return aX.y < 1.5 ? 5. : 3.; }\nvoid main() {');
+      if (couleur) sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nvColor *= mix(vec3(1.), instanceColor, aX.z);\n#endif');
+    }
+    m.onBeforeCompile = function (sh) { choisir(sh, true); }; p.onBeforeCompile = function (sh) { choisir(sh, false); };
+    m.customProgramCacheKey = function () { return 'mobilier-lot'; }; p.customProgramCacheKey = function () { return 'mobilier-lot-ombre'; };
+    me = instances(g, n, m, 1); me.customDepthMaterial = p; me.receiveShadow = false; me.name = 'mobilier-' + nom; me.count = 0; me.visible = false; me.userData.vie = vie; return me;
+  }
+  (function () {
+    var M = new Modele(), T1 = { t: 1, code: 1 }, T2 = { t: 1, code: 2 }, T3 = { t: 1, code: 3 }, T4 = { t: 1, code: 4 }, G = [0.9, 0.9, 0.9], C = [1, 1, 1], S = [0.72, 0.72, 0.72], NZ = lin('#17141a'), s, k;
+    function o(b, v) { return { t: b.t, code: b.code, v: v }; } function n(b) { return { code: b.code }; }
+    // 1 : chien debout
+    M.boule(-0.6, 5.7, 0, 3.6, 1.75, 1.6, 8, 5, G, T1); M.boule(2.2, 6, 0, 1.9, 2, 1.7, 7, 5, C, T1); M.tube([2.6, 6.6, 0], [4.4, 9, 0], 1.3, 1, 6, C, T1); M.boule(4.9, 9.4, 0, 1.55, 1.4, 1.3, 7, 5, C, T1); M.boite(6.4, 8.4, 0, 1.9, 1.05, 1.1, S, T1); M.boite(7.4, 9, 0, 0.5, 0.5, 0.6, NZ, n(T1)); M.tube([3, 7, 0], [3.4, 7.6, 0], 1.45, 1.3, 7, lin('#c8323a'), n(T1));
+    for (s = -1; s <= 1; s += 2) { M.boite(4.3, 9.2, s * 1.35, 1.1, 1.9, 0.4, S, T1); M.boite(6, 9.7, s * 0.72, 0.3, 0.42, 0.3, NZ, n(T1)); M.boite(2.5, 0, s * 1.05, 0.95, 5, 0.95, C, o(T1, s > 0 ? 1 : 2)); M.boite(-2.9, 0, s * 1.05, 1.05, 5, 0.95, S, o(T1, s > 0 ? 2 : 1)); } M.tube([-3.8, 6.5, 0], [-6.6, 9, 0], 0.6, 0.3, 5, C, o(T1, 3));
+    // 2 : chat debout
+    M.boule(0, 3.5, 0, 2.7, 1.15, 1, 7, 5, G, T2); M.boule(2.9, 4.9, 0, 1.15, 1.05, 1.1, 7, 5, C, T2); M.boite(3.9, 4.35, 0, 0.6, 0.6, 0.8, [1, 0.97, 0.94], n(T2)); for (s = -1; s <= 1; s += 2) { M.cyl(2.8, 5.6, s * 0.65, 0.5, 0.05, 1, 4, S, T2); M.boite(3.85, 5, s * 0.45, 0.25, 0.35, 0.3, lin('#8fd03a'), n(T2)); M.boite(1.7, 0, s * 0.6, 0.55, 3, 0.55, C, o(T2, s > 0 ? 1 : 2)); M.boite(-1.9, 0, s * 0.6, 0.6, 3, 0.55, S, o(T2, s > 0 ? 2 : 1)); } M.tube([-2.4, 4, 0], [-4.4, 7.4, 0], 0.4, 0.28, 5, S, o(T2, 3));
+    // 3 : chat assis
+    M.boule(-0.6, 1.5, 0, 1.75, 1.6, 1.35, 7, 5, G, T3); M.tube([-0.5, 1.2, 0], [0.9, 4.3, 0], 1.35, 0.85, 7, C, T3); M.boule(1.1, 5.2, 0, 1.15, 1.05, 1.1, 7, 5, C, T3); M.boite(2.1, 4.65, 0, 0.6, 0.6, 0.8, [1, 0.97, 0.94], n(T3)); for (s = -1; s <= 1; s += 2) { M.cyl(1, 5.9, s * 0.65, 0.5, 0.05, 1, 4, S, T3); M.boite(2.05, 5.3, s * 0.45, 0.25, 0.35, 0.3, lin('#8fd03a'), n(T3)); M.boite(1.2, 0, s * 0.45, 0.5, 2.8, 0.5, C, T3); } M.tube([-2, 0.5, 0], [-4.6, 0.7, 1.2], 0.42, 0.3, 5, S, o(T3, 3));
+    // 4 : chien assis
+    M.boule(-1.6, 2.2, 0, 2.3, 2.1, 1.8, 7, 5, G, T4); M.tube([-1.2, 2, 0], [1.3, 6.6, 0], 1.9, 1.35, 7, C, T4); M.tube([1.2, 6.4, 0], [1.6, 7.2, 0], 1.5, 1.35, 7, lin('#c8323a'), n(T4)); M.boule(1.9, 8.6, 0, 1.55, 1.4, 1.3, 7, 5, C, T4); M.boite(3.4, 7.6, 0, 1.9, 1.05, 1.1, S, T4); M.boite(4.4, 8.2, 0, 0.5, 0.5, 0.6, NZ, n(T4)); for (s = -1; s <= 1; s += 2) { M.boite(1.3, 8.4, s * 1.35, 1.1, 1.9, 0.4, S, T4); M.boite(3, 8.9, s * 0.72, 0.3, 0.42, 0.3, NZ, n(T4)); M.boite(1.7, 0, s * 0.8, 0.9, 5, 0.9, C, T4); } M.tube([-3.4, 0.8, 0], [-6.4, 1.2, 0], 0.6, 0.3, 5, C, o(T4, 3));
+    iBete = lot(M, MAXB, 'betes');
+
+    M = new Modele(); // accessoires, dans le repère du passant (+X devant lui, sol à 0)
+    var P1 = { t: 1, code: 11 }, g = new THREE.CylinderGeometry(0.3, 8.6, 3.6, 8, 1, true); M.geo(g, mat(0.6, 22.6, 1.4), C, { t: 1, code: 11, bas: 0.8 }); M.geo(new THREE.CylinderGeometry(0.3, 8.5, 3.4, 8, 1, true).scale(-1, 1, 1), mat(0.6, 22.5, 1.4), [0.4, 0.4, 0.4], P1); M.tube([1.6, 10.5, 2.4], [0.6, 25.4, 1.4], 0.22, 0.22, 5, NOIR, { code: 11 });
+    var D2 = { code: 12 }; M.boite(4.7, 8.6, 0, 4.4, 4.8, 5.8, lin('#b98a55'), { code: 12, bas: 0.8 }); M.boite(4.7, 8.7, 0, 4.5, 4.8, 1, lin('#e2cfa4'), D2); M.boite(6.95, 11.2, 1.6, 0.1, 1.2, 1.4, lin('#c8323a'), D2);
+    M.boule(-0.6, 5.2, 4.4, 2.3, 3, 2.3, 7, 5, lin('#23262e'), { code: 13, bas: 0.7 }); M.cyl(-0.6, 7.6, 4.4, 1, 0.4, 1.6, 5, lin('#3a3f4c'), { code: 13 });
+    M.boite(0.4, 3.6, 3.7, 3.6, 3.8, 1.9, C, { t: 1, code: 14, bas: 0.75 }); M.tube([-0.8, 7.2, 3.7], [0.4, 9, 3.5], 0.15, 0.15, 3, NOIR, { code: 14 }); M.tube([1.6, 7.2, 3.7], [0.4, 9, 3.5], 0.15, 0.15, 3, NOIR, { code: 14 }); M.tube([-0.6, 6, 3.7], [-1.8, 11, 3.9], 0.35, 0.25, 5, lin('#e8efd8'), { code: 14 }); M.boule(-2, 11.6, 3.9, 0.8, 1.2, 0.6, 5, 4, lin('#4f8f3a'), { code: 14 }); M.tube([1.2, 6, 3.7], [1.8, 9.6, 3.9], 0.45, 0.35, 5, lin('#d9a257'), { code: 14 });
+    M.cyl(0, 0.2, 0, 3.6, 3.6, 0.4, 10, lin('#2a2420'), { code: 15 }); M.cyl(0, 0.4, 0, 2.1, 2.4, 2.6, 10, lin('#2a2420'), { code: 15, ouvert: true }); M.cyl(0, 2.2, 0, 2.2, 2.2, 0.3, 10, lin('#d9a520'), { code: 15 });
+    M.boite(0, 0, 0, 5, 9.5, 8, lin('#24262e'), { code: 16, bas: 0.8 }); M.geo(new THREE.CylinderGeometry(3, 3, 0.4, 12), mat(2.5, 4.4, 0, 0, 0, PI / 2), lin('#5a5f6c'), { code: 16 }); M.boite(2.5, 8.1, 0, 0.3, 0.9, 6.6, lin('#d9a520'), { code: 16 }); M.boite(2.7, 8.3, 2.2, 0.3, 0.5, 0.5, lin('#ff3020'), { code: 16, emi: 0 });
+    M.cyl(4.2, 6.6, 0, 2.9, 2.9, 3.4, 12, C, { t: 1, code: 17 }); M.cyl(4.2, 10, 0, 3, 3, 0.35, 12, lin('#e8e2d2'), { code: 17 }); for (k = 0; k < 3; k++) M.tube([4.2, 6.8, 0], [4.2 + Math.cos(k * 2.09) * 3, 0, Math.sin(k * 2.09) * 3], 0.25, 0.25, 4, lin('#8a8f9a'), { code: 17 });
+    M.boite(0.5, -0.07, 0, 1, 0.14, 0.14, lin('#8a2430'), { code: 18 });
+    M.boite(5.4, 14.1, 1.7, 0.25, 1.5, 2.7, lin('#1a1c24'), { code: 19 }); M.boite(5.22, 14.25, 1.7, 0.1, 1.2, 2.3, lin('#8fd8ff'), { code: 19 });
+    iObjet = lot(M, MAXO, 'accessoires');
+
+    if (LX.marches.length) { // étal : devant vers +X
+      M = new Modele(); var B2 = lin('#a9804f'), FR = ['#c8341f', '#d98a14', '#6a9a2c', '#d8b81c', '#7a2f5c', '#c9562a'].map(lin); M.boite(0, 0, 0, 8, 7.6, 30, B2, { bas: 0.6 }); M.boite(4.3, 1.4, 0, 0.5, 5.4, 29, C, { t: 1 }); M.boite(0, 7.6, 0, 9.4, 0.7, 31, fois(B2, 1.15));
+      for (k = 0; k < 6; k++) { var z = -12.4 + k * 5; M.boite(0.6, 8.3, z, 7, 1.7, 4.6, fois(B2, 0.8), { rz: -0.12 }); for (s = 0; s < 4; s++) M.boule(-1 + (s % 2) * 3.2, 10.2 - (s % 2) * 0.35, z - 1.1 + Math.floor(s / 2) * 2.2, 1.45, 1.15, 1.2, 5, 4, fois(FR[k], 0.85 + (s % 3) * 0.12)); }
+      for (s = -1; s <= 1; s += 2) { M.boite(4.6, 0, s * 15, 0.7, 19, 0.7, lin('#d8d2c4')); M.boite(-4.6, 0, s * 15, 0.7, 23, 0.7, lin('#d8d2c4')); }
+      for (k = 0; k < 8; k++) { var bl = k % 2 ? lin('#e4dfd2') : C, ob = k % 2 ? {} : { t: 1 }; M.boite(0.4, 21, -14 + k * 4, 12.4, 0.5, 4, bl, { t: ob.t, rz: -0.38, centre: 1 }); M.boite(6.3, 16.9, -14 + k * 4, 0.35, 1.9, 4, bl, ob); }
+      M.boite(-3.4, 12, -9, 0.6, 4, 7, lin('#22403a')); iEtal = instances(M.fin(), 6, null, 1); iEtal.name = 'mobilier-etal'; iEtal.visible = false;
+      ['#b8323a', '#2f7a56', '#c98a1e', '#2f6ea5', '#8a4fa3', '#c2551e'].forEach(function (c, i) { c = lin(c); iEtal.instanceColor.setXYZ(i, c[0], c[1], c[2]); });
+    }
+  })();
+  function exemplaire(me, i, code, x, h, y, a, s, col, ph, amp, queue, sx) {
+    qt.setFromAxisAngle(HAUTY, -a); m4.compose(v3.set(x, h, y), qt, ech.set(sx || s, s, s)); m4.toArray(me.instanceMatrix.array, i * 16); me.instanceColor.setXYZ(i, col[0], col[1], col[2]); me.userData.vie.setXYZW(i, ph || 0, code, amp || 0, queue || 0);
+  }
+  function bete(code, x, h, y, a, s, col, ph, amp, queue) { if (nBe < MAXB) exemplaire(iBete, nBe++, code, x, h, y, a, s, col, ph, amp, queue); }
+  function objet(code, x, h, y, a, col, sx) { if (nOb < MAXO) exemplaire(iObjet, nOb++, code, x, h, y, a, 1, col || BLANC, 0, 0, 0, sx); }
+  function envoyerLot(me, n) { me.count = n; me.visible = n > 0; if (!n) return; me.instanceMatrix.updateRange.count = n * 16; me.instanceMatrix.needsUpdate = me.instanceColor.needsUpdate = me.userData.vie.needsUpdate = true; }
+
+  var POILS = [lin('#8a5a30'), lin('#2c2622'), lin('#c9a878'), lin('#a89c90'), lin('#7a3f22'), lin('#d0c4b0')], PELAGES = [lin('#b8682a'), lin('#26242a'), lin('#8c8a90'), lin('#cfc4b4'), lin('#6e5a48')], PARA = [lin('#a8242e'), lin('#1f3f7a'), lin('#20222a'), lin('#c98a1e'), lin('#2f7a56'), lin('#7a3a8a')], CABAS = [lin('#2f7a56'), lin('#b8743a'), lin('#a8324a')];
+  var chiens = {}, chats = [], errants = [], sceneT = 0, scenes = [], chatToit = null, tick = 0, etalK = 0, etalM = null, etalT = [0, 0, 0, 0, 0, 0], etalV = -1;
+  (function () { // chats de gouttière au pied des façades, deux chiens libres dans le parc
+    for (var i = 0; i < 240 && chats.length < 34; i++) { var bx = Math.floor(alea() * NB), by = Math.floor(alea() * NB), c = Math.floor(alea() * 4), s = entre(40, 340), D = V.districtAt((bx * P + 7) * T, (by * P + 7) * T); if (D === 'villas' && alea() < 0.6 || bx === 3 && by === 3 || tuile((bx * P + 7) * T, (by * P + 7) * T) === V.WATER || !reserver(bx, by, c, s, 4, 1)) continue; var q = pt(bx, by, c, s, 28); chats.push({ x: q.x, y: q.y, bx: bx, by: by, c: c, s: s, s0: s, a: q.a, a0: q.a, col: PELAGES[chats.length % 5], t: entre(2, 9), v: 0, ph: 0, dir: 1 }); }
+    var pc = (3 * P + 8) * T; for (i = 0; i < 2; i++) errants.push({ x: pc + 60, y: pc + (i ? 90 : -80), tx: pc + 60, ty: pc, a: 0, t: 2 + i * 3, v: 0, ph: 0, col: POILS[i * 3], cx: pc, cy: pc });
+  })();
+  function approche(o, cap, k) { o.a += V.angDiff(cap, o.a) * Math.min(1, k); }
+  function hauteurToit(x, y) { // une seule fois par scène : hauteur exacte du toit, mesurée sur l'image
+    var r = new THREE.Raycaster(new THREE.Vector3(x, 400, y), new THREE.Vector3(0, -1, 0)), l = [], b = 0; scene.traverse(function (m) { if (m.isMesh && !m.isInstancedMesh && m.visible && m.material && !m.material.transparent && m.geometry.attributes.position && !/dirigeable|ciel/.test(m.name + (m.parent && m.parent.name))) l.push(m); });
+    try { r.intersectObjects(l, false).some(function (t) { if (t.point.y < 160 && t.point.y > b) b = t.point.y; return b > 0; }); } catch (e) { b = 0; } return b > SOL + 4 ? b : ctx.hauteurTuile(x, y);
+  }
+  function majQuartier(vue, dt) {
+    var st = vue.st, i, p, q; nBe = nOb = 0; if (!st || !st.rt || vue.demo || (st.rt.inside && vue.usine)) { envoyerLot(iBete, 0); envoyerLot(iObjet, 0); if (iEtal) iEtal.visible = false; return; }
+    var e = ctx.camera.matrixWorld.elements, cx = e[12], cy = e[14], pluie = vue.meteo && vue.meteo.rain > 0.15, L = st.rt.peds, moi = vue, enVoiture = st.player.car; tick++;
+    /* passants : ce qu'ils portent, et leur chien */
+    for (i = 0; i < L.length; i++) {
+      p = L[i]; var dx = p.x - cx, dy = p.y - cy, dd = dx * dx + dy * dy; if (dd > 360000 || !(p.acc || p.geste === 'tambour') || p.mode === 'ko' && p.acc !== 'chien') continue; var a = p.a || 0, h = ctx.solY(p.x, p.y), ca = Math.cos(a), sa = Math.sin(a);
+      if (p.geste === 'tambour') objet(17, p.x, h, p.y, a, PARA[p.id % 6]);
+      if (p.acc === 'parapluie') objet(11, p.x, h, p.y, a, PARA[(p.id * 7) % 6]); else if (p.acc === 'colis') objet(12, p.x, h + Math.abs(Math.sin(U.uT.value * 7)) * 0.3, p.y, a); else if (p.acc === 'sac') objet(13, p.x, h, p.y, a); else if (p.acc === 'cabas') objet(14, p.x, h, p.y, a, CABAS[p.id % 3]); else if (p.acc === 'telephone') { if (p.geste) objet(19, p.x, h, p.y, a); }
+      else if (p.acc === 'chien') {
+        q = chiens[p.id]; if (!q) q = chiens[p.id] = { x: p.x + sa * 8, y: p.y - ca * 8, a: a, v: 0, ph: 0, att: 0, col: POILS[p.id % 6], s: 0.8 + (p.id * 13 % 5) * 0.09, w: p.id % 7 };
+        q.vu = tick; var gx = p.x + ca * (9 + Math.sin(U.uT.value * 0.7 + q.w) * 4) - sa * 6.5 - q.x, gy = p.y + sa * (9 + Math.sin(U.uT.value * 0.7 + q.w) * 4) + ca * 6.5 - q.y, gl = Math.sqrt(gx * gx + gy * gy), pas = 0;
+        if (gl > 90) { q.x += gx; q.y += gy; } else if (gl > (q.att > 0.6 ? 7 : 2)) { pas = Math.min(gl, Math.max(24, gl * 3.2) * dt); q.x += gx / gl * pas; q.y += gy / gl * pas; approche(q, Math.atan2(gy, gx), dt * 8); q.att = 0; } else { q.att += dt; }
+        q.v += ((dt > 0 ? pas / dt : 0) - q.v) * Math.min(1, dt * 10); q.ph += q.v * dt * 0.62; var assis = q.att > 1.4; bete(assis ? 4 : 1, q.x, ctx.solY(q.x, q.y), q.y, q.a, q.s, q.col, q.ph, Math.min(0.55, q.v * 0.014), assis ? 5 : 11);
+        if (p.mode !== 'ko' && p.mode !== 'flee') { var mx = p.x - sa * 2.6, my = p.y + ca * 2.6, co = 3 * q.s, kx = q.x + Math.cos(q.a) * co, ky = q.y + Math.sin(q.a) * co, lx = kx - mx, ly = ky - my, lh = 7.2 * q.s - 9.2, ll = Math.sqrt(lx * lx + ly * ly + lh * lh); if (ll < 34 && nOb < MAXO) { m4.compose(v3.set(mx, h + 9.2, my), qt.setFromUnitVectors(axe.set(1, 0, 0), v3b.set(lx / ll, lh / ll, ly / ll)), ech.set(ll, 1, 1)); m4.toArray(iObjet.instanceMatrix.array, nOb * 16); iObjet.instanceColor.setXYZ(nOb, 1, 1, 1); iObjet.userData.vie.setXYZW(nOb++, 0, 18, 0, 0); } }
+      }
+    }
+    if (tick % 240 === 0) for (i in chiens) if (tick - chiens[i].vu > 200) delete chiens[i];
+    /* chats de rue : assis, en balade, ou qui filent dès qu'on approche */
+    if (!pluie) for (i = 0; i < chats.length; i++) {
+      q = chats[i]; dx = q.x - cx; dy = q.y - cy; if (dx * dx + dy * dy > 176400) continue; q.t -= dt; var jx = q.x - moi.x, jy = q.y - moi.y, jd = Math.sqrt(jx * jx + jy * jy);
+      if (jd < (enVoiture ? 70 : 34) && st.player.moving !== 0 && q.v < 80) { q.v = 105; q.t = entre(1, 1.8); q.dir = (q.c % 2 ? jy : jx) > 0 ? 1 : -1; } else if (q.t < 0) { if (q.v) { q.v = 0; q.t = entre(5, 16); } else { q.v = 17; q.t = entre(2, 5); q.dir = q.s > q.s0 ? -1 : 1; } }
+      if (q.v) { var ns = q.s + q.dir * q.v * dt; if (ns < 34 || ns > LG - 34) q.dir = -q.dir; else q.s = ns; var z = pt(q.bx, q.by, q.c, q.s, 28); q.x = z.x; q.y = z.y; q.ph += q.v * dt * 0.8; approche(q, q.c % 2 ? q.dir * PI / 2 : q.dir > 0 ? 0 : PI, dt * 14); } else approche(q, q.a0, dt * 5);
+      bete(q.v ? 2 : 3, q.x, SOL + (q.v > 60 ? Math.abs(Math.sin(q.ph * 0.5)) * 1.6 : 0), q.y, q.a, 0.92, q.col, q.ph, q.v ? Math.min(0.6, 0.25 + q.v * 0.006) : 0, q.v ? 3 : 2);
+    }
+    /* chiens libres du parc : courses et pauses */
+    for (i = 0; i < errants.length; i++) {
+      q = errants[i]; dx = q.x - cx; dy = q.y - cy; if (dx * dx + dy * dy > 360000 || pluie) continue; q.t -= dt; var ex = q.tx - q.x, ey = q.ty - q.y, el = Math.sqrt(ex * ex + ey * ey), va = 0;
+      if (q.t < 0) { q.t = entre(2.5, 6); if (el < 12) { var an = alea() * 6.28, r = entre(66, 138); q.tx = q.cx + Math.cos(an) * r; q.ty = q.cy + Math.sin(an) * r; } }
+      if (el > 5) { va = 82; q.x += ex / el * va * dt; q.y += ey / el * va * dt; var rx = q.x - q.cx, ry = q.y - q.cy, rl = Math.sqrt(rx * rx + ry * ry) || 1; if (rl < 52) { q.x = q.cx + rx / rl * 52; q.y = q.cy + ry / rl * 52; } approche(q, Math.atan2(ey, ex), dt * 7); q.ph += va * dt * 0.42; }
+      bete(va || q.t > 3 ? 1 : 4, q.x, SOL + (va ? Math.abs(Math.sin(q.ph * 0.5)) * 2.4 : 0), q.y, q.a, 1, q.col, q.ph, va ? 0.7 : 0, 13);
+    }
+    /* scènes du moment : chat perché, matériel du concert, étals */
+    sceneT -= dt; if (sceneT <= 0 && typeof BetonRue !== 'undefined') { sceneT = 1; scenes = BetonRue.scenes(st.day, st.clock); }
+    var marche = null;
+    for (i = 0; i < scenes.length; i++) {
+      var s = scenes[i], sd = Math.hypot(s.x - cx, s.y - cy); if (s.k === 'marche') marche = s; if (sd > 620 || pluie) continue;
+      if (s.k === 'chat') { if (!chatToit || chatToit.id !== s.id) chatToit = { id: s.id, h: hauteurToit(s.cx, s.cy) }; var tq = U.uT.value * 0.06 % 1, bal2 = tq < 0.5; bete(bal2 ? 3 : 2, s.cx + (bal2 ? 0 : Math.sin((tq - 0.5) * 4 * PI) * 5), chatToit.h, s.cy, bal2 ? s.a + PI : Math.cos((tq - 0.5) * 4 * PI) > 0 ? 0 : PI, 1.15, PELAGES[0], U.uT.value * 9, bal2 ? 0 : 0.3, 2.4); }
+      if (s.k === 'concert') { var c2 = Math.cos(s.a), s2 = Math.sin(s.a); objet(16, s.x - c2 * 4 - s2 * 25, SOL, s.y - s2 * 4 + c2 * 25, s.a); objet(16, s.x - c2 * 4 + s2 * 25, SOL, s.y - s2 * 4 - c2 * 25, s.a); objet(15, s.x + c2 * 15, SOL, s.y + s2 * 15, s.a); }
+    }
+    envoyerLot(iBete, nBe); envoyerLot(iObjet, nOb); if (!iEtal) return;
+    if (marche) { if (etalM !== marche.etals) { etalM = marche.etals; etalT = [0, 0, 0, 0, 0, 0]; } } etalK = marche ? Math.min(1, etalK + dt * 0.8) : Math.max(0, etalK - dt * 0.8);
+    var pres2 = etalM && etalK > 0 && Math.hypot(etalM[2].x - cx, etalM[2].y - cy) < 900, chocs = false; iEtal.visible = !!pres2; if (!pres2) { etalV = -1; return; }
+    var C3 = st.rt.cars; for (i = 0; i < C3.length; i++) { p = C3[i]; if (p.drv === 'npc' || Math.abs(p.v) < 50) continue; for (var k = 0; k < 6; k++) { q = etalM[k]; if (!etalT[k] && Math.abs(p.x - q.x) < 26 && Math.abs(p.y - q.y) < 26) { etalT[k] = 0.01; chocs = true; var fr = { x: q.x, y: q.y, h: 14, dx: Math.cos(p.a), dy: Math.sin(p.a) }; eclats(fr, 14, '#d98a14', 'confetti', Math.abs(p.v) * 0.6); eclats(fr, 12, '#c8341f', 'confetti', Math.abs(p.v) * 0.5); eclats(fr, 8, '#a89f90', 'poussiere', 60); } } } // étal renversé : une pluie de fruits
+    for (k = 0; k < 6; k++) if (etalT[k] > 0 && etalT[k] < 1) { etalT[k] = Math.min(1, etalT[k] + dt * 3); chocs = true; }
+    if (etalV === etalK && !chocs) return; etalV = etalK;
+    for (k = 0; k < 6; k++) { q = etalM[k]; var u = etalK * etalK * (3 - 2 * etalK), tb = etalT[k]; eul.set(0, -q.a, -tb * 1.45, 'YXZ'); qt.setFromEuler(eul); m4.compose(v3.set(q.x + Math.cos(q.a) * tb * -6, SOL + tb * 3, q.y + Math.sin(q.a) * tb * -6), qt, ech.set(1, Math.max(0.01, u), 1)); m4.toArray(iEtal.instanceMatrix.array, k * 16); }
+    iEtal.instanceMatrix.needsUpdate = true;
+  }
+
   /* ================= à chaque image ================= */
   var nuitAv = -1;
   function maj(vue) {
@@ -726,7 +856,7 @@ GTC3D.parties.mobilier = function (ctx) {
     for (i = 0; i < grues.length; i++) { var g = grues[i]; qt.setFromAxisAngle(HAUTY, -(g.a + Math.sin(t * 0.09 + i * 1.7) * 0.7)); m4.compose(v3.set(g.x, SOL + 125, g.y), qt, ech.set(1, 1, 1)); m4.toArray(iGrue.instanceMatrix.array, i * 16); } if (iGrue) iGrue.instanceMatrix.needsUpdate = true;
     for (i = 0; i < bateaux.length; i++) { var bt = bateaux[i]; eul.set(Math.sin(t * 0.9 + i * 2) * 0.055, -bt.a, Math.sin(t * 0.7 + i) * 0.03, 'YXZ'); qt.setFromEuler(eul); m4.compose(v3.set(bt.x, MER + Math.sin(t * 1.1 + i * 1.3) * 0.9, bt.y), qt, ech.set(1, 1, 1)); m4.toArray(iBateau.instanceMatrix.array, i * 16); } if (iBateau) iBateau.instanceMatrix.needsUpdate = true;
     if (iBateau) iBateau.visible = demo || Math.hypot(bateaux[0].x - cam.position.x, bateaux[0].y - cam.position.z) < 1900;
-    if (phare) { phare.mat.uniforms.uA.value = t * 0.55; phare.f.visible = n > 0.05; } majOiseaux(vue, dt); majBallon(dt);
+    if (phare) { phare.mat.uniforms.uA.value = t * 0.55; phare.f.visible = n > 0.05; } majOiseaux(vue, dt); majQuartier(vue, dt); majBallon(dt);
   }
   return {
     maj: maj,

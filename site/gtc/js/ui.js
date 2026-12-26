@@ -23,6 +23,7 @@ var BetonUI = (function () {
   var OPTS = { sound: true, shake: true, name: '', vue: '3d', gfx: 'auto', sens: 1 };
   var G3 = typeof GTC3D !== 'undefined' ? GTC3D : null;
   function en3D() { return !!(G3 && G3.is3D()); }
+  var U3 = typeof BetonUsine3D !== 'undefined' ? BetonUsine3D : null, P3 = typeof BetonPlan3D !== 'undefined' ? BetonPlan3D : null; // usine et plan de défense en 3D
   try { var o = JSON.parse(localStorage.getItem('beton.opts') || '{}'); for (var k in o) OPTS[k] = o[k]; } catch (e) { /* stockage indisponible */ }
   function saveOpts() { try { localStorage.setItem('beton.opts', JSON.stringify(OPTS)); } catch (e) { /* ignoré */ } }
   S.setOn(OPTS.sound);
@@ -77,7 +78,7 @@ var BetonUI = (function () {
     document.body.classList.toggle('coop', session.kind !== 'solo');
     session.save(); hubProgress(true);
     if (!st.tuto.done) showTuto(); else $('banner').hidden = true;
-    S.unlock();
+    S.unlock(); if (SC()) SC().arrivee();
   }
   function quitToTitle() {
     if (st) session.save();
@@ -111,9 +112,10 @@ var BetonUI = (function () {
     if (mode !== 'game') return;
     setTouch(false);
     if (fOpen && !anyOverlay()) { factoryKey(k, e); return; }
+    if (!$('td').hidden && $('phone').hidden && $('pause').hidden && $('dlg').hidden && toucheTD(k)) { e.preventDefault(); return; }
     if (k === 'escape') {
       if (performance.now() - lockT < 300) return; // Échap vient de libérer la souris : la pause est déjà ouverte
-      if ($('dlg').hidden === false) closeDlg(); else if (!$('phone').hidden) closePhone(); else if (!$('pause').hidden) closePause(); else openPause();
+      if ($('dlg').hidden === false) closeDlg(); else if (SC() && SC().ouvert()) SC().fermer(); else if (!$('phone').hidden) closePhone(); else if (!$('pause').hidden) closePause(); else openPause();
       return;
     }
     if (anyOverlay()) { if ((k === 'tab' || k === 'm') && !$('phone').hidden) closePhone(); return; }
@@ -131,6 +133,7 @@ var BetonUI = (function () {
     if (k === 'b') openPhone('business');
     if (k === 'h') openPhone('histoire');
     if (k === 'g') openPhone('activites');
+    if (k === 'o' && !e.repeat && SC()) SC().ouvrirPhoto();
     if (k === 'r' && !e.repeat) radioNext();
     if (k >= '1' && k <= '6') weaponQueued = A.ORDRE_ARMES[+k - 1];
     if (k === ' ' && !myCar()) attackQueued = true;
@@ -273,11 +276,17 @@ var BetonUI = (function () {
     if (!st.job) for (i = 0; i < X.ACTIVITIES.length; i++) { var ac = X.ACTIVITIES[i]; if (st.level >= ac.lvl && near(X.pos(ac.start), r + 10)) return { kind: 'job', ac: ac, label: 'Activité', text: ac.n }; }
     return null;
   }
+  /* En l'air (engin volant ou parachute) : une seule action utile à la fois. */
+  function enVol() { var c = myCar() && st.rt.playerCar; return !!(c && c.h > 0 && V.CARS[c.type].vol); }
   function context() {
-    if (!st || st.rt.inside) return null;
+    if (!st || st.rt.inside || st.player.para) return null;
+    if (enVol()) { var lg = st.job && st.job.k === 'largage' ? st.job : st.story && st.story.active && st.story.active.larg ? st.story.active : null; return lg ? { kind: 'largue', label: 'Larguer', text: lg.col ? 'Le colis descend…' : 'Quand le rond touche la cible' } : { kind: 'car', label: 'Sauter', text: 'Sauter en parachute' }; }
+    if (myCar() && st.rt.playerCar.h > 0) return null;
     var ec = empireContext(); if (ec) return ec;
+    if (SC() && !myCar() && near(BetonScene.boutique(), 50)) return { kind: 'friperie', label: 'Friperie', text: BetonScene.boutique().n + ' : vêtements, coiffures, accessoires' };
     var pl = V.nearPlace(st, myCar() ? 70 : 52), va = !myCar() && V.nearCar(st), pj = V.playerPos(st);
     if (pl && va && (!st.tuto.done && st.tuto.step === 6 || Math.hypot(va.x - pj.x, va.y - pj.y) < Math.hypot(pl.door.x - pj.x, pl.door.y - pj.y))) pl = null; // garée devant une porte : le plus proche l'emporte (la voiture d'abord si le tutoriel la demande)
+    if (pl && pl.type === 'ile') return { kind: 'ile', label: 'Boutique', text: pl.name };
     if (pl && (E.PTYPES[pl.type] || pl.type === 'hopital' || pl.type === 'police')) {
       if (st.props[pl.id]) return { kind: 'place', place: pl, label: E.PTYPES[pl.type].grid ? 'Entrer' : 'Gérer', text: pl.name };
       if (E.PTYPES[pl.type]) return { kind: 'place', place: pl, label: 'Acheter', text: pl.name + ' — ' + fmt(E.propPrice(st, pl.id)) };
@@ -293,9 +302,12 @@ var BetonUI = (function () {
     var c = context();
     if (!c) return;
     if (c.kind === 'car') { enterQueued = true; return; }
+    if (c.kind === 'largue') { fail(act('larguer')); return; }
+    if (c.kind === 'ile') return openIle();
     if (c.kind === 'story') return openStory(c.m.id);
     if (c.kind === 'job') return openActivity(c.ac.id);
     if (c.kind === 'customs') return openCustoms();
+    if (c.kind === 'friperie') return SC().ouvrirGarde(true);
     openPlace(c.place);
   }
 
@@ -308,6 +320,7 @@ var BetonUI = (function () {
 
   /* ================= boucle ================= */
   var hudT = 0, sonInfo = {}, imageT = 0;
+  function SC() { return typeof BetonSceneUI !== 'undefined' ? BetonSceneUI : null; } // dialogues filmés, garde-robe, photo : scene-ui.js
   /* En coop, onglet caché ou fenêtre recouverte : plus d'images, mais la partie des autres doit continuer.
      Un petit minuteur à part (un Worker n'est pas ralenti par le navigateur) prend alors le relais. */
   function relais() {
@@ -319,9 +332,11 @@ var BetonUI = (function () {
   Core.startLoop(function (dt) {
     imageT = performance.now();
     if (mode === 'title') {
+      if (SC()) SC().titre();
       demo.demoT += dt;
       var tt = demo.demoT * 0.05, cx = V.city().W * 16;
       demo.player.x = cx + Math.cos(tt) * 900; demo.player.y = cx + Math.sin(tt * 1.3) * 700;
+      if (G3 && G3.sujet) { demo.player.x = G3.sujet.x; demo.player.y = G3.sujet.y; }
       Core.step(demo, Math.min(dt, 0.05), {});
       Core.drain(demo);
       R.draw(demo, dt, { demo: { x: demo.player.x, y: demo.player.y } });
@@ -330,13 +345,15 @@ var BetonUI = (function () {
     if (!st) return;
     if (locked() && (anyOverlay() || fOpen)) { captif = true; freeMouse(); }
     else if (captif && !anyOverlay() && !fOpen) { captif = false; if (en3D() && !isTouch) lockMouse(); } // fenêtre refermée : la souris reprend la caméra
-    if (!paused || !session.canPause) {
+    var allure = SC() && session.canPause ? SC().allure() : 1; dt *= allure; // plan de réussite au ralenti, K.O. et arrestation figés (seul)
+    if ((!paused || !session.canPause) && allure > 0) {
       var inp = buildInput(); inp.esquive = esquiveQueued; esquiveQueued = false;
       if (paused) inp = { mx: 0, my: 0 };
       session.step(Math.min(dt, 0.1), inp);
       handleEvents(Core.drain(st));
     }
-    if (fOpen) drawFactory(dt);
+    if (!$('td').hidden && U3 && U3.actif()) { /* ville en pause : le plan de défense est dessiné par updateHudFast */ }
+    else if (fOpen) drawFactory(dt);
     else R.draw(st, paused && session.canPause ? 0 : dt);
     hudT -= dt;
     updateHudFast();
@@ -355,7 +372,7 @@ var BetonUI = (function () {
   function handleEvents(evs) {
     for (var i = 0; i < evs.length; i++) {
       var e = evs[i], d = e.data;
-      if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs|radar|repeche|accroche|pizza|esquiveOk)$/.test(e.type)) continue;
+      if (d && d.who != null && session.me != null && d.who !== session.me && /^(level|busted|wasted|empty|weapon|enterCar|exitCar|enterProp|leaveProp|nowitness|arrived|hurt|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs|radar|repeche|accroche|pizza|large|esquiveOk|vetement|defiPhoto)$/.test(e.type)) continue;
       R.onEvent(st, e);
       switch (e.type) {
         case 'level': bigMsg('Niveau ' + d.level, '+1 point de compétence'); S.play('level'); dotFlag = true; break;
@@ -363,8 +380,8 @@ var BetonUI = (function () {
         case 'research': toast('Recherche terminée : ' + d.name, 'good'); S.play('research'); if (phoneTab === 'recherche' && !$('phone').hidden) renderTab(); break;
         case 'stars': S.play('star'); if (d.up && d.n === 1) toast('La police te recherche !', 'bad'); break;
         case 'clear': toast('Police semée. Tranquille… pour l’instant.', 'good'); S.play('clear'); break;
-        case 'busted': bigMsg('Arrêté', 'Amende et caution : ' + fmt(d.fee)); S.play('bad'); break;
-        case 'wasted': bigMsg('K.O.', 'Réveil : ' + d.where + ' · frais : ' + fmt(d.fee)); S.play('bad'); break;
+        case 'busted': if (!SC() || !SC().moment('arrete', d)) bigMsg('Arrêté', 'Amende et caution : ' + fmt(d.fee)); S.play('bad'); break;
+        case 'wasted': if (!SC() || !SC().moment('ko', d)) bigMsg('K.O.', 'Réveil : ' + d.where + ' · frais : ' + fmt(d.fee)); S.play('bad'); break;
         case 'raid': toast('Descente de police imminente : ' + d.name + ' ! Défends-la ou paie.', 'bad', 6000); S.play('bad'); break;
         case 'raidFight': toast('Les flics débarquent à ' + d.name + ' : mets-les K.O. !', 'bad'); break;
         case 'raidWon': closeTD(); toast('Descente repoussée à ' + d.name + ' ! (+250 XP)', 'good'); S.play('clear'); break;
@@ -396,9 +413,11 @@ var BetonUI = (function () {
         case 'horn': S.play('horn'); break;
         case 'nowitness': if (Math.random() < 0.5) toast('Personne n’a rien vu…', 'info', 1800); break;
         case 'coop': toast(d.text, d.kind || 'info'); break;
-        case 'storyStart': S.play('mission'); if (d.intro) talk(d.intro, d.n); break;
+        case 'storyStart': S.play('mission'); if (d.intro) talk(d.intro, d.n, null, d.id); break;
         case 'storyStep': toast(d.label, 'info', 4000); S.play('checkpoint'); break;
-        case 'storyOk': bigMsg(d.final ? 'Le mot de la fin' : 'Mission réussie', d.n + (d.reward ? ' · +' + fmt(d.reward) : '')); S.play(d.final ? 'victoire' : 'level'); finDialogue(d); hubProgress(); break;
+        case 'vetement': toast(d.achat ? 'Nouvelle pièce : ' + d.n : 'Vêtement gagné : ' + d.n + '. Il t’attend dans ta garde-robe.', 'good', 4500); S.play(d.achat ? 'buy' : 'notif'); break;
+        case 'defiPhoto': toast('Défi photo « ' + d.n + ' » réussi (' + d.fait + '/' + d.total + ') +' + fmt(d.gain), 'good', 4500); S.play('victoire'); break;
+        case 'storyOk': if (!SC() || !SC().moment('succes', d)) bigMsg(d.final ? 'Le mot de la fin' : 'Mission réussie', d.n + (d.reward ? ' · +' + fmt(d.reward) : '')); S.play(d.final ? 'victoire' : 'level'); finDialogue(d); hubProgress(); break;
         case 'storyFail': bigMsg('Mission échouée', d.why); S.play('fail'); echecT = performance.now() + 16000; break;
         case 'boss': bigMsg(d.n, 'Esquive ses charges, frappe quand il cale'); S.play('alert'); vibrate(60); break;
         case 'bossCharge': S.play('alert'); break;
@@ -416,6 +435,7 @@ var BetonUI = (function () {
         case 'radar': toast('Flash ! ' + d.n + ' : ' + d.v + ' km/h' + (d.rec ? ' · record' : '') + (d.gain ? ' · +' + fmt(d.gain) : ''), d.medal ? 'good' : 'info', 3000); S.play('photo'); break;
         case 'accroche': S.play('accroche'); break;
         case 'pizza': S.play('swing'); break;
+        case 'large': if (d.titre) bigMsg(d.titre, d.text || ''); else if (d.text) toast(d.text, d.ton || 'info', 3200); if (d.son) S.play(d.son); if (d.k === 'recep') vibrate(30); break;
         case 'repeche': toast('La vedette de secours te ramène : ' + d.n + '. Tu sens un peu l’algue.', 'info', 4500); S.play('eau'); break;
         case 'esquive': if (d.who == null || d.who === session.me) S.play('roulade'); break;
         case 'confettis': S.play('confettis'); break;
@@ -424,7 +444,7 @@ var BetonUI = (function () {
         case 'carHit': S.play('tole'); break;
         case 'succes': succesPop(d); S.play('victoire'); break;
         case 'jobStart': toast(d.n + ' : c\u2019est parti !', 'info'); S.play('mission'); break;
-        case 'jobOk': bigMsg(d.medal ? 'Médaille ' + d.medal : d.n, (d.place ? (d.place === 1 ? '1re place' : d.place + 'e place') + ' · ' + String(d.time).replace('.', ',') + ' s · ' : '') + '+' + fmt(d.earned)); S.play('level'); break;
+        case 'jobOk': bigMsg(d.medal ? 'Médaille ' + d.medal : d.n, (d.place ? (d.place === 1 ? '1re place' : d.place + 'e place') + ' · ' + String(d.time).replace('.', ',') + ' s · ' : '') + '+' + fmt(d.earned)); S.play('level'); if (SC()) SC().bilanMetier(d); break;
         case 'jobFail': toast(d.n + ' : ' + d.why, 'bad', 4000); S.play('fail'); break;
         case 'jobStep': toast(d.text, 'good'); S.play('coin'); break;
         case 'raceCp': S.play('checkpoint'); break;
@@ -466,7 +486,7 @@ var BetonUI = (function () {
     sp.hidden = !inCar || !!fOpen;
     if (inCar) {
       $('spd').textContent = Math.round(Math.abs(pc.v) * 0.5);
-      var hasN = pc.cm && pc.cm.nitro; $('n2o').hidden = !hasN; $('t-nitro').hidden = !hasN;
+      var hasN = pc.cm && pc.cm.nitro; $('n2o').hidden = !hasN; var aile = !!V.CARS[pc.type].vol; $('t-nitro').hidden = !hasN && !aile; $('t-nitro').textContent = aile ? 'Monter' : 'N2O'; if (aile && pc.h > 0) $('district').textContent = 'Altitude ' + Math.round(V.vol(pc) / 10) + ' m';
       if (hasN) $('n2o').firstChild.style.width = Math.round((pc.n2o == null ? 1 : pc.n2o) * 100) + '%';
       sp.classList.toggle('boost', pc.boost > 0);
     } else $('t-nitro').hidden = true;
@@ -490,14 +510,15 @@ var BetonUI = (function () {
     var h = Math.floor(st.clock / 60), m = Math.floor(st.clock % 60);
     $('clock').textContent = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     var pp = V.playerPos(st), dn = V.DISTRICTS[V.districtAt(pp.x, pp.y)].n, de = $('district');
-    if (de.textContent !== dn) { de.textContent = dn; de.classList.remove('show'); void de.offsetWidth; de.classList.add('show'); }
+    if (enVol()) { /* l'altitude remplace le nom du quartier */ if (!de.classList.contains('vol')) { de.classList.remove('show'); de.classList.add('vol'); } } else if (de.classList.contains('vol')) { de.classList.remove('vol'); de.textContent = ''; }
+    else if (de.textContent !== dn) { de.textContent = dn; de.classList.remove('show'); void de.offsetWidth; de.classList.add('show'); }
     var c = context(), pr = $('prompt'), te = $('t-enter');
     if (c && !anyOverlay() && !fOpen) {
-      pr.hidden = c.kind === 'car' && myCar() && Math.abs(st.rt.playerCar.v) > 50; // en roulant, la route reste dégagée
+      pr.hidden = c.kind === 'car' && myCar() && !(enVol() && (st.rt.playerCar.volT || 9) < 4) && Math.abs(st.rt.playerCar.v) > 50; // en roulant, la route reste dégagée
       pr.innerHTML = (isTouch ? '' : '<kbd>E</kbd> ') + '<b>' + esc(c.label) + '</b> · ' + esc(c.text);
       te.textContent = c.label; te.classList.add('hot');
     } else { pr.hidden = true; te.textContent = myCar() ? 'Sortir' : 'Entrer'; te.classList.remove('hot'); }
-    $('t-sprint').textContent = myCar() ? 'Frein' : 'Sprint';
+    $('t-sprint').textContent = enVol() ? 'Descendre' : myCar() ? 'Frein' : 'Sprint';
     var w = A.WEAPONS[st.player.weapon] || A.WEAPONS.poings, ammo = w.ammo ? ' · ' + (st.player.ammo[w.ammo] || 0) : '';
     $('weapon-chip').textContent = w.n + ammo;
     $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 6);
@@ -571,10 +592,10 @@ var BetonUI = (function () {
   }
 
   /* ================= superpositions ================= */
-  function anyOverlay() { return !$('phone').hidden || !$('pause').hidden || !$('dlg').hidden || !$('td').hidden; }
+  function anyOverlay() { return !$('phone').hidden || !$('pause').hidden || !$('dlg').hidden || !$('td').hidden || !!(SC() && SC().ouvert()); }
   var dlgPauses = false;
-  function syncPause() { document.body.classList.toggle('fenetre', !$('dlg').hidden); paused = !$('phone').hidden || !$('pause').hidden || (!$('dlg').hidden && dlgPauses); if (paused && session.canPause) S.stopLoops(); }
-  function closeAll() { closePhone(); closePause(); closeDlg(); closeTD(); if (fOpen) closeFactory(); }
+  function syncPause() { document.body.classList.toggle('fenetre', !$('dlg').hidden); paused = !$('phone').hidden || !$('pause').hidden || (!$('dlg').hidden && dlgPauses) || !!(SC() && SC().ouvert()); if (paused && session.canPause) S.stopLoops(); }
+  function closeAll() { if (SC()) SC().fermer(true); closePhone(); closePause(); closeDlg(); closeTD(); if (fOpen) closeFactory(); }
   function openPause() { if (!st) return; $('pause').hidden = false; $('p-tuto').hidden = !!st.tuto.done; $('pause-sum').textContent = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st) + ' · Jour ' + st.day + (session.kind !== 'solo' ? ' · le monde continue de tourner' : ''); session.save(); syncPause(); }
   function closePause() { $('pause').hidden = true; syncPause(); }
   $('btn-pause').onclick = function () { S.play('click'); openPause(); };
@@ -584,7 +605,7 @@ var BetonUI = (function () {
 
   var dlgT = 0;
   function openDlg(html, pauses) { dlgT = performance.now(); $('dlg-card').innerHTML = html; $('dlg').hidden = false; dlgPauses = !!pauses; syncPause(); }
-  function closeDlg() { $('dlg').hidden = true; $('dlg').classList.remove('top'); $('dlg').classList.remove('lock'); syncPause(); }
+  function closeDlg() { $('dlg').hidden = true; $('dlg').classList.remove('top'); $('dlg').classList.remove('lock'); if (SC()) SC().finScene(); syncPause(); }
   $('dlg').addEventListener('click', function (e) { if (e.target === $('dlg') && !$('dlg').classList.contains('lock') && performance.now() - dlgT > 350) closeDlg(); });
   function confirmBox(title, text, ok, fn) {
     openDlg('<h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row"><button class="btn ghost" id="cf-no">Annuler</button><button class="btn" id="cf-ok">' + esc(ok) + '</button></div>', true);
@@ -594,6 +615,15 @@ var BetonUI = (function () {
   }
 
   /* ---------- lieu (porte) ---------- */
+  /* Bazar de l'île : petites douceurs, livrées et accessoires de vol. */
+  function openIle() {
+    var L = BetonLarge, S8 = st.large || {}, h = '<h2>Bazar de Goémone</h2><p class="muted">« Tout est d’occasion, sauf le vent. » · ' + fmt(E.totalMoney(st)) + '</p>';
+    h += L.RAYON.map(function (o) { return '<div class="prop"><div><b>' + esc(o.n) + '</b><small>' + esc(o.d) + '</small></div><div class="pr">' + (o.seul && S8[o.id] ? '<span class="ok">À toi</span>' : '<button class="btn small" data-ile="' + o.id + '">' + fmt(o.p) + '</button>') + '</div></div>'; }).join('');
+    h += '<h3 class="sub">Livrée de tes engins volants · ' + fmt(1200) + '</h3><div class="paints">' + L.LIVREES.map(function (o) { return '<button class="paint' + (S8.livree === o.col ? ' on' : '') + '" data-ile="' + o.id + '" title="' + esc(o.n) + '"><i style="background:' + o.col + '"></i><small>' + esc(o.n) + '</small></button>'; }).join('') + '</div>';
+    h += '<div class="row"><button class="btn ghost" id="il-x">Fermer</button></div>';
+    openDlg(h, true); $('il-x').onclick = closeDlg;
+    $('dlg-card').querySelectorAll('[data-ile]').forEach(function (b) { b.onclick = function () { if (!fail(act('ileAchat', { id: b.getAttribute('data-ile') }))) setTimeout(openIle, session.kind === 'guest' ? 250 : 0); }; });
+  }
   function openPlace(pl) {
     var t = E.PTYPES[pl.type], owned = st.props[pl.id], html = '<h2>' + esc(pl.name) + '</h2>';
     S.play('click');
@@ -605,7 +635,7 @@ var BetonUI = (function () {
       } else html += '<p>Commerce de façade : blanchit <b>' + t.facade + ' €/s</b> d’argent sale (frais ' + Math.round(E.launderFee(st) * 100) + ' %).</p>';
       if (owned) {
         html += owned.grid ? '<p>Chaleur : ' + heatBar(owned.heat) + '</p><p class="muted">Ventes totales : ' + fmt(owned.earned || 0) + '</p>' : '<p class="muted">Blanchi au total : ' + fmt(owned.earned || 0) + '</p>';
-        html += '<div class="row"><button class="btn ghost" id="pd-close">Fermer</button>' + (owned.grid ? '<button class="btn" id="pd-enter">Entrer</button>' : '') + '</div>';
+        html += '<div class="row"><button class="btn ghost" id="pd-close">Fermer</button><button class="btn ghost" id="pd-garde">Garde-robe</button>' + (owned.grid ? '<button class="btn" id="pd-enter">Entrer</button>' : '') + '</div>';
       } else {
         var cb = E.canBuy(st, pl.id);
         html += '<p class="price">' + fmt(E.propPrice(st, pl.id)) + ' <small>argent propre</small></p>';
@@ -622,6 +652,7 @@ var BetonUI = (function () {
     openDlg(html, false);
     var b;
     if ((b = $('pd-close'))) b.onclick = closeDlg;
+    if ((b = $('pd-garde'))) b.onclick = function () { closeDlg(); if (SC()) SC().ouvrirGarde(false); };
     if ((b = $('pd-enter'))) b.onclick = function () { closeDlg(); enterFactory(pl.id); };
     if ((b = $('pd-buy'))) b.onclick = function () {
       var r = act('buyProp', { pid: pl.id });
@@ -652,6 +683,7 @@ var BetonUI = (function () {
   function closeFactory() {
     if (!fOpen) return;
     fOpen = null; $('factory').hidden = true; $('hud').classList.remove('in-factory'); document.body.classList.remove('infac');
+    if (U3) U3.fermer();
     act('leaveProp');
     st.rt.inside = null;
     R.cam.init = false;
@@ -703,31 +735,40 @@ var BetonUI = (function () {
     $('f-money').innerHTML = '<b class="c">' + fmt(st.money.propre) + '</b><b class="d">' + fmt(st.money.sale) + '</b>';
     if (fv.sel && panelT-- <= 0) { panelT = 10; renderPanel(); }
   }
+  /* Gestes : un doigt pose, trace ou démolit ; deux doigts zooment et déplacent ; à la souris, molette et bouton droit. */
   var fp = { down: false, id: null, sx: 0, sy: 0, last: null, moved: false, pinch: null, pts: {} };
   function fLocal(e) { var r = fcv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function vue3() { return U3 && fv ? U3.vue(fv) : null; }
+  function caseF(l) { return FR.cellAt(fv, l.x, l.y, grid()); }
+  function zoomF(f, x, y) { var v = vue3(); if (v) { P3.zoomer(v, f, x, y); fv.zoom = v.zoom; return; } fv.zoom = Math.max(1, Math.min(3.5, fv.zoom * f)); if (fv.zoom === 1) fv.px = fv.py = 0; }
+  function glisserF(x0, y0, x1, y1) { var v = vue3(); if (v) P3.glisser(v, x0, y0, x1, y1); else if (fv.zoom > 1.01) { fv.px += x1 - x0; fv.py += y1 - y0; } }
+  function pince(pts) { var ids = Object.keys(pts), a = pts[ids[0]], b = pts[ids[1]]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+  function machineEnMain() { return fv.tool && fv.tool !== 'delete' && !isBelt(fv.tool); }
   fcv.addEventListener('pointerdown', function (e) {
-    e.preventDefault(); S.unlock();
+    e.preventDefault(); S.unlock(); fv.clavier = false;
     fp.pts[e.pointerId] = fLocal(e);
-    var ids = Object.keys(fp.pts);
-    if (ids.length === 2) { var a = fp.pts[ids[0]], b = fp.pts[ids[1]]; fp.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: fv.zoom }; fp.down = false; return; }
+    if (Object.keys(fp.pts).length === 2) { fp.pinch = pince(fp.pts); fp.down = false; if (e.pointerType !== 'mouse') fv.hover = null; return; }
     try { fcv.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ }
-    var l = fLocal(e); fp.down = true; fp.id = e.pointerId; fp.sx = l.x; fp.sy = l.y; fp.moved = false; fp.px0 = fv.px; fp.py0 = fv.py;
-    var c = FR.cellAt(fv, l.x, l.y); fp.last = c; fp.painted = false;
+    var l = fLocal(e); fp.down = true; fp.id = e.pointerId; fp.sx = fp.lx = l.x; fp.sy = fp.ly = l.y; fp.moved = false; fp.pan = e.button > 0;
+    var c = caseF(l); fp.last = c; fp.painted = false; if (fp.pan) return;
+    if (e.pointerType !== 'mouse' && fv.tool) fv.hover = c; // au doigt aussi, le fantôme montre la case avant la pose
     if (c && isBelt(fv.tool) && inGrid(c) && !U.get(grid(), c.x, c.y)) { paint(c, null); fp.painted = true; }
   });
   fcv.addEventListener('pointermove', function (e) {
     var l = fLocal(e);
     if (fp.pts[e.pointerId]) fp.pts[e.pointerId] = l;
     if (fp.pinch) {
-      var ids = Object.keys(fp.pts); if (ids.length < 2) return;
-      var a = fp.pts[ids[0]], b = fp.pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
-      fv.zoom = Math.max(1, Math.min(3.5, fp.pinch.z * d / fp.pinch.d)); return;
+      if (Object.keys(fp.pts).length < 2) return;
+      var q = pince(fp.pts); glisserF(fp.pinch.x, fp.pinch.y, q.x, q.y); zoomF(q.d / fp.pinch.d, q.x, q.y); fp.pinch = q; return;
     }
-    var c = FR.cellAt(fv, l.x, l.y);
-    if (e.pointerType === 'mouse') fv.hover = c;
+    if (!fv) return;
+    var c = caseF(l);
+    if (e.pointerType === 'mouse') { fv.hover = c; fv.clavier = false; }
     if (!fp.down || e.pointerId !== fp.id) return;
     if (Math.hypot(l.x - fp.sx, l.y - fp.sy) > 8) fp.moved = true;
-    if (isBelt(fv.tool) && (fp.painted || fp.moved)) {
+    if (fp.pan) { if (fp.moved) glisserF(fp.lx, fp.ly, l.x, l.y); }
+    else if (isBelt(fv.tool) && (fp.painted || fp.moved)) {
+      if (e.pointerType !== 'mouse') fv.hover = c;
       if (c && fp.last && (c.x !== fp.last.x || c.y !== fp.last.y)) {
         var guard = 0;
         while ((c.x !== fp.last.x || c.y !== fp.last.y) && guard++ < 30) {
@@ -737,30 +778,41 @@ var BetonUI = (function () {
           fp.last = next;
         }
       }
-    } else if (fv.tool === 'delete') { if (c) deleteAt(c, true); }
-    else if (fp.moved && fv.zoom > 1.01) { fv.px = fp.px0 + l.x - fp.sx; fv.py = fp.py0 + l.y - fp.sy; }
+    } else if (fv.tool === 'delete') { if (e.pointerType !== 'mouse') fv.hover = c; if (c) deleteAt(c, true); }
+    else if (e.pointerType !== 'mouse' && machineEnMain()) fv.hover = c;
+    else if (fp.moved) glisserF(fp.lx, fp.ly, l.x, l.y);
+    fp.lx = l.x; fp.ly = l.y;
   });
   function fUp(e) {
     delete fp.pts[e.pointerId];
     if (fp.pinch) { if (Object.keys(fp.pts).length < 2) fp.pinch = null; return; }
-    if (!fp.down || e.pointerId !== fp.id) return;
+    if (!fp.down || e.pointerId !== fp.id || !fv) return;
     fp.down = false;
-    var l = fLocal(e), c = FR.cellAt(fv, l.x, l.y);
-    if (e.pointerType !== 'mouse') fv.hover = null;
+    var l = fLocal(e), c = caseF(l), doigt = e.pointerType !== 'mouse';
+    if (doigt) fv.hover = null;
+    if (e.type === 'pointercancel') return;
+    if (fp.pan) { if (!fp.moved && fv.tool) { fv.tool = null; refreshToolSel(); S.play('click'); } return; } // clic droit : repose l'outil
+    if (doigt && fp.moved && machineEnMain()) { if (inGrid(c) && !U.get(grid(), c.x, c.y)) tapCell(c); return; }
     if (fp.moved || fp.painted) return;
     if (c) tapCell(c);
   }
   fcv.addEventListener('pointerup', fUp); fcv.addEventListener('pointercancel', fUp);
-  fcv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') fv.hover = null; });
-  fcv.addEventListener('wheel', function (e) { e.preventDefault(); fv.zoom = Math.max(1, Math.min(3.5, fv.zoom * (e.deltaY < 0 ? 1.12 : 0.89))); if (fv.zoom === 1) fv.px = fv.py = 0; }, { passive: false });
-  $('f-zin').onclick = function () { fv.zoom = Math.min(3.5, fv.zoom * 1.3); S.play('click'); };
-  $('f-zout').onclick = function () { fv.zoom = Math.max(1, fv.zoom / 1.3); if (fv.zoom === 1) fv.px = fv.py = 0; S.play('click'); };
+  fcv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  fcv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && fv) fv.hover = null; });
+  fcv.addEventListener('wheel', function (e) { e.preventDefault(); var l = fLocal(e); zoomF(e.deltaY < 0 ? 1.12 : 0.89, l.x, l.y); }, { passive: false });
+  $('f-zin').onclick = function () { zoomF(1.3); S.play('click'); };
+  $('f-zout').onclick = function () { zoomF(1 / 1.3); S.play('click'); };
   $('f-rot').onclick = function () { rotateAction(); };
+  $('f-cam').onclick = function () { tournerVue(); };
+  function tournerVue() { var v = vue3(); if (v) { U3.tourner(v, 1); S.play('click'); } }
   function rotateAction() {
     S.play('click');
     if (fv.sel && !fv.tool) { act('rotate', { pid: fOpen, x: fv.sel.x, y: fv.sel.y }); panelT = 0; }
-    else { fv.rot = (fv.rot + 1) % 4; fHint('Orientation : ' + ['vers la droite', 'vers le bas', 'vers la gauche', 'vers le haut'][fv.rot]); }
+    else { fv.rot = (fv.rot + 1) % 4; var v = vue3(); fHint('Orientation : ' + ['vers la droite', 'vers le bas', 'vers la gauche', 'vers le haut'][v ? P3.versEcran(v, fv.rot) : fv.rot]); }
   }
+  /* Flèches du clavier : curseur de case, dans le sens de l'écran. */
+  var FLECHES = { arrowright: 0, arrowdown: 1, arrowleft: 2, arrowup: 3 };
+  function deplacerCurseur(k, v, c, w, h) { var d = U.DIRS[v ? P3.versGrille(v, FLECHES[k]) : FLECHES[k]]; return c && c.x >= 0 && c.y >= 0 && c.x < w && c.y < h ? { x: Math.max(0, Math.min(w - 1, c.x + d[0])), y: Math.max(0, Math.min(h - 1, c.y + d[1])) } : { x: w >> 1, y: h >> 1 }; }
   function isBelt(t) { return t && U.MACHINES[t] && U.MACHINES[t].belt; }
   function grid() { return st.props[fOpen].grid; }
   function inGrid(c) { var g = grid(); return c && c.x >= 0 && c.y >= 0 && c.x < g.w && c.y < g.h; }
@@ -800,6 +852,11 @@ var BetonUI = (function () {
   }
   function factoryKey(k, e) {
     if (k === 'escape') { if (fv.tool || fv.sel) { fv.tool = null; fv.sel = null; closePanel(); refreshToolSel(); } else closeFactory(); return; }
+    if (FLECHES[k] != null) { e.preventDefault(); fv.hover = deplacerCurseur(k, vue3(), fv.hover || fv.sel, grid().w, grid().h); fv.clavier = true; return; }
+    if (k === 'enter' || k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (fv.hover && !e.repeat) { S.unlock(); tapCell(fv.hover); } return; }
+    if (k === 'v' && !e.repeat) tournerVue();
+    if (k === '+' || k === '=') zoomF(1.2); if (k === '-') zoomF(1 / 1.2);
+    var pan = { z: [0, 40], w: [0, 40], s: [0, -40], q: [40, 0], a: [40, 0], d: [-40, 0] }[k]; if (pan) glisserF(200, 200, 200 + pan[0], 200 + pan[1]);
     if (k === 'r') rotateAction();
     if (k === 'x' || k === 'delete' || k === 'backspace') { fv.tool = fv.tool === 'delete' ? null : 'delete'; refreshToolSel(); }
     if (k === 'e') closeFactory();
@@ -908,6 +965,7 @@ var BetonUI = (function () {
     else if (a === 'storyabort') { confirmBox('Abandonner la mission ?', 'Tu pourras la relancer plus tard.', 'Abandonner', function () { act('storyAbort'); }); return; }
     else if (a === 'job') { closePhone(); openActivity(arg); return; }
     else if (a === 'jobgps') { var jp = X.pos(X.AM[arg].start); act('waypoint', { w: { x: jp.x, y: jp.y, label: X.AM[arg].n } }); closePhone(); return; }
+    else if (a === 'rampegps') { var rp = BetonLarge.RAMPES[+arg]; act('waypoint', { w: { x: rp.x, y: rp.y, label: 'Tremplin : ' + rp.n } }); closePhone(); return; }
     else if (a === 'radargps') { var ra = BetonVie.RADARS[+arg]; act('waypoint', { w: { x: ra.x, y: ra.y, label: 'Radar : ' + ra.n } }); closePhone(); return; }
     else if (a === 'jobabort') act('jobAbort');
     else if (a === 'turf') { r = act('turfStart', { d: arg }); if (!fail(r)) { var tp = X.turfPoint(arg); act('waypoint', { w: { x: tp.x, y: tp.y, label: 'Guerre : ' + V.DISTRICTS[arg].n } }); closePhone(); return; } }
@@ -984,19 +1042,23 @@ var BetonUI = (function () {
   }
   /* Dialogues de mission (cartes successives). */
   var talkQ = [];
-  function talk(lines, title, apres) { talkQ = lines.slice(); talkTitle = title; talkFin = apres || null; S.duck(true); nextTalk(); }
+  function talk(lines, title, apres, id) {
+    if (SC() && SC().sousTitres(lines, title, apres, id)) return; // en coop, loin de la scène : de simples sous-titres, sans rien bloquer
+    talkQ = lines.slice(); talkTout = lines; talkId = id; talkTitle = title; talkFin = apres || null; S.duck(true); nextTalk();
+  }
+  var talkTout = [], talkId = null;
   var talkFin = null;
   function finTalk() { talkQ = []; S.duck(false); closeDlg(); var f = talkFin; talkFin = null; if (f) f(); }
   var talkTitle = '';
   function nextTalk() {
     if (!talkQ.length) { finTalk(); return; }
     var l = talkQ.shift(), ch = X.CAST[l[0]] || X.CAST.toi;
-    openDlg('<div class="talk"><canvas data-face="' + l[0] + '" width="160" height="160"></canvas><div><small>' + esc(talkTitle || '') + '</small><b style="color:' + ch.col + '">' + esc(ch.n) + '</b><p>' + esc(l[1]) + '</p></div></div><div class="row"><button class="btn small ghost" id="tk-skip">Passer</button><button class="btn small" id="tk-next">' + (talkQ.length ? 'Suite ›' : 'OK') + '</button></div>', true);
-    portrait($('dlg-card').querySelector('canvas'), l[0]);
+    openDlg('<div class="talk"><canvas data-face="' + l[0] + '" width="160" height="160"></canvas><div><small>' + esc(talkTitle || '') + '</small><b style="color:' + ch.col + '">' + esc(ch.n) + '</b><p>' + esc(l[1]) + '</p></div></div><div class="row"><button class="btn small ghost" id="tk-skip">Passer</button><button class="btn small" id="tk-next">' + (talkQ.length ? 'Suivant ›' : 'C’est parti ›') + '</button></div>', true);
+    portrait($('dlg-card').querySelector('canvas'), l[0]); if (SC()) SC().replique(talkTout, talkTout.length - talkQ.length - 1, talkId);
     $('tk-next').onclick = function () { S.play('click'); nextTalk(); };
     $('tk-skip').onclick = finTalk;
   }
-  function finDialogue(d) { setTimeout(function () { if (mode !== 'game') return; var f = d.fin ? function () { ecranFin(d.fin); } : null; if (d.outro) talk(d.outro, d.n, f); else if (f) f(); }, 1600); }
+  function finDialogue(d) { setTimeout(function () { if (mode !== 'game') return; var f = d.fin ? function () { ecranFin(d.fin); } : null; var g = function () { if (f) f(); if (SC()) SC().bilan(d); }; if (d.outro) talk(d.outro, d.n, g, d.id); else g(); }, SC() ? SC().attente() : 1600); }
 
   /* ---------- compléments : jauge du bandeau, choix, reprise, fin, police, succès ---------- */
   function creer(tag, id, cls, parent) { var e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; parent.appendChild(e); return e; }
@@ -1155,6 +1217,12 @@ var BetonUI = (function () {
     h += section('Radars <small class="muted">bronze ' + BetonVie.SEUILS[0] + ' · argent ' + BetonVie.SEUILS[1] + ' · or ' + BetonVie.SEUILS[2] + ' km/h</small>', BetonVie.RADARS.map(function (r) {
       var v = st.vie.radars[r.i]; return '<div class="prop"><div><b>' + esc(r.n) + ' ' + medalTxt(BetonVie.medailleRadar(v || 0)) + '</b><small>' + (v ? 'Record : ' + v + ' km/h' : 'Jamais flashé') + '</small></div><div class="pr"><button class="btn small ghost" data-act="radargps" data-arg="' + r.i + '">GPS</button></div></div>';
     }).join(''));
+    if (typeof BetonLarge !== 'undefined' && st.large) {
+      var PL = BetonLarge.PALIERS; h += section('Tremplins <small class="muted">bronze ' + PL[0] + ' m · argent ' + PL[1] + ' m · or ' + PL[2] + ' m</small>', BetonLarge.RAMPES.map(function (r) {
+        var v = st.large.sauts[r.id] || 0; return '<div class="prop"><div><b>' + esc(r.n) + ' ' + medalTxt([null, 'bronze', 'argent', 'or'][BetonLarge.medSaut(v)]) + '</b><small>' + (v ? 'Record : ' + BetonLarge.txtM(v) : 'Jamais sauté') + '</small></div><div class="pr"><button class="btn small ghost" data-act="rampegps" data-arg="' + r.i + '">GPS</button></div></div>';
+      }).join(''));
+      h += section('Île Bigorne', '<div class="card"><b>' + st.large.obj.length + '/5 bigornes d’or</b><small class="muted"> · ' + (st.large.martinet ? 'Martinet débloqué' : 'Martinet : réussis « Baptême de l’air » ou l’argent aux anneaux') + '</small></div>');
+    }
     var nr = st.vie.n.renc || 0; h += section('Rencontres de rue', '<div class="card"><b>' + nr + ' coup' + (nr > 1 ? 's' : '') + ' de main</b><p class="muted small">Voleurs, touristes perdus, ballons envolés… Quand la rue a besoin de toi, un bandeau violet apparaît. Rien d’obligatoire.</p></div>');
     var g = st.side.gold.length;
     h += section('Billets dorés', '<div class="card"><b>' + g + ' / 24 trouvés</b><div class="pbar"><i style="width:' + Math.round(g / 24 * 100) + '%"></i></div><p class="muted small">Des billets dorés sont cachés dans les recoins de la ville (trottoirs, parcs, quais). +500 € chacun, et une récompense secrète pour la collection complète.</p></div>');
@@ -1209,12 +1277,12 @@ var BetonUI = (function () {
   }
 
   /* --- défense des descentes --- */
-  var tdSel = { k: 'confettis', i: null, x: null, y: null }, tdLay = null;
+  var tdSel = { k: 'confettis', i: null, x: null, y: null, h: null }, tdLay = null;
   function openTD() {
     if (!st || !st.raid || !st.raid.td) return;
     $('td').hidden = false; buildTDTools(); drawTDView();
   }
-  function closeTD() { $('td').hidden = true; }
+  function closeTD() { if (!$('td').hidden && U3) U3.fermer(); $('td').hidden = true; tdSel.h = null; }
   function buildTDTools() {
     var nav = $('td-tools'); nav.innerHTML = '';
     Object.keys(X.TOWERS).forEach(function (k) {
@@ -1229,22 +1297,47 @@ var BetonUI = (function () {
     var cv = $('td-canvas'), td = st && st.raid && st.raid.td;
     if (!td) { closeTD(); return; }
     var dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-    tdLay = R.drawTD(cv, st, st.t, tdSel); tdLay.dpr = dpr;
+    if (!(U3 && U3.actif()) && (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr))) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    tdLay = R.drawTD(cv, st, st.t, tdSel); if (tdLay) tdLay.dpr = dpr;
     var info = 'Vague ' + Math.min(X.WAVES.length, td.wave + 1) + '/' + X.WAVES.length + ' · ' + td.lives + ' ♥ · matos ' + td.cash + (td.free ? ' · vigile gratuit ×' + td.free : '') + (td.phase === 'build' ? ' · arrivée dans ' + Math.ceil(td.bt) + ' s' : ' · ' + (td.en.length + td.q.length) + ' flics');
     if ($('td-stats').textContent !== info) $('td-stats').textContent = info;
     $('td-wave').disabled = td.phase !== 'build';
   }
-  $('td-canvas').addEventListener('click', function (e) {
-    var td = st && st.raid && st.raid.td; if (!td || !tdLay) return;
-    var r = this.getBoundingClientRect(), sx = Math.floor(((e.clientX - r.left) * tdLay.dpr - tdLay.ox) / tdLay.cs), sy = Math.floor(((e.clientY - r.top) * tdLay.dpr - tdLay.oy) / tdLay.cs);
-    var x = tdLay.tr ? sy : sx, y = tdLay.tr ? sx : sy;
+  /* Mêmes gestes que dans l'usine : un doigt ou un clic pose, deux doigts ou la molette zooment. */
+  (function () {
+    var cv = $('td-canvas'), g = { pts: {}, pinch: null, id: null }; function lo(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function ca(l) { return tdLay && tdLay.cellule ? tdLay.cellule(l.x, l.y) : null; } function v3() { return U3 && U3.vueTD(); }
+    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); S.unlock(); var l = g.pts[e.pointerId] = lo(e); tdSel.clavier = false; if (Object.keys(g.pts).length === 2) { g.pinch = pince(g.pts); g.id = null; tdSel.h = null; return; } try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignoré */ } g.id = e.pointerId; g.x = g.lx = l.x; g.y = g.ly = l.y; g.pan = e.button > 0; g.bouge = false; if (e.pointerType !== 'mouse') tdSel.h = ca(l); });
+    cv.addEventListener('pointermove', function (e) {
+      var l = lo(e), v = v3(); if (g.pts[e.pointerId]) g.pts[e.pointerId] = l;
+      if (g.pinch) { if (Object.keys(g.pts).length > 1 && v) { var q = pince(g.pts); P3.glisser(v, g.pinch.x, g.pinch.y, q.x, q.y); P3.zoomer(v, q.d / g.pinch.d, q.x, q.y); g.pinch = q; } return; }
+      if (e.pointerType === 'mouse' || g.id === e.pointerId) tdSel.h = ca(l); if (g.id !== e.pointerId) return; if (Math.hypot(l.x - g.x, l.y - g.y) > 8) g.bouge = true;
+      if (g.bouge && v && e.pointerType === 'mouse') P3.glisser(v, g.lx, g.ly, l.x, l.y); g.lx = l.x; g.ly = l.y;
+    });
+    function fin(e) { delete g.pts[e.pointerId]; if (g.pinch) { if (Object.keys(g.pts).length < 2) g.pinch = null; return; } if (g.id !== e.pointerId) return; g.id = null; var c = ca(lo(e)), souris = e.pointerType === 'mouse'; if (!souris) tdSel.h = null; if (e.type === 'pointerup' && c && !g.pan && !(souris && g.bouge)) toucherTD(c.x, c.y); }
+    cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin); cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') tdSel.h = null; });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); var l = lo(e), v = v3(); if (v) P3.zoomer(v, e.deltaY < 0 ? 1.12 : 0.89, l.x, l.y); }, { passive: false });
+  })();
+  $('td-cam').onclick = function () { var v = U3 && U3.vueTD(); if (v) { U3.tourner(v, 1); S.play('click'); } };
+  /* Clavier : 1 à 4 défense, flèches et Entrée pour poser, Espace envoie la vague, V tourne la vue, Échap ferme. */
+  function toucheTD(k) {
+    var v = U3 && U3.vueTD(), n = +k; if (n >= 1 && n <= 4) { var b = $('td-tools').children[n - 1]; if (b) b.click(); return true; }
+    if (FLECHES[k] != null) { tdSel.h = deplacerCurseur(k, v, tdSel.h, X.TDW, X.TDH); return true; }
+    if (k === 'enter') { if (tdSel.h) toucherTD(tdSel.h.x, tdSel.h.y); return true; }
+    if (k === ' ') { if (!$('td-wave').disabled) $('td-wave').click(); return true; }
+    if (k === 'v') { $('td-cam').click(); return true; }
+    if (k === 'escape') { closeTD(); return true; }
+    return false;
+  }
+  function toucherTD(x, y) {
+    var td = st && st.raid && st.raid.td; if (!td) return;
     if (x < 0 || y < 0 || x >= X.TDW || y >= X.TDH) return;
     var idx = -1; td.tw.forEach(function (t2, i) { if (t2[0] === x && t2[1] === y) idx = i; });
     if (idx >= 0 && tdSel.i !== idx) { tdSel.i = idx; S.play('click'); toast(X.TOWERS[td.tw[idx][2]].n + (td.tw[idx][3] > 1 ? ' (amélioré)' : ' · touche encore pour améliorer (' + Math.round(X.TOWERS[td.tw[idx][2]].cost * 0.8) + ')'), 'info', 1800); return; }
     var res = act('tdPlace', { x: x, y: y, k: tdSel.k });
     if (!fail(res)) { S.play(res && res.up ? 'buy' : 'place'); tdSel.i = idx >= 0 ? idx : null; }
-  });
+  }
   $('td-wave').onclick = function () { act('tdWave'); S.play('alert'); };
   $('td-close').onclick = function () { S.play('click'); closeTD(); };
 
@@ -1382,9 +1475,20 @@ var BetonUI = (function () {
     return section('Réglages', '<div class="row wrap"><button class="btn small ghost" data-act="sound">Son : ' + (OPTS.sound ? 'activé' : 'coupé') + '</button>' + VOLS.map(function (v) { return '<button class="btn small ghost" data-act="vol" data-arg="' + v[0] + '">' + v[2] + ' : ' + Math.round((OPTS[v[0]] == null ? 1 : OPTS[v[0]]) * 100) + ' %</button>'; }).join('') + '<button class="btn small ghost" data-act="shake">Tremblements : ' + (OPTS.shake ? 'oui' : 'non') + '</button>' + (G3 ? '<button class="btn small ghost" data-act="vue">Vue : ' + (OPTS.vue === '2d' ? 'de dessus (2D)' : '3D') + '</button><button class="btn small ghost" data-act="camera">Changer de caméra</button><button class="btn small ghost" data-act="gfx">Graphismes : ' + { auto: 'automatiques', bas: 'légers', moyen: 'moyens', haut: 'élevés' }[OPTS.gfx] + '</button><button class="btn small ghost" data-act="sens">Sensibilité caméra : ' + { 0.6: 'douce', 1: 'normale', 1.6: 'vive' }[OPTS.sens] + '</button>' : '') + '<button class="btn small ghost" data-act="save">Sauvegarder</button>' + (session.kind === 'solo' ? '<button class="btn small ghost" data-act="tuto">Revoir le tutoriel</button>' : '') + '</div>') +
       (session.optionsExtra ? session.optionsExtra() : '') +
       section('Statistiques', '<p class="muted">Jour ' + st.day + ' · temps de jeu ' + Math.round(s.play / 60) + ' min · objets fabriqués ' + s.made + ' · ventes ' + s.sold + ' (' + fmt(s.earned) + ') · blanchi ' + fmt(s.laundered) + ' · contrats ' + s.missions + ' · arrestations ' + s.busted + ' · K.O. ' + s.ko + '</p>') +
-      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-6 : armes · X, Ctrl ou deux appuis sur Maj : roulade (invulnérable un instant) · Y : réessayer une mission ratée · N, J, K : répondre à une descente de police · Échap : pause et souris libre. Usine : R tourner, X démolir, molette pour zoomer.<br>En voiture : Maj = nitro (si installée), R = radio. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse à droite ou en haut de l’écran pour tourner la caméra, N2O pour la nitro, deux appuis rapides sur Sprint pour une roulade ; dans l’usine, glisse pour tracer des convoyeurs, pince pour zoomer.</p>') +
+      section('Commandes', '<p class="muted small">PC : ZQSD / WASD / flèches pour bouger ou conduire · Maj : sprint · Espace : attaque (frein à main en voiture) · souris : regarder (clic pour la capturer) · clic : attaquer · clic droit : viser · V : caméra · E : entrer, voler, acheter · M : carte · Tab : téléphone · T : recherche · 1-6 : armes · X, Ctrl ou deux appuis sur Maj : roulade (invulnérable un instant) · Y : réessayer une mission ratée · N, J, K : répondre à une descente de police · Échap : pause et souris libre. Usine : R tourner, X démolir, V tourner la vue, molette pour zoomer, flèches et Entrée pour poser au clavier, clic droit pour reposer l’outil ou déplacer la vue. Plan de défense : 1-4, flèches et Entrée, Espace pour la vague.<br>En voiture : Maj = nitro (si installée), R = radio. En vol : gaz à fond = décoller, Espace = descendre, Maj = monter, E = sauter en parachute. H : histoire · G : activités.<br>Mobile : joystick à gauche, boutons à droite, glisse à droite ou en haut de l’écran pour tourner la caméra, N2O pour la nitro, deux appuis rapides sur Sprint pour une roulade ; dans l’usine, glisse pour tracer des convoyeurs ou placer une machine, deux doigts pour zoomer et déplacer la vue.</p>') +
       section('Autres jeux', '<div class="hub-slot" data-hub></div>') +
       section('Partie', '<div class="row wrap"><button class="btn small ghost" data-act="title">Écran titre</button>' + (session.kind === 'solo' ? '<button class="btn small danger" data-act="reset">Tout effacer</button>' : '') + '</div>');
+  }
+
+  /* Vérification : grille maximale remplie de toutes les machines, en marche (?dev=jeu-usine-plein-<type>). */
+  function usinePleine(g, type) {
+    var t = E.PTYPES[type], gr = U.createGrid(t.w + 6, t.h + 4), M = U.ORDER.filter(function (k) { return U.MACHINES[k].rec; }), x, y, n = 0; g.props.pl1.type = type; g.props.pl1.grid = gr; g.money.propre = 9e6;
+    for (y = 0; y < gr.h; y++) for (x = 0; x < gr.w; x += 5) {
+      var m = M[n++ % M.length], R = U.RECIPES[U.MACHINES[m].rec[0]], k0 = Object.keys(R.in)[0], q = U.place(gr, x, y, U.ITEMS[k0].raw ? 'quai' : 'stock', 0); if (q && q.t === 'quai') q.rc = k0; else if (q) q.inb[k0] = 60;
+      U.place(gr, x + 1, y, 'tapis' + ['', '2', '3'][n % 3], 0); var c = U.place(gr, x + 2, y, m, 0); if (c) { c.rc = U.MACHINES[m].rec[0]; c.lv = 1 + n % 3; for (var k in R.in) if (k !== k0) c.inb[k] = 400; }
+      U.place(gr, x + 3, y, 'tapis', 0); U.place(gr, x + 4, y, n % 7 === 3 ? 'generateur' : n % 7 === 5 ? 'solaire' : 'sortie', 0);
+    }
+    gr.cells.forEach(function (c) { if (c && c.t === 'generateur') c.lv = 3; }); U.MACHINES.generateur.gen = 900; for (n = 0; n < 200; n++) U.step(gr, 0.05, null);
   }
 
   /* Raccourcis de vérification (captures d'écran) : ?dev=jeu | usine | tel-<onglet> | nuit */
@@ -1405,8 +1509,10 @@ var BetonUI = (function () {
       for (var i = 0; i < 300; i++) Core.step(g, 0.05, {});
     }
     startGame(g);
+    var mu = /plein(?:-(\w+))?/.exec(d); if (mu && d.indexOf('usine') >= 0) usinePleine(g, E.PTYPES[mu[1]] ? mu[1] : 'usine');
     if (d.indexOf('usine') >= 0) enterFactory('pl1');
     var m = /tel-(\w+)/.exec(d); if (m) openPhone(m[1]);
+    if (/large/.test(d) && typeof BetonLarge !== 'undefined') BetonLarge.vitrine(g, d); // large-ile, large-vol, large-saut, large-piste…
     if (d.indexOf('pause') >= 0) openPause();
     if (d.indexOf('wanted') >= 0) A.setWanted(g, 3);
     var wk = /(pluie|orage|brouillard|nuageux)/.exec(d); if (wk) g.weather.k = wk[1];
@@ -1442,6 +1548,7 @@ var BetonUI = (function () {
   return {
     startGame: startGame, quitToTitle: quitToTitle, toast: toast, bigMsg: bigMsg, applyAction: applyAction, confirmBox: confirmBox,
     openDlg: openDlg, closeDlg: closeDlg, esc: esc, opts: OPTS, saveOpts: saveOpts, state: function () { return st; }, session: function () { return session; },
-    isTouch: function () { return isTouch; }, refreshTitle: refreshTitle, mode: function () { return mode; }
+    isTouch: function () { return isTouch; }, refreshTitle: refreshTitle, mode: function () { return mode; },
+    act: act, fail: fail, syncPause: syncPause, touches: function () { return keys; }, manette: joy, creer: creer, vibrate: vibrate
   };
 })();

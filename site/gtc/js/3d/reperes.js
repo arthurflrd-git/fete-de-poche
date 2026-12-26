@@ -247,7 +247,7 @@ GTC3D.parties.reperes = function (ctx) {
 
   /* ---------- lieux ---------- */
   var lieux = ville.places.map(function (p) { return { p: p, f: fiche(), h: sol2(p.door.x, p.door.y) }; }), docks = ville.docks.map(function (d) { return { d: d, f: fiche() }; });
-  var fBut = fiche(), fConv = fiche(), fRaid = fiche(), fFuite = fiche(), fAllie = fiche(), fPorte = fiche(), fZone = fiche(), fVigie = fiche(), fVip = fiche(), fRenc = fiche(), fRadars = [];
+  var FRIPE = fiche(), fBut = fiche(), fConv = fiche(), fRaid = fiche(), fFuite = fiche(), fAllie = fiche(), fPorte = fiche(), fZone = fiche(), fVigie = fiche(), fVip = fiche(), fRenc = fiche(), fRadars = [];
   function loin(x, y) { return hyp(x - vue.x, y - vue.y); }
   function lieu(x, y, col, r, H1, a, ph) { var d = loin(x, y); if (d > 1100) return; var f = 1 - borne((d - 700) / 400, 0, 1); sol(0, x, y, r, col, 0.85 * f * a, ph); colonne(x, y, r * 0.55, H1, col, 0.55 * f * a); }
   function voiture(id) { var c = st.rt.cars; for (var i = 0; i < c.length; i++) if (c[i].id === id) return c[i]; return null; }
@@ -262,6 +262,7 @@ GTC3D.parties.reperes = function (ctx) {
       if (!col) continue;
       lieu(p.door.x, p.door.y, col, 20, 42, 0.9, i * 0.37); if (d < PORTEE) epingle(l.f, p.door.x, p.door.y, 33, col, ic, i, false, 0.92);
     }
+    if (typeof BetonScene !== 'undefined') { var fr = BetonScene.boutique(), df = loin(fr.x, fr.y); if (df < 1100) { lieu(fr.x, fr.y, '#FF9EC8', 20, 42, 0.9, 0.6); if (df < PORTEE) epingle(FRIPE, fr.x, fr.y, 33, '#FF9EC8', 'F', 60, false, 0.92); } }
     if (X && st.story) for (i = 0; i < docks.length; i++) { var k = docks[i].d, dd = loin(k.x, k.y); if (dd > 1100) continue; lieu(k.x, k.y, '#3A86FF', 24, 46, 0.9, i * 0.4); if (dd < PORTEE) epingle(docks[i].f, k.x, k.y, 30, '#3A86FF', 'ancre', 40 + i, false, 0.92); }
   }
 
@@ -411,7 +412,7 @@ GTC3D.parties.reperes = function (ctx) {
   function cacher() { gps.m.visible = false; if (ors) ors.visible = false; marques.n = colonnes.n = portes.n = 0; vider(marques); vider(colonnes); vider(portes); viderObjets(); envoyerObjets(); }
   function maj(v) {
     vue = v; var od = v.od || 1; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ctx.overlay.width, ctx.overlay.height);
-    if (v.demo || !v.st) { cacher(); return; }
+    if (v.demo || v.film || !v.st) { cacher(); return; }
     st = v.st; t = v.t; W = v.W; H = v.H; dt = Math.min(0.1, v.dt || 0); tick++; X = typeof BetonEmpire !== 'undefined' ? BetonEmpire : null;
     g.setTransform(od, 0, 0, od, 0, 0); g.globalAlpha = 1;
     jour = v.lum ? v.lum.day : 1; uT.value = t % 1000; uJ.value = 0.3 + 0.6 * jour;

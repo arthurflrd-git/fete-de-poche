@@ -20,9 +20,9 @@ var BetonCoop = (function () {
   var Core = BetonCore, V = BetonVille, E = BetonEco, A = BetonAction;
   var COOP_KEY = 'beton.coop.v1', ME_KEY = 'beton.coopme.v1', MAX = 4;
   var COLORS = ['#FF3D8B', '#5EF0FF', '#FFD23F', '#7CFF6B'];
-  var ST_KEYS = ['player', 'xp', 'xpFrac', 'level', 'sp', 'waypoint', 'missions', 'job'];
+  var ST_KEYS = ['player', 'xp', 'xpFrac', 'level', 'sp', 'waypoint', 'missions', 'job', 'garde'];
   var RT_KEYS = ['playerCar', 'inside', 'attackCd', 'hurtT', 'gps', 'gpsT'];
-  var PERSONAL = /^(hurt|busted|wasted|level|empty|arrived|nowitness|weapon|enterCar|exitCar|enterProp|leaveProp|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs|esquive|esquiveOk|radar|repeche|accroche|pizza)$/;
+  var PERSONAL = /^(hurt|busted|wasted|level|empty|arrived|nowitness|weapon|enterCar|exitCar|enterProp|leaveProp|mission|missionOk|missionFail|pickup|heist|ambush|jobStart|jobOk|jobFail|jobStep|raceCp|noExit|customs|vetement|defiPhoto|esquive|esquiveOk|radar|repeche|accroche|pizza|large)$/;
   var ONESHOT = ['enter', 'attackPressed', 'weapon', 'esquive'];
   var FAST_MS = 50, SLOW_MS = 2000, GRID_MS = 100, GUEST_TIMEOUT = 12000;
 
@@ -64,6 +64,7 @@ var BetonCoop = (function () {
     var sp = me && me.sp >= 0 ? Math.min(60, me.sp | 0) : 0;
     var p = { x: near.x, y: near.y, a: -Math.PI / 2, hp: 100, armor: 0, weapon: 'poings', ammo: Core.munitions({}).ammo, car: null };
     var s = { player: p, xp: me && me.xp >= 0 ? Math.min(me.xp | 0, E.xpNeed(lv) - 1) : 0, xpFrac: 0, level: lv, sp: sp, waypoint: null, missions: { offers: [], active: null, done: 0, refresh: 0 }, job: null };
+    if (typeof BetonScene !== 'undefined') s.garde = BetonScene.nettoyer(me && me.garde); // armoire apportée par le joueur
     return s;
   }
 
@@ -98,6 +99,7 @@ var BetonCoop = (function () {
       if (taken) r.col = freeColor(st);
       r.s.player.car = null; // la voiture n'a pas survécu au départ : le perso revient à pied, au même endroit
       var q = V.aTerre(r.s.player.x, r.s.player.y); r.s.player.x = q.x; r.s.player.y = q.y;
+      if (me && me.garde && typeof BetonScene !== 'undefined') r.s.garde = BetonScene.fusion(r.s.garde, me.garde);
     }
     r.input = {}; r.claim = null; r.seen = Date.now();
     swapIn(st, id); if (st.player.hp <= 0) st.player.hp = E.maxHp(st);
@@ -147,9 +149,9 @@ var BetonCoop = (function () {
     if (!cl || st.rt.inside) return;
     var pl = st.player, pc = st.rt.playerCar;
     if (pl.car && pc && cl.car) {
-      if (Math.hypot(cl.car.x - pc.x, cl.car.y - pc.y) < 170) { pc.x = cl.car.x; pc.y = cl.car.y; pc.a = cl.car.a; pc.v = cl.car.v; pl.x = pc.x; pl.y = pc.y; pl.a = pc.a; }
+      if (Math.hypot(cl.car.x - pc.x, cl.car.y - pc.y) < 170) { pc.x = cl.car.x; pc.y = cl.car.y; pc.a = cl.car.a; pc.v = cl.car.v; if (cl.car.h != null && (V.CARS[pc.type] || {}).vol) pc.h = cl.car.h; pl.x = pc.x; pl.y = pc.y; pl.a = pc.a; }
     } else if (!pl.car && !cl.car) {
-      if (Math.hypot(cl.x - pl.x, cl.y - pl.y) < 120) { var o = V.pushOut(cl.x, cl.y, 8); pl.x = o.x; pl.y = o.y; pl.a = cl.a; pl.moving = cl.m || 0; }
+      if (Math.hypot(cl.x - pl.x, cl.y - pl.y) < 120) { var o = pl.para ? cl : V.pushOut(cl.x, cl.y, 8); pl.x = o.x; pl.y = o.y; pl.a = cl.a; pl.moving = cl.m || 0; }
     }
   }
   /* Un pas de simulation coop (côté hôte). inputs : { id: input } — sinon r.input. */
@@ -201,7 +203,7 @@ var BetonCoop = (function () {
       if (ids[i] === me) continue;
       var r = c.players[ids[i]], live = c.cur === ids[i] ? st.rt : r.live, p = c.cur === ids[i] ? st.player : r.s.player;
       var pc = live.playerCar;
-      out.push({ id: ids[i], name: r.name, col: r.col, x: pc && p.car ? pc.x : p.x, y: pc && p.car ? pc.y : p.y, a: p.a, carId: pc && p.car ? pc.id : 0, inside: live.inside || '', moving: p.moving || 0, w: p.weapon, hp: p.hp, r: p.roule > 0 ? r2(p.roule) : 0, ra: r2(p.ra || 0) });
+      out.push({ id: ids[i], name: r.name, col: r.col, x: pc && p.car ? pc.x : p.x, y: pc && p.car ? pc.y : p.y, a: p.a, carId: pc && p.car ? pc.id : 0, inside: live.inside || '', moving: p.moving || 0, w: p.weapon, hp: p.hp, r: p.roule > 0 ? r2(p.roule) : 0, ra: r2(p.ra || 0), ph: p.para ? r1(p.para.h) : undefined });
     }
     return out;
   }
@@ -226,7 +228,7 @@ var BetonCoop = (function () {
       if (!r.s || !r.s.player) { delete players[id]; continue; }
       var o = id === host ? V.pushOut(r.s.player.x, r.s.player.y, 8) : V.aTerre(r.s.player.x, r.s.player.y); r.s.player.x = o.x; r.s.player.y = o.y;
       if (!r.s.missions) r.s.missions = { offers: [], active: null, done: 0, refresh: 0 };
-      r.s.job = null; Core.munitions(r.s.player); r.s.player.roule = 0;
+      r.s.job = null; if (typeof BetonScene !== 'undefined') r.s.garde = BetonScene.nettoyer(r.s.garde); Core.munitions(r.s.player); r.s.player.roule = 0;
     }
     swapIn(st, host);
     return st;
@@ -249,18 +251,18 @@ var BetonCoop = (function () {
     return me;
   }
   function saveMe(me, storage) { try { (storage || localStorage).setItem(ME_KEY, JSON.stringify(me)); return true; } catch (e) { return false; } }
-  function meFromSlice(me, s) { if (!s) return me; me.level = s.level; me.xp = s.xp; me.xpFrac = s.xpFrac || 0; me.sp = s.sp; return me; }
+  function meFromSlice(me, s) { if (!s) return me; me.level = s.level; me.xp = s.xp; me.xpFrac = s.xpFrac || 0; me.sp = s.sp; if (s.garde) me.garde = s.garde; return me; }
 
   /* ================= instantanés ================= */
   function sliceFor(st, id) { var c = coop(st); return c.cur === id ? { s: { player: st.player, xp: st.xp, xpFrac: st.xpFrac, level: st.level, sp: st.sp, waypoint: st.waypoint, missions: st.missions, job: st.job }, live: st.rt } : c.players[id]; }
-  function storyLite(st) { var a = st.story && st.story.active; return a ? { id: a.id, i: a.i, t: r1(a.t), ts: r1(a.ts), app: a.app, tgt: a.tgt, prog: r2(a.prog || 0), tl: a.tl != null ? r1(a.tl) : null, left: a.left || 0, sub: a.sub || null, drop: a.drop || null, tcar: a.tcar || 0, mcar: a.mcar || 0, ally: a.ally || 0, vip: a.vip || 0, j: a.j || null, objs: a.objs ? a.objs.filter(function (o) { return !o.pris; }).map(function (o) { return { k: o.k, x: Math.round(o.x), y: Math.round(o.y), h: o.h || 0 }; }) : null } : null; }
+  function storyLite(st) { var a = st.story && st.story.active; return a ? { id: a.id, i: a.i, t: r1(a.t), ts: r1(a.ts), app: a.app, tgt: a.tgt, prog: r2(a.prog || 0), tl: a.tl != null ? r1(a.tl) : null, left: a.left || 0, sub: a.sub || null, drop: a.drop || null, tcar: a.tcar || 0, mcar: a.mcar || 0, ally: a.ally || 0, vip: a.vip || 0, j: a.j || null, an: a.an || undefined, larg: a.larg || undefined, col: a.col || undefined, d: a.larg ? { i: a.d.i } : undefined, objs: a.objs ? a.objs.filter(function (o) { return !o.pris; }).map(function (o) { return { k: o.k, x: Math.round(o.x), y: Math.round(o.y), h: o.h || 0 }; }) : null } : null; }
   function fastSnap(st, id, withGrid) {
     var rt = st.rt, r = sliceFor(st, id), me = r.s.player, live = r.live, pc = live.playerCar;
     var cx = pc && me.car ? pc.x : me.x, cy = pc && me.car ? pc.y : me.y, R = 1700, i;
     var cars = [], peds = [], b = [];
     for (i = 0; i < rt.cars.length; i++) {
       var c = rt.cars[i]; if (Math.abs(c.x - cx) > R || Math.abs(c.y - cy) > R) continue;
-      cars.push([c.id, c.type, c.col, r1(c.x), r1(c.y), r2(c.a), r1(c.v), c.drv || 0, c.siren ? 1 : 0, Math.round(c.hp), Math.round(c.maxhp), c.burnT != null ? r1(c.burnT) : null, c.skid ? 1 : 0, c.cm || 0, (c.brk ? 1 : 0) | (c.boost > 0 ? 2 : 0) | (c.fatigue ? 4 : 0) | (c.colle > 0 ? 8 : 0) | (c.panne ? 16 : 0), c.look || 0]);
+      cars.push([c.id, c.type, c.col, r1(c.x), r1(c.y), r2(c.a), r1(c.v), c.drv || 0, c.siren ? 1 : 0, Math.round(c.hp), Math.round(c.maxhp), c.burnT != null ? r1(c.burnT) : null, c.skid ? 1 : 0, c.cm || 0, (c.brk ? 1 : 0) | (c.boost > 0 ? 2 : 0) | (c.fatigue ? 4 : 0) | (c.colle > 0 ? 8 : 0) | (c.panne ? 16 : 0) | (c.toile ? 32 : 0), c.look || 0, c.h > 0 ? r1(c.h) : 0]);
     }
     for (i = 0; i < rt.peds.length; i++) {
       var p = rt.peds[i]; if (Math.abs(p.x - cx) > R || Math.abs(p.y - cy) > R) continue;
@@ -277,9 +279,11 @@ var BetonCoop = (function () {
     if (withGrid && live.inside && st.props[live.inside]) snap.g = { pid: live.inside, grid: st.props[live.inside].grid, power: st.props[live.inside].power };
     return snap;
   }
+  /* Tenues portées : envoi lent (2 s, ou tout de suite après une action), jamais à chaque image. */
+  function gardes(st) { var c = coop(st), o = {}, ids = online(st); for (var i = 0; i < ids.length; i++) o[ids[i]] = c.cur === ids[i] ? st.garde : c.players[ids[i]].s.garde; return o; }
   function slowSnap(st) {
     var story = st.story ? { done: st.story.done, flags: st.story.flags, preps: st.story.preps } : null;
-    return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null, vie: st.vie || null, echec: st.rt && st.rt.echec || null };
+    return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null, vie: st.vie || null, large: st.large || null, echec: st.rt && st.rt.echec || null, gardes: gardes(st) };
   }
 
   /* ================= hôte ================= */
@@ -335,7 +339,7 @@ var BetonCoop = (function () {
         attackPressed: !!i.attackPressed || !!prev.attackPressed, enter: !!i.enter || !!prev.enter, weapon: i.weapon || prev.weapon || null, esquive: !!i.esquive || !!prev.esquive,
         aim: i.aim && isFinite(i.aim.x) ? { x: +i.aim.x, y: +i.aim.y } : null, face: isFinite(i.face) ? +i.face : null, aiming: !!i.aiming
       };
-      if (m.c && isFinite(m.c.x) && isFinite(m.c.y)) r.claim = { x: +m.c.x, y: +m.c.y, a: +m.c.a || 0, m: +m.c.m || 0, car: m.c.car && isFinite(m.c.car.x) ? { x: +m.c.car.x, y: +m.c.car.y, a: +m.c.car.a || 0, v: +m.c.car.v || 0 } : null };
+      if (m.c && isFinite(m.c.x) && isFinite(m.c.y)) r.claim = { x: +m.c.x, y: +m.c.y, a: +m.c.a || 0, m: +m.c.m || 0, car: m.c.car && isFinite(m.c.car.x) ? { x: +m.c.car.x, y: +m.c.car.y, a: +m.c.car.a || 0, v: +m.c.car.v || 0, h: isFinite(m.c.car.h) ? Math.max(0, Math.min(1200, +m.c.car.h)) : 0 } : null };
     } else if (m.k === 'act') {
       var res = applyAs(st, p.id, String(m.n || ''), m.a || {});
       this.tr.send(peer, { k: 'ar', q: m.q, n: m.n, r: res });
@@ -381,7 +385,7 @@ var BetonCoop = (function () {
     this.tr = transport; this.me = me; this.st = null; this.id = me.id; this.buf = []; this.sendT = 0; this.q = 0; this.pending = {};
     this.lobby = []; this.started = false; this.lastMsg = Date.now(); this.oneshot = {}; this.on = {}; this.insideT = 0; this.myCarId = 0;
   }
-  Guest.prototype.hello = function () { this.tr.send({ k: 'hello', id: this.me.id, name: this.me.name, me: { level: this.me.level, xp: this.me.xp, xpFrac: this.me.xpFrac, sp: this.me.sp } }); };
+  Guest.prototype.hello = function () { this.tr.send({ k: 'hello', id: this.me.id, name: this.me.name, me: { level: this.me.level, xp: this.me.xp, xpFrac: this.me.xpFrac, sp: this.me.sp, garde: this.me.garde || undefined } }); };
   Guest.prototype.emit = function (name, a) { if (this.on[name]) this.on[name](a); };
   Guest.prototype.onMessage = function (m, now) {
     if (!m || typeof m !== 'object') return;
@@ -402,7 +406,11 @@ var BetonCoop = (function () {
       if (m.story && s.story) { s.story.done = m.story.done; s.story.flags = m.story.flags; s.story.preps = m.story.preps; }
       if (m.side) s.side = m.side; if (m.garage) s.garage = m.garage; if (m.staff) s.staff = m.staff; if (m.decor) s.decor = m.decor; if (m.bourse) s.bourse = m.bourse;
       if (m.turf && s.turf) s.turf.d = m.turf;
-      if (m.vie) s.vie = m.vie; s.rt.echec = m.echec || null;
+      if (m.vie) s.vie = m.vie; if (m.large) s.large = m.large; s.rt.echec = m.echec || null;
+      if (m.gardes && typeof BetonScene !== 'undefined') for (var gi in m.gardes) { // même tenue : on garde l'objet, l'affichage ne recommence pas
+        var rg = s.coop.players[gi], ng = m.gardes[gi]; if (!ng) continue; if (!rg) rg = s.coop.players[gi] = { id: gi, s: {} };
+        var vg = gi === this.id ? s.garde : rg.s.garde; ng = BetonScene.nettoyer(ng); if (vg && BetonScene.code(vg.t) === BetonScene.code(ng.t)) ng.t = vg.t; rg.s.garde = ng; if (gi === this.id) s.garde = ng;
+      }
     }
     else if (m.k === 'ar') { var cb = this.pending[m.q]; delete this.pending[m.q]; if (cb) cb(m.r || {}); this.emit('actResult', m); }
     else if (m.k === 'bye') { this.emit('end', m.why || 'Partie terminée.'); }
@@ -430,7 +438,8 @@ var BetonCoop = (function () {
     if (me.carId && !pl.car) {
       var sc = null; for (var i = 0; i < m.cars.length; i++) if (m.cars[i][0] === me.carId) sc = m.cars[i];
       if (sc) { var car = this.carObj(sc, null); car.drv = 'player'; rt.playerCar = car; pl.car = { type: car.type, col: car.col, hp: car.hp }; if (car.look) pl.car.look = car.look; pl.x = car.x; pl.y = car.y; pl.a = car.a; this.myCarId = me.carId; }
-    } else if (!me.carId && pl.car) { pl.car = null; rt.playerCar = null; pl.x = sp.x; pl.y = sp.y; this.myCarId = 0; }
+    } else if (!me.carId && pl.car) { pl.car = null; rt.playerCar = null; pl.x = sp.x; pl.y = sp.y; pl.a = sp.a; this.myCarId = 0; }
+    if (!sp.para) pl.para = null; else if (!pl.para && !pl.car) pl.para = { h: sp.para.h, vz: sp.para.vz, t: sp.para.t }; else if (pl.para && Math.abs(pl.para.h - sp.para.h) > 60) pl.para.h = sp.para.h; // voile ouverte ou repliée par l'hôte
     if (pl.car && rt.playerCar) {
       for (var j = 0; j < m.cars.length; j++) if (m.cars[j][0] === me.carId) { var s2 = m.cars[j]; rt.playerCar.hp = s2[9]; pl.car.hp = s2[9]; if (Math.hypot(s2[3] - rt.playerCar.x, s2[4] - rt.playerCar.y) > 260) { rt.playerCar.x = s2[3]; rt.playerCar.y = s2[4]; rt.playerCar.a = s2[5]; } }
     } else if (Math.hypot(sp.x - pl.x, sp.y - pl.y) > 150 || rt.inside) { pl.x = sp.x; pl.y = sp.y; pl.a = sp.a; } // téléportation (arrestation, K.O.…)
@@ -445,7 +454,7 @@ var BetonCoop = (function () {
     o = o || {};
     o.id = a[0]; o.type = a[1]; o.col = a[2]; o.x = a[3]; o.y = a[4]; o.a = a[5]; o.v = a[6]; o.drv = a[7] || null; o.siren = !!a[8]; o.hp = a[9]; o.maxhp = a[10];
     o.burnT = a[11] != null ? a[11] : undefined; o.skid = !!a[12]; o.vs = o.vs || 0; o.t = o.t || 0;
-    o.cm = a[13] || null; o.brk = !!(a[14] & 1); o.boost = a[14] & 2 ? 1 : 0; o.fatigue = !!(a[14] & 4); o.colle = a[14] & 8 ? 1 : 0; o.panne = !!(a[14] & 16); o.look = a[15] || undefined;
+    o.cm = a[13] || null; o.brk = !!(a[14] & 1); o.boost = a[14] & 2 ? 1 : 0; o.fatigue = !!(a[14] & 4); o.colle = a[14] & 8 ? 1 : 0; o.panne = !!(a[14] & 16); o.toile = a[14] & 32 ? 1 : 0; o.h = a[16] || 0; o.look = a[15] || undefined;
     return o;
   };
   function lerpA(a, b, k) { var d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; }
@@ -465,7 +474,7 @@ var BetonCoop = (function () {
     for (j = 0; j < b.cars.length; j++) {
       var cb = b.cars[j]; if (cb[0] === this.myCarId && rt.playerCar) continue;
       var c = this.carObj(cb, oldC[cb[0]]), ca = prevC[cb[0]];
-      if (ca) { c.x = ca[3] + (cb[3] - ca[3]) * k; c.y = ca[4] + (cb[4] - ca[4]) * k; c.a = lerpA(ca[5], cb[5], k); }
+      if (ca) { c.x = ca[3] + (cb[3] - ca[3]) * k; c.y = ca[4] + (cb[4] - ca[4]) * k; c.a = lerpA(ca[5], cb[5], k); if (ca[16] || cb[16]) c.h = (ca[16] || 0) + ((cb[16] || 0) - (ca[16] || 0)) * k; }
       cars.push(c);
     }
     if (rt.playerCar) cars.push(rt.playerCar);
@@ -480,7 +489,7 @@ var BetonCoop = (function () {
     }
     rt.peds = peds;
     var prevM = {}; for (j = 0; j < a.pl.length; j++) prevM[a.pl[j].id] = a.pl[j];
-    rt.mates = b.pl.map(function (m) { var o = {}; for (var key in m) o[key] = m[key]; var pm = prevM[m.id]; if (pm) { o.x = pm.x + (m.x - pm.x) * k; o.y = pm.y + (m.y - pm.y) * k; o.a = lerpA(pm.a || 0, m.a || 0, k); } return o; });
+    rt.mates = b.pl.map(function (m) { var o = {}; for (var key in m) o[key] = m[key]; var pm = prevM[m.id]; if (pm) { o.x = pm.x + (m.x - pm.x) * k; o.y = pm.y + (m.y - pm.y) * k; o.a = lerpA(pm.a || 0, m.a || 0, k); if (pm.ph && m.ph) o.ph = pm.ph + (m.ph - pm.ph) * k; } return o; });
   };
   /* Image côté invité : prédiction locale de son perso, interpolation du reste, envoi des commandes. */
   Guest.prototype.frame = function (dt, input, now) {
@@ -501,7 +510,7 @@ var BetonCoop = (function () {
       for (k = 0; k < ONESHOT.length; k++) out[ONESHOT[k]] = this.oneshot[ONESHOT[k]] || (ONESHOT[k] === 'weapon' ? null : false);
       this.oneshot = {};
       var pl = st.player, pc = st.rt.playerCar;
-      var claim = { x: r1(pl.x), y: r1(pl.y), a: r2(pl.a), m: r2(pl.moving || 0), car: pl.car && pc ? { x: r1(pc.x), y: r1(pc.y), a: r2(pc.a), v: r1(pc.v) } : null };
+      var claim = { x: r1(pl.x), y: r1(pl.y), a: r2(pl.a), m: r2(pl.moving || 0), car: pl.car && pc ? { x: r1(pc.x), y: r1(pc.y), a: r2(pc.a), v: r1(pc.v), h: r1(pc.h || 0) } : null };
       this.tr.send({ k: 'in', i: out, c: claim });
     }
   };

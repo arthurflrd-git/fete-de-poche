@@ -418,7 +418,7 @@ var BetonVie = (function () {
   function classer(st, act, j, v, medal) {
     var b = st.side.best[act.id], mieux = b == null || (act.plus ? v > b : v < b);
     if (mieux) st.side.best[act.id] = Math.round(v * 100) / 100;
-    X.noterMedaille(st, act.id, medal);
+    j.vieux = b || 0; j.rec = mieux && b != null; X.noterMedaille(st, act.id, medal);
     var prime = { or: 3000, argent: 1600, bronze: 700 }[medal] || 0;
     st.money.propre += prime; j.earned += prime; j.medal = medal;
     j.txt = String(Math.round(v * 10) / 10).replace('.', ',') + ' ' + act.unite + (mieux && b != null ? ' · record battu !' : '');

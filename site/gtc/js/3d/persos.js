@@ -7,13 +7,14 @@
 GTC3D.parties.persos = function (ctx) {
   'use strict';
   var THREE = ctx.THREE, scene = ctx.scene, V = ctx.V;
-  var MAX = 110, NOS = 18, NTX = 64, NTY = 128, TRES_LOIN = 1700, PI = Math.PI;
+  var MAX = 110, NOS = 18, NTX = 68, NTY = 128, TRES_LOIN = 1700, PI = Math.PI;
   /* os */
   var BAS = 0, VEN = 1, POI = 2, COU = 3, TET = 4, BRG = 5, AVG = 6, MNG = 7, BRD = 8, AVD = 9, MND = 10, CUG = 11, TIG = 12, PIG = 13, CUD = 14, TID = 15, PID = 16, ARM = 17, RAC = 18;
   var REPOS = [0, 9.3, 0, 0, 10.5, 0, 0, 12.2, 0, -0.1, 14.7, 0, 0, 15.4, 0,
     0, 13.75, -1.78, 0, 10.95, -1.78, 0, 8.45, -1.78, 0, 13.75, 1.78, 0, 10.95, 1.78, 0, 8.45, 1.78,
     0, 9.1, -0.88, 0, 4.95, -0.88, 0, 0.95, -0.88, 0, 9.1, 0.88, 0, 4.95, 0.88, 0, 0.95, 0.88, 0, 0, 0];
   /* teintes : 0 à 9 = palette de la personne, 10 et plus = couleurs fixes (voir le programme de la carte graphique) */
+  var LUN = 18, SAC = 19, GAR = 20; // teintes propres à la garde-robe : lunettes, sac, garniture
   var PEAU = 0, HAUT = 1, HAUT2 = 2, JEAN = 3, CHAUS = 4, SEMEL = 5, CHEV = 6, ACC = 7, IRIS = 8, OEIL = 9, BLANC = 10, NOIR = 11, METAL = 12, BOIS = 13, OR = 14, VERRE = 15, ECRAN = 16, ROUGE = 17;
 
   function borne(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -190,7 +191,7 @@ GTC3D.parties.persos = function (ctx) {
     var g = new Geo(); buste(g, HAUT, 0.03, { y0: 10 });
     tube(g, [{ y: 10.72, f: 1.07, r: 1.02, l: 1.44, e: 2.3, b: BAS, c: VEN, w: 0.6, o: 0.9 }, { y: 9.9, f: 1.22, r: 1.28, l: 1.62, e: 2.3, b: BAS, c: VEN, w: 0.2 }, { y: 8.9, f: 1.38, r: 1.52, l: 1.86, b: BAS }, { y: 7.6, f: 1.62, r: 1.78, l: 2.08, poids: function (c, d) { var q = jupe(c, d); return q[0] === BAS ? [BAS, q[1], 0.78] : [BAS, d < 0 ? CUG : CUD, 0.55]; } },
       { y: 6.3, f: 1.86, r: 1.98, l: 2.26, poids: jupe, o: 0.95 }, { y: 5.2, f: 2.02, r: 2.12, l: 2.4, poids: jupe, o: 0.9, s: HAUT2 }, { y: 4.95, f: 2.04, r: 2.14, l: 2.42, poids: jupe, o: 0.9 }, { y: 5.1, f: 1.8, r: 1.9, l: 2.2, poids: jupe, o: 0.35 }], 16, HAUT);
-    ceinture(g, HAUT2, 10.75, -0.08); deuxBras(g, 0, HAUT, 0); return g.fin();
+    ceinture(g, HAUT2, 10.75, 0.04); deuxBras(g, 0, HAUT, 0); return g.fin();
   }
   function faireUniforme() {
     var g = new Geo(); buste(g, HAUT, 0.08, { y0: 9.6 }); col(g, HAUT, 0.1, true); deuxBras(g, 1, HAUT, 0.06, HAUT2); ceinture(g, NOIR, 10.05, 0.12);
@@ -381,6 +382,95 @@ GTC3D.parties.persos = function (ctx) {
     },
     baguettes: function (g) { [[MNG, -1], [MND, 1]].forEach(function (q) { tubeX(g, [{ x: -0.4, h: 7.3, u: 0.12, d: 0.12, l: 0.12, z: q[1] * 1.7, b: q[0] }, { x: 3.6, h: 7.3, u: 0.1, d: 0.1, l: 0.1, z: q[1] * 1.7, b: q[0], s: BLANC }, { x: 3.65, h: 7.3, u: 0.42, d: 0.42, l: 0.42, z: q[1] * 1.7, b: q[0] }, { x: 4.3, h: 7.3, u: 0.42, d: 0.42, l: 0.42, z: q[1] * 1.7, b: q[0], bosse: 0.12 }], 7, BOIS, { bas: 1, haut: 1 }); }); }
   };
+
+  /* ---------- garde-robe (éléments de BetonScene) : construits seulement quand quelqu'un les porte ---------- */
+  function teinter(f, de, vers) { return function (g) { var i, n = g.t.length; f(g); for (i = n; i < g.t.length; i += 2) if (g.t[i] === de) g.t[i] = vers; }; }
+  function tore(g, y, R, r, b, slot, x, n) { // anneau couché autour du corps
+    var i, j, m = 8, P = []; n = n || 18; for (i = 0; i < n; i++) { P[i] = []; for (j = 0; j < m; j++) { var t = i / n * 2 * PI, u = j / m * 2 * PI, d = R + Math.cos(u) * r; P[i][j] = g.pt((x || 0) + Math.cos(t) * d, y + Math.sin(u) * r, Math.sin(t) * d, b, b, 0, slot, Math.sin(u) < -0.5 ? 0.7 : 1); } }
+    for (i = 0; i < n; i++) for (j = 0; j < m; j++) { var a = P[i][j], c = P[(i + 1) % n][j], d2 = P[(i + 1) % n][(j + 1) % m], e = P[i][(j + 1) % m]; g.tri(a, d2, c); g.tri(a, e, d2); }
+  }
+  function plis(g, sous) { // jupe plissée ; sous : dessous d'une veste, elle part plus bas
+    var n = 20, i, j, L = sous ? [[9, 1.24, 1.64], [7.6, 1.6, 1.98], [6.4, 1.86, 2.22], [5, 2.08, 2.42]] : [[10.7, 1.24, 1.6], [9.9, 1.36, 1.76], [8.9, 1.46, 1.9], [7.6, 1.72, 2.12], [6.4, 1.92, 2.3], [5, 2.12, 2.48]], P = [];
+    L.forEach(function (a, k) { P[k] = []; for (i = 0; i < n * 2; i++) { var t = (i + (i % 2 ? -0.35 : 0)) / (n * 2) * 2 * PI, c = Math.cos(t), d = Math.sin(t), y = a[0], q = y > 8.5 ? [BAS, VEN, y > 10 ? 0.5 : 0] : y > 7 ? [BAS, d < 0 ? CUG : CUD, Math.abs(d) < 0.3 ? 0.3 : 0.5] : jupe(c, d), r = i % 2 ? 1 : 0.93 + (y > 9.5 ? 0.05 : 0); P[k].push(g.pt(c * a[1] * r * (c < 0 ? 1.08 : 1), y, d * a[2] * r, q[0], q[1], q[2], JEAN, (i % 2 ? 1.12 : 0.68) + (y > 9.5 ? 0.1 : 0))); } });
+    for (j = 1; j < L.length; j++) for (i = 0; i < n * 2; i++) { var k2 = (i + 1) % (n * 2); g.tri(P[j][i], P[j - 1][i], P[j][k2]); g.tri(P[j][k2], P[j - 1][i], P[j - 1][k2]); }
+  }
+  function bas2(s) { return s < 0 ? [TIG, PIG] : [TID, PID]; }
+  function boudin(g, s) { // manche matelassée
+    var B = s < 0 ? BRG : BRD, A = s < 0 ? AVG : AVD, z = s * 1.78, a = [{ y: 14.35, z: s * 1.4, f: 0.6, l: 0.5, b: B }], i; for (i = 0; i < 26; i++) { var y = 14.08 - i * 0.205, q = Math.abs(Math.sin(i * PI / 5)), k = 0.2 + 0.14 * q; a.push({ y: y, z: i < 3 ? s * 1.66 : z, f: mel(0.66, 0.42, i / 25) + k, l: mel(0.56, 0.38, i / 25) + k, b: B, c: A, w: doux((11.8 - y) / 1.7), o: 0.74 + 0.28 * q }); }
+    a.push({ y: 8.9, z: z, f: 0.3, l: 0.28, b: A, o: 0.4 }); tube(g, a, 10, HAUT, { bas: 1 }); main(g, s);
+  }
+  function panJupe(g, slot, y0, arc, ampl) { // bas d'un manteau ou jupe : suit les cuisses
+    var A = [{ y: 10.72, f: 1.31, r: 1.26, l: 1.68, e: 2.3, b: BAS, c: VEN, w: 0.6 }, { y: 9.9, f: 1.34, r: 1.4, l: 1.75, e: 2.3, b: BAS, c: VEN, w: 0.2 }, { y: 8.9, f: 1.42, r: 1.54, l: 1.88, b: BAS }, { y: 7.6, f: 1.4 + ampl, r: 1.56 + ampl, l: 1.92 + ampl, poids: function (c, d) { var q = jupe(c, d); return q[0] === BAS ? [BAS, q[1], 0.78] : [BAS, d < 0 ? CUG : CUD, 0.55]; } }, { y: 6.3, f: 1.42 + ampl * 1.7, r: 1.56 + ampl * 1.7, l: 1.94 + ampl * 1.7, poids: jupe, o: 0.95 }, { y: 5.3, f: 1.44 + ampl * 2.2, r: 1.58 + ampl * 2.2, l: 1.96 + ampl * 2.2, poids: jupe, o: 0.9 }].filter(function (a) { return a.y > y0; });
+    var d = A[A.length - 1]; A.push({ y: d.y + 0.1, f: d.f - 0.2, r: d.r - 0.2, l: d.l - 0.2, poids: d.poids, o: 0.35 }); tube(g, A, 18, slot, arc ? { arc: [arc, 2 * PI - arc] } : null);
+  }
+  var GARDE = {
+    rase: function (g) { calotte(g, RACINE, cst(0.022), CHEV, 18, 5, 0.9); },
+    queue: function (g) { calotte(g, RACINE, function (az, el) { return 0.12 + 0.05 * Math.sin(el); }, CHEV, 18, 6); bille(g, -1.02, 17.62, 0, 0.36, 0.34, 0.34, 8, 6, TET, NOIR, 1.6); meche(g, [[-1.05, 17.7, 0, 0.26], [-1.62, 17.75, 0, 0.42], [-2.02, 17, 0, 0.5], [-2.05, 16, 0, 0.46], [-1.92, 15, 0, 0.36], [-1.75, 14.2, 0, 0.12]], 8, CHEV); },
+    boucles: function (g) { calotte(g, [[0, 0.6], [0.8, 0.42], [1.3, 0.05], [1.7, -0.45], [2.3, -0.75], [PI, -0.85]], function (az, el) { return 0.34 + 0.06 * Math.sin(el); }, CHEV, 20, 7); for (var i = 0; i < 64; i++) { var u = (i + 0.5) / 64, el = 1.5 - u * 2.25, az = i * 2.4, lim = limite([[0, 0.62], [0.8, 0.45], [1.3, 0.05], [1.7, -0.5], [2.3, -0.8], [PI, -0.9]], ((az % (2 * PI)) + 2 * PI) % (2 * PI)); if (el < lim) continue; var q = crane(az, el, 0.33); bille(g, q[0], q[1], q[2], 0.33, 0.31, 0.33, 6, 5, TET, CHEV, i % 2 ? 0.88 : 1.08); } },
+    crete: function (g) { calotte(g, RACINE, cst(0.022), NOIR, 18, 5, 1.6); for (var i = 0; i < 8; i++) { var u = i / 7, e = 0.62 + u * 1.95, q = e < PI / 2 ? crane(0, e, 0.1) : crane(PI, PI - e, 0.1), h = 0.62 * (0.7 + 0.5 * Math.sin(u * PI)); tube(g, [{ y: q[1] - 0.1, x: q[0], f: 0.34, l: 0.2, b: TET, o: 0.75 }, { y: q[1] + h * 0.5, x: q[0] - 0.1 - u * 0.12, f: 0.3, l: 0.17, b: TET }, { y: q[1] + h, x: q[0] - 0.24 - u * 0.3, f: 0.1, l: 0.06, b: TET, o: 1.2, bosse: 0.08 }], 7, CHEV, { haut: 1 }); } },
+    dosLong: function (g) { tube(g, [{ y: 16.4, x: -0.5, f: 0.3, r: 0.86, l: 1.06, b: TET }, { y: 15.2, x: -0.55, f: 0.1, r: 0.72, l: 1.12, b: TET, c: POI, w: 0.2 }, { y: 14.2, x: -0.78, f: 0.1, r: 0.62, l: 1.12, b: TET, c: POI, w: 0.6 }, { y: 13.1, x: -1.2, f: 0.12, r: 0.48, l: 0.98, b: TET, c: POI, w: 0.88, o: 0.92 }, { y: 12.4, x: -1.36, f: 0.1, r: 0.3, l: 0.6, b: POI, o: 0.85, bosse: -0.25 }], 12, CHEV, { haut: 1 }); },
+    debardeur: function (g) { buste(g, HAUT, 0.05, { bordBas: 1 }); deuxBras(g, 0, HAUT, 0); },
+    sweat: function (g) { // capuche rabattue, poche ventrale, cordons
+      buste(g, HAUT, 0.22, { bordBas: 1, ourlet: 0.25 }); deuxBras(g, 2, HAUT, 0.15); ceinture(g, HAUT, 9.35, 0.42);
+      tube(g, [{ y: 14.05, x: -0.3, f: 1.1, r: 1.2, l: 1.5, b: POI }, { y: 14.75, x: -0.48, f: 1.02, r: 1.3, l: 1.4, b: POI, c: COU, w: 0.1, q: -0.12 }, { y: 15.2, x: -0.58, f: 0.9, r: 1.22, l: 1.2, b: POI, c: COU, w: 0.2, q: -0.4 }, { y: 15.1, x: -0.5, f: 0.74, r: 0.95, l: 0.98, b: POI, c: COU, w: 0.2, q: -0.4, o: 0.7 }, { y: 14.4, x: -0.3, f: 0.55, r: 0.6, l: 0.7, b: POI, o: 0.35 }], 14, HAUT);
+      tube(g, [{ y: 9.75, x: 1.18, f: 0.28, r: 0.1, l: 1.15, e: 3, b: BAS, c: VEN, w: 0.4 }, { y: 10.4, x: 1.1, f: 0.36, r: 0.1, l: 1.05, e: 3, b: VEN }, { y: 11.1, x: 1.14, f: 0.26, r: 0.1, l: 0.72, e: 3, b: VEN, o: 0.85 }], 10, HAUT, { haut: 1 });
+      [-1, 1].forEach(function (s) { meche(g, [[1, 14.35, s * 0.42, 0.06, POI], [1.34, 13.6, s * 0.46, 0.06, POI], [1.42, 12.9, s * 0.42, 0.07, POI]], 4, BLANC, 1); });
+    },
+    doudoune: function (g) {
+      var a = [{ y: 9, f: 1.1, r: 1.2, l: 1.5, e: 2.4, b: BAS, o: 0.4 }], i; for (i = 0; i < 27; i++) { var y = 9 + i * 0.205, s5 = Math.abs(Math.sin(i * PI / 5)), k = 0.3 + 0.2 * s5, u = i / 26; a.push({ y: y, x: -0.02 - 0.06 * u, f: mel(1.16, 1.02, u) + k, r: mel(1.2, 1.1, u) + k, l: (y < 11 ? 1.5 : y < 13.6 ? 1.72 : 1.45) + k * 0.85, e: 2.35, b: y < 10.6 ? BAS : VEN, c: y < 10.6 ? VEN : POI, w: y < 10.6 ? doux((y - 9.4) / 1.4) : doux((y - 11) / 2), o: 0.74 + 0.28 * s5 }); }
+      a.push({ y: 14.75, x: -0.12, f: 0.95, r: 1, l: 1.12, b: POI }, { y: 15.35, x: -0.14, f: 0.98, r: 1, l: 1.08, b: POI, c: COU, w: 0.4, o: 1.05 }, { y: 15.3, x: -0.14, f: 0.76, r: 0.78, l: 0.84, b: POI, c: COU, w: 0.4, o: 0.5 }); tube(g, a, 16, HAUT); boudin(g, -1); boudin(g, 1); boite(g, 1.56, 11.8, 0, 0.1, 5, 0.12, VEN, METAL, 1.6);
+    },
+    manteau: function (g) {
+      buste(g, HAUT2, 0.04, { arc: [-0.8, 0.8], n: 4 }); buste(g, HAUT, 0.26, { arc: [0.3, 2 * PI - 0.3], n: 15, y0: 10.5 }); panJupe(g, HAUT, 5, 0.3, 0.16); col(g, GAR, 0.42, true); deuxBras(g, 2, HAUT, 0.16, GAR);
+      [12.9, 11.7, 10.5, 9.3].forEach(function (y) { bille(g, 1.42, y, -0.62, 0.08, 0.13, 0.13, 6, 4, y > 10.4 ? VEN : BAS, GAR, 1.2); }); [-1, 1].forEach(function (s) { boite(g, 1.12, 9.3, s * 1.12, 0.2, 0.22, 0.85, BAS, GAR, 0.9); });
+    },
+    fanfare: function (g) { // boutonnage double, galons et épaulettes dorés
+      buste(g, HAUT, 0.2, { bordBas: 1, ourlet: 0.35 }); col(g, GAR, 0.3, true); deuxBras(g, 2, HAUT, 0.12, GAR); ceinture(g, GAR, 9.45, 0.42);
+      [13.4, 12.6, 11.8, 11, 10.2].forEach(function (y, i) { var l = 1.15 - i * 0.12, x = y > 12.2 ? 1.42 : 1.3; boite(g, x, y, 0, 0.1, 0.14, l * 2, y > 11.4 ? POI : VEN, GAR); [-1, 1].forEach(function (s) { bille(g, x + 0.05, y, s * l, 0.12, 0.17, 0.17, 7, 5, y > 11.4 ? POI : VEN, OR, 1.2); }); });
+      [-1, 1].forEach(function (s) { bille(g, -0.04, 14.28, s * 1.62, 0.72, 0.16, 0.62, 10, 5, POI, OR, 1); for (var i = 0; i < 9; i++) { var t = -1.5 + i / 8 * 3; boite(g, -0.04 + Math.sin(t) * 0.66, 13.95, s * (1.66 + Math.cos(t) * 0.52), 0.12, 0.5, 0.12, s < 0 ? BRG : BRD, OR, 0.9); } });
+    },
+    sauvetage: function (g) { // par-dessus le haut
+      tube(g, [{ y: 10.3, f: 1.05, r: 1.05, l: 1.4, e: 2.6, b: VEN, o: 0.5 }, { y: 10.25, f: 1.42, r: 1.36, l: 1.7, e: 2.6, b: VEN, o: 0.85 }, { y: 11.7, f: 1.56, r: 1.42, l: 1.84, e: 2.6, b: VEN, c: POI, w: 0.4 }, { y: 13, f: 1.66, r: 1.5, l: 1.92, e: 2.6, b: VEN, c: POI, w: 0.9 }, { y: 13.9, x: -0.03, f: 1.44, r: 1.42, l: 1.6, e: 2.6, b: POI }, { y: 14.75, x: -0.12, f: 1, r: 1.06, l: 1.16, e: 2.4, b: POI }, { y: 14.7, x: -0.12, f: 0.72, r: 0.76, l: 0.86, b: POI, o: 0.5 }], 14, GAR);
+      [10.95, 12.35].forEach(function (y) { ceinture(g, NOIR, y, y > 12 ? 0.5 : 0.44); boite(g, y > 12 ? 1.74 : 1.62, y, 0, 0.14, 0.5, 0.55, VEN, METAL, 1.6); }); [-1, 1].forEach(function (s) { boite(g, 1.6, 13.45, s * 0.85, 0.16, 0.32, 0.8, POI, BLANC); });
+    },
+    jupePlis: function (g) { plis(g); ceinture(g, JEAN, 10.4, 0.2); },
+    jupeSous: function (g) { plis(g, 1); },
+    bavette: function (g) { buste(g, JEAN, 0.13, { arc: [-0.62, 0.62], n: 5, y0: 9.6, y1: 13.4 }); tube(g, [{ y: 8.85, f: 1.26, r: 1.4, l: 1.72, e: 2.45, b: BAS, o: 0.8 }, { y: 9.7, f: 1.26, r: 1.36, l: 1.7, e: 2.45, b: BAS, c: VEN, w: 0.25 }, { y: 10.7, f: 1.17, r: 1.12, l: 1.54, e: 2.45, b: BAS, c: VEN, w: 0.65 }, { y: 10.75, f: 1.02, r: 0.98, l: 1.38, e: 2.45, b: BAS, c: VEN, w: 0.65, o: 0.7 }], 14, JEAN); boite(g, 1.36, 12.3, 0, 0.1, 0.85, 1, VEN, JEAN, 1.3); [-1, 1].forEach(function (s) { bille(g, 1.36, 13.2, s * 0.72, 0.1, 0.16, 0.16, 6, 4, POI, OR, 1); meche(g, [[1.32, 13.25, s * 0.74, 0.17, POI], [0.95, 14.1, s * 0.82, 0.17, POI], [-0.1, 14.7, s * 0.86, 0.17, POI], [-1.05, 14, s * 0.7, 0.17, POI], [-1.26, 12.4, s * 0.3, 0.17, VEN], [-1.2, 10.4, s * 0.1, 0.17, BAS]], 5, JEAN, 0.45, 0.95); }); },
+    poches: function (g) { [-1, 1].forEach(function (s) { var C = s < 0 ? CUG : CUD; boite(g, 0.02, 6.5, s * 1.52, 1.15, 1.6, 0.42, C, JEAN, 1.12); boite(g, 0.02, 7.15, s * 1.58, 1.24, 0.45, 0.42, C, JEAN, 0.82); boite(g, 0.02, 7.05, s * 1.8, 0.2, 0.2, 0.06, C, METAL, 1.5); }); },
+    montantes: function (g) { [-1, 1].forEach(function (s) { var b = bas2(s), z = s * 0.88; tube(g, [{ y: 0.75, z: z, x: 0.12, f: 0.84, r: 0.76, l: 0.64, b: b[1] }, { y: 1.5, z: z, x: 0.02, f: 0.72, r: 0.72, l: 0.66, b: b[1], c: b[0], w: 0.5 }, { y: 2.45, z: z, f: 0.72, r: 0.74, l: 0.7, b: b[0], s: SEMEL }, { y: 2.62, z: z, f: 0.74, r: 0.76, l: 0.72, b: b[0] }, { y: 2.55, z: z, f: 0.5, l: 0.5, b: b[0], o: 0.4 }], 10, CHAUS); [1.1, 1.55, 2].forEach(function (y) { boite(g, 0.78 - (y - 1.1) * 0.06, y, z, 0.14, 0.1, 0.5, y > 1.4 ? b[0] : b[1], SEMEL); }); }); },
+    bottes: function (g) { [-1, 1].forEach(function (s) { var b = bas2(s), z = s * 0.88; tube(g, [{ y: 0.7, z: z, x: 0.14, f: 0.9, r: 0.8, l: 0.68, b: b[1] }, { y: 1.5, z: z, x: 0.04, f: 0.78, r: 0.78, l: 0.72, b: b[1], c: b[0], w: 0.5 }, { y: 2.6, z: z, f: 0.8, r: 0.84, l: 0.78, b: b[0] }, { y: 4.05, z: z, f: 0.9, r: 0.94, l: 0.86, b: b[0], s: SEMEL }, { y: 4.3, z: z, f: 0.93, r: 0.97, l: 0.89, b: b[0] }, { y: 4.2, z: z, f: 0.66, l: 0.62, b: b[0], o: 0.35 }], 11, CHAUS); }); },
+    palmes: function (g) { [-1, 1].forEach(function (s) { var b = bas2(s)[1], z = s * 1.02; tube(g, [{ y: 0.06, x: 2.1, z: z, f: 2.3, r: 1.5, l: 1, e: 3, b: b, o: 0.6 }, { y: 0.12, x: 2.1, z: z, f: 2.5, r: 1.6, l: 1.08, e: 3, b: b }, { y: 0.34, x: 2, z: z, f: 2.46, r: 1.55, l: 1.04, e: 3, b: b }], 12, CHAUS, { bas: 1, haut: 1 }); [-0.6, 0, 0.6].forEach(function (d) { boite(g, 3, 0.4, z + d, 2.6, 0.14, 0.12, b, CHAUS, 1.5); }); boite(g, 0.55, 1.12, z - s * 0.12, 0.5, 0.2, 0.86, b, NOIR, 1.6); }); },
+    bob: function (g) { nuque(g); tube(g, [{ y: 16.75, x: 0.05, f: 0.95, l: 0.9, b: TET, o: 0.45 }, { y: 16.72, x: 0.05, f: 1.85, r: 1.8, l: 1.66, b: TET, o: 0.65 }, { y: 16.8, x: 0.05, f: 1.88, r: 1.83, l: 1.69, b: TET, o: 1.1 }, { y: 17.3, x: 0.05, f: 1.3, r: 1.34, l: 1.14, b: TET }, { y: 17.42, x: 0.05, f: 1.27, r: 1.31, l: 1.11, b: TET, o: 0.7 }, { y: 18.15, x: 0.02, f: 1.08, r: 1.14, l: 0.94, b: TET }, { y: 18.32, x: 0, f: 0.8, r: 0.86, l: 0.68, b: TET, bosse: 0.06 }], 16, ACC, { haut: 1 }); },
+    mouette: function (g) { // posée sur la tête, jamais inquiète
+      tubeX(g, [{ x: -1.75, h: 19.15, u: 0.06, d: 0.06, l: 0.34 }, { x: -1.1, h: 19.12, u: 0.26, d: 0.24, l: 0.44, s: BLANC }, { x: -0.3, h: 19.1, u: 0.5, d: 0.48, l: 0.56 }, { x: 0.45, h: 19.2, u: 0.5, d: 0.5, l: 0.5 }, { x: 0.8, h: 19.55, u: 0.46, d: 0.42, l: 0.38, bosse: 0.1 }].map(function (a) { a.b = TET; return a; }), 10, NOIR, { bas: 1, haut: 1 });
+      bille(g, 0.72, 20.02, 0, 0.42, 0.4, 0.36, 9, 7, TET, BLANC, 1); tubeX(g, [{ x: 1.05, h: 20, u: 0.14, d: 0.12, l: 0.13, b: TET }, { x: 1.6, h: 19.95, u: 0.08, d: 0.1, l: 0.07, b: TET, bosse: 0.12 }], 6, OR, { haut: 1 });
+      [-1, 1].forEach(function (s) { bille(g, 0.92, 20.12, s * 0.27, 0.07, 0.08, 0.06, 5, 4, TET, NOIR, 0.6); tubeX(g, [{ x: -2, h: 19.3, u: 0.05, d: 0.05, l: 0.04, z: s * 0.3, s: METAL }, { x: -1.2, h: 19.28, u: 0.2, d: 0.2, l: 0.12, z: s * 0.46 }, { x: 0.2, h: 19.32, u: 0.32, d: 0.34, l: 0.14, z: s * 0.55 }, { x: 0.6, h: 19.3, u: 0.12, d: 0.14, l: 0.06, z: s * 0.5 }].map(function (a) { a.b = TET; a.o = 3; return a; }), 7, NOIR, { bas: 1, haut: 1 }); boite(g, 0, 18.45, s * 0.22, 0.09, 0.6, 0.09, TET, OR); boite(g, 0.14, 18.2, s * 0.22, 0.46, 0.08, 0.32, TET, OR); });
+    },
+    couronne: function (g) { tube(g, [{ y: 17.45, x: 0, f: 1.26, r: 1.32, l: 1.14, b: TET, o: 0.8 }, { y: 17.5, x: 0, f: 1.36, r: 1.42, l: 1.24, b: TET }, { y: 18.05, x: 0, f: 1.42, r: 1.48, l: 1.3, b: TET }, { y: 18.06, x: 0, f: 1.32, r: 1.38, l: 1.2, b: TET, o: 0.8 }, { y: 17.5, x: 0, f: 1.24, r: 1.3, l: 1.12, b: TET, o: 0.5 }], 18, ACC); for (var i = 0; i < 9; i++) { var t = i / 9 * 2 * PI, c = Math.cos(t), d = Math.sin(t), q = [c * 1.4, d * 1.27]; tube(g, [{ y: 18, x: q[0], z: q[1], f: 0.26, l: 0.26, b: TET }, { y: 18.75, x: q[0] * 1.06, z: q[1] * 1.06, f: 0.05, l: 0.05, b: TET, bosse: 0.05 }], 4, ACC, { haut: 1 }); bille(g, q[0] * 1.02, 17.78, q[1] * 1.02, 0.13, 0.13, 0.13, 5, 4, TET, i % 3 ? ECRAN : ROUGE, 1); } },
+    jlunettes: null, jsacdos: null, jsacoche: null,
+    rondes: function (g) { [-1, 1].forEach(function (s) { pastille(g, s * 0.41, 0.03, 0.37, 0.35, 14, LUN, 1, 0.16, 0.02); pastille(g, s * 0.41, 0.03, 0.28, 0.265, 14, VERRE, 1, 0.2, 0.03); boite(g, 0.42, TY + 0.1, s * 0.98, 1.05, 0.07, 0.05, TET, LUN); }); boite(g, 1.26, TY + 0.14, 0, 0.07, 0.07, 0.3, TET, LUN); },
+    etoiles: function (g) { [-1, 1].forEach(function (s) { [[0.46, 0.22, LUN, 0.17], [0.31, 0.15, VERRE, 0.22]].forEach(function (q) { var c = crane(s * 0.44, 0.05, q[3]), k = g.pt(c[0] + 0.05, c[1], c[2], TET, TET, 0, q[2], 1), P = [], i; for (i = 0; i < 10; i++) { var t = PI / 2 + i / 10 * 2 * PI, r = i % 2 ? q[1] : q[0]; P.push(g.pt(c[0] - Math.abs(Math.cos(t)) * r * 0.2, c[1] + Math.sin(t) * r, c[2] + Math.cos(t) * r, TET, TET, 0, q[2], 1)); } for (i = 0; i < 10; i++) g.triExt(k, P[i], P[(i + 1) % 10], TX - 3, TY, 0); }); boite(g, 0.42, TY + 0.1, s * 1, 1.05, 0.08, 0.06, TET, LUN); }); boite(g, 1.28, TY + 0.1, 0, 0.08, 0.08, 0.26, TET, LUN); },
+    masque: function (g) { tube(g, [{ y: 16.12, x: 0.16, f: 1.16, r: 0.6, l: 0.94, e: 2.5, b: TET, s: LUN }, { y: 16.2, x: 0.16, f: 1.3, r: 0.6, l: 1.05, e: 2.5, b: TET }, { y: 16.32, x: 0.16, f: 1.32, r: 0.6, l: 1.06, e: 2.5, b: TET, s: ECRAN, o: 0.55 }, { y: 16.95, x: 0.16, f: 1.31, r: 0.6, l: 1.05, e: 2.5, b: TET, s: LUN, o: 0.8 }, { y: 17.08, x: 0.16, f: 1.28, r: 0.6, l: 1.03, e: 2.5, b: TET }, { y: 17.12, x: 0.16, f: 1.1, r: 0.6, l: 0.92, e: 2.5, b: TET }], 12, LUN, { arc: [-1.05, 1.05] }); tube(g, [{ y: 16.4, x: 0, f: 1.16, r: 1.42, l: 1.1, b: TET }, { y: 16.75, x: 0, f: 1.16, r: 1.42, l: 1.1, b: TET }], 14, NOIR, { arc: [1, 2 * PI - 1] }); boite(g, 1.38, 16.2, 0, 0.3, 0.3, 0.34, TET, LUN); },
+    banane: function (g) { ceinture(g, NOIR, 10, 0.16); tube(g, [{ y: 9.4, x: 1.5, z: 0.1, f: 0.3, r: 0.4, l: 0.85, e: 2.6, b: BAS, o: 0.8 }, { y: 9.6, x: 1.55, z: 0.1, f: 0.5, r: 0.4, l: 1.1, e: 2.6, b: BAS }, { y: 10.3, x: 1.5, z: 0.1, f: 0.48, r: 0.4, l: 1.12, e: 2.6, b: BAS, c: VEN, w: 0.3 }, { y: 10.5, x: 1.45, z: 0.1, f: 0.3, r: 0.4, l: 0.9, e: 2.6, b: BAS, c: VEN, w: 0.3 }], 12, SAC, { bas: 1, haut: 1 }); boite(g, 2, 10.2, 0.1, 0.1, 0.08, 1.5, BAS, METAL, 1.6); },
+    bouee: function (g) { tore(g, 10.1, 2.35, 0.72, BAS, SAC, 0.05, 22); bille(g, 2.95, 11.3, 0, 0.7, 0.85, 0.62, 10, 8, BAS, SAC, 1); bille(g, 3.2, 12.3, 0, 0.72, 0.68, 0.64, 10, 8, BAS, SAC, 1); tubeX(g, [{ x: 3.75, h: 12.2, u: 0.2, d: 0.2, l: 0.34, b: BAS }, { x: 4.4, h: 12.12, u: 0.08, d: 0.14, l: 0.26, b: BAS, bosse: 0.1 }], 8, ROUGE, { haut: 1 }); [-1, 1].forEach(function (s) { bille(g, 3.66, 12.5, s * 0.42, 0.13, 0.15, 0.1, 6, 5, BAS, NOIR, 0.6); }); meche(g, [[-2.8, 10.4, 0, 0.42, BAS], [-3.3, 10.9, 0, 0.3, BAS], [-3.5, 11.4, 0, 0.08, BAS]], 7, SAC); },
+    bouche1: function (g) { pastille(g, 0, -0.5, 0.17, 0.05, 8, ROUGE, 0.12, 0.055, 0); },
+    bouche2: function (g) { pastille(g, 0, -0.52, 0.15, 0.11, 8, ROUGE, 0.12, 0.055, 0); }
+  };
+  GARDE.jlunettes = teinter(OBJETS.lunettes, NOIR, LUN); GARDE.jsacdos = teinter(OBJETS.sacdos, ACC, SAC); GARDE.jsacoche = teinter(OBJETS.sacoche, ACC, SAC);
+  /* Tenue de la garde-robe -> apparence. A.x : trois teintes de plus (lunettes, sac, garniture). */
+  var PIED = { montantes: 1, bottes: 1, palmes: 1 }, SUR = { mouette: 1, couronne: 1 };
+  function habit(A, t, p) {
+    var S = BetonScene, IT = S.IT, R = S.RAYONS, L = {}, C = {}, m = S.MORPHOS[t.mo], c = { peau: S.TEINTS[t.pe] };
+    R.forEach(function (r) { L[r.k] = IT[t[r.k]]; C[r.k] = L[r.k].x.joueur && t[r.c] < 0 ? p.col : S.couleur(t, r); });
+    var v = L.ve.forme, haut = L.ha, robe = haut.x.robe; A.h = S.TAILLES[t.ta][1]; A.gros = m.gros; A.epa = m.epa; A.han = m.han; A.ven = m.ven; A.mem = m.mem; A.tet = 1; A.all = 1; A.roul = 1; A.fem = false; A.objs = []; A.motif = 0;
+    if (v && v !== 'sauvetage') { A.haut = v; A.motif = L.ve.x.m || 0; c.haut = C.ve; c.sec = v === 'manteau' ? C.ha : L.ve.x.c2 || C.ha; c.gar = L.ve.x.c2 || C.ha; } else { A.haut = haut.forme; A.motif = haut.x.m || 0; c.haut = C.ha; c.sec = haut.x.c2 || '#DAD3C2'; c.gar = C.ve || '#888888'; if (v) A.objs.push(v); }
+    var b = L.ba.forme; A.bas = b === 'short' || b === 'jupe' ? 'short' : 'pantalon'; c.jean = C.ba;
+    if (robe) { A.bas = 'short'; c.jean = C.ha; if (A.haut !== 'robe') A.objs.push('jupeSous'); } else if (b === 'jupe') A.objs.push(v && v !== 'sauvetage' ? 'jupeSous' : 'jupePlis'); else if (b === 'cargo') A.objs.push('poches'); else if (b === 'salopette' && (!v || v === 'veste')) A.objs.push('bavette');
+    c.chaus = C.ch; c.sem = L.ch.x.sem || '#D8D4CA'; if (PIED[L.ch.forme]) A.objs.push(L.ch.forme);
+    var h = L.cp.forme; c.acc = C.cp || '#26303F'; c.chev = C.co; if (h && !SUR[h]) { A.coiffe = h; if (h !== 'casque' && /long|tresses|boucles|queue/.test(L.co.forme)) A.objs.push('dosLong'); } else { A.coiffe = L.co.forme; if (h) A.objs.push(h); }
+    if (L.lu.forme && h !== 'casque') A.objs.push(L.lu.forme === 'lunettes' ? 'jlunettes' : L.lu.forme); if (L.sa.forme) A.objs.push(L.sa.forme);
+    A.x = [C.lu || '#15161C', C.sa || '#26303F', c.gar]; return c;
+  }
   function branches(g) { // arc à double courbure, poignée au centre, flèches vers +X
     tube(g, [[-4.6, -0.45, 0.12], [-4.3, -1.05, 0.13], [-3.6, -0.85, 0.17], [-2.2, 0.05, 0.22, HAUT], [-1, 0.32, 0.26, NOIR], [-0.6, 0.2, 0.3], [0.6, 0.2, 0.3, HAUT], [1, 0.32, 0.26, BOIS], [2.2, 0.05, 0.22], [3.6, -0.85, 0.17], [4.3, -1.05, 0.13], [4.6, -0.45, 0.12]].map(function (q) { return { y: q[0], x: q[1], f: q[2], l: q[2] * 1.3, b: ARM, s: q[3] }; }), 7, BOIS, { bas: 1, haut: 1 });
   }
@@ -408,16 +498,15 @@ GTC3D.parties.persos = function (ctx) {
   function habiller(m, cle, loin, lambert) {
     m.onBeforeCompile = function (sh) {
       sh.uniforms.tOs = { value: tex };
-      sh.vertexShader = TETE_V + 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec3 vInfo;\n' +
+      sh.vertexShader = TETE_V + 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec2 vInfo;\n' +
         'vec4 fixe(float s) { return s < 10.5 ? vec4(0.62, 0.6, 0.56, 0.6) : s < 11.5 ? vec4(0.016, 0.016, 0.02, 0.5) : s < 12.5 ? vec4(0.06, 0.065, 0.08, 0.3) : s < 13.5 ? vec4(0.3, 0.14, 0.05, 0.55) : s < 14.5 ? vec4(0.62, 0.36, 0.06, 0.3) : s < 15.5 ? vec4(0.012, 0.02, 0.035, 0.12) : s < 16.5 ? vec4(0.35, 0.62, 0.8, 0.4) : vec4(0.48, 0.02, 0.025, 0.35); }\n' + sh.vertexShader
         .replace('#include <beginnormal_vertex>', 'os(); vec3 objectNormal = normalize(vec3(dot(mA.xyz, normal), dot(mB.xyz, normal), dot(mC.xyz, normal)));')
         .replace('#include <begin_vertex>', PLACE +
-          'vec4 pl0 = lire(54.0), pl1 = lire(55.0), pl2 = lire(56.0); float sl = aTon.x; vec4 cl = sl > 9.5 ? fixe(sl) : vec4(lire(54.0 + sl).rgb, sl < 0.5 ? 0.62 : sl < 3.5 ? 0.88 : sl < 5.5 ? 0.6 : sl < 7.5 ? 0.7 : 0.25);\n' +
-          'vTon = cl.rgb * aTon.y; vTon2 = pl2.rgb * aTon.y; vLoc = position; vInfo = vec3(abs(sl - 1.0) < 0.5 ? pl2.a : 0.0, pl0.a, cl.a);\n' +
+          'vec4 pl0 = lire(54.0), pl1 = lire(55.0), pl2 = lire(56.0); float sl = aTon.x; vec4 cl = sl > 17.5 ? vec4(lire(46.0 + sl).rgb, 0.6) : sl > 9.5 ? fixe(sl) : vec4(lire(54.0 + sl).rgb, sl < 0.5 ? 0.62 : sl < 3.5 ? 0.88 : sl < 5.5 ? 0.6 : sl < 7.5 ? 0.7 : 0.25);\n' +
+          'vTon = cl.rgb * aTon.y; vTon2 = pl2.rgb * aTon.y; vLoc = position; vInfo = vec2(abs(sl - 1.0) < 0.5 ? pl2.a : 0.0, cl.a);\n' +
           (loin ? 'if (pl1.a > 0.5) transformed = vec3(0.0, -9000.0, 0.0);\n' : ''));
-      sh.fragmentShader = 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec3 vInfo;\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying vec3 vTon; varying vec3 vTon2; varying vec3 vLoc; varying vec2 vInfo;\n' + sh.fragmentShader
         .replace('#include <color_fragment>',
-          'if (vInfo.y < 0.98 && fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711, 0.00584)))) > vInfo.y) discard;\n' +
           'float mo = floor(vInfo.x + 0.5), mq = 0.0; vec3 tt = vTon;\n' + (loin ? '' :
           'if (mo > 0.5) {\n' +
           ' if (mo < 1.5) mq = smoothstep(0.42, 0.5, abs(fract(vLoc.y * 0.95) - 0.5) + 0.21);\n' +
@@ -430,7 +519,7 @@ GTC3D.parties.persos = function (ctx) {
           ' } else mq = 1.0 - smoothstep(0.16, 0.2, length(fract(vec2(atan(vLoc.z, vLoc.x) * 2.2, vLoc.y * 1.2)) - 0.5));\n' +
           ' tt = mix(tt, vTon2, mq);\n}\n') +
           'diffuseColor.rgb *= tt;')
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vInfo.z;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vInfo.y;')
         .replace('#include <emissivemap_fragment>', lambert ? '' : 'float lis = 1.0 - max(0.0, dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += (tt * 0.16 + 0.006) * lis * lis * lis;');
     };
     m.customProgramCacheKey = function () { return 'gtc-persos-' + cle; }; return m;
@@ -446,16 +535,17 @@ GTC3D.parties.persos = function (ctx) {
     if (!p.f[fin]) { DET = fin ? 1 : 0.64; p.f[fin] = p.faire(); p.f[fin].setAttribute('aRang', p.r); p.f[fin].instanceCount = 0; DET = 1; }
     p.g = p.m.geometry = p.f[fin];
   }
-  function piece(nom, faire, mat) {
+  function piece(nom, faire, mat, tard) { // tard : construite quand quelqu'un la porte
     var rang = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); rang.setUsage(THREE.DynamicDrawUsage);
     var m = new THREE.Mesh(undefined, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.receiveShadow = true; m.castShadow = false; m.name = 'persos-' + nom; scene.add(m);
-    IDX[nom] = pieces.length; var p = { m: m, g: null, r: rang, a: rang.array, n: 0, f: [null, null], faire: faire }; pieces.push(p); forme(p, ctx.q.niveau > 1 && nom !== 'simple' ? 1 : 0);
+    IDX[nom] = pieces.length; var p = { m: m, g: null, r: rang, a: rang.array, n: 0, f: [null, null], faire: faire }; pieces.push(p); if (!tard) forme(p, ctx.q.niveau > 1 && nom !== 'simple' ? 1 : 0);
   }
   function viaGeo(f) { return function () { var g = new Geo(); f(g); return g.fin(); }; }
   piece('simple', faireSimple, matL); pieces[0].m.castShadow = true; pieces[0].m.customDepthMaterial = matO;
   piece('tete', faireTete, matN); piece('tshirt', faireTshirt, matN); piece('chemise', faireChemise, matN); piece('veste', faireVeste, matN); piece('robe', faireRobe, matN); piece('uniforme', faireUniforme, matN); piece('gilet', faireGilet, matN);
   piece('pantalon', fairePantalon, matN); piece('short', faireShort, matN);
   Object.keys(COIFFES).forEach(function (k) { piece(k, viaGeo(COIFFES[k]), matN); }); Object.keys(OBJETS).forEach(function (k) { piece(k, viaGeo(OBJETS[k]), matN); });
+  Object.keys(GARDE).forEach(function (k) { piece(k, viaGeo(GARDE[k]), matN, true); });
   /* tache de contact sous les pieds */
   var tacheM = (function () {
     var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), d = x.createRadialGradient(32, 32, 2, 32, 32, 31); d.addColorStop(0, 'rgba(0,0,0,.5)'); d.addColorStop(0.45, 'rgba(0,0,0,.3)'); d.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = d; x.fillRect(0, 0, 64, 64);
@@ -487,7 +577,7 @@ GTC3D.parties.persos = function (ctx) {
   var JEANS = ['#22304A', '#2A2B34', '#4B4036', '#6E6350', '#3B4A60', '#24382F', '#5A5A60', '#6B3D34'], SHORTS = ['#5F6B4C', '#2D4764', '#7C6A4E', '#3A3A44', '#7A3B3B', '#2F6B68'];
   var CHAUSSURES = ['#C9C4BA', '#22222A', '#5A3620', '#8A2F2F', '#2C4A6B', '#7A776F'], SACS = ['#5B3A22', '#26303F', '#7A2E3A', '#4C5A35', '#B0802F', '#3A3044'], SECONDES = ['#D8D2C4', '#20242E', '#C9A24A', '#7F2B36', '#2B5F70', '#C8794A'];
   function apparence(id, genre, p) {
-    semer(id); var A = { haut: 'tshirt', bas: 'pantalon', coiffe: 'court', objs: [], motif: 0, h: 1, gros: 1, epa: 1, han: 1, ven: 1, mem: 1, tet: 1, tel: 0, fuite: 0, all: 1, roul: 1, col: p.col, skin: p.skin, c: [] };
+    semer(id); var A = { haut: 'tshirt', bas: 'pantalon', coiffe: 'court', objs: [], motif: 0, h: 1, gros: 1, epa: 1, han: 1, ven: 1, mem: 1, tet: 1, tel: 0, fuite: 0, all: 1, roul: 1, col: p.col, skin: p.skin, tenue: p.tenue || null, x: null };
     var fem = alea() < 0.5, cheveux = choix(CHEVEUX), jean = choix(JEANS), chaus = choix(CHAUSSURES), sem = '#C2BDB2', sec = choix(SECONDES), acc = choix(SACS), iris = choix(['#2B1A10', '#3A2413', '#24476B', '#2F5A3B', '#1B1410']);
     var peau = p.skin || choix(['#F1C27D', '#E0AC69', '#C68642', '#8D5524', '#FFDBAC']), haut = p.col || '#5BC0EB';
     A.h = (fem ? 0.945 : 0.99) + (alea() - 0.5) * 0.09; A.gros = 0.93 + alea() * alea() * 0.42; A.epa = fem ? 0.89 : 1 + alea() * 0.06; A.han = (fem ? 1.05 : 0.98) * (0.6 + A.gros * 0.4); A.ven = 1 + Math.max(0, A.gros - 1.05) * 0.9; A.mem = (fem ? 0.9 : 1) * (0.55 + A.gros * 0.45); A.tet = 0.98 + alea() * 0.05;
@@ -531,9 +621,11 @@ GTC3D.parties.persos = function (ctx) {
       if (A.coiffe === 'casquette' || A.coiffe === 'bonnet') { if (A.objs.indexOf('sacdos') < 0) acc = choix(['#7A2E3A', '#26303F', '#2F6B68', '#B0802F']); } else if (A.coiffe === 'chapeau') { acc = '#B08D55'; if (A.objs[0] === 'sacdos') A.objs[0] = 'sacoche'; }
     }
     if (genre === 'motard') { A.coiffe = 'casque'; A.haut = 'veste'; A.bas = 'pantalon'; A.motif = 0; A.objs = []; acc = choix(['#8A2F2F', '#26303F', '#B0802F', '#C9C4BA']); jean = '#23252E'; }
+    if (p.tenue && typeof BetonScene !== 'undefined') { var hb = habit(A, p.tenue, p); peau = hb.peau; haut = hb.haut; sec = hb.sec; jean = hb.jean; chaus = hb.chaus; sem = hb.sem; cheveux = hb.chev; acc = hb.acc; }
     A.objs = A.objs.map(function (o) { return IDX[o]; }); A.ih = IDX[A.haut]; A.ib = IDX[A.bas]; A.ic = IDX[A.coiffe];
-    var pal = [peau, haut, sec, jean, chaus, sem, cheveux, acc, iris, '#D9D5CC'], i, c; A.pal = new Float32Array(40);
+    var pal = [peau, haut, sec, jean, chaus, sem, cheveux, acc, iris, '#D9D5CC'], i, c; A.pal = new Float32Array(56);
     for (i = 0; i < 10; i++) { c = lin(pal[i] || '#888888'); if (!i) c = [c[0] * 0.95, c[1] * 0.8, c[2] * 0.7]; A.pal[i * 4] = c[0]; A.pal[i * 4 + 1] = c[1]; A.pal[i * 4 + 2] = c[2]; }
+    if (A.x) for (i = 0; i < 3; i++) { c = lin(A.x[i]); A.pal[40 + i * 4] = c[0]; A.pal[41 + i * 4] = c[1]; A.pal[42 + i * 4] = c[2]; }
     A.pal[3] = 1; A.pal[11] = A.motif; return A;
   }
 
@@ -627,7 +719,7 @@ GTC3D.parties.persos = function (ctx) {
     P.ht += E.reg * (1 - 0.3 * r); P.hr += E.regH;
     /* téléphone */
     if (g.tel > 0.001) {
-      if (A.tel === 1) { mD(g.tel, 0.5, 14.95, 2.05, 0.7, -0.8, 0.65); tete(g.tel, -0.06, 0.12, P.ht * 0.6); }
+      if (A.tel === 1 || E.film) { mD(g.tel, 0.5, 14.95, 2.05, 0.7, -0.8, 0.65); tete(g.tel, -0.06, 0.12, P.ht * 0.6); }
       else if (A.tel === 2) { mD(g.tel, 2.75, 12.1 + s * 0.05, 0.7, -0.4, -1, 0.6); tete(g.tel, -0.42, 0, -0.06); }
       else { mD(g.tel, 4.3, 16, 2.3, -0.1, -1, 0.5); tete(g.tel, 0.08, -0.12 + s2 * 0.1, -0.32); P.tl -= 0.06 * g.tel; }
     }
@@ -783,6 +875,21 @@ GTC3D.parties.persos = function (ctx) {
       u = (t * 0.11 + E.r) % 1; if (u < 0.66) { c = Math.floor(t * 1.15 + E.r * 9); a = doux((t * 1.15 + E.r * 9 - c) * 2.6); i = c % 4; b = i === 0 ? 0 : i === 1 ? 1 : i === 2 ? 0 : -1; var b0 = i === 0 ? -1 : i === 1 ? 0 : i === 2 ? 1 : 0; b = mel(b0, b, a); c = Math.sin(PI * a) * 0.9;
         mD(k, 4.2 - c * 0.8, 14.3 + b * 1.6, 1.8 + b * 0.8, -0.2, -1, 0.8); mG(k, 4.2 - c * 0.8, 14.3 - b * 1.6, -1.8 + b * 0.8, -0.2, -1, -0.8); tete(k, 0.05, b * 0.2, b * 0.3); torse(k, -0.1, b * 0.06, b * 0.12); }
       else { a = Math.sin(t * 3.2); torse(k, 0.16 + a * 0.12, 0, -0.35); P.px -= 0.5 * k; mG(k, 4.5 + a * 0.6, 12.6, -0.5, -0.3, -0.6, -1); mD(k, 2.3 + a * 1.1, 12.3, 0.5, -0.6, -0.3, 1); pieds(k, -1.9, 0, 1.1, 0, 1.6, 0, -1, 0); tete(k, 0.1, 0, 0.3); }
+    } else if (G2 === 'ecoute') { // bras croisés ou main sur la hanche, hochements de tête
+      u = t * 0.9 + E.r * 20; k *= 1 - m; a = Math.max(0, Math.sin(u * 0.7)); if (E.r > 0.45) { mD(k, 2.15, 12.5 + s * 0.04, -1.15, -0.5, -1, 1.1); mG(k, 2.45, 12.05 + s * 0.04, 1.05, -0.5, -1, -1.1); } else { mG(k, 0.35, 10.7, -larg - 0.45, -0.45, 0, -1); P.pl += 0.06 * k; P.pz += 0.2 * k; } tete(k, 0.03 + Math.sin(t * 5.5) * 0.09 * a * a, Math.sin(u * 0.5) * 0.07, 0);
+    } else if (G2 === 'montre') { a = Math.sin(t * 2.6) * 0.25; mD(k, 5.2, 14.3 + a, 1.7, -0.2, -1, 0.7); mG(k, 0.35, 10.7, -larg - 0.45, -0.45, 0, -1); torse(k, -0.04, 0, 0.22); tete(k, 0, 0.05, -0.05);
+    } else if (G2 === 'refuse') { a = Math.sin(t * 6); u = Math.sin(t * 3.1); mD(k, 2.7, 13, 2.3 + u * 0.5, -0.4, -1, 0.7); mG(k, 2.7, 13, -2.3 - u * 0.5, -0.4, -1, -0.7); tete(k, 0.02, 0, a * 0.3);
+    } else if (G2 === 'rit') { a = Math.abs(Math.sin(t * 9)); b = 0.6 + 0.4 * Math.sin(t * 1.3); mD(k, 1.75, 11.1, 0.7, -0.5, -0.5, 1); mG(k, 0.6, 9.4, -larg - 0.3, -1, 0, -0.4); P.py += a * 0.14 * b * k; torse(k, 0.12 - a * 0.08 * b, 0, 0); tete(k, 0.24 + a * 0.07, 0.06, 0);
+    } else if (G2 === 'victoire') { u = t * 5.5; a = Math.abs(Math.sin(u)); mD(k, 0.7, 18.5 + a * 0.5, 2.1, 0.1, -0.1, 1); mG(k, 0.7, 18.5 + a * 0.5, -2.1, 0.1, -0.1, -1); P.py += a * 0.5 * k; P.ey += a * 0.42 * k; P.fy += a * 0.42 * k; torse(k, 0.08, 0, 0); tete(k, 0.2, 0, 0);
+    } else if (G2 === 'penaud') { mD(k, -1.15, 9.9, 0.5, -1, 0, 1); mG(k, -1.15, 9.9, -0.5, -1, 0, -1); torse(k, -0.07, 0, 0); tete(k, -0.42 + Math.sin(t * 0.8) * 0.04, 0.05, Math.sin(t * 0.6) * 0.15);
+    } else if (G2 === 'mainshaut') { mD(k, 0.5, 18, 2.6, 0, -0.1, 1); mG(k, 0.5, 18, -2.6, 0, -0.1, -1); tete(k, -0.12, 0, Math.sin(t * 0.9) * 0.3);
+    } else if (G2 === 'coucou') { a = Math.sin(t * 6.5); mD(k, 1.6, 16.5, 2.9 + a * 0.7, -0.1, -0.6, 1); mG(k, 0.55, 9.15, -larg - 0.3, -1, 0, -0.4); tete(k, 0.05, 0.12, 0); P.pl += 0.03 * k;
+    } else if (G2 === 'penseur') { mD(k, 1.62, 14.75, 0.35, -0.2, -1, 0.7); mG(k, 2.1, 11.9, 0.7, -0.5, -1, -0.9); tete(k, 0.03, -0.1, 0.18 + Math.sin(t * 0.7) * 0.1);
+    } else if (G2 === 'muscles') { a = Math.sin(t * 2.2) * 0.15; mD(k, 0.6, 16 + a, 3.4, 0, -0.5, 1); mG(k, 0.6, 16 + a, -3.4, 0, -0.5, -1); pieds(k, -0.2, 0, 1.6, 0, 0.3, 0, -1.6, 0); P.el = P.fl = 0.35 * k; tete(k, 0.04, 0, 0.45); torse(k, 0.05, 0, 0.08);
+    } else if (G2 === 'croise') { mD(k, 2.15, 12.5 + s * 0.04, -1.15, -0.5, -1, 1.1); mG(k, 2.45, 12.05 + s * 0.04, 1.05, -0.5, -1, -1.1); pieds(k, -0.2, 0, 1.4, 0, 0.3, 0, -1.4, 0); P.el = P.fl = 0.3 * k; tete(k, 0.05, 0, 0);
+    } else if (G2 === 'accroupi') { P.py -= 4.6 * k; P.px -= 0.5 * k; torse(k, -0.32, 0, 0); pieds(k, -1.5, 0.75, 1.3, -0.7, 1.3, 0, -1.3, 0); mD(k, 3.3, 11.4, 1.3, -0.4, -0.7, 1); mG(k, 3.3, 11.4, -1.3, -0.4, -0.7, -1); tete(k, 0.3, 0, 0); P.kd = P.kg = 0.35;
+    } else if (G2 === 'vol') { a = Math.sin(t * 2.4); mD(k, 0.5, 14 + a * 0.5, 5.2, -0.6, 0.3, 0.3); mG(k, 0.5, 14 + a * 0.5, -5.2, -0.6, 0.3, -0.3); pieds(k, -4.2, 3.4, 0.3, -1.1, 0.1, 0, -0.4, 0); torse(k, -0.4, a * 0.05, 0); P.px += 0.3 * k; tete(k, 0.35, 0, 0);
+    } else if (G2 === 'defi') { mD(k, 5, 13.6, 0.5, -0.2, -1, 0.8); mG(k, 0.35, 10.7, -larg - 0.45, -0.45, 0, -1); pieds(k, -1.2, 0, 1.3, 0, 1.5, 0, -1.1, 0); torse(k, -0.1, 0, 0.35); tete(k, 0.06, 0.12, -0.3);
     } else if (G2 === 'jongle') { // cascade à trois balles
       u = t * 1.55 + E.r; for (i = 0; i < 2; i++) { a = (u * 1.5 + i * 0.5) % 1; b = Math.sin(a * 2 * PI); c = Math.cos(a * 2 * PI); if (i) mG(k, 3.1, 11.5 + b * 0.7, -1.7 - c * 0.5, -0.8, -0.6, -1); else mD(k, 3.1, 11.5 + b * 0.7, 1.7 + c * 0.5, -0.8, -0.6, 1); } tete(k, 0.26, Math.sin(t * 2.4) * 0.05, 0); P.py += 0.1 * Math.sin(u * 3 * 2 * PI) * k;
     }
@@ -796,14 +903,14 @@ GTC3D.parties.persos = function (ctx) {
     function e(b, x, z) { S3[b * 3] = x; S3[b * 3 + 2] = z; }
     e(BAS, A.gros * (A.ven * 0.5 + 0.5), A.han); e(VEN, A.gros * A.ven, (A.epa * 0.5 + 0.5) * (A.gros * 0.8 + 0.2)); e(POI, A.gros, A.epa); e(COU, A.mem, A.mem); for (i = BRG; i <= AVD; i++) if (i !== MNG) e(i, A.mem, A.mem); for (i = CUG; i <= TID; i++) if (i !== PIG) e(i, A.mem * 0.6 + A.gros * 0.4, A.mem * 0.6 + A.gros * 0.4); e(MNG, 1 - 0.06 * poing, 1 + 0.45 * poing); e(MND, 1 - 0.06 * poing, 1 + 0.45 * poing); S3[MNG * 3 + 1] = S3[MND * 3 + 1] = 1 - 0.36 * poing; S3[TET * 3] = S3[TET * 3 + 1] = S3[TET * 3 + 2] = A.tet;
   }
-  function ecrire(rg, A, fondu, proche, yeux, poing) {
+  function ecrire(rg, A, proche, yeux, poing) {
     var o = rg * NTX * 4, b, r, m, q, a, c, d; echelles(A, poing);
     for (b = 0; b < NOS; b++) for (r = 0; r < 12; r += 4) {
       m = b * 12 + r; q = o + b * 12 + r; a = M[m] * S3[b * 3]; c = M[m + 1] * S3[b * 3 + 1]; d = M[m + 2] * S3[b * 3 + 2];
       data[q] = a; data[q + 1] = c; data[q + 2] = d; data[q + 3] = M[m + 3] - a * REPOS[b * 3] - c * REPOS[b * 3 + 1] - d * REPOS[b * 3 + 2];
     }
-    o += NOS * 12; for (b = 0; b < 40; b++) data[o + b] = A.pal[b];
-    data[o + 3] = fondu; data[o + 7] = proche ? 1 : 0; if (yeux) for (b = 0; b < 3; b++) data[o + 32 + b] = data[o + 36 + b] = A.pal[b] * 0.72; // paupières fermées
+    o += NOS * 12; for (b = 0; b < 56; b++) data[o + b] = A.pal[b];
+    data[o + 7] = proche ? 1 : 0; if (yeux) for (b = 0; b < 3; b++) data[o + 32 + b] = data[o + 36 + b] = A.pal[b] * 0.72; // paupières fermées
   }
 
   /* ================= suivi des personnes ================= */
@@ -813,24 +920,24 @@ GTC3D.parties.persos = function (ctx) {
     var E = etats[id];
     if (!E || E.genre !== genre || E.app.col !== p.col || (p.skin && E.app.skin !== p.skin)) {
       var A = apparence(id, genre, p); semer(id + 'r');
-      E = etats[id] = { id: id, genre: genre, app: A, x: x, y: y, h: ctx.solY(x, y), a: a, va: 0, v: 0, ph: alea(), r: alea(), dm: 0, arr: false, reg: 0, regH: 0, regT: 0, regC: 0, vu: 0, arme: 0, recul: 0, tirT: 0, coup: -1, coupK: 0, nCoup: 0, combT: 0, touche: 0, sensT: 1, sol: 0, koSens: 1, releve: false, esqT: 0, pose: 0, clin: alea() * 4, neuf: true, roT: 0, roV: 0, gesteK: '', jT: 0, g: { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 } };
+      E = etats[id] = { id: id, genre: genre, app: A, x: x, y: y, h: ctx.solY(x, y), a: a, va: 0, v: 0, ph: alea(), r: alea(), dm: 0, arr: false, reg: 0, regH: 0, regT: 0, regC: 0, vu: 0, arme: 0, recul: 0, tirT: 0, coup: -1, coupK: 0, nCoup: 0, combT: 0, touche: 0, sensT: 1, sol: 0, koSens: 1, releve: false, esqT: 0, pose: 0, clin: alea() * 4, neuf: true, roT: 0, roV: 0, cache: false, gesteK: '', jT: 0, g: { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 } };
       if (p.kind === 'civ') E.pose = alea() < 0.45 ? 1 : alea() < 0.4 ? 2 : 0;
-    }
+    } else if (E.app.tenue !== (p.tenue || null)) E.app = apparence(id, genre, p); // changement de tenue : la pose continue
     return E;
   }
-  function ajouter(i, rg) { var p = pieces[i]; p.a[p.n++] = rg; }
+  function ajouter(i, rg) { var p = pieces[i]; if (!p.g) forme(p, ctx.q.niveau > 1 ? 1 : 0); p.a[p.n++] = rg; }
   function placer(vue, id, genre, p, x, y, a, o) {
     if (n >= MAX) return null;
     var ddx = x - vue.x, ddy = y - vue.y, d2 = ddx * ddx + ddy * ddy; if (d2 > TRES_LOIN * TRES_LOIN) return null;
-    var E = etat(id, genre, p, x, y, a), A = E.app, dt = vue.dt, k, q; E.vu = image; actifs[nA++] = E;
-    var mx = x - E.x, my = y - E.y, dist = Math.sqrt(mx * mx + my * my), saut = dist > 60 || E.neuf; E.neuf = false; E.x = x; E.y = y;
-    if (saut) { E.v = 0; E.a = a; E.h = o.assis ? o.h : ctx.solY(x, y); E.dm = 0; dist = 0; }
+    var ys = p.hs != null ? p.hs : ctx.solY(x, y), E = etat(id, genre, p, x, y, a), A = E.app, film = p.film, dt = film ? film.dt : vue.dt, k, q; E.vu = image; actifs[nA++] = E;
+    var mx = x - E.x, my = y - E.y, dist = Math.sqrt(mx * mx + my * my), saut = dist > 60 || E.neuf || !!p.neuf; E.neuf = false; E.x = x; E.y = y;
+    if (saut) { E.v = 0; E.a = a; E.h = o.assis ? o.h : ys; E.dm = 0; dist = 0; }
     if (dt > 0) {
       if (genre === 'joueur' || genre === 'mate') { // roulade : démarre avec la simulation, se termine à son rythme
         q = p.roule || p.r || 0; if (q > E.roV + 0.04) { E.roT = Math.max(0.001, 0.35 - q); E.a = a = p.ra || a; } else if (E.roT > 0) { E.roT += dt; if (E.roT > 0.52) E.roT = 0; } E.roV = q; if (o.assis || p.mode === 'ko') E.roT = 0;
       }
       var ko = p.mode === 'ko', da = V.angDiff(a, E.a), va; k = Math.min(1, dt * (o.assis ? 1e3 : genre === 'joueur' ? 16 : 10)); va = da * k; if (!ko) { E.a += va; if (E.a > PI) E.a -= 2 * PI; else if (E.a < -PI) E.a += 2 * PI; } E.va += (borne(va / dt, -6, 6) - E.va) * Math.min(1, dt * 6);
-      E.h += ((o.assis ? o.h : ctx.solY(x, y)) - E.h) * (o.assis ? 1 : Math.min(1, dt * 14));
+      E.h += ((o.assis ? o.h : ys) - E.h) * (o.assis ? 1 : Math.min(1, dt * 14));
       /* vitesse réelle mesurée, sens du déplacement par rapport au corps */
       var vi = ko || o.assis ? 0 : Math.min(260, dist / dt), dir = 0; E.v += (vi - E.v) * Math.min(1, dt * (vi > E.v ? 11 : 14)); if (E.v < 0.4) E.v = 0;
       if (vi > 4) { dir = V.angDiff(Math.atan2(my, mx), E.a); E.arr = E.arr ? Math.abs(dir) > 1.45 : Math.abs(dir) > 1.95; if (E.arr) dir = V.angDiff(dir, PI); dir = borne(dir, -1.1, 1.1); }
@@ -839,43 +946,54 @@ GTC3D.parties.persos = function (ctx) {
       if (ko && (p.ko == null || p.ko > 1.05)) { if (E.sol === 0) { q = Math.abs(V.angDiff(Math.atan2(p.vy || my, p.vx || mx), E.a)); E.koSens = q > PI / 2 ? 1 : -1; } E.releve = false; E.sol = Math.min(1, E.sol + dt / 0.55); }
       else if (E.sol > 0) { E.releve = true; E.sol = Math.max(0, E.sol - dt / 1.1); }
       /* compteurs */
+      if (film && p.neuf) p.neuf = false;
       E.recul *= Math.exp(-dt * 13); if (E.recul < 0.005) E.recul = 0; E.touche *= Math.exp(-dt * 7); if (E.touche < 0.01) E.touche = 0; E.tirT = Math.max(0, E.tirT - dt); E.combT = Math.max(0, E.combT - dt); if (E.coup >= 0) { E.coup += dt; if (E.coup > (E.coupK === 4 ? 0.6 : 0.3)) E.coup = -1; }
       E.esqT = p.mode === 'dodge' ? E.esqT + dt : 0; E.clin += dt; if (E.clin > 4.2 + E.r * 2) E.clin = 0;
       /* regard */
-      E.regT -= dt; if (E.regT <= 0) { semer((vue.reel * 7 | 0) + ':' + id); E.regT = 1.2 + alea() * 2.8; E.regC = alea() < 0.45 ? 0 : (alea() - 0.5) * 1.5; }
-      q = E.regC; k = 0; if (genre === 'joueur') { q = borne(V.angDiff(E.a, ctx.cam.yaw), -0.9, 0.9) * (ctx.cam.libre > 0 ? 1 : 0.35); k = borne(-(ctx.cam.pitch - 0.22) * 0.5, -0.3, 0.3); if (E.v < 2 && ctx.cam.libre <= 0) q = E.regC * 0.7; }
+      E.regT -= dt; if (E.regT <= 0) { semer(((film ? film.t : vue.reel) * 7 | 0) + ':' + id); E.regT = 1.2 + alea() * 2.8; E.regC = alea() < 0.45 ? 0 : (alea() - 0.5) * 1.5; }
+      q = E.regC; k = 0; if (film) { q = p.vers ? borne(V.angDiff(E.a, Math.atan2(p.vers.y - y, p.vers.x - x)), -1.1, 1.1) * (E.regC && !p.fixe ? 0.75 : 1) : 0; }
+      else if (genre === 'joueur') { q = borne(V.angDiff(E.a, ctx.cam.yaw), -0.9, 0.9) * (ctx.cam.libre > 0 ? 1 : 0.35); k = borne(-(ctx.cam.pitch - 0.22) * 0.5, -0.3, 0.3); if (E.v < 2 && ctx.cam.libre <= 0) q = E.regC * 0.7; }
       else if (Eme && d2 < 11000 && E.v < 60 && !ko) { var ra = V.angDiff(E.a, Math.atan2(Eme.y - y, Eme.x - x)); if (Math.abs(ra) < 1.5 && (E.r > 0.4 || E.v < 4)) q = borne(ra, -1.05, 1.05); }
       if (o.vise || ko) { q = 0; k = 0; } E.reg += (q - E.reg) * Math.min(1, dt * 5); E.regH += (k - E.regH) * Math.min(1, dt * 5);
       /* poids des gestes, tous fondus */
       E.arme = o.arme; var civ = p.kind === 'civ', calme = civ && !ko && (p.mode === 'ring' || p.mode === 'return' || p.mode === 'wait');
-      K.tel = calme && A.tel && !p.fare && (A.tel !== 3 || E.v < 3) ? 1 : 0; K.appel = p.fare && E.v < 4 && !ko ? 1 : 0; K.garde = p.guard && !ko ? 1 : 0; K.fuite = civ && p.mode === 'flee' ? 1 : 0; K.esq = p.mode === 'dodge' ? 1 : 0; K.vise = !ko && o.arme > 1 && (o.vise || E.tirT > 0) ? 1 : 0; K.combat = !ko && o.arme === 0 && E.combT > 0 ? 1 : 0; K.arme = o.arme && !ko ? 1 : 0; K.etour = !ko && (p.mode === 'etourdi' || p.etourdi > 0) ? 1 : 0;
+      E.film = !!film; K.tel = film ? (p.tel ? 1 : 0) : calme && A.tel && !p.fare && (A.tel !== 3 || E.v < 3) ? 1 : 0; K.appel = p.fare && E.v < 4 && !ko ? 1 : 0; K.garde = p.guard && !ko ? 1 : 0; K.fuite = civ && p.mode === 'flee' ? 1 : 0; K.esq = p.mode === 'dodge' ? 1 : 0; K.vise = !ko && o.arme > 1 && (o.vise || E.tirT > 0) ? 1 : 0; K.combat = !ko && o.arme === 0 && E.combT > 0 ? 1 : 0; K.arme = o.arme && !ko ? 1 : 0; K.etour = !ko && (p.mode === 'etourdi' || p.etourdi > 0) ? 1 : 0;
       if (p.geste && !E.gesteK) E.gesteK = p.geste; K.geste = p.geste && p.geste === E.gesteK && !ko && !K.etour && !o.arme && (p.mode === 'pose' || !p.mode || p.mode === 'wait') ? 1 : 0; if (E.g.geste === 0 && !K.geste) E.gesteK = ''; E.jT += dt;
       for (q in K) { E.g[q] += (K[q] - E.g[q]) * Math.min(1, dt * (q === 'vise' || q === 'etour' ? 16 : q === 'esq' ? 14 : 8)); if (E.g[q] < 0.002) E.g[q] = 0; }
     }
     /* visible à l'écran ? */
     var hy = E.h + 9, ez = camM[2] * x + camM[6] * hy + camM[10] * y + camM[14], ex = camM[0] * x + camM[4] * hy + camM[8] * y + camM[12], ey = camM[1] * x + camM[5] * hy + camM[9] * y + camM[13], prof = -ez;
     var vis = prof > -14 && Math.abs(ex) < Math.max(0, prof) * tanX + 26 && Math.abs(ey) < Math.max(0, prof) * tanY + 26, ombre = d2 < 810000 && ctx.q.ombres; if (!vis && !ombre) return E;
-    calculer(E, A, o, dt, vue.reel);
-    var dcam = Math.sqrt(ex * ex + ey * ey + ez * ez), proche = dcam < SEUIL, fondu = genre === 'joueur' ? borne((dcam - 12) / 12, 0, 1) : borne((dcam - 5) / 6, 0, 1), rg = n++; ecrire(rg, A, fondu, proche || !vis, E.sol > 0.85 && !E.releve || E.clin < 0.11, Math.min(1, Math.max(E.g.combat, E.g.arme, E.g.garde * 0.6, doux((E.v - 70) / 50) * 0.8)));
+    calculer(E, A, o, dt, film ? film.t : vue.reel);
+    var dcam = Math.sqrt(ex * ex + ey * ey + ez * ez), proche = dcam < SEUIL, rg = n++; ecrire(rg, A, proche || !vis, E.sol > 0.85 && !E.releve || E.clin < 0.11, Math.min(1, Math.max(E.g.combat, E.g.arme, E.g.garde * 0.6, doux((E.v - 70) / 50) * 0.8)));
     ajouter(0, rg);
-    if (vis && proche && fondu > 0) {
+    /* Trop près de l'objectif : la personne entière s'efface net (son ombre reste), sans trame ni clignotement grâce à l'écart entre les deux seuils. */
+    k = film ? 2 : genre === 'joueur' ? 15 : dcam < 34 && Math.abs(ex) < 7 && Math.abs(ey) < 9 ? 30 : 11; E.cache = dcam < (E.cache ? k + 4 : k);
+    if (vis && proche && !E.cache) {
       ajouter(1, rg); ajouter(A.ih, rg); ajouter(A.ib, rg); ajouter(A.ic, rg); if (dcam < 420) for (k = 0; k < A.objs.length; k++) ajouter(A.objs[k], rg);
       if (E.g.tel > 0.3 && dcam < 420) ajouter(iTel, rg); if (E.arme && E.g.arme > 0.4) ajouter(E.arme === 5 && E.g.vise > 0.55 && E.recul < 0.25 ? iTendu : iArme[E.arme], rg);
+      if (film && p.parle && dcam < 260) { q = Math.sin(film.t * 17 + E.r * 9) + Math.sin(film.t * 10.3); if (q > -0.35) ajouter(q > 0.6 ? iB2 : iB1, rg); }
       if (E.g.geste > 0.5 && !E.arme && dcam < 560) { k = GACC[E.gesteK]; if (k != null) ajouter(k, rg); if (E.gesteK === 'jongle') jongler(E); }
     }
     if (vis && !o.assis && dcam < 900) { // tache de contact
       k = nT++ * 16; q = 8.6 + E.sol * 8; ct[k] = q; ct[k + 10] = q * (1 - E.sol * 0.3); ct[k + 5] = ct[k + 15] = 1; ct[k + 12] = x; ct[k + 13] = E.h + 0.14; ct[k + 14] = y; }
     return E;
   }
-  var iTel = IDX.tel, iArme = [0, IDX.batte, IDX.pistolet, IDX.smg, IDX.canon, IDX.arc], iTendu = IDX.arctendu, NARME = { poings: 0, batte: 1, pistolet: 2, smg: 3, confettis: 4, ventouses: 5 }, GACC = { plan: IDX.plan, sac: IDX.butin, guitare: IDX.guitare, mange: IDX.part, tambour: IDX.baguettes }, QUI = { mama: 1, ribaud: 1, zezette: 1, mollet: 1, baron: 1, ondine: 1, pelagie: 1, parpaing: 1 }, tanX = 1, tanY = 1, nT = 0, MOI = { kind: 'joueur', col: '#FF3D8B', skin: '#E0AC69', mode: '' }, contacts = [], contactT = 0, ROLES = { mime: 1, voleur: 1, touriste: 1 }, POSES = { moto: 1, volant: 2, debout: 3, libre: 4, banc: 5 };
+  var iB1 = IDX.bouche1, iB2 = IDX.bouche2, iTel = IDX.tel, iArme = [0, IDX.batte, IDX.pistolet, IDX.smg, IDX.canon, IDX.arc], iTendu = IDX.arctendu, NARME = { poings: 0, batte: 1, pistolet: 2, smg: 3, confettis: 4, ventouses: 5 }, GACC = { plan: IDX.plan, sac: IDX.butin, guitare: IDX.guitare, mange: IDX.part, tambour: IDX.baguettes }, QUI = { mama: 1, ribaud: 1, zezette: 1, mollet: 1, baron: 1, ondine: 1, pelagie: 1, parpaing: 1 }, tanX = 1, tanY = 1, nT = 0, MOI = { kind: 'joueur', col: '#FF3D8B', skin: '#E0AC69', mode: '', tenue: null }, tenues = {}, contacts = [], contactT = 0, ROLES = { mime: 1, voleur: 1, touriste: 1 }, POSES = { moto: 1, volant: 2, debout: 3, libre: 4, banc: 5 };
+  function ecarte(v, p) { var dx = p.x - v.x, dy = p.y - v.y; return dx * dx + dy * dy < v.r * v.r; } // le plateau de tournage est dégagé
   function rang(o, assis, arme, vise, h) { o.assis = assis; o.arme = arme; o.vise = vise; o.h = h; o.tan = o.rou = 0; return o; }
 
+  /* Tenue d'un coéquipier : celle d'origine garde l'apparence tirée au sort, pour bien distinguer les joueurs. */
+  function tenueDe(st, id) { var j = st.coop && st.coop.players && st.coop.players[id], t = j && j.s && j.s.garde && j.s.garde.t, m = tenues[id]; if (!t) return null; if (!m || m.t !== t) m = tenues[id] = { t: t, v: BetonScene.code(t) === BetonScene.CODE0 ? null : t }; return m.v; }
   function maj(vue) {
     var st = vue.st, i, p, o; if (!st) return; var rt = st.rt, cam = ctx.camera, moi = st.player;
     image++; n = nT = nA = nB = 0; for (i = 0; i < pieces.length; i++) pieces[i].n = 0;
-    tanY = Math.tan(cam.fov * PI / 360); tanX = tanY * cam.aspect; MOI.col = rt.myCol || '#FF3D8B'; MOI.roule = moi.car ? 0 : moi.roule || 0; MOI.ra = moi.ra; Eme = null;
-    if (!vue.demo && !rt.inside && !moi.car) { i = NARME[moi.weapon] || 0; Eme = placer(vue, 'moi', 'joueur', MOI, moi.x, moi.y, moi.a, rang(OPT, 0, i, i > 1 && ctx.cam.viseOn ? 1 : 0, 0)); }
-    var mates = rt.mates || []; for (i = 0; i < mates.length; i++) { p = mates[i]; if (!p.inside && !p.carId) placer(vue, 'm' + (p.id == null ? i : p.id), 'mate', p, p.x, p.y, p.a || 0, rang(OPT, 0, NARME[p.w] || 0, 0, 0)); }
+    tanY = Math.tan(cam.fov * PI / 360); tanX = tanY * cam.aspect; MOI.col = rt.myCol || '#FF3D8B'; MOI.roule = moi.car ? 0 : moi.roule || 0; MOI.ra = moi.ra; MOI.tenue = st.garde ? st.garde.t : null; Eme = null;
+    /* Tournage (partie « cinema ») : acteurs placés par la mise en scène, animés en temps réel même quand le jeu est en pause. */
+    var film = ctx.tournage; if (film && !film.actif) film = null;
+    if (film) for (i = 0; i < film.acteurs.length; i++) { p = film.acteurs[i]; p.film = film; if (p.moi) { p.col = MOI.col; p.skin = MOI.skin; if (!p.essai) p.tenue = MOI.tenue; } placer(vue, p.id, p.genre, p, p.x, p.y, p.a, rang(OPT, 0, p.arme || 0, 0, 0)); }
+    if (!vue.demo && !rt.inside && !moi.car && !(film && film.sansMoi)) { i = NARME[moi.weapon] || 0; Eme = placer(vue, 'moi', 'joueur', MOI, moi.x, moi.y, moi.a, rang(OPT, 0, i, i > 1 && ctx.cam.viseOn ? 1 : 0, 0)); }
+    var mates = rt.mates || []; for (i = 0; i < mates.length; i++) { p = mates[i]; if (!p.inside && !p.carId && !(film && film.vide && ecarte(film.vide, p))) { p.tenue = tenueDe(st, p.id); placer(vue, 'm' + (p.id == null ? i : p.id), 'mate', p, p.x, p.y, p.a || 0, rang(OPT, 0, NARME[p.w] || 0, 0, 0)); } }
     /* pilotes visibles, donnés par la partie « vehicules » */
     var ve = ctx.partie('vehicules'), li = ve && ve.assises ? ve.assises(vue) : null;
     if (li) for (i = 0; i < li.length; i++) { o = li[i]; if (!o) continue; var j = o.joueur || (moi.car && rt.playerCar && Math.abs(o.x - rt.playerCar.x) + Math.abs(o.y - rt.playerCar.y) < 14 && !o.passager); if (j && vue.capot) continue; rang(OPT, POSES[o.pose] || 2, 0, 0, o.h); OPT.tan = o.tangage || 0; OPT.rou = o.roulis || 0; placer(vue, j ? 'moi-pilote' : 'v' + (o.id == null ? i : o.id), j ? 'moi' : o.drv === 'cop' ? 'cop' : o.genre ? o.genre : o.pose === 'moto' ? 'motard' : 'passant', j ? MOI : o, o.x, o.y, o.a, OPT); }
@@ -883,15 +1001,15 @@ GTC3D.parties.persos = function (ctx) {
     contactT -= vue.dt; if (contactT <= 0 && typeof BetonEmpire !== 'undefined' && st.story) {
       contactT = 1; contacts = st.story.active || vue.demo ? [] : BetonEmpire.availableStories(st).map(function (m) { var q = BetonEmpire.pos(m.at), c = BetonEmpire.CAST[m.who]; return { id: 'h' + m.who, genre: m.who, kind: 'histoire', mode: 'wait', col: c.col, skin: c.skin, x: q.x + 13, y: q.y - 6, a: 0 }; });
     }
-    for (i = 0; i < contacts.length; i++) { p = contacts[i]; if (Math.abs(moi.x - p.x) + Math.abs(moi.y - p.y) < 220) p.a = Math.atan2(moi.y - p.y, moi.x - p.x); placer(vue, p.id, p.genre, p, p.x, p.y, p.a, rang(OPT, 0, 0, 0, 0)); }
+    for (i = 0; i < contacts.length; i++) { p = contacts[i]; if (film && film.vide && ecarte(film.vide, p)) continue; if (Math.abs(moi.x - p.x) + Math.abs(moi.y - p.y) < 220) p.a = Math.atan2(moi.y - p.y, moi.x - p.x); placer(vue, p.id, p.genre, p, p.x, p.y, p.a, rang(OPT, 0, 0, 0, 0)); }
     var ps = rt.peds, rech = st.wanted ? st.wanted.lvl : 0;
     for (i = 0; i < ps.length; i++) {
-      p = ps[i]; var ge = p.swat ? 'swat' : p.kind === 'cop' ? 'cop' : p.guard ? 'guard' : p.kind === 'gang' ? 'gang' : p.petit ? 'enfant' : QUI[p.qui] ? p.qui : p.geste === 'mime' ? 'mime' : p.geste === 'sac' ? 'voleur' : p.geste === 'plan' ? 'touriste' : 'passant', ar = p.swat ? 3 : p.kind === 'cop' ? (rech >= 3 || p.raid ? 2 : 0) : p.kind === 'gang' && p.hostile ? 2 : p.arme ? NARME[p.arme] || 0 : 0;
+      p = ps[i]; if (film && film.vide && ecarte(film.vide, p)) continue; var ge = p.swat ? 'swat' : p.kind === 'cop' ? 'cop' : p.guard ? 'guard' : p.kind === 'gang' ? 'gang' : p.petit ? 'enfant' : QUI[p.qui] ? p.qui : p.geste === 'mime' ? 'mime' : p.geste === 'sac' ? 'voleur' : p.geste === 'plan' ? 'touriste' : 'passant', ar = p.swat ? 3 : p.kind === 'cop' ? (rech >= 3 || p.raid ? 2 : 0) : p.kind === 'gang' && p.hostile ? 2 : p.arme ? NARME[p.arme] || 0 : 0;
       if (ge === 'passant' && etats[p.id] && ROLES[etats[p.id].genre]) ge = etats[p.id].genre; // la tenue reste quand le geste s'arrête
       if (ge === 'gang' && etats[p.id] && etats[p.id].genre === 'guard') ge = 'guard'; // un gardien alerté garde sa tenue
       placer(vue, p.id, ge, p, p.x, p.y, p.a || 0, rang(OPT, 0, ar, p.vise ? 1 : 0, 0));
     }
-    for (i = 0; i < pieces.length; i++) { p = pieces[i]; p.m.visible = p.n > 0; p.g.instanceCount = p.n; if (p.n) { p.r.updateRange.count = p.n; p.r.needsUpdate = true; } }
+    for (i = 0; i < pieces.length; i++) { p = pieces[i]; p.m.visible = p.n > 0; if (p.g) p.g.instanceCount = p.n; if (p.n) { p.r.updateRange.count = p.n; p.r.needsUpdate = true; } }
     ballesM.count = nB; ballesM.visible = nB > 0; if (nB) ballesM.instanceMatrix.needsUpdate = true;
     if (n) tex.needsUpdate = true; tacheM.count = nT; tacheM.visible = nT > 0; tacheM.material.opacity = ctx.q.ombres ? 0.6 : 1; tacheM.instanceMatrix.needsUpdate = true;
     if (++menage > 90) { menage = 0; for (var id in etats) if (image - etats[id].vu > 60) delete etats[id]; }
@@ -911,8 +1029,8 @@ GTC3D.parties.persos = function (ctx) {
     else if (k === 'wasted') { E = etats.moi; if (E) { E.sol = 1; E.releve = true; E.koSens = 1; } } // se relève devant l'hôpital
   }
   function qualite(q) {
-    SEUIL = [260, 700, 950][q.niveau]; var m = q.niveau ? matN : matB, i; for (i = 1; i < pieces.length; i++) { pieces[i].m.material = m; forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
+    SEUIL = [260, 700, 950][q.niveau]; var m = q.niveau ? matN : matB, i; for (i = 1; i < pieces.length; i++) { pieces[i].m.material = m; if (pieces[i].g) forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
   }
   qualite(ctx.q);
-  return { maj: maj, evenement: evenement, qualite: qualite, etat: function (id) { var e = etats[id]; return e ? { tel: e.app.tel, haut: e.app.haut, coiffe: e.app.coiffe, v: e.v, sol: e.sol } : null; }, bilan: function () { var r = {}; pieces.forEach(function (p) { r[p.m.name] = [p.g.index.count / 3, p.n]; }); return { personnes: n, pieces: r }; } };
+  return { maj: maj, evenement: evenement, qualite: qualite, etat: function (id) { var e = etats[id]; return e ? { tel: e.app.tel, haut: e.app.haut, coiffe: e.app.coiffe, tenue: e.app.tenue, v: e.v, sol: e.sol } : null; }, bilan: function () { var r = {}; pieces.forEach(function (p) { r[p.m.name] = [p.g ? p.g.index.count / 3 : 0, p.n]; }); return { personnes: n, pieces: r }; } };
 };

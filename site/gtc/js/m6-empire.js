@@ -334,6 +334,7 @@ var BetonEmpire = (function () {
     if (m.unlock) st.story.flags[m.unlock] = true;
     if (m.prep) st.story.preps[m.prep] = (st.story.preps[m.prep] || 0) + 1;
     if (reward) st.money.sale += reward;
+    var butin = reward || 0, recBut = butin > 0 && st.side.butin > 0 && butin > st.side.butin; st.side.butin = Math.max(st.side.butin || 0, butin); // plus gros butin de l'histoire
     E.addXP(st, m.xp || 0);
     st.stats.missions++;
     // conséquences sur le monde
@@ -341,7 +342,7 @@ var BetonEmpire = (function () {
     if (m.id === 'a2h') bourseShock(st, 'ASM', 0.75, 'Casse au Diamant Bleu : Assurances Mollet & Fils doivent rembourser. Aïe.');
     if (m.effet) m.effet(st);
     if (m.id === 'a3h') bourseShock(st, 'DRV', 0.6, 'Le coffre du Baron vidé ! Dorval Industries s\u2019effondre en bourse.');
-    emit(st, 'storyOk', { id: m.id, n: m.n, reward: reward, outro: m.outros ? m.outros[st.story.flags.camp] || m.outro : m.outro, final: !!m.fin, fin: m.fin || null });
+    emit(st, 'storyOk', { id: m.id, n: m.n, reward: reward, outro: m.outros ? m.outros[st.story.flags.camp] || m.outro : m.outro, final: !!m.fin, fin: m.fin || null, xp: m.xp || 0, t: Math.round(a.t), rec: recBut, quoi: m.unlock || null });
   }
   function startStep(st, a) {
     var m = SM[a.id], steps = stepsOf(m, a), s = steps[a.i], rt = st.rt, p;
@@ -608,7 +609,7 @@ var BetonEmpire = (function () {
     if (METIERS[j.k] && METIERS[j.k].fin) METIERS[j.k].fin(st, j);
     st.job = null;
     if (st.waypoint && st.waypoint.job) st.waypoint = null;
-    emit(st, ok ? 'jobOk' : 'jobFail', { id: j.id, n: AM[j.id].n, why: why || '', earned: j.earned, medal: j.medal || null, place: j.place || 0, time: j.time2 || 0, score: j.txt || '' });
+    emit(st, ok ? 'jobOk' : 'jobFail', { id: j.id, n: AM[j.id].n, why: why || '', earned: j.earned, medal: j.medal || null, place: j.place || 0, time: j.time2 || 0, score: j.txt || '', rec: !!j.rec, vieux: j.vieux || 0 });
   }
   /* Rivaux à la portée du joueur : ils lèvent le pied quand ils sont loin devant, forcent un peu s'ils sont derrière. */
   function allure(cps, rc, j, pp) {
@@ -648,7 +649,7 @@ var BetonEmpire = (function () {
           var place = 1; j.riv.forEach(function (id) { var c = findCar(st, id); if (c && c.done && c.done < j.t) place++; });
           var md = medals(act), medal = j.t <= md.or ? 'or' : j.t <= md.argent ? 'argent' : j.t <= md.bronze ? 'bronze' : null;
           var pay = Math.round(({ or: 3000, argent: 1800, bronze: 900 }[medal] || 300) * (1 + st.level * 0.04) * (place === 1 ? 1.5 : 1) / 10) * 10;
-          var b = st.side.best[j.id]; if (!b || j.t < b) st.side.best[j.id] = Math.round(j.t * 100) / 100;
+          var b = st.side.best[j.id]; j.vieux = b || 0; j.rec = !!b && j.t < b; if (!b || j.t < b) st.side.best[j.id] = Math.round(j.t * 100) / 100;
           noterMedaille(st, j.id, medal);
           st.money.propre += pay; j.earned = pay; j.medal = medal; j.place = place; j.time2 = Math.round(j.t * 10) / 10;
           E.addXP(st, 120 + (medal === 'or' ? 200 : 60));
