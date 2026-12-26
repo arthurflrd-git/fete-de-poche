@@ -569,6 +569,10 @@ GTC3D.parties.persos = function (ctx) {
   piece('pantalon', fairePantalon, matN); piece('short', faireShort, matN);
   Object.keys(COIFFES).forEach(function (k) { piece(k, viaGeo(COIFFES[k]), null, false, true); }); Object.keys(OBJETS).forEach(function (k) { piece(k, viaGeo(OBJETS[k]), null, false, true); });
   Object.keys(GARDE).forEach(function (k) { piece(k, viaGeo(GARDE[k]), null, true, true); });
+  /* Époques (GTC3D.epoques, voir epoque-80.js) : visages, vêtements et objets de plus, portés seulement dans les régions de cette époque. */
+  var EPOQUES = GTC3D.epoques || {}, LONGUES = []; function epoque() { return EPOQUES[V.region().epoque.style] || null; }
+  Object.keys(EPOQUES).forEach(function (k) { if (EPOQUES[k].personnes) EPOQUES[k].personnes({ piece: function (nom, f, manches) { piece(nom, viaGeo(f), null, true, true); if (manches) LONGUES.push(nom); }, crane: crane, pastille: pastille, tube: tube, tubeX: tubeX, bille: bille, boite: boite, buste: buste, bras: bras, deuxBras: deuxBras, col: col, ceinture: ceinture, jambes: jambes, calotte: calotte, nuque: nuque, meche: meche, teinter: teinter, mel: mel, doux: doux, borne: borne, TX: TX, TY: TY, RACINE: RACINE, detail: function () { return DET; },
+    OS: { BAS: BAS, VEN: VEN, POI: POI, COU: COU, TET: TET, BRG: BRG, AVG: AVG, MNG: MNG, BRD: BRD, AVD: AVD, MND: MND, CUG: CUG, TIG: TIG, PIG: PIG, CUD: CUD, TID: TID, PID: PID }, COL: { PEAU: PEAU, HAUT: HAUT, HAUT2: HAUT2, JEAN: JEAN, CHAUS: CHAUS, SEMEL: SEMEL, CHEV: CHEV, ACC: ACC, IRIS: IRIS, OEIL: OEIL, BLANC: BLANC, NOIR: NOIR, METAL: METAL, BOIS: BOIS, OR: OR, VERRE: VERRE, LUN: LUN, SAC: SAC, GAR: GAR } }); });
   /* tache de contact sous les pieds */
   var tacheM = (function () {
     var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), d = x.createRadialGradient(32, 32, 2, 32, 32, 31); d.addColorStop(0, 'rgba(0,0,0,.5)'); d.addColorStop(0.45, 'rgba(0,0,0,.3)'); d.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = d; x.fillRect(0, 0, 64, 64);
@@ -651,7 +655,8 @@ GTC3D.parties.persos = function (ctx) {
     }
     if (genre === 'motard') { A.coiffe = 'casque'; A.haut = 'veste'; A.bas = 'pantalon'; A.motif = 0; A.objs = []; acc = choix(['#8A2F2F', '#26303F', '#B0802F', '#C9C4BA']); jean = '#23252E'; }
     if (p.tenue && typeof BetonScene !== 'undefined') { var hb = habit(A, p.tenue, p); peau = hb.peau; haut = hb.haut; sec = hb.sec; jean = hb.jean; chaus = hb.chaus; sem = hb.sem; cheveux = hb.chev; acc = hb.acc; }
-    A.objs = A.objs.map(function (o) { return IDX[o]; }); A.ih = IDX[A.haut]; A.ib = IDX[A.bas]; A.ic = IDX[A.coiffe];
+    var EP = (genre === 'civ' || genre === 'passant' || genre === 'touriste' || genre === 'mamie') && epoque(); if (EP && EP.tenue) { var te = { peau: peau, haut: haut, sec: sec, jean: jean, chaus: chaus, sem: sem, chev: cheveux, acc: acc, iris: iris, sac: '#5B3A22', gar: '#D8D2C4', lun: '#15161C' }; EP.tenue(A, p, te, choix, alea); peau = te.peau; haut = te.haut; sec = te.sec; jean = te.jean; chaus = te.chaus; sem = te.sem; cheveux = te.chev; acc = te.acc; iris = te.iris; A.x = [te.lun, te.sac, te.gar]; }
+    A.it = IDX[A.tete || 'tete']; A.objs = A.objs.map(function (o) { return IDX[o]; }); A.ih = IDX[A.haut]; A.ib = IDX[A.bas]; A.ic = IDX[A.coiffe];
     var pal = [peau, haut, sec, jean, chaus, sem, cheveux, acc, iris, '#D9D5CC'], i, c; A.pal = new Float32Array(56);
     for (i = 0; i < 10; i++) { c = lin(pal[i] || '#888888'); if (!i) c = [c[0] * 0.95, c[1] * 0.8, c[2] * 0.7]; A.pal[i * 4] = c[0]; A.pal[i * 4 + 1] = c[1]; A.pal[i * 4 + 2] = c[2]; }
     if (A.x) for (i = 0; i < 3; i++) { c = lin(A.x[i]); A.pal[40 + i * 4] = c[0]; A.pal[41 + i * 4] = c[1]; A.pal[42 + i * 4] = c[2]; }
@@ -896,6 +901,8 @@ GTC3D.parties.persos = function (ctx) {
     } else if (G2 === 'plan') { // il tourne sa carte, encore à l'envers
       u = (t * 0.13 + E.r) % 1; a = doux((u - 0.4) / 0.1) - doux((u - 0.9) / 0.1); b = Math.sin(t * 0.9 + E.r * 9) * 0.12; mD(k, 3.15, 13.1 + s * 0.05, 2.75, -0.2, -1, 0.7); mG(k, 3.15, 13.1 + s * 0.05, -2.75, -0.2, -1, -0.7); tete(k, -0.2 + 0.05 * Math.sin(t * 1.9), Math.sin(PI * a) * 0.4, Math.sin(t * 1.1 + E.r * 5) * 0.3); P.tr -= 0.03 * k;
       c = a * PI; acces(3.75, 14.1 - 12.2, 0, 0.92, -0.38, 0, 0.38 * Math.sin(c), 0.92 * Math.sin(c), Math.cos(c) + b * 0);
+    } else if (G2 === 'caisse') { // cageot porté devant soi, à deux mains
+      mD(k, 2.55, 10.35, 1.72, -0.3, -0.6, 1); mG(k, 2.55, 10.35, -1.72, -0.3, -0.6, -1); torse(k, 0.07, 0, 0);
     } else if (G2 === 'sac') { // butin sur l'épaule
       a = Math.sin(E.ph * 4 * PI) * 0.3 * m; mD(k, 1.5, 14.6, 2.1, -0.1, -1, 0.9); P.tr -= 0.12 * k; P.pr -= 0.03 * k; P.ht += Math.sin(t * 1.4 + E.r * 9) * 0.5 * k; acces(-2.7, 0.4 + a, 1.5, 0.9, 0.35, 0, 0, 0.12, 1);
     } else if (G2 === 'guitare') {
@@ -946,6 +953,7 @@ GTC3D.parties.persos = function (ctx) {
   /* ================= suivi des personnes ================= */
   var etats = {}, actifs = [], nA = 0, image = 0, n = 0, menage = 0, camM = ctx.camera.matrixWorldInverse.elements, ct = tacheM.instanceMatrix.array;
   var OPT = { assis: 0, arme: 0, vise: 0, h: 0, tan: 0, rou: 0 }, SEUIL = 700, SEUIL2 = 360, MANCHES = { veste: 1, uniforme: 1, gilet: 1, sweat: 1, doudoune: 1, manteau: 1, fanfare: 1 }, Eme = null, K = { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 };
+  LONGUES.forEach(function (n) { MANCHES[n] = 1; });
   function etat(id, genre, p, x, y, a) {
     var E = etats[id];
     if (!E || E.genre !== genre || E.app.col !== p.col || (p.skin && E.app.skin !== p.skin)) {
@@ -1005,7 +1013,7 @@ GTC3D.parties.persos = function (ctx) {
     k = film ? 2 : genre === 'joueur' ? 15 : dcam < 34 && Math.abs(ex) < 7 && Math.abs(ey) < 9 ? 30 : 11; E.cache = dcam < (E.cache ? k + 4 : k);
     if (vis && loin2) { ajouter(A.ic, rg); if (A.haut === 'robe') ajouter(A.ih, rg); } // moins de 35 pixels : corps simple, coiffure et robe gardées
     else if (vis && proche && !E.cache) {
-      ajouter(1, rg); ajouter(A.ih, rg); ajouter(A.ib, rg); ajouter(A.ic, rg); if (dcam < 420) for (k = 0; k < A.objs.length; k++) ajouter(A.objs[k], rg);
+      ajouter(A.it, rg); ajouter(A.ih, rg); ajouter(A.ib, rg); ajouter(A.ic, rg); if (dcam < 420) for (k = 0; k < A.objs.length; k++) ajouter(A.objs[k], rg);
       if (E.g.tel > 0.3 && dcam < 420) ajouter(iTel, rg); if (E.arme && E.g.arme > 0.4) ajouter(E.arme === 5 && E.g.vise > 0.55 && E.recul < 0.25 ? iTendu : iArme[E.arme], rg);
       if (film && p.parle && dcam < 260) { q = Math.sin(film.t * 17 + E.r * 9) + Math.sin(film.t * 10.3); if (q > -0.35) ajouter(q > 0.6 ? iB2 : iB1, rg); }
       if (E.g.geste > 0.5 && !E.arme && dcam < 560) { k = GACC[E.gesteK]; if (k != null) ajouter(k, rg); if (E.gesteK === 'jongle') jongler(E); }

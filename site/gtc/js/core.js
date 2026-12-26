@@ -235,8 +235,11 @@ var BetonCore = (function () {
   /** @type {{ pb: Object<string, string>, ok: number, f: Array<(e: EtatSauvegarde) => void> }} */
   var sauve = { pb: {}, ok: 0, f: [] };
   function plein(e) { return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014); }
+  /* Prototype ou banc d'essai : plus rien n'est écrit jusqu'au rechargement de la page, la vraie partie du joueur ne risque rien. */
+  var essai = false; function sansSauver() { essai = true; }
   /** @param {string} cle @param {() => string} faire @param {Stockage=} storage @returns {boolean} */
   function ecrire(cle, faire, storage) {
+    if (essai && !storage) return true;
     var pb = 'contenu', t, s, sec;
     try {
       t = faire(); pb = 'bloque'; s = storage || localStorage;
@@ -261,7 +264,7 @@ var BetonCore = (function () {
   /** @param {string} cle @param {(s: string) => any} ouvrir @param {Stockage=} storage */
   function lire(cle, ouvrir, storage) {
     var o, s; try { s = (storage || localStorage).getItem(cle); o = s ? ouvrir(s) : null; } catch (e) { return null; }
-    if (o && s) try { (storage || localStorage).setItem(cle + SECOURS, s); } catch (e) { /* pas de place : partie ouverte quand même */ }
+    if (o && s && !essai) try { (storage || localStorage).setItem(cle + SECOURS, s); } catch (e) { /* pas de place : partie ouverte quand même */ }
     return o;
   }
   /** @param {string} cle @param {(s: string) => any} ouvrir @param {Stockage=} storage */
@@ -348,7 +351,7 @@ var BetonCore = (function () {
     rnd: R, rint: rint, pick: pick, makeRng: makeRng, fmt: fmt,
     newGame: newGame, step: step, stepMe: stepMe, stepWorld: stepWorld, applyAction: applyAction, stepFactories: stepFactories, emit: emit, drain: drain, ensureRuntime: ensureRuntime,
     munitions: munitions, reparer: reparer, serialize: serialize, deserialize: deserialize, save: save, load: load, hasSave: hasSave, wipe: wipe,
-    ecrire: ecrire, lire: lire, lireSecours: lireSecours, mettreDeCote: mettreDeCote, etatSauve: etatSauve, surSauve: surSauve, oublierSauve: oublierSauve,
+    ecrire: ecrire, sansSauver: sansSauver, lire: lire, lireSecours: lireSecours, mettreDeCote: mettreDeCote, etatSauve: etatSauve, surSauve: surSauve, oublierSauve: oublierSauve,
     offline: offline, startLoop: startLoop, skipTutorial: skipTutorial, tutoSet: tutoSet
   };
 })();

@@ -265,7 +265,7 @@ var BetonAction = (function () {
     var rt = st.rt, pp = V().playerPos(st), R = BetonCore.rnd, NB = V().NB;
     for (var tries = 0; tries < 60; tries++) { // peu de carrefours conviennent : avec 14 essais, une recherche sur vingt finissait sans qu'une patrouille arrive
       var i = V().caseVers(st, NB + 1, pp.x, 1000), j = V().caseVers(st, NB + 1, pp.y, 1000), d = Math.floor(R(st) * 4);
-      var p = V().lanePt(i, j, d), dist = Math.hypot(p.x - pp.x, p.y - pp.y);
+      var p = V().lanePt(i, j, d), dist = Math.hypot(p.x - pp.x, p.y - pp.y); if (V().hors(i, j)) continue;
       if (dist < 560 || dist > 1000) continue;
       if (tries < 50 && V().los(p.x, p.y, pp.x, pp.y)) continue;
       var c = V().makeCar(st, kind === 'gang' ? 'gang' : kind === 'swat' ? 'swat' : 'police', p.x, p.y, Math.atan2(pp.y - p.y, pp.x - p.x), kind === 'gang' ? 'gang' : 'cop');

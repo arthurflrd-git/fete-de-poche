@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : prototype graphique des années 1980 (étape 5, 26 décembre 2026, NON publié)
+
+- Une rue de bord de mer en 1986, à voir avec `gtc/?proto=costa-80` : quatre façades, une berline, trois passants, à 17 h 45 et 22 h.
+- Le jeu normal ne la charge pas. Port-Lagune et les sauvegardes ne changent pas.
+- Corrigé au passage : une erreur au changement de région sur les navigateurs sans compilation parallèle.
+- Captures, mesures et limites : `docs/prototype-annees-80/RAPPORT.md`. Essais : `tests/gtc-prototype.*`.
+
 ## Grand Thune City : bourse et livreur rééquilibrés (publié le 26 décembre 2026)
 
 - Bourse : un cours bas peut encore baisser. Plus aucune stratégie connue ne gagne à coup sûr. 100 000 € au plus par entreprise.

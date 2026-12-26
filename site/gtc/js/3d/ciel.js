@@ -29,12 +29,16 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     [21.1, '0C1438', '1D2A5A', '3D4880', '4A4A82', '505A8E', '1D264E', '081229', '143A5C', '9DB8FF', '8E9CDE', '5C4E70', 0.5, 1.14, 1.12, 0],
     [24, '0B1233', '182552', '33437A', '35457C', '46548A', '1A2349', '071127', '12395A', '9DB8FF', '8C9CDC', '5C4E70', 0.62, 1.12, 1.12, 0]
   ];
+  /* Une région peut avoir son ciel : fiche.ambiance.ciel = lignes au même format, qui remplacent toute la table. */
   var NOMS = ['zen', 'mid', 'hor', 'glow', 'nl', 'ns', 'deep', 'clair', 'dir', 'hs', 'hg'];
-  CLES = CLES.map(function (c) {
-    var o = { h: c[0], n: c.slice(12) };
-    NOMS.forEach(function (k, i) { var n = parseInt(c[i + 1], 16); o[k] = [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; });
-    return o;
-  });
+  function decoder(t) {
+    return t.map(function (c) {
+      var o = { h: c[0], n: c.slice(12) };
+      NOMS.forEach(function (k, i) { var n = parseInt(c[i + 1], 16); o[k] = [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; });
+      return o;
+    });
+  }
+  var COMMUNES = decoder(CLES); function ambiance() { var a = V.region().ambiance; CLES = a && a.ciel ? decoder(a.ciel) : COMMUNES; } ambiance();
   var P = { n: [0, 0, 0, 0] }; NOMS.forEach(function (k) { P[k] = [0, 0, 0]; });
   function palette(h) {
     var i = 0; while (i < CLES.length - 2 && CLES[i + 1].h <= h) i++;
@@ -563,7 +567,7 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
   }
   placerHorizon();
   function region() {
-    CX = V.W * T / 2; CY = V.H * T / 2; est(); U.uCote.value.dispose(); var pas = texCote(), q; while (!(q = pas.next()).done) { /* petite carte : d'une traite, sous l'écran de trajet */ } U.uCote.value = q.value; cadrerCote(); placerHorizon();
+    CX = V.W * T / 2; CY = V.H * T / 2; ambiance(); est(); U.uCote.value.dispose(); var pas = texCote(), q; while (!(q = pas.next()).done) { /* petite carte : d'une traite, sous l'écran de trajet */ } U.uCote.value = q.value; cadrerCote(); placerHorizon();
   }
   return { maj: maj, region: region, qualite: regler, triangles: { horizon: triH } };
 };

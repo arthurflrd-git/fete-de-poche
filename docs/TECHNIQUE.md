@@ -108,6 +108,10 @@ Toutes les écritures passent par `BetonCore.ecrire(clé, faire)` : partie solo,
 
 Limite : deux onglets ouverts sur la même partie s'écrasent toujours l'un l'autre.
 
+## Essais sans la carte graphique
+
+`RENDU=logiciel node tests/gtc-regions.e2e.js` : le processeur dessine tout. Un seul navigateur à la fois, attentes cinq fois plus longues, mêmes vérifications. Ne rien en conclure sur la vitesse. `gtc-prototype.e2e.js` tourne toujours ainsi.
+
 ## Essais instables connus
 
 Ils échouent parfois, avant comme après l'étape 4. Rejouer avant de conclure.

@@ -60,7 +60,7 @@ async function doigt(br, u) {
 }
 /* Deux joueurs avec l'interface du jeu ; le réseau (PeerJS) est remplacé par un relais local. */
 async function coop(br, u) {
-  const br2 = await N.launch(); let h, g; const vers = (p, f, ...a) => p && !p.isClosed() && p.evaluate((f, a) => { if (window.__r) window.__r[f](...a); }, f, a).catch(() => {});
+  const br2 = await N.launch({ second: true }); let h, g; const vers = (p, f, ...a) => p && !p.isClosed() && p.evaluate((f, a) => { if (window.__r) window.__r[f](...a); }, f, a).catch(() => {});
   try {
     h = await page(br, u + 'gtc/index.html?gfx=bas'); g = await page(br2, u + 'gtc/index.html?gfx=bas'); await pret(h); await pret(g);
     await h.exposeFunction('__env', (m) => vers(g, 'onMessage', JSON.parse(m))); await g.exposeFunction('__env', (m) => vers(h, 'onMessage', 'c1', JSON.parse(m)));

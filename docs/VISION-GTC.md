@@ -12,6 +12,8 @@ Le jeu reste original : ni nom, ni lieu, ni personnage, ni mission, ni interface
 - Limite connue : le jeu tourne dans un navigateur, sur téléphone et sur GeForce GT 710. Le photoréalisme complet n'y est pas atteignable ; on s'en approche par paliers de qualité, sans perdre la fluidité (53 images/s ou plus en moyen sur GT 710).
 
 ## Ce qui existe déjà
+- Prototype d'une rue de Costa Lumbre en 1986, à valider sur images : `docs/prototype-annees-80/RAPPORT.md`.
+
 | Vision | Aujourd'hui | Manque |
 |---|---|---|
 | Plusieurs régions | Port-Lagune et l'île Bigorne (`m8-large.js`, `3d/ile.js` : tuiles à part) | une seule région annexe possible, pas de liste |

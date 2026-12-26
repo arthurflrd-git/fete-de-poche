@@ -12,6 +12,10 @@ interface FicheRegion {
   quartiers: { [id: string]: Quartier }; ordre: string[]; lieux?: Lieu[];
   quartier(bx: number, by: number): string; bassin?(bx: number, by: number): boolean; construire(f: FicheRegion): any;
   epoque?: { an: number; style: string };
+  /** Facultatif : faux là où la grille n'a pas de carrefour (en mer). */
+  carrefour?(i: number, j: number): boolean;
+  /** Facultatif : circulation propre à la région (types de véhicules, teintes) et ambiance (étalonnage 0-1, ciel : lignes au format de la table CLES de 3d/ciel.js). */
+  vehicules?: string[]; couleurs?: string[]; ambiance?: { etalonnage?: number; ciel?: (string | number)[][] }; horizon?: boolean;
   systemes?: { [nom: string]: boolean }; parties3d?: string[]; etiquettes?: [string, number, number][]; flux?: Flux; etapes?: number;
 }
 interface BoutDeLien { region: string; x: number; y: number; a?: number }
@@ -90,3 +94,6 @@ interface EcouteInvite { onOpen(): void; onMessage(m: any): void; onClose(): voi
 interface Fiche { v?: number; id: string; name: string; level: number; xp: number; xpFrac: number; sp: number; games?: number; garde?: any }
 
 interface Window { Peer: any; QRCode: any }
+
+/** Prototype de développement demandé par l'adresse (?proto=…), sinon null : voir prototype.js. */
+declare var GTCProto: { region: string; heure: number; graine?: number; entree: ((st: Partie) => void) | null } | null;

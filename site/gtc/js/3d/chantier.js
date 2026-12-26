@@ -76,7 +76,7 @@ GTC3D.creerChantier = function (ctx, renderer, scene, camera) {
     }
     matieres = matieres.filter(function (e) { if (e.n > n) return true; var q = renderer.properties.get(e.m); q.currentProgram = undefined; q.lightsStateVersion = -1; q.__version = -1; return false; });
   }
-  function finir(p) { if (!gl.getProgramParameter(p.program, gl.LINK_STATUS) && !gl.isContextLost()) console.error('GTC3D programme : ' + (gl.getProgramInfoLog(p.program) || 'erreur')); p.getUniforms(); }
+  function finir(p) { if (!p.program) return; /* région libérée entre-temps : three a déjà détruit ce programme */ if (!gl.getProgramParameter(p.program, gl.LINK_STATUS) && !gl.isContextLost()) console.error('GTC3D programme : ' + (gl.getProgramInfoLog(p.program) || 'erreur')); p.getUniforms(); }
   /* Envoie les textures une par une : la première image n'a plus rien à préparer. */
   var envoyees = new WeakSet();
   function* textures(racine, lire) { var l = []; lire(racine || scene).textures.forEach(function (t) { if (!envoyees.has(t) && t.image && !t.isDepthTexture && !t.isRenderTargetTexture && t.version > 0) l.push(t); }); for (var i = 0; i < l.length; i++) { envoyees.add(l[i]); renderer.initTexture(l[i]); yield; } }

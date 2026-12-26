@@ -38,7 +38,18 @@ Port-Lagune est la première région. **Une seule région est en mémoire à la 
 
 ## Époques
 
-Le moteur ne connaît aucune décennie : l'époque est une donnée de la région, lue par `BetonVille.region().epoque`. Aujourd'hui, rien ne s'en sert encore ; le futur décor des années 1980 sera le premier.
+Le moteur ne connaît aucune décennie : l'époque est une donnée de la région, lue par `BetonVille.region().epoque`. Le prototype `costa-80` est le premier à s'en servir (`docs/prototype-annees-80/RAPPORT.md`).
+
+`epoque.style` désigne une entrée de `GTC3D.epoques` (voir `3d/epoque-80.js`) : `vehicules` et `look` pour les voitures, `personnes` et `tenue` pour les passants, `vitrines` pour les commerces. Une époque sans entrée garde les modèles actuels.
+
+Champs facultatifs de la fiche, sans effet s'ils manquent :
+
+| Champ | Rôle |
+|---|---|
+| `carrefour(i, j)` | faux là où il n'y a pas de carrefour (mer) ; lu par `BetonVille.hors` |
+| `vehicules`, `couleurs` | modèles et teintes de la circulation |
+| `ambiance.ciel` | remplace la table des heures de `3d/ciel.js` |
+| `ambiance.etalonnage` | force de l'étalonnage des couleurs, de 0 à 1 |
 
 - Une même ville à deux époques = deux fiches, deux identifiants (`costa-lumbre`, `costa-lumbre-2090`), reliées ou non.
 - Préfixer lieux et quartiers par région et par époque (`cl80_…`) : ils ne pourront plus être renommés une fois dans les sauvegardes.

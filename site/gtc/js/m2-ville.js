@@ -52,6 +52,9 @@ var BetonVille = (function () {
   /* Un contenu déclaré avec region: '…' (mission, activité) se joue-t-il ici ? Sans mention : Port-Lagune. */
   function ici(o) { return (o && o.region || Rg.DEFAUT) === region().id; }
   function bassin(bx, by) { return REG.bassin(bx, by); }
+  /* Pas de carrefour à cet endroit : hors de la grille, ou en mer (fiche.carrefour, voir docs/REGIONS.md). */
+  /** @param {number} i @param {number} j */
+  function hors(i, j) { return i < 0 || j < 0 || i > NB || j > NB || !!REG.carrefour && !REG.carrefour(i, j); }
   /* Ce qu'est un quartier (centre, port, banlieue, villas, industrie), quel que soit son nom, et le gang qui y traîne. */
   /** @param {string} d */
   function genre(d) { var q = DISTRICTS[d]; return q && q.genre || d; }
@@ -257,10 +260,13 @@ var BetonVille = (function () {
     st.rt.peds.push(p);
     return p;
   }
+  /* Couleurs et modèles de la circulation : ceux de la région si sa fiche en donne (couleurs, vehicules), sinon ceux de tout le jeu. */
+  function palette() { return REG && REG.couleurs || CAR_COLS; }
+  function modele(type, tirage) { var l = REG && REG.vehicules; return l ? l[Math.floor(tirage * 97) % l.length] : type; } // sans tirage de plus : le hasard des autres régions ne bouge pas
   function makeCar(st, type, x, y, a, drv, o) {
     var C = CARS[type] || CARS.berline, R = BetonCore.rnd;
     var c = {
-      id: newId(st), type: type, col: CAR_COLS[Math.floor(R(st) * CAR_COLS.length)], x: x, y: y, a: a || 0, v: 0, vs: 0,
+      id: newId(st), type: type, col: palette()[Math.floor(R(st) * palette().length)], x: x, y: y, a: a || 0, v: 0, vs: 0,
       hp: C.hp, maxhp: C.hp, drv: drv || null, nav: null, skid: false, siren: false, t: 0, dmgT: 0, horn: 0
     };
     if (o) for (var k in o) c[k] = o[k];
@@ -476,7 +482,7 @@ var BetonVille = (function () {
     for (var tries = 0; tries < 8; tries++) {
       var ni = caseVers(st, NB + 1, px, 1250), nj = caseVers(st, NB + 1, py, 1250), d = Math.floor(R(st) * 4);
       var ti = ni + DV[d][0], tj = nj + DV[d][1];
-      if (ti < 0 || tj < 0 || ti > NB || tj > NB) continue;
+      if (hors(ti, tj) || hors(ni, nj)) continue;
       var f = R(st) * 0.8 + 0.1, a0 = lanePt(ni, nj, d), b0 = lanePt(ti, tj, d);
       var x = a0.x + (b0.x - a0.x) * f, y = a0.y + (b0.y - a0.y) * f, dd = Math.hypot(x - px, y - py);
       if (dd < (near ? 0 : 650) || dd > 1250) continue;
@@ -492,7 +498,7 @@ var BetonVille = (function () {
       else if (dist === 'industrie' || dist === 'port') type = roll < 0.45 ? 'van' : roll < 0.7 ? 'muscle' : 'citadine';
       else type = roll < 0.34 ? 'citadine' : roll < 0.68 ? 'berline' : roll < 0.8 ? 'muscle' : roll < 0.88 ? 'moto' : roll < 0.95 ? 'van' : 'sport';
       if (dist === 'industrie' && roll > 0.92) type = 'camion';
-      var c = makeCar(st, type, x, y, Math.atan2(DV[d][1], DV[d][0]), 'npc');
+      var c = makeCar(st, modele(type, roll), x, y, Math.atan2(DV[d][1], DV[d][0]), 'npc');
       c.nav = { i: ti, j: tj, d: d, next: -1 };
       c.v = 60 + R(st) * 40; c.cruise = 95 + R(st) * 40;
       return c;
@@ -502,7 +508,7 @@ var BetonVille = (function () {
     for (var d = 0; d < 4; d++) {
       if (d === (nav.d + 2) % 4) continue;
       var ti = nav.i + DV[d][0], tj = nav.j + DV[d][1];
-      if (ti < 0 || tj < 0 || ti > NB || tj > NB) continue;
+      if (hors(ti, tj)) continue;
       opts.push(d); if (d === nav.d) { opts.push(d); opts.push(d); }
     }
     if (!opts.length) return (nav.d + 2) % 4;
@@ -841,9 +847,9 @@ var BetonVille = (function () {
           for (var k = 0; k < rt.cars.length; k++) if (rt.cars[k].spot === pk.id) { used = true; break; }
           if (!used && (!rt.spotT || !rt.spotT[pk.id] || st.t > rt.spotT[pk.id])) {
             var R = BetonCore.rnd, tp = ['citadine', 'berline', 'muscle', 'van', 'moto'][Math.floor(R(st) * 5)];
-            var pcar = makeCar(st, tp, pk.x, pk.y, pk.a, null, { spot: pk.id, parked: true });
+            var pcar = makeCar(st, modele(tp, (pk.x + pk.y) / 97 % 1), pk.x, pk.y, pk.a, null, { spot: pk.id, parked: true });
             rt.spotT = rt.spotT || {}; rt.spotT[pk.id] = st.t + 60;
-            pcar.col = CAR_COLS[Math.floor(R(st) * CAR_COLS.length)];
+            pcar.col = palette()[Math.floor(R(st) * palette().length)];
           }
         }
       }
@@ -867,7 +873,7 @@ var BetonVille = (function () {
   return {
     ROULE: ROULE, T: T, P: P, ROAD: ROAD, WALK: WALK, GRASS: GRASS, BUILD: BUILD, WATER: WATER, PLAZA: PLAZA,
     get NB() { return NB; }, get W() { return W; }, get H() { return H; }, get DLIST() { return DLIST; }, get PLACES() { return PLACES; }, // toujours ceux de la région en cours
-    activer: activer, suivre: suivre, region: region, a: a, ici: ici, bassin: bassin, lieu: lieu, propIci: propIci,
+    activer: activer, suivre: suivre, region: region, a: a, ici: ici, bassin: bassin, hors: hors, lieu: lieu, propIci: propIci,
     DISTRICTS: DISTRICTS, CARS: CARS,
     city: city, tileAt: tileAt, solidTile: solidTile, districtAt: districtAt, pushOut: pushOut, los: los,
     flowField: flowField, flowStep: flowStep, route: route, light: light, ringPos: ringPos,

@@ -593,7 +593,8 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
   /* ================= assemblage d'une voiture ================= */
   var NOMS = { P: PEINT, V: VITRE, N: LAQUE, IVOIRE: IVOIRE, LAQUE: LAQUE, CHROME: CHROME, NOIRMAT: mat(0x141418, 0, 0, 0.7), PERS: null, VIDE: mat(0, -2, 0, 1) };
   function monterVoiture(type, look) { // look : même base, sans enseigne ni caisse, avec son habillage
-    var s = FICHES[type], F = new Forme(), C = new Caisse(type, s), h = s.habiter, o = {}, k, L = look && LOOKS[look]; s.imm = IMM[type];
+    var L = look && LOOKS[look], s = L && L.fiche || FICHES[type], F = new Forme(), C = new Caisse(type, s), h = s.habiter, o = {}, k; s.imm = s.imm || IMM[type];
+    if (s.nue) C.zc.uv = C.zd.uv = C.zav.uv = C.zar.uv = function (u, v, w) { w[0] = VIDE[0]; w[1] = VIDE[1]; return w; }; // carrosserie sans dessin d'atlas : ses lignes sont des pièces
     if (!look) s.peindre(s, { cote: C.zc, dessus: C.zd, avant: C.zav, arriere: C.zar });
     if (L && L.seul) { L.plus(F, C, s); return F; }
     C.construire(F);
@@ -992,9 +993,14 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
   Lot.prototype.fin = function () { var n = this.n; this.mesh.count = n; this.mesh.visible = n > 0; if (n) { this.m.updateRange.count = n * 16; this.m.needsUpdate = true; this.iCol.updateRange.count = this.iFeu.updateRange.count = this.iEtat.updateRange.count = n * 4; this.iCol.needsUpdate = this.iFeu.needsUpdate = this.iEtat.needsUpdate = true; } this.n = 0; };
 
   yield; peindreCellules(); yield; peindreHabillages(); yield;
+  /* Époques (GTC3D.epoques, voir epoque-80.js) : chacune ajoute ses modèles et choisit lequel montrer pour une voiture. Aucune déclarée : rien ne change. */
+  var EPOQUES = GTC3D.epoques || {}, JANTES = {}, ep; function epoque() { var r = V.region(); return EPOQUES[r.epoque.style] || null; }
+  for (ep in EPOQUES) if (EPOQUES[ep].vehicules) { EPOQUES[ep].vehicules({ g: g, looks: LOOKS, fiches: FICHES, jantes: JANTES, cellules: CEL, dessinCel: dessinCel, pave: pave, rond: rond, mat: mat, Forme: Forme, surface: surface, suite: suite, boite: boite, tige: tige, tuyau: tuyau, oeuf: oeuf, plaque: plaque, disque: disque, retro: retro, echap: echap, essuie: essuie, poignee: poignee, gauche: gauche,
+    M: { PEINT: PEINT, PEINT2: PEINT2, NOIR: NOIR, LAQUE: LAQUE, GOMME: GOMME, CHROME: CHROME, ALU: ALU, ACIER: ACIER, VITRE: VITRE, DESSOUS: DESSOUS, IVOIRE: IVOIRE, PHARE: PHARE, FEU: FEU, RECUL: RECUL, ORANGE: ORANGE } }); yield; }
   var FORMES = {}, LOTS = {}, CAPOTS = {}, type;
   for (type in CARS) { var F0 = type === 'moto' ? monterMoto() : type === 'bateau' ? monterBateau() : type === 'libellule' ? monterLibellule() : type === 'martinet' ? monterMartinet() : type === 'yacht' ? monterYacht() : FICHES[type] ? monterVoiture(type) : null; if (F0) { FORMES[type] = F0; LOTS[type] = new Lot(F0.geo(), type === 'yacht' ? 8 : 48); } yield; }
   var ROUES = [0, 1, 2, 3, 4].map(function (s) { return new Lot(monterRoue(s).geo(), s === 4 ? 48 : 140, s === 4); }), RLOIN = new Lot(monterRoueLoin().geo(), 260, false);
+  for (ep in JANTES) ROUES[ep] = new Lot(JANTES[ep]().geo(), 140);
   yield;
   var LAIL = new Lot(monterAileron().geo(), 16), LJUP = new Lot(monterJupes().geo(), 16), LHEL = new Lot(monterHeli().geo(), 1), LPAL = new Lot(monterPales().geo(), 16), LTOI = typeof BetonLarge === 'undefined' ? null : new Lot(monterVoile().geo(), 10);
   /* caisse lointaine : proportions d'une berline de 44 × 21, étirée à la taille de chaque modèle */
@@ -1007,7 +1013,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
   texA.needsUpdate = true;
   /* habillages et pièces mobiles : construits au premier besoin, aucun appel de dessin quand ils sont absents */
   var LLOOK = {}, PIECES = {};
-  function lotLook(look, type) { var k = LOOKS[look]; if (!k || k.base !== type) return null; return LLOOK[look] || (LLOOK[look] = new Lot((type === 'moto' ? monterMoto('pizza') : type === 'bateau' ? monterBateau('mamies') : monterVoiture(type, look)).geo(), 4)); }
+  function lotLook(look, type) { var k = LOOKS[look]; if (!k || k.base !== type) return null; return LLOOK[look] || (LLOOK[look] = new Lot((type === 'moto' ? monterMoto('pizza') : type === 'bateau' ? monterBateau('mamies') : monterVoiture(type, look)).geo(), k.cap || 4)); }
   function lotPiece(n) { var k = MOBILES[n]; return PIECES[n] || (PIECES[n] = new Lot(k.monter().geo(), k.cap, k.ombre, k.mat && k.mat())); }
   var HAUTS = { camion: 0, van: -2.2, swat: -1.4 };
   function planche() { // tableau de bord des cabines hautes, sans capot visible
@@ -1186,25 +1192,25 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     var C = CARS[c.type]; if (!C || !LOTS[c.type]) return; var e = etat(c, C); e.vu = image_; bouger(c, C, e, dt);
     var dx = c.x - cam.position.x, dy = -cam.position.y, dz = c.y - cam.position.z, E = cam.matrixWorld.elements, prof = -(dx * E[8] + dy * E[9] + dz * E[10]), lat = abs(dx * E[0] + dy * E[1] + dz * E[2]), d = hypot(dx, dy, dz);
     if (prof < -140 || d > 2900) return; if (lat > (max(0, prof) + 60) * Math.tan(cam.fov * PI / 360) * cam.aspect + 170) return;
-    var s = FICHES[c.type], h, tan = e.tan, rou = e.rou, joueur = c.drv === 'player', mort = c.hp <= 0, q = c.hp / (c.maxhp || C.hp), deg = mort ? 2 : c.panne ? 0.22 : q < 0.35 ? 1 : q < 0.6 ? 0.45 : 0, ca = cos(c.a), sa = sin(c.a), t = vue.t;
+    var EP = epoque(), look = EP && EP.look && EP.look(c) || c.look, LK = look && LOOKS[look] && LOOKS[look].base === c.type ? LOOKS[look] : null, s = LK && LK.fiche || FICHES[c.type], h, tan = e.tan, rou = e.rou, joueur = c.drv === 'player', mort = c.hp <= 0, q = c.hp / (c.maxhp || C.hp), deg = mort ? 2 : c.panne ? 0.22 : q < 0.35 ? 1 : q < 0.6 ? 0.45 : 0, ca = cos(c.a), sa = sin(c.a), t = vue.t;
     if (C.boat) { var am = c.type === 'yacht' ? 0.5 : 1; h = ctx.MER + 0.9 + sin(t * 1.3 + c.id) * 0.5 * am + e.sus * (c.type === 'yacht' ? 0.8 : 2.2) - (mort ? 3 : 0); tan += sin(t * 1.1 + c.id * 1.7) * 0.018 * am + e.sus * sin(t * 7.3) * 0.012; rou += sin(t * 0.9 + c.id) * 0.03 * am + (mort ? 0.25 : 0); }
     else { var hv = (e.h[0] + e.h[1]) / 2, hr = (e.h[2] + e.h[3]) / 2, hg = (e.h[0] + e.h[2]) / 2, hd = (e.h[1] + e.h[3]) / 2; h = (hv + hr) / 2 + e.sus; if (!C.moto) { tan += Math.atan2(hv - hr, C.len * 0.64); rou += Math.atan2(hg - hd, C.wid * 0.84); } else tan += Math.atan2(hv - hr, C.len * 0.64); if (mort && !C.moto) h -= 0.9; }
     var sf = h, eau = false; // sf : sol (ou mer) sous le véhicule
     if (C.vol) { eau = ctx.solY(c.x, c.y) < -3; if (eau) { sf = ctx.MER + 0.6 + sin(t * 1.3 + c.id) * 0.5; if (!(c.h > 0)) { tan = e.tan + sin(t * 1.1 + c.id) * 0.015; rou = sin(t * 0.9 + c.id) * 0.025; } } else sf = h - e.sus; e.pen = (e.pen || 0) + ((c.h > 0 ? borne(e.lac * 0.36, -0.62, 0.62) : 0) - (e.pen || 0)) * min(1, dt * 4); h = altitude(c, C, e, dt, sf); if (c.h > 0) { tan = e.tan * 0.3; rou = 0; } tan += e.air; rou += e.pen; }
     else if (!C.boat) { if (c.h > 0 || e.alt != null) { h = altitude(c, C, e, dt, h); tan += e.air; if (c.h > 0) { rou += sin(c.id + c.h * 0.02) * 0.05; e.h[0] = e.h[1] = e.h[2] = e.h[3] = max(0, h - 1.6); } else if (abs(h - sf) < 0.3 && abs(e.air) < 0.02) e.alt = null; } }
     if (c.recep > 0) h -= c.recep * (C.vol ? 2.4 : 2);
-    var tire = c.drv === 'remorque', pil = c.drv && !tire, LK = c.look && LOOKS[c.look] && LOOKS[c.look].base === c.type ? LOOKS[c.look] : null, warn = 0;
+    var tire = c.drv === 'remorque', pil = c.drv && !tire, warn = 0;
     if (tire && s) { tan += 0.1; h += C.len * 0.032; } // soulevée par l'avant
     base(M, c.x, h, c.y, c.a, tan, rou);
     // lumières
     var allume = !mort && (pil || abs(c.v) > 25 && !tire || c.siren) ? nuit : 0, stop = !mort && c.brk && (pil || abs(c.v) > 60) ? 1 : 0; if ((c.panne || tire) && !mort && s) warn = (t * 1.35 + e.gr) % 1 < 0.5 ? 1 : 0.02; e.stop += (stop - e.stop) * min(1, dt * 18); stop = e.stop; if (abs(c.v) < 3 && c.drv === null) stop = 0;
     var recul = c.v < -5 && c.drv && !mort ? 1 : 0, fr = 0.05, fb = 0.05, pol = c.type === 'police' || c.type === 'swat'; if (c.siren && !mort) { var f = (t * 1.7 + e.sir) % 1; fr = f < 0.5 && (f * 8 % 1) < 0.62 ? 6 : 0.12; fb = f >= 0.5 && (f * 8 % 1) < 0.62 ? 6 : 0.12; }
-    var cap = joueur && vue.capot && !C.vol, L = cap ? lotCapot(c.type) : LOTS[c.type], col = teinteDe(c.type === 'swat' ? '#262F44' : pol ? '#EDEFF4' : c.col), bande = c.cm && c.cm.stripe && !pol && !C.boat ? 1 : 0, fav = pil && !mort ? 0.35 : 0; if (LK && !cap) { L = lotLook(c.look, c.type); if (LK.col) col = teinteDe(LK.col); }
+    var cap = joueur && vue.capot && !C.vol, L = cap ? lotCapot(c.type) : LOTS[c.type], col = teinteDe(c.type === 'swat' ? '#262F44' : pol ? '#EDEFF4' : c.col), bande = c.cm && c.cm.stripe && !pol && !C.boat ? 1 : 0, fav = pil && !mort ? 0.35 : 0; if (LK && !cap) { L = lotLook(look, c.type); if (LK.col) col = teinteDe(LK.col); }
     if (cap && s) { decaler(M, HAUTS[c.type] || 0, HAUTS[c.type] != null ? 0 : 14.5 - s.habiter.A[1] - 4.3, 0, 1, 1, 1); for (var u = 0; u < 16; u++) MC[u] = R[u]; } // le capot reste visible quelle que soit la hauteur de caisse
     /* clignotant (c.cli : -1 gauche, 1 droite) : le côté est porté par le signe de la dernière valeur d'état, sans attribut de plus */
     var cli = c.cli && s && !mort && !warn && (t * 1.45 + e.gr) % 1 < 0.55 ? (c.cli < 0 ? -20 : 20) : 0;
     /* au loin (moins de 30 pixels), une berline tient en quelques volumes et ne projette pas d'ombre */
-    if (d > 950 && s && !LK && !joueur && LOINTAIN[c.type]) { decaler(M, 0, 0, 0, C.len / 44, 1, C.wid / 21); poser(LCAISSE, R, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, 0, e.gr, cli + (warn ? warn * 5 : allume * 1.6)); }
+    if (d > 950 && s && (!LK || LK.fiche) && !joueur && LOINTAIN[c.type]) { decaler(M, 0, 0, 0, C.len / 44, 1, C.wid / 21); poser(LCAISSE, R, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, 0, e.gr, cli + (warn ? warn * 5 : allume * 1.6)); }
     else poser(L, cap && s ? MC : M, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, bande, e.gr, cli + (C.boat ? 0.15 + (mort ? 0 : nuit * 3) : warn ? warn * 5 : LK && LK.guirlande ? (mort ? 0 : 0.35 + nuit * 2.2) : LK && LK.gyroO && pil && !mort ? ((t * 1.6 + e.gr) % 1 < 0.4 ? 5 : 0.3 + allume) : allume * 1.6));
     if (cli && !cap && d < 1100) for (var g1 = -1; g1 <= 1; g1 += 2) { pt(M, g1 > 0 ? s.phare[0] - 0.4 : s.feu[0], g1 > 0 ? s.phare[1] - 0.6 : s.feu[1] - 0.6, (g1 > 0 ? s.phare[2] : s.feu[2]) * (cli < 0 ? -1.08 : 1.08), LP); LUM.face(HALO, 1, 0.45, 0.05, 0.55 + 0.35 * nuit, LP.x, LP.y, LP.z, 8 + d * 0.012, 2.5); }
     if (LK && LK.anime && !cap) LK.anime(c, e, vue, dt, col, deg, mort, d);

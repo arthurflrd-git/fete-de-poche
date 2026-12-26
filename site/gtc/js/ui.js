@@ -84,7 +84,7 @@ var BetonUI = (function () {
     R.cam.init = false;
     $('title').classList.remove('show'); $('title').hidden = true;
     $('hud').hidden = false;
-    document.body.classList.toggle('coop', session.kind !== 'solo');
+    document.body.classList.toggle('coop', session.kind !== 'solo' && session.kind !== 'prototype');
     session.save(); hubProgress(true); mapView = { zoom: 1 };
     if (st.regionPerdue) { delete st.regionPerdue; toast('Ta partie était dans une région absente de cette version : te revoilà à ' + V.region().n + '. Rien n’est perdu.', 'info', 7000); }
     if (!st.tuto.done) showTuto(); else $('banner').hidden = true;
@@ -127,7 +127,7 @@ var BetonUI = (function () {
   /* ================= sauvegarde & hub ================= */
   var lastHub = '';
   function hubProgress(force) {
-    if (!st) return;
+    if (!st || session.kind === 'prototype') return;
     var s = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st);
     if (force || s !== lastHub) { lastHub = s; try { if (window.Hub && Hub.progress) Hub.progress('beton', s); } catch (e) { /* hub absent */ } }
   }
@@ -1612,6 +1612,14 @@ var BetonUI = (function () {
     gr.cells.forEach(function (c) { if (c && c.t === 'generateur') c.lv = 3; }); U.MACHINES.generateur.gen = 900; for (n = 0; n < 200; n++) U.step(gr, 0.05, null);
   }
 
+  /* Prototype (?proto=<nom>, voir prototype.js) : partie neuve dans sa région, rien n'est enregistré, le retour au titre recharge le jeu normal. */
+  function lancerPrototype() {
+    var q = typeof GTCProto !== 'undefined' && GTCProto; if (!q || !q.region) return;
+    Core.sansSauver(); var g = Core.newGame(q.graine || 5, q.region), s = {}, k; for (k in SOLO) s[k] = SOLO[k];
+    s.kind = 'prototype'; s.leave = function () { location.href = location.pathname; }; Core.skipTutorial(g); g.clock = q.heure; if (isTouch) setTouch(true);
+    startGame(g, s); if (q.entree) q.entree(g);
+  }
+
   /* Raccourcis de vérification (captures d'écran) : ?dev=jeu | usine | tel-<onglet> | nuit */
   (function () {
     var q = /[?&]dev=([\w-]+)/.exec(location.search); if (!q) return;
@@ -1666,6 +1674,7 @@ var BetonUI = (function () {
     if (d.indexOf('turfmap') >= 0) mapView.turf = true;
     var m2 = /tel-(\w+)/.exec(d); if (m2 && (d.indexOf('empire') >= 0 || d.indexOf('histoire') >= 0 || d.indexOf('mission') >= 0)) openPhone(m2[1]);
   })();
+  lancerPrototype();
 
   return {
     startGame: startGame, quitToTitle: quitToTitle, toast: toast, bigMsg: bigMsg, applyAction: applyAction, confirmBox: confirmBox,

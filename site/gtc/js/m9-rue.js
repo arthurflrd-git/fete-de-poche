@@ -26,7 +26,7 @@ var BetonRue = (function () {
 
   /* ================= feux ================= */
   var CYCLE = 24, VERT = 9.4, ORANGE = 11.4;
-  function aFeu(i, j) { return i > 0 && j > 0 && i < NB && j < NB; }
+  function aFeu(i, j) { return i > 0 && j > 0 && i < NB && j < NB && !V.hors(i, j); }
   function phase(t, i, j, axe) { return (t + ((i + j) * 20) % CYCLE + (axe ? 12 : 0)) % CYCLE; } // décalage : une onde verte vers l'est et le sud
   function feu(t, i, j, axe) { if (!aFeu(i, j)) return -1; var u = phase(t, i, j, axe); return u < VERT ? 0 : u < ORANGE ? 1 : 2; }
   function pietonVert(t, i, j, axe) { if (!aFeu(i, j)) return 0; var u = phase(t, i, j, axe); return u >= 13 && u < 21.5 ? 21.5 - u : 0; }
@@ -40,7 +40,7 @@ var BetonRue = (function () {
     var d = ((round(c.a / (PI / 2)) % 4) + 4) % 4, k, best = null, bs = 1e9;
     for (k = 0; k < 4; k++) {
       var e = (d + k) % 4, F = DV[e], pos = e % 2 ? c.y : c.x, tra = e % 2 ? c.x : c.y, n = borne(round((tra / T - 1) / P), 0, NB), u = (pos / T - 1) / P, but = F[0] + F[1] > 0 ? floor(u + 0.12) + 1 : Math.ceil(u - 0.12) - 1;
-      if (but < 0 || but > NB) continue;
+      if (but < 0 || but > NB || V.hors(e % 2 ? n : but, e % 2 ? but : n)) continue;
       var ecart = abs(tra - V.nodeXY(n)) + (k === 2 ? 60 : k ? 45 : 0); if (ecart < bs) { bs = ecart; best = { i: e % 2 ? n : but, j: e % 2 ? but : n, d: e, next: -1 }; }
     }
     c.nav = best || { i: 4, j: 4, d: d, next: -1 }; c.dec = 0; c.perdu = 0;
@@ -236,7 +236,7 @@ var BetonRue = (function () {
   /* Choix de la rue suivante : au hasard, en restant dans le quartier du joueur quand il y manque des voitures. */
   function choisir(st, nav) {
     var w = [0, 0, 0, 0], t = 0, d, d0 = V.distAll(st, V.nodeXY(nav.i), V.nodeXY(nav.j)), pres = rue(st).videV && d0 < 1500;
-    for (d = 0; d < 4; d++) { var a = nav.i + DV[d][0], b = nav.j + DV[d][1]; if (d === (nav.d + 2) % 4 || a < 0 || b < 0 || a > NB || b > NB) continue; t += w[d] = (d === nav.d ? pres ? 1.8 : 3 : 1) * (pres ? Math.exp((d0 - V.distAll(st, V.nodeXY(a), V.nodeXY(b))) / 230) : 1) * (bouchee(st, nav.i, nav.j, d) ? 0.001 : garee(nav.i, nav.j, d) ? 0.05 : 1) * (pres && d0 < 900 && enVue(st, V.nodeXY(nav.i) + DV[d][0] * 170, V.nodeXY(nav.j) + DV[d][1] * 170) ? rue(st).rareV ? 9 : 2 : 1); }
+    for (d = 0; d < 4; d++) { var a = nav.i + DV[d][0], b = nav.j + DV[d][1]; if (d === (nav.d + 2) % 4 || V.hors(a, b)) continue; t += w[d] = (d === nav.d ? pres ? 1.8 : 3 : 1) * (pres ? Math.exp((d0 - V.distAll(st, V.nodeXY(a), V.nodeXY(b))) / 230) : 1) * (bouchee(st, nav.i, nav.j, d) ? 0.001 : garee(nav.i, nav.j, d) ? 0.05 : 1) * (pres && d0 < 900 && enVue(st, V.nodeXY(nav.i) + DV[d][0] * 170, V.nodeXY(nav.j) + DV[d][1] * 170) ? rue(st).rareV ? 9 : 2 : 1); }
     t *= R(st); for (d = 0; d < 4; d++) if (w[d] && (t -= w[d]) <= 0) return d; return V.chooseNext(st, nav);
   }
   /* Un véhicule arrêté (garé, abandonné) occupe-t-il cette voie ? Les habitants passent alors par une autre rue. */
@@ -287,7 +287,7 @@ var BetonRue = (function () {
   function voiture(st, q, ref, neuf, rayon) {
     var ci = round((ref.x / T - 1) / P), cj = round((ref.y / T - 1) / P), v = hypot(ref.x - q.x, ref.y - q.y);
     for (var t = 0; t < 14; t++) {
-      var i = ci + floor(R(st) * (2 * rayon + 1)) - rayon, j = cj + floor(R(st) * (2 * rayon + 1)) - rayon, d = floor(R(st) * 4), a = i + DV[d][0], b = j + DV[d][1]; if (i < 0 || j < 0 || i > NB || j > NB || a < 0 || b < 0 || a > NB || b > NB) continue;
+      var i = ci + floor(R(st) * (2 * rayon + 1)) - rayon, j = cj + floor(R(st) * (2 * rayon + 1)) - rayon, d = floor(R(st) * 4), a = i + DV[d][0], b = j + DV[d][1]; if (V.hors(i, j) || V.hors(a, b)) continue;
       var f = 0.16 + R(st) * 0.62, u = V.lanePt(i, j, d), w = V.lanePt(a, b, d), x = u.x + (w.x - u.x) * f, y = u.y + (w.y - u.y) * f, l = hypot(x - q.x, y - q.y);
       if (l > 1250 || l < (neuf ? 70 : v > 100 ? 340 : 240) || !degage(st, x, y, 80) || garee(i, j, d) || bouchee(st, i, j, d) || !neuf && R(st) < 0.6 && hypot(w.x - ref.x, w.y - ref.y) > hypot(u.x - ref.x, u.y - ref.y) || vu(st, x, y, 1050, neuf && q) || vu(st, x + DV[d][0] * 26, y + DV[d][1] * 26, 1050, neuf && q)) continue;
       return V.creerTrafic(st, i, j, d, x, y);
@@ -379,7 +379,7 @@ var BetonRue = (function () {
   function enVue(st, x, y) { var A = V.anchors(st); for (var i = 0; i < A.length; i++) if (hypot(A[i].x - x, A[i].y - y) < 700 && devant(A[i], x, y) && V.los(A[i].x, A[i].y, x, y)) return true; return false; }
   /* Au coin de la rue : traverser tout droit ? */
   function coin(st, p, a) {
-    var dx = round(cos(a)), dy = round(sin(a)), bx = p.bx + dx, by = p.by + dy; if (bx < 0 || by < 0 || bx >= NB || by >= NB) return false;
+    var dx = round(cos(a)), dy = round(sin(a)), bx = p.bx + dx, by = p.by + dy; if (bx < 0 || by < 0 || bx >= NB || by >= NB || V.region().carrefour && V.bassin(bx, by)) return false;
     if (p.kind === 'gang') { if (!V.bande(V.blockDistrict(bx, by)) || R(st) > 0.42) return false; } // les bandes restent sur leur territoire
     var pr = 0.42, et, eq, da = V.distAll(st, p.x, p.y); if (p.kind === 'civ' && rue(st).videP && da > 150 && da < 1300) { var tq = V.ringPos(p.bx, p.by, round(p.s / COTE) * COTE + p.dir * 150); et = ecartVue(st, p.x + dx * 170, p.y + dy * 170); eq = ecartVue(st, tq.x, tq.y); pr = et < eq ? 0.9 : 0.1; if (min(et, eq) > da + 250 && R(st) < 0.7) { p.dir = -p.dir; return false; } } // le quartier du joueur attire
     if (p.kind === 'civ' && R(st) > pr) return false;

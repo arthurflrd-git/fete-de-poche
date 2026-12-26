@@ -48,3 +48,12 @@ Chargement : environ 1 s de plus sur ce PC (textures peintes au démarrage). À 
 2. Choisir les façades, leurs teintes de fond (`F0` dans `fac`) et leur palette (`PASTEL`).
 3. Ajouter les noms d'enseignes dans `ENSM_`.
 4. Regarder les photos de jour, au couchant, de nuit et sous la pluie, puis mesurer.
+
+## Années 1980 (prototype, à valider)
+- **Matériel commun** : `3d/kit-rue.js` (façades, enseignes, mobilier, palmiers). Une époque ou une région = une palette dans `GTC3D.palettes`.
+- **Façades** : pas plus de trois travées identiques de suite ; fenêtres et portes toujours en retrait ; usure sous les appuis, aux angles et au pied, pas partout.
+- **Néons** : trois couleurs au plus par façade. Surface lumineuse et halo peint, jamais de lampe ajoutée.
+- **Époque** : rien d'après 1989. Ni téléphone de poche, ni marque réelle.
+- **Lumière** : moins de 2 % de pixels brûlés ; moins de 8 % très saturés à 17 h 45.
+- **Budget d'une rue** : 60 Mo de textures, 140 appels de dessin, 350 000 triangles en qualité moyenne.
+- Contrôler les photos avec `RENDU=logiciel` : la carte graphique du PC n'est pas utilisée. Ne rien en conclure sur la vitesse.

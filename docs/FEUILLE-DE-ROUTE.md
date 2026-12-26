@@ -8,7 +8,7 @@ Proposition du 26 décembre 2026 ; décisions en bas de page. Elle réunit quatr
 |---|---|---|---|
 | **4. Fondations** (fait) | alerte et copie de secours si la sauvegarde échoue ; compteurs qui incluent les ombres, mesures en 1080p ; textures plus légères sur téléphone ; quartiers décrits par leur genre partout ; police et voitures tirées autour du joueur | presque rien | petite |
 | **4 bis. Économie** (fait) | bourse et livreur rééquilibrés, simulations automatiques | gains plus justes | moyenne |
-| **5. Échantillon années 1980** | une rue, quatre façades, une berline, trois passants, à 17 h 45 et 22 h | des photos à valider | moyenne |
+| **5. Échantillon années 1980** (fait, images à valider, non publié) | une rue, quatre façades, une berline, trois passants, à 17 h 45 et 22 h | des photos à valider | moyenne |
 | **6. Premier commerce visitable** | une épicerie complète : entrer, acheter, servir, chaparder, posséder ; seul ou à quatre | un vrai nouveau jeu dans le jeu | grande |
 | **7. Premier quartier de la nouvelle région** | 4 à 6 blocs, bord de mer, reliés par le ferry | une deuxième ville où aller | grande |
 | **8. Région complète** | autres quartiers, missions, territoires, chargement à la demande | la région finie | très grande |

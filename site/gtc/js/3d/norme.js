@@ -203,8 +203,9 @@ GTC3D.norme = function (o) {
       for (i = 0; i < 3; i++) { x = 70 + i * 150; boite(d, x, 150, 46, 58, '#5c2f2a'); boite(d, x - 8, 200, 62, 14, '#4c2723'); boite(d, x + 18, 214, 10, 30, '#8a8c8a'); boite(d, x + 2, 244, 42, 8, '#6a6c6a'); } client(d, r, 268, 256, 1.42, '#d4cec0', '#2c2c30', true);
     }
   ];
-  function matVitrine() {
-    var c = o.grande(2048, 1024), g = c.getContext('2d'); DECORS.forEach(function (peindre, i) {
+  /* autres : facultatif, décors propres à une région ou à une époque, par numéro de thème — { 1: function (fond, devant, tirage, outils) {…} }. Sans lui, rien ne change. */
+  function matVitrine(autres) {
+    var c = o.grande(2048, 1024), g = c.getContext('2d'); DECORS.forEach(function (peindre, i) { if (autres && autres[i]) { var peint = autres[i], outils = { boite: boite, client: client, pris: pris }; peindre = function (f, d, r) { peint(f, d, r, outils); }; }
       var f = toile(512, 256), d = toile(512, 256), a = f.getContext('2d'), b = d.getContext('2d'), x = i % 4 * 512, y = (i >> 2) * 512; peindre(a, b, alea(9100 + i));
       var l = a.createLinearGradient(0, 0, 0, 256); l.addColorStop(0, 'rgba(255,244,220,.2)'); l.addColorStop(0.4, 'rgba(0,0,0,0)'); l.addColorStop(1, 'rgba(0,0,0,.38)'); a.fillStyle = l; a.fillRect(0, 0, 512, 256); g.drawImage(f, x, y); g.drawImage(d, x, y + 256);
     });
@@ -245,5 +246,6 @@ GTC3D.norme = function (o) {
     patine(g, w, h, r); g.restore();
   }
 
-  return { repos: function () { cache = {}; }, qualite: qualite, facade: facade, matFacade: matFacade, bitume: bitume, trottoir: trottoir, matSol: matSol, matSimple: matSimple, matVitrine: matVitrine, theme: theme, enseigne: enseigne };
+  return { repos: function () { cache = {}; }, qualite: qualite, facade: facade, matFacade: matFacade, bitume: bitume, trottoir: trottoir, matSol: matSol, matSimple: matSimple, matVitrine: matVitrine, theme: theme, enseigne: enseigne,
+    greffe: greffe, rempl: rempl, relief: relief, sol: sol, flou: flou, lire: lire, passer: passer, patine: patine, lettres: lettres, PENTE: PENTE }; // de quoi écrire d'autres matières de la même famille (voir kit-rue.js)
 };

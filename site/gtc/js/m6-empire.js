@@ -259,7 +259,7 @@ var BetonEmpire = (function () {
   function renav(c) {
     var P = V.P, NB = V.NB, ni = clamp(Math.round((c.x / T - 1) / P), 0, NB), nj = clamp(Math.round((c.y / T - 1) / P), 0, NB);
     var d = ((Math.round(c.a / (Math.PI / 2)) % 4) + 4) % 4, ti = ni + DV[d][0], tj = nj + DV[d][1];
-    if (ti < 0 || tj < 0 || ti > NB || tj > NB) { d = (d + 2) % 4; ti = ni + DV[d][0]; tj = nj + DV[d][1]; }
+    if (V.hors(ti, tj)) { d = (d + 2) % 4; ti = ni + DV[d][0]; tj = nj + DV[d][1]; }
     c.nav = { i: clamp(ti, 0, NB), j: clamp(tj, 0, NB), d: d, next: -1 };
   }
   /** @param {Partie} st */
@@ -267,7 +267,7 @@ var BetonEmpire = (function () {
     var NB = V.NB;
     for (var k = 0; k < 40; k++) {
       var i = V.caseVers(st, NB + 1, x, dmax), j = V.caseVers(st, NB + 1, y, dmax), d = Math.floor(R(st) * 4), ti = i + DV[d][0], tj = j + DV[d][1];
-      if (ti < 0 || tj < 0 || ti > NB || tj > NB) continue;
+      if (V.hors(ti, tj) || V.hors(i, j)) continue;
       var a = V.lanePt(i, j, d), b = V.lanePt(ti, tj, d), f = 0.3 + R(st) * 0.4, px = a.x + (b.x - a.x) * f, py = a.y + (b.y - a.y) * f, dd = Math.hypot(px - x, py - y);
       if (dd >= dmin && dd <= dmax) return { x: px, y: py, a: Math.atan2(DV[d][1], DV[d][0]), nav: { i: ti, j: tj, d: d, next: -1 } };
     }
@@ -878,7 +878,7 @@ var BetonEmpire = (function () {
   }
   /* Fuyard coincé dans un bouchon : il repart en sens inverse, sur l'autre voie. */
   function demiTour(c) {
-    var n = c.nav, e = (n.d + 2) % 4, i = n.i + DV[e][0], j = n.j + DV[e][1]; if (i < 0 || j < 0 || i > V.NB || j > V.NB) return;
+    var n = c.nav, e = (n.d + 2) % 4, i = n.i + DV[e][0], j = n.j + DV[e][1]; if (V.hors(i, j)) return;
     var q = V.lanePt(n.i, n.j, e), h = DV[e][0] !== 0; if (h) c.y = q.y; else c.x = q.x;
     c.nav = { i: i, j: j, d: e, next: -1 }; c.a = Math.atan2(DV[e][1], DV[e][0]); c.v = 90; c.vs = 0; c.evite = 0;
   }
