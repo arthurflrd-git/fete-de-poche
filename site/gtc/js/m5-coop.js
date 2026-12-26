@@ -294,6 +294,48 @@ var BetonCoop = (function () {
     return { k: 'w', props: st.props, research: st.research, market: st.market, stats: st.stats, raidCd: st.raidCd, story: story, side: st.side, garage: st.garage, staff: st.staff, decor: st.decor, bourse: st.bourse, turf: st.turf ? st.turf.d : null, vie: st.vie || null, large: st.large || null, echec: st.rt && st.rt.echec || null, gardes: gardes(st) };
   }
 
+  /* ----- allègement : après un envoi complet, seules les valeurs changées partent (liaison fiable et ordonnée).
+   * n = numéro du message, d = 1 si allégé. Ligne allégée : [id, masque des colonnes changées, valeurs…].
+   * Un numéro manquant met l'invité en attente du prochain envoi complet (toutes les PLEIN images, 2 s environ). */
+  var PLEIN = 30, LOURDS = ['res', 'raid', 'sa', 'rn', 'tw'], LOURDSME = ['missions', 'gps', 'waypoint', 'job'];
+  function pareil(a, b) { return a === b || (a && b && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b)); }
+  function lignesD(avant, lignes) {
+    var out = [], i, j, r, v, o, mq; for (i = 0; i < lignes.length; i++) {
+      r = lignes[i]; v = avant[r[0]]; if (!v || v.length !== r.length || r.length > 30) { out.push([r[0], -1].concat(r.slice(1))); continue; }
+      o = [r[0], 0]; mq = 0; for (j = 1; j < r.length; j++) if (!pareil(v[j], r[j])) { mq |= 1 << (j - 1); o.push(r[j]); } o[1] = mq; if (!mq) o.length = 1; out.push(o);
+    } return out;
+  }
+  function lignesR(avant, lignes) {
+    var out = [], i, j, k, d, r; for (i = 0; i < lignes.length; i++) {
+      d = lignes[i]; if (!Array.isArray(d)) return null; if (d[1] === -1) { out.push([d[0]].concat(d.slice(2))); continue; }
+      r = avant[d[0]]; if (!r) return null; r = r.slice(); if (d.length > 1) for (j = 1, k = 2; j < r.length; j++) if (d[1] & (1 << (j - 1))) r[j] = d[k++]; out.push(r);
+    } return out;
+  }
+  function parId(l) { var o = Object.create(null); for (var i = 0; i < l.length; i++) o[l[i][0]] = l[i]; return o; }
+  function alleger(m, s) { // m = mémoire de cette liaison, s = instantané complet ; rend le message à envoyer
+    var cars = parId(s.cars), peds = parId(s.peds), i, k, t, plein = !m.n || m.n % PLEIN === 0, o = s, tx = {};
+    for (i = 0; i < LOURDS.length; i++) tx[LOURDS[i]] = JSON.stringify(s[LOURDS[i]] === undefined ? null : s[LOURDS[i]]);
+    for (i = 0; i < LOURDSME.length; i++) tx['me.' + LOURDSME[i]] = JSON.stringify(s.me[LOURDSME[i]] === undefined ? null : s.me[LOURDSME[i]]);
+    if (!plein) {
+      o = {}; for (k in s) o[k] = s[k]; o.me = {}; for (k in s.me) o.me[k] = s.me[k]; o.d = 1; o.id = [];
+      o.cars = lignesD(m.cars, s.cars); o.peds = lignesD(m.peds, s.peds);
+      for (t in tx) if (tx[t] === m.tx[t] && tx[t].length > 4) { o.id.push(t); if (t.indexOf('me.') === 0) delete o.me[t.slice(3)]; else delete o[t]; }
+    }
+    m.cars = cars; m.peds = peds; m.tx = tx; m.n = (m.n || 0) + 1; o.n = m.n; return o;
+  }
+  function retablir(m, s) { // rend l'instantané complet, ou null s'il manque un message
+    var i, t, v;
+    if (s.d) {
+      if (!m.cars || s.n !== m.n + 1 || !Array.isArray(s.id)) { m.cars = null; return null; }
+      s.cars = lignesR(m.cars, s.cars); s.peds = lignesR(m.peds, s.peds); if (!s.cars || !s.peds) { m.cars = null; return null; }
+      for (i = 0; i < s.id.length; i++) { t = s.id[i]; v = m.tx[t]; if (v === undefined) continue; v = JSON.parse(v); if (t.indexOf('me.') === 0) s.me[t.slice(3)] = v; else s[t] = v; }
+    }
+    m.cars = parId(s.cars); m.peds = parId(s.peds); m.n = s.n; m.tx = {};
+    for (i = 0; i < LOURDS.length; i++) m.tx[LOURDS[i]] = JSON.stringify(s[LOURDS[i]] === undefined ? null : s[LOURDS[i]]);
+    for (i = 0; i < LOURDSME.length; i++) m.tx['me.' + LOURDSME[i]] = JSON.stringify(s.me[LOURDSME[i]] === undefined ? null : s.me[LOURDSME[i]]);
+    return s;
+  }
+
   /* ================= hôte ================= */
   function Host(st, transport) {
     this.st = st; this.tr = transport; this.peers = {}; this.started = false;
@@ -319,7 +361,7 @@ var BetonCoop = (function () {
   Host.prototype.welcome = function (peer) {
     var p = this.peers[peer], r = addPlayer(this.st, p.id, p.name, p.me);
     if (!r) { this.tr.send(peer, { k: 'bye', why: 'La partie est pleine (4 joueurs max).' }); this.tr.close(peer); delete this.peers[peer]; return; }
-    p.name = r.name;
+    p.name = r.name; p.mem = {}; // nouvel arrivant : le premier envoi est complet
     this.tr.send(peer, { k: 'welcome', id: p.id, host: coop(this.st).host, world: serializeWorld(this.st), back: !r.isNew });
   };
   Host.prototype.onMessage = function (peer, m) {
@@ -383,7 +425,7 @@ var BetonCoop = (function () {
       this.fastT = 0;
       var grid = this.gridT >= GRID_MS; if (grid) this.gridT = 0;
       var evs = this.outEv.splice(0, this.outEv.length).slice(-60);
-      for (k in this.peers) { var q = this.peers[k]; if (!q.id || !c.players[q.id] || !c.players[q.id].online) continue; var s = fastSnap(st, q.id, grid); if (evs.length) s.ev = evs; this.tr.send(k, s); }
+      for (k in this.peers) { var q = this.peers[k]; if (!q.id || !c.players[q.id] || !c.players[q.id].online) continue; var s = fastSnap(st, q.id, grid); s = alleger(q.mem || (q.mem = {}), s); if (evs.length) s.ev = evs; this.tr.send(k, s); }
     }
   };
   Host.prototype.end = function (why) { this.tr.broadcast({ k: 'bye', why: why || 'L\u2019hôte a quitté la partie. Elle est sauvegardée chez lui.' }); };
@@ -405,10 +447,10 @@ var BetonCoop = (function () {
       st.coop.cur = st.coop.host; swapIn(st, m.id);
       st.rt.inside = null; st.rt.playerCar = null; st.player.car = null;
       st.rt.cars = []; st.rt.peds = []; st.rt.mates = []; st.rt.guest = true; st.rt.myCol = st.coop.players[m.id] ? st.coop.players[m.id].col : '#5EF0FF';
-      this.st = st; this.started = true; this.buf = [];
+      this.st = st; this.started = true; this.buf = []; this.mem = {};
       this.emit('start', { back: m.back });
     }
-    else if (m.k === 's' && this.st) { if (m.me && m.me.player && Array.isArray(m.cars) && Array.isArray(m.peds) && Array.isArray(m.b) && Array.isArray(m.pl) && m.money && m.w) this.applyFast(m, now || Date.now()); }
+    else if (m.k === 's' && this.st) { if (m.me && m.me.player && Array.isArray(m.cars) && Array.isArray(m.peds) && Array.isArray(m.b) && Array.isArray(m.pl) && m.money && m.w) { m = m.n ? retablir(this.mem || (this.mem = {}), m) : m; if (m) this.applyFast(m, now || Date.now()); } }
     else if (m.k === 'w' && this.st && m.props && m.market && m.stats) {
       var s = this.st; s.props = m.props; s.research = m.research; s.market = m.market; s.stats = m.stats; s.raidCd = m.raidCd;
       if (m.story && s.story) { s.story.done = m.story.done; s.story.flags = m.story.flags; s.story.preps = m.story.preps; }
@@ -535,6 +577,6 @@ var BetonCoop = (function () {
     step: step, applyAs: applyAs, mates: mates, chooseFocus: chooseFocus,
     serializeWorld: serializeWorld, deserializeWorld: deserializeWorld, saveWorld: saveWorld, loadWorld: loadWorld, hasWorld: hasWorld, worldInfo: worldInfo,
     loadMe: loadMe, saveMe: saveMe, meFromSlice: meFromSlice, newId: newId, cleanName: cleanName,
-    fastSnap: fastSnap, slowSnap: slowSnap, Host: Host, Guest: Guest
+    fastSnap: fastSnap, alleger: alleger, retablir: retablir, slowSnap: slowSnap, Host: Host, Guest: Guest
   };
 })();

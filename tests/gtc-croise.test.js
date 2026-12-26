@@ -143,6 +143,17 @@ test('coop : poids des messages en ville, en vol et sur l’île', () => {
   const v = mes('ville', 4); invitVol(R, 60 * T, 60 * T, 400); const a = mes('vol', 4, () => ({ my: -1 })); R.comme('i1', (st) => V.teleport(st, L.PISTE.x, L.PISTE.y)); R.pas(2); const i = mes('île', 4); console.log('       ' + R.mes.join(' · ')); assert(v < 260 && a < 260 && i < 200);
 });
 
+test('coop : messages allégés identiques aux complets ; un message perdu est rattrapé en 2 s', () => {
+  const R = reseau(1), st = R.st, h = {}, g = {}; let nb = 0, lourd = 0, leger = 0, perdu = 0, repris = -1;
+  for (let i = 0; i < 150; i++) {
+    R.pas(1 / 15); const plein = JSON.parse(JSON.stringify(C.fastSnap(st, 'i1', false))), env = JSON.stringify(C.alleger(h, C.fastSnap(st, 'i1', false))); lourd += JSON.stringify(plein).length; leger += env.length;
+    if (i === 70) continue; // perdu en route
+    const r = C.retablir(g, JSON.parse(env)); if (!r) { perdu++; continue; } if (i > 70 && repris < 0) repris = i - 70;
+    delete r.d; delete r.n; delete r.id; assert.deepStrictEqual(JSON.parse(JSON.stringify(r)), plein, 'image ' + i); nb++;
+  }
+  assert(perdu > 0 && repris <= 31, 'reprise après ' + repris); assert(nb > 110); assert(leger < lourd * 0.6, 'gain insuffisant : ' + Math.round(100 * leger / lourd) + ' %'); console.log('       taille : ' + Math.round(100 * leger / lourd) + ' % de l’original');
+});
+
 /* ================= données malformées ================= */
 const BIZ = [undefined, null, -1, 1e999, -1e999, NaN, 1e308, '', 'x', '__proto__', 'constructor', 'toString', [], {}, { x: NaN }, true, '<img src=x onerror=alert(1)>', 'pl1', 0, 1, 2];
 test('coop : commandes et actions malformées d’un invité n’abîment jamais le monde de l’hôte', () => {
