@@ -260,8 +260,8 @@ var BetonCoop = (function () {
     return st;
   }
   /** @param {Partie} st @param {Stockage=} storage */
-  function saveWorld(st, storage) { try { (storage || localStorage).setItem(COOP_KEY, serializeWorld(st)); return true; } catch (e) { return false; } }
-  function loadWorld(storage) { try { var s = (storage || localStorage).getItem(COOP_KEY); return s ? deserializeWorld(s) : null; } catch (e) { return null; } }
+  function saveWorld(st, storage) { return Core.ecrire(COOP_KEY, function () { return serializeWorld(st); }, storage); }
+  function loadWorld(storage) { return Core.lire(COOP_KEY, deserializeWorld, storage); }
   function hasWorld(storage) { try { return !!(storage || localStorage).getItem(COOP_KEY); } catch (e) { return false; } }
   function worldInfo(storage) {
     try {
@@ -278,7 +278,7 @@ var BetonCoop = (function () {
     if (!me || !cleanId(me.id)) me = { v: 1, id: newId(), name: '', level: 1, xp: 0, xpFrac: 0, sp: 0, games: 0 };
     return me;
   }
-  function saveMe(me, storage) { try { (storage || localStorage).setItem(ME_KEY, JSON.stringify(me)); return true; } catch (e) { return false; } }
+  function saveMe(me, storage) { return Core.ecrire(ME_KEY, function () { return JSON.stringify(me); }, storage); }
   function meFromSlice(me, s) { if (!s) return me; me.level = s.level; me.xp = s.xp; me.xpFrac = s.xpFrac || 0; me.sp = s.sp; if (s.garde) me.garde = s.garde; return me; }
 
   /* ================= instantanés ================= */

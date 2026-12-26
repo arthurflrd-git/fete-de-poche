@@ -300,7 +300,10 @@ GTC3D.parties.monde = function* (ctx) {
   function texBois() { var r = alea(121), c = toile(256, 256), g = c.getContext('2d'), i, j; for (i = 0; i < 8; i++) { var k = 150 + r() * 60 | 0; g.fillStyle = 'rgb(' + k + ',' + (k * 0.8 | 0) + ',' + (k * 0.62 | 0) + ')'; g.fillRect(0, i * 32, 256, 32); for (j = 0; j < 10; j++) { g.fillStyle = 'rgba(60,30,14,.16)'; g.fillRect(0, i * 32 + r() * 30, 256, 1 + r() * 2); } g.fillStyle = 'rgba(24,12,8,.7)'; g.fillRect(0, i * 32, 256, 2.5); g.fillRect(r() * 250, i * 32, 2.5, 32); } salir(c, 0.14, 0.1, r); return c; }
 
   /* ====================================================================== atlas : ouvertures, enseignes, décalques */
-  function Atlas(w, h) { this.c = toile(w, h); this.g = this.c.getContext('2d'); this.w = w; this.h = h; this.x = this.y = this.r = 0; }
+  var EC = ctx.leger ? 0.5 : 1; // téléphone : grandes images peintes à demi-taille, dans les mêmes coordonnées
+  function grande(w, h) { var c = toile(w * EC, h * EC); c.getContext('2d').scale(EC, EC); return c; }
+  function Atlas(w, h, net) { this.c = net ? toile(w, h) : grande(w, h); this.g = this.c.getContext('2d'); this.w = w; this.h = h; this.x = this.y = this.r = 0; }
+  Atlas.prototype.rouvrir = function () { if (!this.c.width) { this.c.width = this.w * EC; this.c.height = this.h * EC; this.g.scale(EC, EC); } }; // copie rendue, à repeindre
   Atlas.prototype.place = function (w, h, m) {
     m = m == null ? 4 : m; if (this.x + w + m > this.w) { this.x = 0; this.y += this.r + m; this.r = 0; }
     if (this.y + h > this.h) console.warn('monde : atlas plein');
@@ -320,7 +323,7 @@ GTC3D.parties.monde = function* (ctx) {
   function poly(g, pts, col) { g.fillStyle = col; g.beginPath(); for (var i = 0; i < pts.length; i += 2) g[i ? 'lineTo' : 'moveTo'](pts[i], pts[i + 1]); g.closePath(); g.fill(); }
 
   /* ---------- ouvertures : vitrines, portes, fenêtres, portails (couleur + émission) ---------- */
-  var aO = new Atlas(2048, 2048), emO = toile(2048, 2048), gE = emO.getContext('2d'), OUV = {};
+  var aO = new Atlas(2048, 2048), emO = grande(2048, 2048), gE = emO.getContext('2d'), OUV = {};
   gE.fillStyle = '#000'; gE.fillRect(0, 0, 2048, 2048);
   function vitrine(nom, mur, sol, lampe, cadre, garnir) {
     var o = aO.place(508, 252), g = aO.g, r = alea(nom.length * 31 + nom.charCodeAt(0) * 7 + nom.charCodeAt(1)), w = o.w, h = o.h, i;
@@ -331,7 +334,7 @@ GTC3D.parties.monde = function* (ctx) {
     poly(g, [0, h, bx, by + bh, bx + bw, by + bh, w, h], sol); poly(g, [0, 0, bx, by, bx + bw, by, w, 0], '#6b6470');
     for (i = 0; i < 5; i++) { var lx = 60 + i * 97; poly(g, [lx, 12, lx + 44, 12, lx + 40, 24, lx + 6, 24], lampe); var hg = g.createRadialGradient(lx + 22, 26, 2, lx + 22, 70, 100); hg.addColorStop(0, 'rgba(255,246,214,.42)'); hg.addColorStop(1, 'rgba(255,246,214,0)'); g.fillStyle = hg; g.fillRect(lx - 80, 20, 204, 170); }
     garnir(g, r, bx, by, bw, bh, w, h);
-    g.restore(); gE.drawImage(aO.c, o.x, o.y, w, h, o.x, o.y, w, h);
+    g.restore(); gE.drawImage(aO.c, o.x * EC, o.y * EC, w * EC, h * EC, o.x, o.y, w, h);
     [g, gE].forEach(function (k, z) { k.save(); k.translate(o.x, o.y); k.fillStyle = z ? '#000' : cadre; k.fillRect(0, 0, w, 9); k.fillRect(0, h - 22, w, 22); k.fillRect(0, 0, 8, h); k.fillRect(w - 8, 0, 8, h); k.fillRect(166, 0, 6, h); k.fillRect(336, 0, 6, h); k.fillRect(166, 40, 176, 5); k.restore(); });
     g.save(); g.translate(o.x, o.y); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(8, 9, 1.5, h - 31); g.fillRect(0, h - 22, w, 2); g.fillStyle = 'rgba(210,236,255,.10)'; poly(g, [30, 9, 90, 9, 20, h - 22, 8, h - 22, 8, 60], 'rgba(210,236,255,.12)'); poly(g, [400, 9, 440, 9, 360, h - 22, 342, h - 22, 342, 150], 'rgba(210,236,255,.10)'); g.fillStyle = '#e8d8a8'; g.fillRect(322, 130, 5, 34); g.restore();
     OUV[nom] = o; return o;
@@ -431,10 +434,10 @@ GTC3D.parties.monde = function* (ctx) {
   pub(function (g, w, h) { degrade(g, w, h, '#b8142c', '#3a0420'); for (var i = 0; i < 22; i++) rond(g, i < 11 ? 14 + i * 38 : 14 + (i - 11) * 38, i < 11 ? 12 : h - 12, 5, i % 2 ? '#ffe45a' : '#fff'); [['♦', 276], ['♣', 326], ['♦', 376]].forEach(function (k, i) { g.fillStyle = '#fff'; bosse(g, k[1] - 22, 66, 44, 62, 7); ecrire(g, i === 1 ? '7' : 'T', k[1], 98, 40, 42, i === 1 ? '#d8142c' : '#d8941c'); }); ecrire(g, 'LE PETIT PERDANT', 126, 78, 222, 36, '#ffd84a'); ecrire(g, 'Casino : perdez avec style', 126, 126, 222, 20, '#fff', TXT); });
   pub(function (g, w, h) { degrade(g, w, h, '#a8d84a', '#3c8a4a'); rond(g, 318, 106, 52, '#f0a04a'); poly(g, [274, 80, 280, 30, 312, 62], '#f0a04a'); poly(g, [362, 80, 356, 30, 324, 62], '#f0a04a'); rond(g, 300, 98, 7, '#1c1420'); rond(g, 336, 98, 7, '#1c1420'); poly(g, [312, 112, 324, 112, 318, 120], '#d8506a'); ecrire(g, 'CROQUETTES', 128, 56, 226, 34, '#fff'); ecrire(g, 'SIR MOUSTACHE', 128, 98, 226, 36, '#1c4a24'); ecrire(g, 'Il vous tolère mieux', 128, 152, 220, 21, '#fff', TXT); });
   pub(function (g, w, h) { degrade(g, w, h, '#ff9a4a', '#d8306a'); rond(g, 306, 118, 58, '#ffe45a'); g.fillStyle = '#1c4a7a'; g.fillRect(0, 142, w, 60); g.fillStyle = '#fff'; for (var i = 0; i < 9; i++) g.fillRect(180 + i * 25 % 200, 152 + i * 5, 26, 3); ecrire(g, 'PORT-LAGUNE', 150, 62, 280, 46, '#fff', null, '#7a1c4a', 7); ecrire(g, 'Souriez, c’est taxé', 146, 112, 260, 25, '#fff8d8', TXT); });
-  function* peindreEnseignes() { police.peint = !police.ok; if (!aE.c.width) aE.c.width = aE.c.height = 2048; aE.g.fillStyle = '#1a1424'; aE.g.fillRect(0, 0, 2048, 2048); for (var i = 0; i < aPeindre.length; i++) { aPeindre[i](); if (i % 12 === 11) yield; } if (texE) texE.needsUpdate = true; }
+  function* peindreEnseignes() { police.peint = !police.ok; aE.rouvrir(); aE.g.fillStyle = '#1a1424'; aE.g.fillRect(0, 0, 2048, 2048); for (var i = 0; i < aPeindre.length; i++) { aPeindre[i](); if (i % 12 === 11) yield; } if (texE) texE.needsUpdate = true; }
 
   /* ---------- décalques transparents : plaques d'égout, taches, ombres de contact, tags, numéros ---------- */
-  var aD = new Atlas(1024, 1024), DEC = {}, gD = aD.g;
+  var aD = new Atlas(1024, 1024, true), DEC = {}, gD = aD.g;
   function decalque(nom, w, h, f) { var o = aD.place(w, h, 8); DEC[nom] = o; gD.save(); gD.translate(o.x, o.y); gD.beginPath(); gD.rect(0, 0, w, h); gD.clip(); f(gD, w, h); gD.restore(); }
   decalque('ombre', 120, 120, function (g, w, h) { var l = g.createLinearGradient(0, 0, 0, h), i; for (i = 0; i <= 8; i++) l.addColorStop(i / 8, 'rgba(10,6,18,' + (Math.pow(i / 8, 1.8) * 0.62).toFixed(3) + ')'); g.fillStyle = l; g.fillRect(0, 0, w, h); }); yield;
   decalque('coin', 120, 120, function (g, w, h) { var l = g.createRadialGradient(0, h, 0, 0, h, w), i; for (i = 0; i <= 8; i++) l.addColorStop(i / 8, 'rgba(10,6,18,' + (Math.pow(1 - i / 8, 1.8) * 0.62).toFixed(3) + ')'); g.fillStyle = l; g.fillRect(0, 0, w, h); }); yield;
@@ -528,12 +531,12 @@ GTC3D.parties.monde = function* (ctx) {
   /* ---------- zone d'essai de la norme graphique (3d/norme.js) : deux îlots commerçants, rues comprises ----------
    * « poser(true) » échange les lots concernés le temps de construire dans la zone : le code des bâtiments ne change pas. */
   var ZN = { blocs: { '4,2': 1, '4,3': 1 }, x0: 4 * P * T, z0: 2 * P * T, x1: (5 * P + 2) * T, z1: (4 * P + 2) * T }, ici = false, ENSM = ENSM_(), texEN = null, dur = {};
-  var NO = GTC3D.norme && !/[?&]norme=0/.test(location.search) ? GTC3D.norme({ THREE: THREE, U: U, toile: toile, texture: texture, bruit: bruit, alea: alea, pris: pris, matiere: matiere, aniso: Math.min(4, aniso), sobre: ctx.q.niveau < 1, pas: P * T, rue: 2 * T, fin: window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 2 }) : null;
+  var NO = GTC3D.norme && !/[?&]norme=0/.test(location.search) ? GTC3D.norme({ THREE: THREE, U: U, toile: toile, grande: grande, texture: texture, bruit: bruit, alea: alea, pris: pris, matiere: matiere, aniso: Math.min(4, aniso), sobre: ctx.q.niveau < 1, pas: P * T, rue: 2 * T, fin: window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 2 }) : null;
   if (NO) {
     [['uni', 1, 48], ['crepi', 0.8, 64], ['toit', 1, 96]].forEach(function (q) { lot(q[0] + '_n', function* () { var m = yield* peindre(q[0]); return NO.matSimple(m.map, q[0], q[1]); }, q[2]); });
     lot('route_n', function* () { return NO.matSol(yield* NO.bitume(), 'route', 1, 0.9, true); }, 128); lot('dalle_n', function* () { return NO.matSol(yield* NO.trottoir(), 'dalle', 0.85, 0.8, false); }, 64); lot('vitrine_n', function () { return NO.matVitrine(); });
     lot('ens_n', function* () {
-      yield* peindre('ens'); if (!aE.c.width) yield* peindreEnseignes(); cEN = toile(1024 * (NO.fin || 2), 1024 * (NO.fin || 2)); texEN = texture(cEN, true, false); texEN.jetable = lettrees; yield* peindreNorme();
+      yield* peindre('ens'); if (!aE.c.width) yield* peindreEnseignes(); cEN = toile(2048 * EC, 2048 * EC); texEN = texture(cEN, true, false); texEN.jetable = lettrees; yield* peindreNorme();
       return greffe(lam({ map: texEN }), 'ens-n', { uNuit: U.nuit }, function (s) { s.fragmentShader = 'uniform float uNuit;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (0.03 + uNuit * 0.6);'); });
     });
   }
@@ -662,7 +665,7 @@ GTC3D.parties.monde = function* (ctx) {
   /* Îlot : bordure, trottoir, intérieur. */
   function ilot(i, j) {
     var k, D = L.decal, gris0 = C('#ffffff', 0.9);
-    poser(bloc(i, j)); var x0 = (i * P + 2) * T, z0 = (j * P + 2) * T, x1 = x0 + 12 * T, z1 = z0 + 12 * T, d = V.DLIST[ville.dist[(j * P + 6) * N + i * P + 6]], tc = TEINTE[d], c10 = arrondi(x0, z0, x1, z1, 12, 2), c7 = arrondi(x0 + 3.2, z0 + 3.2, x1 - 3.2, z1 - 3.2, 8.8, 2), c0 = arrondi(x0 + T, z0 + T, x1 - T, z1 - T, 0, 2);
+    poser(bloc(i, j)); var x0 = (i * P + 2) * T, z0 = (j * P + 2) * T, x1 = x0 + 12 * T, z1 = z0 + 12 * T, d = V.genre(V.DLIST[ville.dist[(j * P + 6) * N + i * P + 6]]), tc = TEINTE[d] || TEINTE.centre, c10 = arrondi(x0, z0, x1, z1, 12, 2), c7 = arrondi(x0 + 3.2, z0 + 3.2, x1 - 3.2, z1 - 3.2, 8.8, 2), c0 = arrondi(x0 + T, z0 + T, x1 - T, z1 - T, 0, 2);
     [[x0, z0], [x1 - 12, z0], [x0, z1 - 12], [x1 - 12, z1 - 12]].forEach(function (p) { plan(L.route, p[0], p[1], p[0] + 12, p[1] + 12, 0, gris0); });
     couronne(L.uni, c10, c7, SOL, C('#c2bbb0')); jupe(L.uni, c10, 0, SOL, C('#6c6862'), C('#a8a198')); couronne(d === 'industrie' || d === 'port' ? L.cour : L.dalle, c7, c0, SOL, tc);
     for (k = 0; k < 4; k++) { // caniveau sale, grilles et bandes podotactiles
@@ -1021,7 +1024,7 @@ GTC3D.parties.monde = function* (ctx) {
       for (k = 0; k < s.blds.length; k++) { batiment(s.blds[k][0], s.blds[k][1]); yield; }
       s.decos.forEach(function (d) { if (d.k === 'fountain') fontaine(d); else if (d.k === 'statue') statue(d); });
       for (nom in lots) { if (relief(nom)) yield; } murs(s);
-      for (j = by0; j < by1; j++) for (i = bx0; i < bx1; i++) if (ville.dist[(j * P + 6) * N + i * P + 6] === V.DISTRICTS.banlieue.i) jardins(i, j);
+      for (j = by0; j < by1; j++) for (i = bx0; i < bx1; i++) if (V.genre(V.DLIST[ville.dist[(j * P + 6) * N + i * P + 6]]) === 'banlieue') jardins(i, j);
       s.decos.forEach(function (d) { if (d.k === 'pool') piscine(d); });
       yield* mailler(s); groupe.add(s.groupe); CH.demanderScene(s.groupe); s.suite = s.fini = true; CH.tache('secteur', montrer(s), { rang: 3, groupe: 'region' });
     } finally { if (!s.fini) { for (nom in lots) lots[nom].vider(); raser(s); } s.fini = false; }

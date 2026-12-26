@@ -204,7 +204,7 @@ GTC3D.norme = function (o) {
     }
   ];
   function matVitrine() {
-    var c = toile(2048, 1024), g = c.getContext('2d'); DECORS.forEach(function (peindre, i) {
+    var c = o.grande(2048, 1024), g = c.getContext('2d'); DECORS.forEach(function (peindre, i) {
       var f = toile(512, 256), d = toile(512, 256), a = f.getContext('2d'), b = d.getContext('2d'), x = i % 4 * 512, y = (i >> 2) * 512; peindre(a, b, alea(9100 + i));
       var l = a.createLinearGradient(0, 0, 0, 256); l.addColorStop(0, 'rgba(255,244,220,.2)'); l.addColorStop(0.4, 'rgba(0,0,0,0)'); l.addColorStop(1, 'rgba(0,0,0,.38)'); a.fillStyle = l; a.fillRect(0, 0, 512, 256); g.drawImage(f, x, y); g.drawImage(d, x, y + 256);
     });

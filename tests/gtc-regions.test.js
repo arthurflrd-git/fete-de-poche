@@ -160,4 +160,27 @@ test('données de régions abîmées dans la sauvegarde : réparées, le voyage 
   for (const mal of [5, 'abc', true, [], null, { 'port-temoin': 5 }, { 'port-lagune': 'x' }]) { const b = JSON.parse(Core.serialize(Core.newGame(6))); b.tuto.done = true; b.regions = mal; const s = Core.deserialize(b), l = R.lien('te_train', PL).ici; V.teleport(s, l.x, l.y); assert(Core.applyAction(s, 'voyage', { l: 'te_train' }).ok, JSON.stringify(mal)); assert(JSON.parse(Core.serialize(s)).regions[PL].parti); }
   for (const mal of [null, 0, '', 7]) { const b = JSON.parse(Core.serialize(Core.newGame(6))); b.region = mal; const s = Core.deserialize(b); assert.strictEqual(s.region, PL); assert(s.regionPerdue); pas(s, 1); }
 });
+/* ---------- préparation d'une grande ville ---------- */
+test('grande ville (24 × 24 blocs) : police, trafic et passants trouvent une place près du joueur ; le GPS va jusqu’au bout', () => {
+  const g = charger(true), f = g.R.fiche(PT), N = 24, Q = { gv_centre: { n: 'Centre', i: 0, ground: '#444', mini: '#666', genre: 'centre' }, gv_port: { n: 'Port', i: 1, ground: '#444', mini: '#666', genre: 'port' }, gv_bas: { n: 'Bas', i: 2, ground: '#444', mini: '#666', genre: 'banlieue', bande: { id: 'essai', col: '#123456' } } };
+  const plan = (r) => { const p = Object.assign({}, f.construire(Object.assign({}, f, { W: r.W }))), W = r.W; p.NB = N; p.W = p.H = W; p.tiles = new Uint8Array(W * W); p.dist = new Uint8Array(W * W); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { p.tiles[y * W + x] = x % 14 < 2 || y % 14 < 2 ? 1 : (x % 14 > 4 && x % 14 < 11 && y % 14 > 4 && y % 14 < 11) ? 4 : 2; p.dist[y * W + x] = Math.min(2, x / W * 3 | 0); } p.blds = []; p.places = []; p.props = {}; p.parking = []; p.spawn = { x: 3 * 32, y: 8 * 32 }; return p; };
+  g.R.ajouter({ id: 'grande', n: 'Grande', NB: N, ordre: ['gv_centre', 'gv_port', 'gv_bas'], quartiers: Q, lieux: [], quartier: (bx) => ['gv_centre', 'gv_port', 'gv_bas'][Math.min(2, bx / N * 3 | 0)], construire: plan, epoque: { an: 1984, style: 'annees-80' } });
+  const st = g.Core.newGame(3, 'grande'); g.Core.skipTutorial(st); assert.strictEqual(g.V.region().epoque.an, 1984); const bilan = {};
+  for (const [bx, by] of [[1, 1], [12, 12], [22, 5]]) {
+    g.V.teleport(st, (bx * 14 + 1) * 32, (by * 14 + 1) * 32); const p = g.V.playerPos(st), n = 60, pres = (o, r) => Math.hypot(o.x - p.x, o.y - p.y) < r; let police = 0;
+    for (let i = 0; i < n; i++) { if (g.A.spawnCopCar(st)) police++; st.rt.cars = []; } st.rt.peds = []; for (let i = 0; i < 240; i++) g.Core.step(st, DT, {});
+    const m = { police: police / n, trafic: st.rt.cars.filter((c) => pres(c, 1300)).length, passants: st.rt.peds.filter((q) => pres(q, 1200)).length, lieux: [...Array(40)].filter(() => { const q = g.V.ringPos(g.V.caseVers(st, N, p.x, 1250), g.V.caseVers(st, N, p.y, 1250), 40); return pres(q, 2600); }).length / 40 };
+    for (const k in m) bilan[k] = Math.min(k in bilan ? bilan[k] : 1e9, m[k]);
+  }
+  assert(bilan.police > 0.9 && bilan.trafic >= 5 && bilan.passants >= 8 && bilan.lieux > 0.85, JSON.stringify(bilan)); console.log('       ' + JSON.stringify(bilan));
+  const a = [1.5 * 32, 1.5 * 32], b = [((N - 1) * 14 + 8.5) * 32, (N * 14 + 1) * 32], r = g.V.route(a[0], a[1], b[0], b[1]), biais = r.pts.slice(1).filter((q, i) => Math.min(Math.abs(q.x - r.pts[i].x), Math.abs(q.y - r.pts[i].y)) > 33); assert(!biais.length && r.d > 21000, 'le GPS coupe à travers les immeubles : ' + JSON.stringify(biais) + ' ' + Math.round(r.d));
+});
+test('gangs : aucun dans un quartier qui n’en déclare pas, quel que soit son genre ; ceux de Port-Lagune inchangés', () => {
+  const st = partie(8); V.suivre(st); assert.strictEqual(V.bande('port').id, 'requins'); assert.strictEqual(V.bande('banlieue').id, 'viperes'); assert.strictEqual(V.bande('centre'), null); assert.strictEqual(V.bande('te_quai'), null); assert.strictEqual(V.genre('te_quai'), 'port'); assert.strictEqual(V.genre('port'), 'port'); assert.strictEqual(V.genre('ile'), 'ile');
+});
+test('époque : une année et un style libres par région, « actuel » par défaut, fiche invalide refusée', () => {
+  assert.deepStrictEqual(JSON.stringify(R.fiche(PL).epoque), '{"an":2026,"style":"actuel"}'); assert.strictEqual(R.fiche(PT).epoque.style, 'actuel');
+  const g = charger(false), base = { NB: 5, lieux: [], quartier: () => 'z', construire() {} }, q = (k) => ({ ordre: [k], quartiers: { [k]: { n: 'Z', i: 0, ground: '#444', mini: '#444' } } });
+  g.R.ajouter(Object.assign({ id: 'futur', n: 'Futur', epoque: { an: 2091, style: 'cyberpunk' } }, base, q('fu'))); assert.strictEqual(g.R.fiche('futur').epoque.style, 'cyberpunk'); assert.throws(() => g.R.ajouter(Object.assign({ id: 'casse', n: 'X', epoque: { an: 0, style: 'Années 80' } }, base, q('ca'))), /époque/);
+});
 console.log(nb + ' vérifications' + (ko ? ', ' + ko + ' en échec' : '')); process.exit(ko ? 1 : 0);

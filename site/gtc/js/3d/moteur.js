@@ -19,6 +19,9 @@ var GTC3D = (function () {
   /* ---------- qualité : 0 bas, 1 moyen, 2 haut ---------- */
   var Q = { niveau: 1, pixel: 1, ombres: true }, mesure = { l: [], av: 0, repos: 0 };
   function mobile() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
+  /* Grandes images peintes à demi-taille sur téléphone : quatre fois moins de mémoire graphique. Décidé une seule fois, avant la première peinture ;
+   * la qualité « Beau » les garde entières (au lancement suivant). ?textures=legeres ou completes force le choix. */
+  function legeres() { var q = /[?&]textures=(\w+)/.exec(location.search); return q ? q[1] === 'legeres' : mobile() && OPT.gfx !== 'haut'; }
   function reglerQualite(niv, pixel) {
     var o = Q.ombres, neuf = !Q.fait; Q.niveau = niv; Q.ombres = niv >= 1; Q.pixel = pixel || [0.75, 1, 1.5][niv]; mesure = { l: [], av: 0, repos: maintenant() + 1200 };
     if (!renderer) return;
@@ -253,7 +256,7 @@ var GTC3D = (function () {
     cv3.addEventListener('webglcontextlost', function (e) { e.preventDefault(); G.actif = false; montrer(); });
     cv3.addEventListener('webglcontextrestored', function () { CH.reprendre(); if (copies) { posee = null; copies = 0; } G.actif = G.pret && OPT.vue === '3d'; montrer(); });
     ctx = {
-      THREE: THREE, scene: scene, renderer: renderer, camera: camera, V: V, ville: null, T: T, q: Q, solY: solY, hauteur: hauteur, hauteurTuile: hauteurTuile,
+      THREE: THREE, scene: scene, renderer: renderer, camera: camera, V: V, ville: null, T: T, q: Q, leger: legeres(), solY: solY, hauteur: hauteur, hauteurTuile: hauteurTuile,
       TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, liberer: liberer, ressources: ressources, classer: classer, foyer: foyer, flux: null, chantier: null, overlay: cvo, cam: C,
       vue: { st: null, dt: 0, t: 0, lum: null, meteo: null, x: 0, y: 0, demo: false, capot: false, W: 1, H: 1 }
     };

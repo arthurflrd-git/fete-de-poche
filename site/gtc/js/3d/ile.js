@@ -91,13 +91,13 @@ GTC3D.parties.ile = function* (ctx) { // par étapes : « yield » rend la main 
     for (j = 0; j < NV; j++) for (i = 0; i < NV; i++) { ps.push(i * e, h(i, j), j * e); x = (h(i - 1, j) - h(i + 1, j)) / (2 * e); y = (h(i, j - 1) - h(i, j + 1)) / (2 * e); k = 1 / hyp(x, 1, y); ns.push(x * k, k, y * k); us.push(i / (NV - 1), 1 - j / (NV - 1)); }
     for (j = 0; j < NV - 1; j++) for (i = 0; i < NV - 1; i++) { k = j * NV + i; if (max(HS[k], HS[k + 1], HS[k + NV], HS[k + NV + 1]) < -20) continue; ix.push(k, k + NV, k + 1, k + NV + 1, k + 1, k + NV); }
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(us, 2)); g.setIndex(ix); g.computeBoundingSphere();
-    var t = yield* peindreSol(ctx.q.niveau > 0 ? 2048 : 1024), m = new THREE.MeshLambertMaterial({ map: t.sol });
+    var t = yield* peindreSol(ctx.q.niveau > 0 && !ctx.leger ? 2048 : 1024), m = new THREE.MeshLambertMaterial({ map: t.sol });
     m.onBeforeCompile = function (s) { s.uniforms.uGrain = { value: t.grain }; s.fragmentShader = 'uniform sampler2D uGrain;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= .62 + .42 * texture2D(uGrain, vUv * 61.).g + .34 * texture2D(uGrain, vUv * 13.3).g;'); };
     var o = new THREE.Mesh(g, m); o.position.set(X0, 0, Y0); o.receiveShadow = true; o.name = 'ile-relief'; o.renderOrder = 1; groupe.add(o);
   })();
 
   /* ================= atlas des objets : 8 × 8 cases de 256 × 128, avec les fenêtres allumées ================= */
-  var AT = toile(2048, 1024), EM = toile(2048, 1024), ga = AT.getContext('2d'), ge = EM.getContext('2d'), nCase = 0; ge.fillStyle = '#000'; ge.fillRect(0, 0, 2048, 1024);
+  var EC = ctx.leger ? 0.5 : 1, AT = toile(2048 * EC, 1024 * EC), EM = toile(2048 * EC, 1024 * EC), ga = AT.getContext('2d'), ge = EM.getContext('2d'), nCase = 0; ga.scale(EC, EC); ge.scale(EC, EC); ge.fillStyle = '#000'; ge.fillRect(0, 0, 2048, 1024);
   function carreau(dessin) { var k = nCase++; [ga, ge].forEach(function (g) { g.save(); g.translate(k % 8 * 256, (k >> 3) * 128); g.beginPath(); g.rect(0, 0, 256, 128); g.clip(); }); dessin(ga, ge); ga.restore(); ge.restore(); return k; }
   function planches(g, n, f) { for (var i = 0; i < n; i++) { g.fillStyle = 'rgba(' + (alea() < 0.5 ? '0,0,0' : '255,255,255') + ',' + entre(0.02, f || 0.1) + ')'; g.fillRect(0, i * 128 / n, 256, 128 / n); g.fillStyle = 'rgba(0,0,0,.26)'; g.fillRect(0, i * 128 / n, 256, 1.6); } }
   function uni(g, c) { g.fillStyle = c; g.fillRect(0, 0, 256, 128); }

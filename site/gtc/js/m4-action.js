@@ -264,7 +264,7 @@ var BetonAction = (function () {
   function spawnCopCar(st, kind) {
     var rt = st.rt, pp = V().playerPos(st), R = BetonCore.rnd, NB = V().NB;
     for (var tries = 0; tries < 60; tries++) { // peu de carrefours conviennent : avec 14 essais, une recherche sur vingt finissait sans qu'une patrouille arrive
-      var i = Math.floor(R(st) * (NB + 1)), j = Math.floor(R(st) * (NB + 1)), d = Math.floor(R(st) * 4);
+      var i = V().caseVers(st, NB + 1, pp.x, 1000), j = V().caseVers(st, NB + 1, pp.y, 1000), d = Math.floor(R(st) * 4);
       var p = V().lanePt(i, j, d), dist = Math.hypot(p.x - pp.x, p.y - pp.y);
       if (dist < 560 || dist > 1000) continue;
       if (tries < 50 && V().los(p.x, p.y, pp.x, pp.y)) continue;
@@ -672,7 +672,7 @@ var BetonAction = (function () {
   function randomPoint(st, fx, fy, dmin, dmax) {
     var NB = V().NB;
     for (var i = 0; i < 40; i++) {
-      var bx = BetonCore.rint(st, 0, NB - 1), by = BetonCore.rint(st, 0, NB - 1);
+      var bx = V().caseVers(st, NB, fx, dmax), by = V().caseVers(st, NB, fy, dmax);
       if (V().bassin(bx, by)) continue;
       var p = V().ringPos(bx, by, BetonCore.rnd(st) * 44 * V().T), d = Math.hypot(p.x - fx, p.y - fy);
       if (d >= dmin && d <= dmax) return { x: p.x, y: p.y };

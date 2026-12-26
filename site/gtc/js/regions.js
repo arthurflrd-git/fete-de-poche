@@ -3,10 +3,13 @@
  * Le moteur (m2-ville.js) n'en garde qu'UNE en mémoire à la fois : « activer » charge son plan, « sur » prévient les
  * modules, qui vident alors ce qu'ils avaient calculé pour l'ancienne région.
  *
- * Fiche : { id, n (nom affiché), NB (blocs de côté), quartiers { id: { n, i, ground, mini, genre?, gout? } }, ordre [quartiers, dans
+ * Fiche : { id, n (nom affiché), NB (blocs de côté), quartiers { id: { n, i, ground, mini, genre?, gout?, bande? } }, ordre [quartiers, dans
  *   l'ordre de leur numéro i], lieux [{ id, type, name, b, s }], quartier(bx, by) → id, bassin(bx, by) → vrai si bloc sans rue ni
  *   passant, construire(fiche) → plan de la ville, systemes { nom: true }, parties3d [noms de GTC3D.parties],
- *   flux? { proche, charge, libere } : distances de chargement d'une grande ville (docs/CHARGEMENT.md) }
+ *   flux? { proche, charge, libere } : distances de chargement d'une grande ville (docs/CHARGEMENT.md),
+ *   epoque? { an, style } : année et style visuel. Style libre (« actuel », « annees-80 », « cyberpunk »…) : aucune décennie n'est imposée au moteur }
+ * genre : ce qu'est un quartier (centre, port, banlieue, villas, industrie), lu par le décor, le trafic, les passants et le son.
+ * bande { id, col } : le gang qui y traîne ; sans elle, aucun.
  * Les identifiants de lieux et de quartiers sont uniques dans tout le jeu : ils servent de clés dans les sauvegardes.
  */
 var BetonRegions = (function () {
@@ -26,6 +29,7 @@ var BetonRegions = (function () {
     (f.lieux || (f.lieux = [])).forEach(function (l) { if (a(LIEUX, l.id)) throw new Error(f.id + ' : lieu déjà pris par une autre région : ' + l.id); });
     for (k in f.quartiers) if (a(QUARTIERS, k)) throw new Error(f.id + ' : quartier déjà pris par une autre région : ' + k);
     f.ordre.forEach(function (q, i) { if (!f.quartiers[q] || f.quartiers[q].i !== i) throw new Error(f.id + ' : quartier mal numéroté : ' + q); });
+    f.epoque = f.epoque || { an: 2026, style: 'actuel' }; if (!(f.epoque.an > 0) || !/^[a-z0-9-]{2,24}$/.test(f.epoque.style || '')) throw new Error(f.id + ' : époque invalide');
     f.lieux.forEach(function (l) { LIEUX[l.id] = f.id; }); for (k in f.quartiers) QUARTIERS[k] = f.quartiers[k];
     f.systemes = f.systemes || {}; f.parties3d = f.parties3d || []; f.W = f.NB * P + 2; f.bassin = f.bassin || function () { return false; };
     FICHES[f.id] = f; ORDRE.push(f.id); return f;

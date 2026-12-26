@@ -52,6 +52,18 @@ var BetonVille = (function () {
   /* Un contenu déclaré avec region: '…' (mission, activité) se joue-t-il ici ? Sans mention : Port-Lagune. */
   function ici(o) { return (o && o.region || Rg.DEFAUT) === region().id; }
   function bassin(bx, by) { return REG.bassin(bx, by); }
+  /* Ce qu'est un quartier (centre, port, banlieue, villas, industrie), quel que soit son nom, et le gang qui y traîne. */
+  /** @param {string} d */
+  function genre(d) { var q = DISTRICTS[d]; return q && q.genre || d; }
+  /** @param {string} d */
+  function bande(d) { var q = DISTRICTS[d]; return q && q.bande || null; }
+  /* Une case au hasard (carrefour ou bloc) parmi n. Dans une ville plus grande que Port-Lagune : seulement à portée du point p sur cet axe,
+   * sinon presque tous les essais tomberaient trop loin. Toujours un seul tirage. */
+  /** @param {any} st @param {number} n @param {number} p @param {number} portee */
+  function caseVers(st, n, p, portee) {
+    var a = 0, b = n - 1, k; if (NB > 8) { k = Math.ceil(portee / (P * T)) + 1; p = Math.floor(p / (P * T)); a = Math.max(0, Math.min(b, p) - k); b = Math.max(a, Math.min(b, p + k)); }
+    return a + Math.floor(BetonCore.rnd(st) * (b - a + 1));
+  }
   /* Premier lieu de ce type dans la région (commissariat, hôpital) ; à défaut, le point de départ. */
   /* Lieu de ce type dans la région : le plus proche de (x, y), ou le premier sans position ; aucun : le point de départ. */
   function lieu(type, x, y) { var L = city().places.filter(function (p) { return p.type === type; }), c = CITY; if (x != null) L.sort(function (a, b) { return Math.hypot(a.door.x - x, a.door.y - y) - Math.hypot(b.door.x - x, b.door.y - y); }); return L[0] || { id: '', type: type, name: REG.n, d: DLIST[0], door: { x: c.spawn.x, y: c.spawn.y } }; }
@@ -185,7 +197,7 @@ var BetonVille = (function () {
     var cur = cy * W + cx;
     if (cx < 0 || cy < 0 || cx >= W || cy >= H || ff[cur] < 0) return { pts: [{ x: tx, y: ty }], d: Math.hypot(tx - fx, ty - fy) };
     pts.push({ x: fx, y: fy });
-    while (ff[cur] > 0 && guard++ < 600) {
+    while (ff[cur] > 0 && guard++ < W * H) { // le champ descend à chaque pas : la traversée d'une grande ville va jusqu'au bout
       var best = cur, bd = ff[cur], ccx = cur % W, nb = [cur - 1, cur + 1, cur - W, cur + W];
       for (var i = 0; i < 4; i++) {
         var n = nb[i]; if (n < 0 || n >= W * H) continue;
@@ -462,7 +474,7 @@ var BetonVille = (function () {
   function spawnTraffic(st, px, py, near) {
     var R = BetonCore.rnd;
     for (var tries = 0; tries < 8; tries++) {
-      var ni = Math.floor(R(st) * (NB + 1)), nj = Math.floor(R(st) * (NB + 1)), d = Math.floor(R(st) * 4);
+      var ni = caseVers(st, NB + 1, px, 1250), nj = caseVers(st, NB + 1, py, 1250), d = Math.floor(R(st) * 4);
       var ti = ni + DV[d][0], tj = nj + DV[d][1];
       if (ti < 0 || tj < 0 || ti > NB || tj > NB) continue;
       var f = R(st) * 0.8 + 0.1, a0 = lanePt(ni, nj, d), b0 = lanePt(ti, tj, d);
@@ -475,7 +487,7 @@ var BetonVille = (function () {
   /* Une voiture d'habitant sur le tronçon qui part du carrefour (ni, nj) dans la direction d. */
   function creerTrafic(st, ni, nj, d, x, y) {
       var R = BetonCore.rnd, ti = ni + DV[d][0], tj = nj + DV[d][1];
-      var dist = districtAt(x, y), roll = R(st), type; dist = (DISTRICTS[dist] || {}).genre || dist;
+      var dist = districtAt(x, y), roll = R(st), type; dist = genre(dist);
       if (dist === 'villas') type = roll < 0.35 ? 'luxe' : roll < 0.6 ? 'sport' : 'berline';
       else if (dist === 'industrie' || dist === 'port') type = roll < 0.45 ? 'van' : roll < 0.7 ? 'muscle' : 'citadine';
       else type = roll < 0.34 ? 'citadine' : roll < 0.68 ? 'berline' : roll < 0.8 ? 'muscle' : roll < 0.88 ? 'moto' : roll < 0.95 ? 'van' : 'sport';
@@ -547,7 +559,7 @@ var BetonVille = (function () {
   function spawnPed(st, px, py, near) {
     var R = BetonCore.rnd;
     for (var tries = 0; tries < 8; tries++) {
-      var bx = Math.floor(R(st) * NB), by = Math.floor(R(st) * NB);
+      var bx = caseVers(st, NB, px, 1150), by = caseVers(st, NB, py, 1150);
       if (bassin(bx, by)) continue;
       var s = R(st) * ringLen(), p = ringPos(bx, by, s), dd = Math.hypot(p.x - px, p.y - py);
       if (dd < (near ? 0 : 560) || dd > 1150) continue;
@@ -557,10 +569,10 @@ var BetonVille = (function () {
   }
   /* Un passant à cet endroit du trottoir : habitant, ou membre d'une bande selon le quartier. */
   function creerPassant(st, bx, by, s, x, y) {
-      var R = BetonCore.rnd, kind = 'civ', dist = blockDistrict(bx, by); dist = (DISTRICTS[dist] || {}).genre || dist;
-      if (/^(port|banlieue)$/.test(dist) && R(st) < 0.16 && !(rueM() && rueM().bandes(st, x, y))) kind = 'gang';
+      var R = BetonCore.rnd, kind = 'civ', ba = bande(blockDistrict(bx, by));
+      if (ba && R(st) < 0.16 && !(rueM() && rueM().bandes(st, x, y))) kind = 'gang';
       var ped = makePed(st, kind, x, y, { bx: bx, by: by, s: s });
-      if (kind === 'gang') { ped.col = dist === 'port' ? '#1F8A70' : '#8E2DE2'; ped.gang = dist === 'port' ? 'requins' : 'viperes'; ped.hp = ped.maxhp = 50; ped.spd = 28; }
+      if (ba && kind === 'gang') { ped.col = ba.col; ped.gang = ba.id; ped.hp = ped.maxhp = 50; ped.spd = 28; }
       if (rueM()) rueM().naitre(st, ped);
       return ped;
   }
@@ -864,6 +876,6 @@ var BetonVille = (function () {
     nearPlace: nearPlace, nearCar: nearCar, enterCar: enterCar, exitCar: exitCar, enterProperty: enterProperty, leaveProperty: leaveProperty,
     teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
     carMods: carMods, poserIle: poserIle, tuileIle: tuileIle, relief: relief, vol: vol, solidVol: solidVol, horsMer: horsMer,
-    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, aTerre: aTerre, lacherVehicule: lacherVehicule, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, chooseNext: chooseNext, creerPassant: creerPassant, creerTrafic: creerTrafic
+    setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, aTerre: aTerre, lacherVehicule: lacherVehicule, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, genre: genre, bande: bande, caseVers: caseVers, chooseNext: chooseNext, creerPassant: creerPassant, creerTrafic: creerTrafic
   };
 })();

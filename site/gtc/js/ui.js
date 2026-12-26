@@ -56,17 +56,25 @@ var BetonUI = (function () {
 
   $('btn-continue').onclick = function () {
     var s = Core.load();
-    if (!s) { toast('Sauvegarde illisible : nouvelle partie.', 'bad'); return startGame(Core.newGame()); }
+    if (s) reprendre(s); else illisible();
+  };
+  /* La partie ne s'ouvre plus : elle est mise de côté, puis on propose la copie de secours. Rien n'est écrasé sans accord. */
+  function illisible() {
+    var s = Core.lireSecours(Core.SAVE_KEY, Core.deserialize), cote = Core.mettreDeCote(Core.SAVE_KEY) ? ' Le fichier abîmé est gardé de côté.' : '';
+    if (s) confirmBox('Sauvegarde abîmée', 'Ta dernière partie ne s’ouvre plus. Une copie de secours existe : jour ' + s.day + ', ' + fmt(E.totalMoney(s)) + ', du ' + new Date(s.savedAt || Date.now()).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + '.' + cote, 'Reprendre la copie', function () { reprendre(s); });
+    else confirmBox('Sauvegarde illisible', 'Ta dernière partie ne s’ouvre plus et il n’y a pas de copie de secours.' + cote + ' Commencer une nouvelle partie ?', 'Nouvelle partie', nouvelle);
+  }
+  function reprendre(s) {
     var away = (Date.now() - (s.savedAt || Date.now())) / 1000;
     startGame(s);
     var off = Core.offline(st, away);
     if (off && (off.gain > 0 || off.made > 0)) toast('Pendant ton absence (' + Math.max(1, Math.round(off.seconds / 60)) + ' min) : ' + off.made + ' objets produits, ' + (off.gain >= 0 ? '+' : '') + fmt(off.gain), 'good', 6000);
-  };
+  }
   $('btn-new').onclick = function () {
     if (Core.hasSave()) confirmBox('Nouvelle partie', 'Ta partie solo actuelle sera remplacée. Continuer ?', 'Recommencer', nouvelle);
     else nouvelle();
   };
-  function nouvelle() { startGame(Core.newGame()); act('accueil'); showTuto(); }
+  function nouvelle() { if (Core.hasSave() && !Core.load()) Core.mettreDeCote(Core.SAVE_KEY); startGame(Core.newGame()); act('accueil'); showTuto(); }
   $('btn-sound-t').onclick = toggleSound; $('p-sound').onclick = toggleSound;
   function toggleSound() { OPTS.sound = !OPTS.sound; S.setOn(OPTS.sound); saveOpts(); if (st) st.settings.sound = OPTS.sound; updateSoundLabels(); S.unlock(); S.play('click'); }
   function updateSoundLabels() { var t = 'Son : ' + (OPTS.sound ? 'activé' : 'coupé'); $('btn-sound-t').textContent = t; $('p-sound').textContent = t; }
@@ -88,9 +96,33 @@ var BetonUI = (function () {
     closeAll(); mode = 'title'; st = null; session = SOLO;
     document.body.classList.remove('coop');
     $('hud').hidden = true; $('title').hidden = false; $('title').classList.add('show');
-    refreshTitle();
+    Core.oublierSauve(); refreshTitle();
     S.stopLoops(); S.titre(true);
   }
+  /* Départ demandé par le joueur : jamais sans prévenir si la partie n'a pas pu être enregistrée. */
+  function quitter() {
+    if (st) session.save(); if (!st || !Core.etatSauve().pb) return quitToTitle();
+    confirmBox('Partie non sauvegardée', 'Si tu quittes maintenant, tu perds tout ce que tu as fait ' + depuisSauve() + '.', 'Quitter quand même', quitToTitle); $('dlg').classList.add('top');
+  }
+
+  /* ---------- alerte de sauvegarde ----------
+   * Reste affichée tant que l'enregistrement échoue (essai toutes les 4 s), disparaît toute seule dès qu'il remarche. */
+  var RAISONS = {
+    plein: 'Plus de place pour enregistrer. Libère de l’espace sur l’appareil, puis réessaie. N’efface pas les données de ce site : tes parties y sont.',
+    bloque: 'Le navigateur refuse d’enregistrer (navigation privée, ou données de sites bloquées).',
+    contenu: 'Erreur interne du jeu. Ta sauvegarde précédente est intacte.'
+  };
+  function depuisSauve() { var t = Core.etatSauve().ok, m = Math.floor((Date.now() - t) / 60000); return !t ? 'depuis le début de cette session' : m < 1 ? 'depuis moins d’une minute' : 'depuis ' + m + ' min'; }
+  function alerteSauve() {
+    var e = Core.etatSauve(), b = $('sauve'), la = !!(st && e.pb); if (!la) { b.hidden = true; return; }
+    $('sauve-t').textContent = typo((RAISONS[e.pb] || RAISONS.bloque) + ' Rien n’est enregistré ' + depuisSauve() + ' : ne ferme pas la page.'); b.hidden = false;
+  }
+  Core.surSauve(function (e) { if (e.pb) reduireSauve(false); else if (st) toast('Sauvegarde rétablie.', 'good'); alerteSauve(); });
+  $('sauve-r').onclick = function () { S.play('click'); if (st && !session.save()) { alerteSauve(); toast('Toujours impossible d’enregistrer.', 'bad'); } };
+  function reduireSauve(oui) { $('sauve').classList.toggle('petit', oui); $('sauve-p').textContent = oui ? 'Voir' : 'Réduire'; }
+  $('sauve-p').onclick = function () { S.play('click'); reduireSauve(!$('sauve').classList.contains('petit')); };
+  window.addEventListener('beforeunload', function (e) { if (st) session.save(); if (st && Core.etatSauve().pb) { e.preventDefault(); e.returnValue = ''; } });
+
 
   /* ================= sauvegarde & hub ================= */
   var lastHub = '';
@@ -99,7 +131,7 @@ var BetonUI = (function () {
     var s = (session.kind !== 'solo' ? 'Coop · ' : '') + E.summary(st);
     if (force || s !== lastHub) { lastHub = s; try { if (window.Hub && Hub.progress) Hub.progress('beton', s); } catch (e) { /* hub absent */ } }
   }
-  setInterval(function () { if (st && mode === 'game') { session.save(); hubProgress(); } }, 4000);
+  setInterval(function () { if (st && mode === 'game') { session.save(); alerteSauve(); hubProgress(); } }, 4000);
   document.addEventListener('visibilitychange', function () { if (document.hidden && st) { session.save(); if (mode === 'game' && !anyOverlay() && session.canPause) openPause(); } });
   window.addEventListener('pagehide', function () { if (st) session.save(); });
 
@@ -664,7 +696,7 @@ var BetonUI = (function () {
   $('btn-pause').onclick = function () { S.play('click'); openPause(); };
   $('p-resume').onclick = function () { S.play('click'); closePause(); };
   $('p-phone').onclick = function () { closePause(); openPhone(); };
-  $('p-quit').onclick = function () { quitToTitle(); };
+  $('p-quit').onclick = function () { quitter(); };
 
   var dlgT = 0;
   function openDlg(html, pauses) { dlgT = performance.now(); $('dlg-card').innerHTML = html; $('dlg').hidden = false; dlgPauses = !!pauses; syncPause(); }
@@ -1035,7 +1067,7 @@ var BetonUI = (function () {
     else if (a === 'save') { var ok = session.save(); toast(ok ? 'Partie sauvegardée.' : 'Sauvegarde impossible (stockage plein ou navigation privée).', ok ? 'good' : 'bad'); }
     else if (a === 'reset') { confirmBox('Tout recommencer ?', 'Ta progression solo sera effacée définitivement.', 'Effacer', function () { Core.wipe(); closePhone(); nouvelle(); }); return; }
     else if (a === 'tuto') { st.tuto = { step: 0, done: false, t: 0 }; showTuto(); closePhone(); }
-    else if (a === 'title') { closePhone(); quitToTitle(); return; }
+    else if (a === 'title') { closePhone(); quitter(); return; }
     else if (a === 'research') { r = act('research', { id: arg }); if (!fail(r)) S.play('research'); selNode = arg; }
     else if (a === 'node') selNode = arg;
     else if (a === 'story') { closePhone(); openStory(arg); return; }

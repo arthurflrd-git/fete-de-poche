@@ -17,7 +17,7 @@ var BetonRue = (function () {
   /* Nouvelle région : autre taille de ville, et tout ce qui a été calculé sur l'ancien plan est à refaire. */
   BetonRegions.sur(function () { NB = V.NB; PORTES = LIEUX = LIV = TOITS = null; memoS = { k: -1, l: [] }; });
   /* Ambiance d'un quartier (densité de passants et de voitures) : son nom à Port-Lagune, « genre » dans la fiche d'une autre région. */
-  function genre(d) { var q = V.DISTRICTS[d]; return q && q.genre || d; }
+  var genre = V.genre;
   function rue(st) { var rt = st.rt; return rt.rue || (rt.rue = { rng: (st.seed ^ 0x3C6EF372) | 0, trav: [], pied: [], route: [], sir: [], lent: 0, bT: 0, vu: null, sc: {}, plein: {} }); }
   function R(st) { return Core.rnd(rue(st)); }
   function au(st, L) { return L[floor(R(st) * L.length)]; }
@@ -343,7 +343,7 @@ var BetonRue = (function () {
   var BUREAU = ['#C9D3DE', '#3A4A66', '#8A94A6', '#E3DCCB', '#5A3F52'], VIFS = ['#D7FF3E', '#FF5E3A', '#3DF0FF', '#FF4FA3'], SOIR = ['#B388FF', '#FF3D8B', '#1F1B2E', '#E8B93B', '#2EC4B6', '#C81D4E'];
   /* Choisit un rôle au moment où un passant apparaît. Peut ajouter des amis autour de lui. */
   function naitre(st, p) {
-    var ru = rue(st), h = heure(st), D = V.blockDistrict(p.bx, p.by), x = R(st), mouille = pleut(st), k;
+    var ru = rue(st), h = heure(st), D = genre(V.blockDistrict(p.bx, p.by)), x = R(st), mouille = pleut(st), k;
     p.lat = R(st) * 8 - 4; p.para = p.id % 5 < 3; if (p.kind !== 'civ') return;
     if (h >= 7 && h < 9.5 && D !== 'villas') { p.col = au(st, BUREAU); p.spd += 16; } else if (h >= 20 || h < 4) p.col = au(st, SOIR);
     if (mouille) return;
@@ -380,7 +380,7 @@ var BetonRue = (function () {
   /* Au coin de la rue : traverser tout droit ? */
   function coin(st, p, a) {
     var dx = round(cos(a)), dy = round(sin(a)), bx = p.bx + dx, by = p.by + dy; if (bx < 0 || by < 0 || bx >= NB || by >= NB) return false;
-    if (p.kind === 'gang') { var qg = genre(V.blockDistrict(bx, by)); if (qg !== 'port' && qg !== 'banlieue' || R(st) > 0.42) return false; } // les bandes restent sur leur territoire
+    if (p.kind === 'gang') { if (!V.bande(V.blockDistrict(bx, by)) || R(st) > 0.42) return false; } // les bandes restent sur leur territoire
     var pr = 0.42, et, eq, da = V.distAll(st, p.x, p.y); if (p.kind === 'civ' && rue(st).videP && da > 150 && da < 1300) { var tq = V.ringPos(p.bx, p.by, round(p.s / COTE) * COTE + p.dir * 150); et = ecartVue(st, p.x + dx * 170, p.y + dy * 170); eq = ecartVue(st, tq.x, tq.y); pr = et < eq ? 0.9 : 0.1; if (min(et, eq) > da + 250 && R(st) < 0.7) { p.dir = -p.dir; return false; } } // le quartier du joueur attire
     if (p.kind === 'civ' && R(st) > pr) return false;
     var c = round(p.s / COTE) * COTE, q = V.ringPos(p.bx, p.by, c + (p.dir > 0 ? -0.01 : 0.01)), mx = q.x + dx * 48, my = q.y + dy * 48, i = round((mx / T - 1) / P), j = round((my / T - 1) / P), ex = mx - V.nodeXY(i), ey = my - V.nodeXY(j), b = abs(ex) > abs(ey) ? (ex > 0 ? 0 : 2) : ey > 0 ? 1 : 3;

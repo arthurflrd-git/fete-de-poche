@@ -47,11 +47,18 @@
     if ($('cp-resume')) $('cp-resume').onclick = function () {
       if (!setName()) return;
       var st = C.loadWorld();
-      if (!st) { UI.toast('Sauvegarde coop illisible.', 'bad'); return; }
+      if (!st) { // partie abîmée : mise de côté, puis copie de secours si elle existe
+        var cote = Core.mettreDeCote(C.COOP_KEY) ? ' Le fichier abîmé est gardé de côté.' : ''; st = Core.lireSecours(C.COOP_KEY, C.deserializeWorld);
+        if (!st) { UI.toast('Partie coop illisible, sans copie de secours.' + cote, 'bad', 7000); return; }
+        UI.confirmBox('Partie coop abîmée', 'Elle ne s’ouvre plus. Une copie de secours existe : jour ' + st.day + ', ' + ago(st.savedAt) + '.' + cote, 'Reprendre la copie', function () { reprendre(st); }); return;
+      }
+      reprendre(st);
+    };
+    function reprendre(st) {
       if (st.coop.host !== me.id) { me.id = st.coop.host; C.saveMe(me); } // même appareil, ancien identifiant
       var r = st.coop.players[st.coop.host]; r.name = me.name;
       hostStart(st);
-    };
+    }
     var cf = $('cp-code');
     cf.oninput = function () { var v = Net.normalize(cf.value); if (cf.value !== v) cf.value = v; };
     cf.onkeydown = function (e) { if (e.key === 'Enter') $('cp-join').onclick(); };

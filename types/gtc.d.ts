@@ -11,6 +11,7 @@ interface FicheRegion {
   id: string; n: string; NB: number; W?: number;
   quartiers: { [id: string]: Quartier }; ordre: string[]; lieux?: Lieu[];
   quartier(bx: number, by: number): string; bassin?(bx: number, by: number): boolean; construire(f: FicheRegion): any;
+  epoque?: { an: number; style: string };
   systemes?: { [nom: string]: boolean }; parties3d?: string[]; etiquettes?: [string, number, number][]; flux?: Flux; etapes?: number;
 }
 interface BoutDeLien { region: string; x: number; y: number; a?: number }
@@ -67,6 +68,8 @@ interface Rue {
   guest?: any; myCol?: string; personal?: any; anchors?: Point[];
 }
 interface Commandes { mx?: number; my?: number; run?: boolean; enter?: boolean; attack?: boolean; attackPressed?: boolean; weapon?: string | null; esquive?: boolean; [autre: string]: any }
+/** pb : '' (tout va bien), 'plein', 'bloque' ou 'contenu' ; ok : heure de la dernière écriture réussie (0 : aucune). */
+interface EtatSauvegarde { pb: string; cle: string; ok: number }
 interface Stockage { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
 /* ================= missions ================= */

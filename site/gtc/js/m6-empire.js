@@ -266,7 +266,7 @@ var BetonEmpire = (function () {
   function laneNear(st, x, y, dmin, dmax) {
     var NB = V.NB;
     for (var k = 0; k < 40; k++) {
-      var i = Math.floor(R(st) * (NB + 1)), j = Math.floor(R(st) * (NB + 1)), d = Math.floor(R(st) * 4), ti = i + DV[d][0], tj = j + DV[d][1];
+      var i = V.caseVers(st, NB + 1, x, dmax), j = V.caseVers(st, NB + 1, y, dmax), d = Math.floor(R(st) * 4), ti = i + DV[d][0], tj = j + DV[d][1];
       if (ti < 0 || tj < 0 || ti > NB || tj > NB) continue;
       var a = V.lanePt(i, j, d), b = V.lanePt(ti, tj, d), f = 0.3 + R(st) * 0.4, px = a.x + (b.x - a.x) * f, py = a.y + (b.y - a.y) * f, dd = Math.hypot(px - x, py - y);
       if (dd >= dmin && dd <= dmax) return { x: px, y: py, a: Math.atan2(DV[d][1], DV[d][0]), nav: { i: ti, j: tj, d: d, next: -1 } };
@@ -660,7 +660,7 @@ var BetonEmpire = (function () {
   function ringPoint(st, x, y, dmin, dmax) {
     var /** @type {any} */ b = null, be = 1e9, e;
     for (var k = 0; k < 60; k++) {
-      var bx = Math.floor(R(st) * V.NB), by = Math.floor(R(st) * V.NB);
+      var bx = V.caseVers(st, V.NB, x, dmax), by = V.caseVers(st, V.NB, y, dmax);
       if (V.bassin(bx, by)) continue;
       var p = V.ringPos(bx, by, R(st) * 44 * T), d = Math.hypot(p.x - x, p.y - y);
       if (d >= dmin && d <= dmax) return p; e = d < dmin ? dmin - d : d - dmax; if (e < be) { be = e; b = p; }

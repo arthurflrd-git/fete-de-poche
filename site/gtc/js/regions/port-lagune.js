@@ -8,8 +8,8 @@
 
   var DISTRICTS = {
     centre: { n: 'Centre-ville', i: 0, ground: '#3A3350', mini: '#6B5B95' },
-    port: { n: 'Le Port', i: 1, ground: '#3D4148', mini: '#3D7EA6' },
-    banlieue: { n: 'Les Mouettes (banlieue)', i: 2, ground: '#4E8A4A', mini: '#7FB069' },
+    port: { n: 'Le Port', i: 1, ground: '#3D4148', mini: '#3D7EA6', bande: { id: 'requins', col: '#1F8A70' } },
+    banlieue: { n: 'Les Mouettes (banlieue)', i: 2, ground: '#4E8A4A', mini: '#7FB069', bande: { id: 'viperes', col: '#8E2DE2' } },
     villas: { n: 'Colline des Villas', i: 3, ground: '#5FA052', mini: '#B8E0A0' },
     industrie: { n: 'Zone industrielle', i: 4, ground: '#4A4540', mini: '#C49A5B' }
   };
@@ -204,7 +204,7 @@
   }
 
   BetonRegions.ajouter({
-    id: 'port-lagune', n: 'Port-Lagune', NB: NB, quartiers: DISTRICTS, ordre: DLIST, lieux: PLACES, quartier: blockDistrict,
+    id: 'port-lagune', n: 'Port-Lagune', epoque: { an: 2026, style: 'actuel' }, NB: NB, quartiers: DISTRICTS, ordre: DLIST, lieux: PLACES, quartier: blockDistrict,
     bassin: function (bx, by) { return bx === 7 && by >= 6 || bx === 6 && by === 7; }, // port de plaisance
     construire: build,
     /* Contenu propre à la ville, en sommeil quand le joueur est ailleurs. */

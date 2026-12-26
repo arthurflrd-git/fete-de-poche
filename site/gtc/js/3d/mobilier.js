@@ -442,19 +442,19 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
     var bx, by, c, i, s, it, q; placerLieux();
     // lampadaires de la ville, repoussés au bord du trottoir
     ville.lamps.forEach(function (l) {
-      var tx = Math.floor(l.x / T), ty = Math.floor(l.y / T), b = Math.floor(tx / P), d = Math.floor(ty / P), ix = tx - b * P - 2, iy = ty - d * P - 2, gx = ix < 6, gy = iy < 6, coin = (ix === 0 || ix === 11) && (iy === 0 || iy === 11), dist = V.districtAt(l.x, l.y), style = dist === 'villas' || dist === 'banlieue' || (b === 3 && d === 3) ? 'lampB' : 'lampA', q2;
+      var tx = Math.floor(l.x / T), ty = Math.floor(l.y / T), b = Math.floor(tx / P), d = Math.floor(ty / P), ix = tx - b * P - 2, iy = ty - d * P - 2, gx = ix < 6, gy = iy < 6, coin = (ix === 0 || ix === 11) && (iy === 0 || iy === 11), dist = V.genre(V.districtAt(l.x, l.y)), style = dist === 'villas' || dist === 'banlieue' || (b === 3 && d === 3) ? 'lampB' : 'lampA', q2;
       if (coin) lampadaire(style, (b * P + 2) * T + (gx ? 8 : LG - 8), (d * P + 2) * T + (gy ? 8 : LG - 8), Math.atan2(gy ? -1 : 1, gx ? -1 : 1));
       else { c = iy === 0 ? 0 : iy === 11 ? 2 : ix === 0 ? 3 : 1; s = c % 2 ? iy * T + 16 : ix * T + 16; q2 = pt(b, d, c, s, 5); bloc(b, d).p[c].push([s, 9, 0]); lampadaire(style, q2.x, q2.y, q2.a); }
     });
     // les rues verticales n'ont de lampes qu'aux angles : une de plus au milieu de chaque côté
-    for (by = 0; by < NB; by++) for (bx = 0; bx < NB; bx++) for (c = 1; c < 4; c += 2) { q = pt(bx, by, c, 192, 5); if (presDe(ville.places, q.x, q.y, 40) || presDe(ville.parking, q.x, q.y, 40)) continue; bloc(bx, by).p[c].push([192, 9, 0]); lampadaire(/villas|banlieue/.test(V.districtAt(q.x - Math.cos(q.a) * 90, q.y)) || (bx === 3 && by === 3) ? 'lampB' : 'lampA', q.x, q.y, q.a); }
+    for (by = 0; by < NB; by++) for (bx = 0; bx < NB; bx++) for (c = 1; c < 4; c += 2) { q = pt(bx, by, c, 192, 5); if (presDe(ville.places, q.x, q.y, 40) || presDe(ville.parking, q.x, q.y, 40)) continue; bloc(bx, by).p[c].push([192, 9, 0]); lampadaire(/villas|banlieue/.test(V.genre(V.districtAt(q.x - Math.cos(q.a) * 90, q.y))) || (bx === 3 && by === 3) ? 'lampB' : 'lampA', q.x, q.y, q.a); }
     for (by = 0; by < NB; by++) for (bx = 0; bx < NB; bx++) for (c = 0; c < 4; c++) {
-      var D = V.districtAt((bx * P + 7) * T, (by * P + 7) * T), route = c === 3 ? bx : c === 1 ? bx + 1 : c === 0 ? by : by + 1, avenue = route === 4, mer = route === 0 || route === 8, parc = bx === 3 && by === 3, bassin = tuile((bx * P + 7) * T, (by * P + 7) * T) === V.WATER;
+      var D = V.genre(V.districtAt((bx * P + 7) * T, (by * P + 7) * T)), route = c === 3 ? bx : c === 1 ? bx + 1 : c === 0 ? by : by + 1, avenue = route === NB / 2, mer = route === 0 || route === NB, parc = bx === 3 && by === 3, bassin = tuile((bx * P + 7) * T, (by * P + 7) * T) === V.WATER;
       // feu (carrefour à quatre branches) ou panneau (carrefour en T), à droite de la voie d'approche
       var ni = c === 0 || c === 1 ? bx + 1 : bx, nj = c === 1 || c === 2 ? by + 1 : by, sf = c < 2 ? LG - 27 : 27, af = [PI, -PI / 2, 0, PI / 2][c];
       q = pt(bx, by, c, sf, 4.5); bloc(bx, by).p[c].push([sf, 10, 0]);
-      if (ni > 0 && nj > 0 && ni < 8 && nj < 8) { it = mettre('feu', q.x, q.y, SOL, af, 1, [(c % 2 ? nj % 8 : (ni + 3) % 8) / 8, 0, 0]); var gz = [-Math.sin(af), Math.cos(af)]; renversable(it, 2, 58, 'mat', [mettreHalo(q.x + gz[0] * 21 + Math.cos(af) * 3, q.y + gz[1] * 21 + Math.sin(af) * 3, SOL + 54, 17, BLANC, c % 2 ? 11 : 10)]); ombrePose(q.x, q.y, 0, 8, 8, 0.7); }
-      else if (!(route === 0 || route === 8) || (ni % 8 === 0 && nj % 8 === 0)) { it = mettre('panneau', q.x, q.y, SOL, af, 1, [(ni % 8 === 0 && nj % 8 === 0 ? 7 : 0) / 8, 0, 0]); renversable(it, 1.5, 30, 'mat'); }
+      if (ni > 0 && nj > 0 && ni < NB && nj < NB) { it = mettre('feu', q.x, q.y, SOL, af, 1, [(c % 2 ? nj % 8 : (ni + 3) % 8) / 8, 0, 0]); var gz = [-Math.sin(af), Math.cos(af)]; renversable(it, 2, 58, 'mat', [mettreHalo(q.x + gz[0] * 21 + Math.cos(af) * 3, q.y + gz[1] * 21 + Math.sin(af) * 3, SOL + 54, 17, BLANC, c % 2 ? 11 : 10)]); ombrePose(q.x, q.y, 0, 8, 8, 0.7); }
+      else if (!mer || (ni % NB === 0 && nj % NB === 0)) { it = mettre('panneau', q.x, q.y, SOL, af, 1, [(ni % NB === 0 && nj % NB === 0 ? 7 : 0) / 8, 0, 0]); renversable(it, 1.5, 30, 'mat'); }
       // grands alignements
       var palm = avenue || (mer && (D !== 'industrie' || c % 2)), pas = palm ? (c % 2 ? [66, 134, 250, 318] : [72, 134, 232, 308]) : c % 2 ? [60, 108, 160, 224, 276, 326] : [70, 123, 229, 282, 326];
       pas.forEach(function (s0, k) {
@@ -486,7 +486,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
       if (p.type !== 'pizzeria') for (k = 0; k < 2; k++) bacFleuri(b, d, c2, s0 + (k ? 78 : -78));
     });
     ville.trees.forEach(function (t, i) {
-      var x = t.x, y = t.y, D2 = V.districtAt(x, y), dx = x - ROUE.x, dy = y - ROUE.y, n = (dx + dy) / Math.SQRT2; if (Math.abs(n) < 40 && Math.abs(dx - dy) / Math.SQRT2 < 130) { var po = (n < 0 ? -40 - n : 40 - n) / Math.SQRT2; x += po; y += po; }
+      var x = t.x, y = t.y, D2 = V.genre(V.districtAt(x, y)), dx = x - ROUE.x, dy = y - ROUE.y, n = (dx + dy) / Math.SQRT2; if (Math.abs(n) < 40 && Math.abs(dx - dy) / Math.SQRT2 < 130) { var po = (n < 0 ? -40 - n : 40 - n) / Math.SQRT2; x += po; y += po; }
       if (D2 === 'banlieue') { var X0 = (Math.floor(x / T / P) * P + 3) * T, Y0 = (Math.floor(y / T / P) * P + 3) * T, u = x - X0, w = y - Y0; if (u > 126 && u < 194) { u = i % 2 || w < 128 ? 183 : 137; if (w > 143 && w < 177) w = w < 160 ? 137 : 183; } x = X0 + u; y = Y0 + w; }
       if (!libre(x, y) || Math.hypot(x - (3 * P + 11.2) * T, y - (3 * P + 11.2) * T) < 62 || presDe(ville.places, x, y, 78)) return; arbre(D2 === 'villas' ? (i % 3 === 0 ? 'arbreB' : 'pin') : i % 4 === 1 ? 'arbreB' : 'arbreA', x, y, t.r / 19 * (D2 === 'villas' ? 0.95 : 1));
     });
@@ -500,7 +500,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
   }
   function interieurs() {
     for (var by = 0; by < NB; by++) for (var bx = 0; bx < NB; bx++) {
-      var X = (bx * P + 3) * T, Y = (by * P + 3) * T, D = V.districtAt(X + 9, Y + 9), i, k, x, y, L = 10 * T;
+      var X = (bx * P + 3) * T, Y = (by * P + 3) * T, D = V.genre(V.districtAt(X + 9, Y + 9)), i, k, x, y, L = 10 * T;
       if (bx === 3 && by === 3) { parc(X, Y); continue; }
       if (tuile(X + 160, Y + 160) === V.WATER && D === 'port') continue;
       if (D === 'banlieue') { // pavillons d'angle : haies au pied des murs, massifs dans la croix de pelouse
@@ -645,7 +645,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
     for (i = 0; i < NPI; i++) { pigeons.push({ b: -1, x: 0, y: 0, h: 0, a: 0, vx: 0, vy: 0, vh: 0, e: 0, p: alea() * 6.28, t: 0 }); c = choix([lin('#767c8a'), lin('#5d626e'), lin('#8d8a90'), lin('#a0785e')]); iOiseau.instanceColor.setXYZ(NMO + i, c[0], c[1], c[2]); }
     // lieux à pigeons : parc, places et trottoirs larges
     var pc = (3 * P + 8) * T; [[36, 74], [-38, -20], [92, -4], [-86, 6], [6, 120], [-10, -118]].forEach(function (q) { bandes.push({ x: pc + q[0], y: pc + q[1], n: 8 }); });
-    for (i = 0; i < 90; i++) { var bx = Math.floor(alea() * NB), by = Math.floor(alea() * NB), D = V.districtAt((bx * P + 7) * T, (by * P + 7) * T); if (D === 'industrie') continue; var q = pt(bx, by, Math.floor(alea() * 4), entre(60, 320), 20); if (!presDe(bandes, q.x, q.y, 260)) bandes.push({ x: q.x, y: q.y, n: 6 }); }
+    for (i = 0; i < 90; i++) { var bx = Math.floor(alea() * NB), by = Math.floor(alea() * NB), D = V.genre(V.districtAt((bx * P + 7) * T, (by * P + 7) * T)); if (D === 'industrie') continue; var q = pt(bx, by, Math.floor(alea() * 4), entre(60, 320), 20); if (!presDe(bandes, q.x, q.y, 260)) bandes.push({ x: q.x, y: q.y, n: 6 }); }
     bandes.forEach(function (b) { b.qui = -1; b.repos = 0; });
   })();
   var RIVES = []; (function () { for (var i = 0; i < 9; i++) { var s = (i * P + 7) * T; if (i < 8) RIVES.push([-70, s], [TAILLE + 70, s], [s, -70], [s, TAILLE + 70]); } ville.decos.forEach(function (d) { if (d.k === 'boat') RIVES.push([d.x, d.y]); if (d.k === 'phare') RIVES.push([d.x, d.y], [d.x - 90, d.y - 40]); }); })();
@@ -790,7 +790,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
   var POILS = [lin('#8a5a30'), lin('#2c2622'), lin('#c9a878'), lin('#a89c90'), lin('#7a3f22'), lin('#d0c4b0')], PELAGES = [lin('#b8682a'), lin('#26242a'), lin('#8c8a90'), lin('#cfc4b4'), lin('#6e5a48')], PARA = [lin('#a8242e'), lin('#1f3f7a'), lin('#20222a'), lin('#c98a1e'), lin('#2f7a56'), lin('#7a3a8a')], CABAS = [lin('#2f7a56'), lin('#b8743a'), lin('#a8324a')];
   var chiens = {}, chats = [], errants = [], sceneT = 0, scenes = [], chatToit = null, tick = 0, etalK = 0, etalM = null, etalT = [0, 0, 0, 0, 0, 0], etalV = -1;
   (function () { // chats de gouttière au pied des façades, deux chiens libres dans le parc
-    for (var i = 0; i < 240 && chats.length < 34; i++) { var bx = Math.floor(alea() * NB), by = Math.floor(alea() * NB), c = Math.floor(alea() * 4), s = entre(40, 340), D = V.districtAt((bx * P + 7) * T, (by * P + 7) * T); if (D === 'villas' && alea() < 0.6 || bx === 3 && by === 3 || tuile((bx * P + 7) * T, (by * P + 7) * T) === V.WATER || !reserver(bx, by, c, s, 4, 1)) continue; var q = pt(bx, by, c, s, 28); chats.push({ x: q.x, y: q.y, bx: bx, by: by, c: c, s: s, s0: s, a: q.a, a0: q.a, col: PELAGES[chats.length % 5], t: entre(2, 9), v: 0, ph: 0, dir: 1 }); }
+    for (var i = 0; i < 240 && chats.length < 34; i++) { var bx = Math.floor(alea() * NB), by = Math.floor(alea() * NB), c = Math.floor(alea() * 4), s = entre(40, 340), D = V.genre(V.districtAt((bx * P + 7) * T, (by * P + 7) * T)); if (D === 'villas' && alea() < 0.6 || bx === 3 && by === 3 || tuile((bx * P + 7) * T, (by * P + 7) * T) === V.WATER || !reserver(bx, by, c, s, 4, 1)) continue; var q = pt(bx, by, c, s, 28); chats.push({ x: q.x, y: q.y, bx: bx, by: by, c: c, s: s, s0: s, a: q.a, a0: q.a, col: PELAGES[chats.length % 5], t: entre(2, 9), v: 0, ph: 0, dir: 1 }); }
     var pc = (3 * P + 8) * T; for (i = 0; i < 2; i++) errants.push({ x: pc + 60, y: pc + (i ? 90 : -80), tx: pc + 60, ty: pc, a: 0, t: 2 + i * 3, v: 0, ph: 0, col: POILS[i * 3], cx: pc, cy: pc });
   })();
   function approche(o, cap, k) { o.a += V.angDiff(cap, o.a) * Math.min(1, k); }

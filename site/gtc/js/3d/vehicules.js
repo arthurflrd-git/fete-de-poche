@@ -31,7 +31,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     PHARE = mat(0xbfc6cc, 0, 0.5, 0.12, 1), FEU = mat(0x6e0a10, 0, 0.2, 0.18, 2), RECUL = mat(0xaab0b4, 0, 0.3, 0.2, 3), GYR = mat(0xc0101e, 0, 0.1, 0.15, 4), GYB = mat(0x1238c4, 0, 0.1, 0.15, 5), ORANGE = mat(0x9a4a08, 0, 0.2, 0.2, 6), LUEUR = mat(0xd8cdb4, 0, 0, 0.5, 7), ETRIER = mat(0xb01818, 0, 0.2, 0.4);
 
   /* ================= atlas ================= */
-  var TA = 2048, ech = ctx.q.niveau >= 1 ? 1 : 0.5, cva = document.createElement('canvas'); cva.width = cva.height = TA * ech;
+  var TA = 2048, ech = ctx.q.niveau >= 1 && !ctx.leger ? 1 : 0.5, cva = document.createElement('canvas'); cva.width = cva.height = TA * ech;
   var g = cva.getContext('2d'), VIDE = [0.9995, 0.0005];
   var BLOCS = ['citadine', 'berline', 'van', 'muscle', 'sport', 'luxe', 'police', 'gang', 'camion', 'swat', 'bateau', 'yacht'];
   var CEL = { // cellules diverses [x, y, l, h] en pixels d'atlas

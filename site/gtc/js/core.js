@@ -227,6 +227,48 @@ var BetonCore = (function () {
   /** @param {Partie} st */
   function skipTutorial(st) { st.tuto.done = true; st.waypoint = null; emit(st, 'tuto', { step: -1 }); }
 
+  /* ---------- écriture sûre (partie solo, monde coop, fiche de joueur) ----------
+   * Chaque écriture est relue. Un échec est retenu par clé et annoncé à l'écran (surSauve, voir ui.js) ; la version précédente reste en place.
+   * <clé>.secours : la dernière partie qui s'est bien ouverte ; elle cède sa place si le stockage est plein.
+   * <clé>.illisible : une partie qui ne s'ouvre plus, mise de côté avant d'être remplacée. */
+  var SECOURS = '.secours', COTE = '.illisible';
+  /** @type {{ pb: Object<string, string>, ok: number, f: Array<(e: EtatSauvegarde) => void> }} */
+  var sauve = { pb: {}, ok: 0, f: [] };
+  function plein(e) { return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014); }
+  /** @param {string} cle @param {() => string} faire @param {Stockage=} storage @returns {boolean} */
+  function ecrire(cle, faire, storage) {
+    var pb = 'contenu', t, s, sec;
+    try {
+      t = faire(); pb = 'bloque'; s = storage || localStorage;
+      try { s.setItem(cle, t); } catch (e) {
+        sec = plein(e) ? s.getItem(cle + SECOURS) : null; if (sec == null) throw e; s.removeItem(cle + SECOURS); // la partie en cours passe avant sa copie
+        try { s.setItem(cle, t); } catch (e2) { try { s.setItem(cle + SECOURS, sec); } catch (e3) { /* plus de place du tout */ } throw e2; }
+      }
+      if (s.getItem(cle) === t) pb = '';
+    } catch (e) { if (plein(e)) pb = 'plein'; }
+    if (!storage) noter(cle, pb); return !pb;
+  }
+  /** @param {string} cle @param {string} pb */
+  function noter(cle, pb) {
+    var avant = etatSauve().pb, e; if (pb) sauve.pb[cle] = pb; else { delete sauve.pb[cle]; sauve.ok = Date.now(); }
+    e = etatSauve(); if (e.pb !== avant) sauve.f.forEach(function (f) { f(e); });
+  }
+  /** @returns {EtatSauvegarde} */
+  function etatSauve() { for (var k in sauve.pb) return { pb: sauve.pb[k], cle: k, ok: sauve.ok }; return { pb: '', cle: '', ok: sauve.ok }; }
+  function oublierSauve() { var a = etatSauve().pb; sauve.pb = {}; sauve.ok = 0; if (a) sauve.f.forEach(function (f) { f(etatSauve()); }); }
+  /** @param {(e: EtatSauvegarde) => void} f */
+  function surSauve(f) { sauve.f.push(f); }
+  /** @param {string} cle @param {(s: string) => any} ouvrir @param {Stockage=} storage */
+  function lire(cle, ouvrir, storage) {
+    var o, s; try { s = (storage || localStorage).getItem(cle); o = s ? ouvrir(s) : null; } catch (e) { return null; }
+    if (o && s) try { (storage || localStorage).setItem(cle + SECOURS, s); } catch (e) { /* pas de place : partie ouverte quand même */ }
+    return o;
+  }
+  /** @param {string} cle @param {(s: string) => any} ouvrir @param {Stockage=} storage */
+  function lireSecours(cle, ouvrir, storage) { try { var s = (storage || localStorage).getItem(cle + SECOURS); return s ? ouvrir(s) : null; } catch (e) { return null; } }
+  /** @param {string} cle @param {Stockage=} storage */
+  function mettreDeCote(cle, storage) { try { var s = storage || localStorage, t = s.getItem(cle); if (!t) return false; s.setItem(cle + COTE, t); return s.getItem(cle + COTE) === t; } catch (e) { return false; } }
+
   /* ---------- sauvegarde ---------- */
   /** @param {Partie} st */
   function serialize(st) {
@@ -268,14 +310,11 @@ var BetonCore = (function () {
   /* Anciennes sauvegardes : munitions des nouvelles armes. */
   function munitions(p) { p.ammo = p.ammo || {}; ['pistolet', 'smg', 'confettis', 'ventouses'].forEach(function (k) { if (!(p.ammo[k] >= 0)) p.ammo[k] = 0; }); return p; }
   /** @param {Partie} st @param {Stockage=} storage */
-  function save(st, storage) {
-    try { (storage || localStorage).setItem(SAVE_KEY, serialize(st)); return true; } catch (e) { return false; }
-  }
-  function load(storage) {
-    try { var s = (storage || localStorage).getItem(SAVE_KEY); return s ? deserialize(s) : null; } catch (e) { return null; }
-  }
+  function save(st, storage) { return ecrire(SAVE_KEY, function () { return serialize(st); }, storage); }
+  /** @param {Stockage=} storage */
+  function load(storage) { return lire(SAVE_KEY, deserialize, storage); }
   function hasSave(storage) { try { return !!(storage || localStorage).getItem(SAVE_KEY); } catch (e) { return false; } }
-  function wipe(storage) { try { (storage || localStorage).removeItem(SAVE_KEY); } catch (e) { /* stockage indisponible */ } }
+  function wipe(storage) { ['', SECOURS, COTE].forEach(function (q) { try { (storage || localStorage).removeItem(SAVE_KEY + q); } catch (e) { /* stockage indisponible */ } }); }
 
   /* Production pendant l'absence (page fermée) : simulation grossière plafonnée à 15 min. */
   /** @param {Partie} st */
@@ -309,6 +348,7 @@ var BetonCore = (function () {
     rnd: R, rint: rint, pick: pick, makeRng: makeRng, fmt: fmt,
     newGame: newGame, step: step, stepMe: stepMe, stepWorld: stepWorld, applyAction: applyAction, stepFactories: stepFactories, emit: emit, drain: drain, ensureRuntime: ensureRuntime,
     munitions: munitions, reparer: reparer, serialize: serialize, deserialize: deserialize, save: save, load: load, hasSave: hasSave, wipe: wipe,
+    ecrire: ecrire, lire: lire, lireSecours: lireSecours, mettreDeCote: mettreDeCote, etatSauve: etatSauve, surSauve: surSauve, oublierSauve: oublierSauve,
     offline: offline, startLoop: startLoop, skipTutorial: skipTutorial, tutoSet: tutoSet
   };
 })();
