@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Régions de Grand Thune City dans Chrome : chargement, libération et retour, avec la région de banc d'essai (tests/aides/region-essai.js). Environ 1 min.
- *   node tests/gtc-regions.e2e.js [cycles|bouton|sauvegarde|telephone|coop|vue2d|coupure]   (sans nom : tout, en parallèle)
+ *   node tests/gtc-regions.e2e.js [cycles|bouton|sauvegarde|telephone|coop|vue2d|coupure]   (sans nom : tout, trois à la fois)
  *   --photos <dossier> : garde les images avant, ailleurs, après */
 'use strict';
 const assert = require('assert'), path = require('path'), fs = require('fs'), N = require('../tools/navigateur.js');
@@ -116,11 +116,12 @@ async function coupure(br, u) {
     await p.waitForFunction((c) => T.coupe === c && !GTC3D.is3D(), { timeout: 20000 }, cas); await p.waitForFunction(() => !document.getElementById('trajet').classList.contains('la'), { timeout: 10000 }); const t = await p.evaluate(() => T.s().t); await p.waitForFunction((t) => T.s().t > t + 0.3, { timeout: 10000 }, t); // la partie continue
     await p.evaluate((cas) => { if (cas === '2d') GTC3D.reglerVue('3d'); else T.x.restoreContext(); }, cas); await p.waitForFunction(() => GTC3D.is3D() && T.fini(), { timeout: 60000 });
   }
-  const de = await p.evaluate(() => { T.aller('te_train'); return T.s().region; }); await N.wait(400); await p.keyboard.press('KeyE'); for (let i = 0; i < 5; i++) { await N.wait(120); await p.keyboard.press('KeyE'); } await p.waitForFunction(() => T.fini(), { timeout: 60000 }); await N.wait(300);
-  assert.notStrictEqual(await p.evaluate(() => T.s().region), de, 'un seul voyage malgré plusieurs appuis'); assert.deepStrictEqual(p.erreurs.filter((e) => !/Context Lost|Context Restored/i.test(e)), []); return '3D coupée pendant le chargement, appuis répétés : rien ne se bloque';
+  const de = await p.evaluate(() => { T.n = 0; BetonRegions.sur(() => { T.n++; }); T.aller('te_train'); return T.s().region; }); await N.wait(400); await p.keyboard.press('KeyE'); for (let i = 0; i < 5; i++) { await N.wait(120); await p.keyboard.press('KeyE'); } await p.waitForFunction(() => T.fini(), { timeout: 60000 }); await N.wait(300);
+  assert.strictEqual(await p.evaluate(() => T.n), 1, 'un seul voyage malgré plusieurs appuis'); assert.notStrictEqual(await p.evaluate(() => T.s().region), de); assert.deepStrictEqual(p.erreurs.filter((e) => !/Context Lost|Context Restored/i.test(e)), []); return '3D coupée pendant le chargement, appuis répétés : rien ne se bloque';
 }
 (async () => {
   const s = await N.serve(), TOUT = { cycles, bouton, sauvegarde, telephone, vue2d, coop, coupure }, choix = Object.keys(TOUT).filter((k) => process.argv.includes(k)); let ko = 0;
-  await Promise.all((choix.length ? choix : Object.keys(TOUT)).map(async (k) => { const b = await N.launch(); try { console.log('  ok  ' + await TOUT[k](b, s.url)); } catch (e) { ko++; console.log('  ÉCHEC ' + k + ' : ' + (e.stack || e).toString().slice(0, 900)); } await b.close(); }));
+  const file = choix.length ? choix : Object.keys(TOUT), un = async (k) => { const b = await N.launch(); try { console.log('  ok  ' + await TOUT[k](b, s.url)); } catch (e) { ko++; console.log('  ÉCHEC ' + k + ' : ' + (e.stack || e).toString().slice(0, 900)); } await b.close(); };
+  await Promise.all([0, 1, 2].map(async () => { while (file.length) await un(file.shift()); })); // trois Chrome à la fois : au-delà, un PC modeste sature et les délais ne veulent plus rien dire
   s.close(); process.exit(ko ? 1 : 0);
 })();
