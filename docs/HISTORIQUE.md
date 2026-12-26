@@ -1,10 +1,10 @@
 # Historique
 
-## Grand Thune City en 3D (branche `gtc-3d`, pas encore publiée)
+## 26 décembre 2026 : Grand Thune City en 3D
 
 - **Vraie 3D** : ville, véhicules et habitants originaux, caméra derrière le personnage. L'ancienne vue de dessus reste dans les options et sert de secours sans WebGL.
 - **Commandes** : souris pour regarder, clic droit pour viser, V pour la caméra, Ctrl, X ou double Sprint pour rouler ; au doigt, glisser pour regarder.
-- **Contenu** : actes IV et V (27 missions en tout, 2 fins), 8 rencontres de rue, 5 activités, 2 armes, 34 succès. Le pourcentage de progression des anciennes parties baisse, car il y a plus à faire.
+- **Contenu** : actes IV et V (30 missions en tout avec l'île, 2 fins), 8 rencontres de rue, 5 activités, 2 armes, 34 succès. Le pourcentage de progression des anciennes parties baisse, car il y a plus à faire.
 - **Son** : 6 radios, moteurs par véhicule, volumes réglables. Radio Mouette passe du reggae à l'électro-latine ; Béton 8-Bit devient Béton Brut (hip-hop).
 - **Île Bigorne** : village, plage, piste et observatoire ; deux engins volants, parachute, 12 tremplins, 3 activités et 3 missions.
 - **Rue** : feux et priorités respectés par le trafic, passants à toute heure, marché, concert, livreurs, chiens et chats.
