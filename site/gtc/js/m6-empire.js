@@ -404,10 +404,11 @@ var BetonEmpire = (function () {
   }
   /* Véhicule de la mission à portée : on y passe directement, même depuis sa propre voiture. */
   function carMission(st) {
-    var a = st.story.active, s = a && a.mcar && stepsOf(SM[a.id], a)[a.i], c, p, mc; if (!s || !(s.k === 'car' || /^Remonte/.test(a.sub || ''))) return null;
-    c = findCar(st, a.mcar); mc = st.player.car && st.rt.playerCar; if (!c || c.drv || c.hp <= 0 || c === mc) return null;
+    var a = st.story.active, s = a && a.mcar && stepsOf(SM[a.id], a)[a.i], c, p, mc, w = st.waypoint; if (s && (s.k === 'car' || /^Remonte/.test(a.sub || ''))) c = findCar(st, a.mcar);
+    else if (w) c = st.rt.cars.filter(function (q) { return q.spot && (V.CARS[q.type] || {}).vol && Math.hypot(q.x - w.x, q.y - w.y) < 60; })[0]; // l'avion annoncé par le GPS passe avant la voiture d'un passant
+    mc = st.player.car && st.rt.playerCar; if (!c || c.drv || c.hp <= 0 || c === mc) return null;
     if (mc && (mc.h > 0 || Math.abs(mc.v) > 110 || (V.CARS[mc.type] || {}).boat)) return null;
-    p = V.playerPos(st); return Math.hypot(c.x - p.x, c.y - p.y) < (mc ? 100 : 62) ? c : null;
+    p = V.playerPos(st); return Math.hypot(c.x - p.x, c.y - p.y) < (mc || V.CARS[c.type].vol ? 100 : 62) ? c : null;
   }
   function prendreCarMission(st) {
     var c = carMission(st); if (!c) return { ok: false, why: 'Rapproche-toi du véhicule' };
@@ -466,7 +467,7 @@ var BetonEmpire = (function () {
           else if (a.ts - a.d.imm[2] > 2 && c.nav) { a.d.imm = null; demiTour(c); }
           if (d > 130 || !a.d.pris || Math.hypot(c.x - a.d.pris[0], c.y - a.d.pris[1]) > 40) a.d.pris = [Math.round(c.x), Math.round(c.y), a.ts];
           else if (a.ts - a.d.pris[2] > 1.2) c.hp -= c.maxhp * dt / 3; // coincée contre toi : elle abandonne en trois secondes
-          c.cruise = d < 320 ? 255 : d < 700 ? 200 : d < 1100 ? 130 : 60; // elle lève le pied quand on la perd : une erreur de conduite se rattrape
+          c.cruise = d < 320 ? 255 : d < 700 ? 200 : d < 1100 ? 130 : 60; if (a.ts > 50) c.cruise *= Math.max(0.5, 1 - (a.ts - 50) / 120); // elle fatigue ; et elle lève le pied quand on la perd : une erreur de conduite se rattrape
           if (!c.nav) renav(c);
           a.d.far = d > 1500 ? (a.d.far || 0) + dt : 0;
           if (a.d.far > 15) return storyFail(st, 'Elle s\u2019est échappée…');

@@ -955,7 +955,7 @@ var BetonVille = (function () {
       car.t += dt;
       if (car.burnT) car.burnT -= dt;
       if (car.h > 0 && car.drv !== 'player' && large()) { large().planer(st, car, dt); continue; } // engin lâché en l'air
-      if (car.drv === 'npc') { stepNpcCar(st, car, dt); carWalls(st, car); if (car.stuck > 8 && distAll(st, car.x, car.y) > 620 || car.stuck > 18 && (car.stuck > 60 || !rueM() || !rueM().vu(st, car.x, car.y, 900))) car.dead = true; }
+      if (car.drv === 'npc') { stepNpcCar(st, car, dt); carWalls(st, car); if (!car.keep && !car.mission) if (car.stuck > 8 && distAll(st, car.x, car.y) > 620 || car.stuck > 18 && (car.stuck > 60 || !rueM() || !rueM().vu(st, car.x, car.y, 900))) car.dead = true; }
       else if (car.drv === null) { if (car.pousse > 0) car.pousse -= dt; drive(car, 0, 0, !(car.pousse > 0), dt); carWalls(st, car); }
       if ((car.drv === 'npc' || car.drv === 'player' || car.drv === 'cop' || car.drv === 'ally' || car.drv === 'racer' || car.drv === 'boss') && !(CARS[car.type] || {}).boat) carHitsPeds(st, car);
     }

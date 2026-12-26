@@ -637,7 +637,7 @@ body.vue3d .sun { display: none; }
 /* réglage de l'appareil « réduire les animations » */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } .voile { display: none; } .ph-aide, .bilan u { animation: none !important; } }
 /* Vol au téléphone : altitude sous la vitesse, « Descendre » tient dans son rond ; usine : les messages passent sous le succès. */
-@media (max-width: 560px) and (orientation: portrait) { .district.vol { left: 12px; top: calc(222px + var(--sat)); transform: none; font-size: 15px; } }
+@media (max-width: 560px) and (orientation: portrait) { .district.vol { left: 12px; top: calc(230px + var(--sat)); transform: none; font-size: 15px; } }
 body.touch.envol #t-sprint, .envol #t-sprint { font-size: 13px; letter-spacing: -.2px; }
 body.infac.avec-suc .toasts, body.touch.infac.avec-suc .toasts { bottom: auto; top: calc(20% + 92px + var(--sat)); }
 

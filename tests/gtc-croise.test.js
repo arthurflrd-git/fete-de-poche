@@ -143,6 +143,11 @@ test('coop : poids des messages en ville, en vol et sur l’île', () => {
   const v = mes('ville', 4); invitVol(R, 60 * T, 60 * T, 400); const a = mes('vol', 4, () => ({ my: -1 })); R.comme('i1', (st) => V.teleport(st, L.PISTE.x, L.PISTE.y)); R.pas(2); const i = mes('île', 4); console.log('       ' + R.mes.join(' · ')); assert(v < 260 && a < 260 && i < 200);
 });
 
+test('une voiture de mission bloquée n’est jamais effacée par la règle anti-bouchon', () => {
+  const st = Core.newGame(31); Core.skipTutorial(st); const p = V.lanePt(4, 4, 0), q = V.lanePt(12, 12, 0); V.teleport(st, p.x, p.y);
+  const m = V.makeCar(st, 'luxe', q.x, q.y, 0, 'npc', { keep: true, mission: true }), o = V.makeCar(st, 'luxe', q.x + 200, q.y, 0, 'npc', {}); m.stuck = o.stuck = 90; Core.step(st, 1 / 60, {});
+  assert(!m.dead && st.rt.cars.indexOf(m) >= 0, 'voiture de mission effacée');
+});
 test('coop : messages allégés identiques aux complets ; un message perdu est rattrapé en 2 s', () => {
   const R = reseau(1), st = R.st, h = {}, g = {}; let nb = 0, lourd = 0, leger = 0, perdu = 0, repris = -1;
   for (let i = 0; i < 150; i++) {

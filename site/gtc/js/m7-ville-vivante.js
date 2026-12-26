@@ -882,7 +882,8 @@ var BetonVie = (function () {
   function stepMe(st, dt) {
     if (!st.vie) init(st); if (!st.rt.inside) stepRadars(st, dt); if (st.vie.pro) stepPro(st, dt);
     if (!st.tuto.done) finTuto(st);
-    if (st.vie.debut) { if (st.story.done.indexOf('a1m2') >= 0 || st.level >= 6) delete st.vie.debut; else if (st.wanted.lvl > 2) st.wanted.lvl = 2; } // premières missions : deux étoiles au plus, le temps d'apprendre à conduire
+    avionPromis(st);
+    if (st.vie.debut) { if (st.story.done.indexOf('a1m2') >= 0 || st.level >= 6) delete st.vie.debut; else { var pl = st.story.active && st.story.active.tcar && !st.story.active.i ? 1 : 2; if (st.wanted.lvl > pl) st.wanted.lvl = pl; if (st.rt.arrest > 0) st.rt.arrest = Math.max(0, st.rt.arrest - dt / 2); if (st.wanted.lvl > 0 && !st.wanted.seen) st.wanted.unseen += dt * 1.5; } } // premières missions : deux étoiles au plus, le temps d'apprendre à conduire
   }
   /* Fin du tutoriel sans temps mort : une étoile au plus, fuite de 45 s au plus, puis la suite appelle tout de suite. */
   function finTuto(st) {
@@ -926,6 +927,12 @@ var BetonVie = (function () {
     { id: 'vol', qui: 'zinc', n: 'Le petit avion du ponton', dit: 'Ici Zinc, sur l’île Bigorne ! Un petit avion t’attend au bout du ponton. Il vole. En général.', s: 'Décolle : gaz à fond, tout droit', quand: function (st) { return st.level >= 3 && !!L8(); }, fait: function (st) { return !st.large || st.large.vols > 0 || st.story.done.indexOf('il1') >= 0; }, lieu: function (st) { return engin(st); } }
   ];
   function proche(st, L) { var p = V.playerPos(st), b = null, bd = 1e9; L.forEach(function (q) { var d = dist(p, q); if (d < bd) { bd = d; b = q; } }); return b; }
+  /* L'avion annoncé par le GPS est toujours là, même quand on arrive tout près d'un coup (réveil, chargement). */
+  function avionPromis(st) {
+    var w = st.waypoint, q = w && (w.y < 0 || w.x > V.W * T) ? engin(st) : null; if (!q || Math.abs(q.x - w.x) > 40 || Math.abs(q.y - w.y) > 40 || dist(V.playerPos(st), q) > 420) return;
+    for (var i = 0; i < st.rt.cars.length; i++) if (st.rt.cars[i].spot === q.id) return;
+    st.rt.ileNeuve = true;
+  }
   function engin(st) { return proche(st, L8() ? L8().SPOTS.filter(function (q) { return q.t === 'libellule' && !surIle(q); }) : []); }
   function dejaFait(st, a) { return a.k === 'taxi' ? st.side.taxi > 0 : a.k === 'coursier' ? st.side.pizzas > 0 : !!st.side.best[a.id]; }
   /* Prochaine chose à faire { id, t, s, x, y } : mission prête, sinon découverte, sinon petit boulot jamais essayé. Ne modifie rien. */
