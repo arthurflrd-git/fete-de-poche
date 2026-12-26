@@ -19,7 +19,7 @@ GTC3D.parties.reperes = function (ctx) {
   }
   function hyp(a, b) { return Math.sqrt(a * a + b * b); }
   function borne(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function sol2(x, y) { return solY(x, y) < -3 ? MER + 1.4 : 2.3; } // au-dessus du trottoir comme de la chaussée
+  function sol2(x, y) { var h = solY(x, y); return h < -3 ? MER + 1.4 : h > 2 ? h + 1.2 : 2.3; } // au-dessus du trottoir comme de la chaussée
 
   /* ---------- shaders communs ---------- */
   var BR = '#ifdef USE_FOG\n#ifdef FOG_EXP2\nuniform float fogDensity;\n#else\nuniform float fogNear;uniform float fogFar;\n#endif\n#endif\nvarying float vZ;\nfloat voile(){\n#ifdef USE_FOG\n#ifdef FOG_EXP2\nreturn exp(-fogDensity*fogDensity*vZ*vZ);\n#else\nreturn 1.0-smoothstep(fogNear,fogFar,vZ);\n#endif\n#else\nreturn 1.0;\n#endif\n}\n';
@@ -64,7 +64,7 @@ GTC3D.parties.reperes = function (ctx) {
     'varying vec2 vU;varying vec4 vC;varying vec4 vR;varying float vB;void main(){float a,y=vU.y;if(vR.x<0.5){float o=0.5+0.5*sin(y*vR.y*0.16-uT*4.0);a=pow(1.0-y,1.7)*(0.3+0.45*vB+0.25*o)*smoothstep(18.0,60.0,vZ);}' +
     'else{float d=fract(vU.x*vR.z+uT*0.12);a=(pow(1.0-y,1.8)*0.5+(1.0-smoothstep(0.0,0.05,y))*0.7)*(0.45+0.55*step(0.42,d))*smoothstep(8.0,40.0,vZ);}a*=vC.a*voile();gl_FragColor=vec4(vC.rgb*a,a*uJ*0.8);}');
   var colonnes = lot(cyl, NC, matCol, 7);
-  function colonne(x, y, r, h, col, a, type, n) { poser(colonnes, x, solY(x, y) < -3 ? MER : 0.5, y, r, col, a, type || 0, h, n || 0, 0); }
+  function colonne(x, y, r, h, col, a, type, n) { poser(colonnes, x, solY(x, y) < -3 ? MER : Math.max(0.5, solY(x, y) - 1), y, r, col, a, type || 0, h, n || 0, 0); }
 
   /* ---------- portes de course : un demi-soleil rayé que l'on traverse ---------- */
   var geoPorte = (function () {

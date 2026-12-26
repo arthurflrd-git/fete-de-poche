@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+/* Mise en scène, garde-robe et mode photo dans un vrai navigateur : node tests/gtc-scene.e2e.js */
+'use strict';
+const assert = require('assert'), N = require('../tools/navigateur.js');
+async function page(br, url, mob, avant) {
+  const p = await br.newPage(); if (mob) await N.phone(p, {}); else { await p.setViewport({ width: 1280, height: 720 }); p.erreurs = []; p.on('pageerror', (e) => p.erreurs.push(String(e.stack || e).slice(0, 400))); p.on('console', (m) => { if (m.type() === 'error' && !/favicon|net::ERR|404/.test(m.text())) p.erreurs.push(m.text().slice(0, 400)); }); }
+  if (avant) await avant(p); await p.goto(url, { waitUntil: 'load' }); await p.waitForFunction(() => GTC3D.pret, { timeout: 60000 }); return p;
+}
+const mode = (p) => p.evaluate(() => GTC3D.cine.mode()), vu = (p, s) => p.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }, s);
+const att = (p, f, ...a) => p.waitForFunction(f, { timeout: 25000 }, ...a), emet = (p, k, d) => p.evaluate((k, d) => BetonCore.emit(BetonUI.state(), k, d), k, d);
+const net = (p) => assert.deepStrictEqual(p.erreurs || [], []);
+
+/* Titre, arrivée, dialogue filmé, réussite, fiche de fin. */
+async function histoire(br, u) {
+  const p = await page(br, u + 'gtc/index.html?gfx=bas'); await att(p, () => GTC3D.cine.mode() === 'titre'); await p.click('#btn-new'); await att(p, () => BetonUI.mode() === 'game'); assert.notStrictEqual(await mode(p), 'titre'); if (await vu(p, '#dlg')) await p.click('#dlg-card .row .btn:last-child');
+  await p.evaluate(() => { const s = BetonUI.state(), m = BetonEmpire.SM.a1m1, q = BetonEmpire.pos(m.at); s.tuto.done = true; s.waypoint = null; BetonUI.closeDlg(); BetonVille.teleport(s, q.x, q.y); BetonCore.emit(s, 'storyStart', { id: m.id, n: m.n, intro: m.intro, who: m.who }); });
+  await att(p, () => GTC3D.cine.mode() === 'dialogue'); for (const s of ['#tk-next', '#tk-skip']) assert(await vu(p, s), s); const t0 = await p.evaluate(() => BetonUI.state().t); await N.wait(400); assert.strictEqual(await p.evaluate(() => BetonUI.state().t), t0, 'seul, le jeu attend'); await p.click('#tk-next'); await N.wait(200); await p.click('#tk-skip'); await att(p, () => !GTC3D.cine.mode()); assert(await p.evaluate(() => !document.body.classList.contains('tournage')));
+  const d = Date.now(); await emet(p, 'storyOk', { id: 'a1m1', n: 'Essai', reward: 900, xp: 50, t: 61, rec: true, outro: null }); await att(p, () => GTC3D.cine.mode() === 'moment'); await att(p, () => !GTC3D.cine.mode()); assert(Date.now() - d < 4500, 'plan court : ' + (Date.now() - d)); await att(p, () => !document.querySelector('#bilan').hidden); assert.match(await p.$eval('#bilan', (e) => e.textContent), /900.*Record/s); assert.strictEqual(await p.evaluate(() => { const t = BetonUI.state().t; return new Promise((r) => setTimeout(() => r(BetonUI.state().t > t), 500)); }), true, 'la fiche ne bloque pas'); await p.click('#bil-ok'); assert(!await vu(p, '#bilan'));
+  await emet(p, 'wasted', { where: 'Hôpital', fee: 300 }); await att(p, () => GTC3D.cine.mode() === 'moment'); await N.wait(400); await p.mouse.click(600, 300); assert.strictEqual(await mode(p), '', 'un clic passe le plan'); net(p); return 'titre, dialogue filmé, réussite, fiche de fin, K.O. passé d’un clic';
+}
+/* Friperie : essayer sans payer, acheter, porter, retrouver sa tenue après rechargement. */
+async function garde(br, u) {
+  const p = await page(br, u + 'gtc/index.html?gfx=bas&dev=boutique'); await att(p, () => document.querySelector('#prompt').textContent.includes('Friperie')); await p.evaluate(() => { BetonUI.state().money.propre = 3000; }); await p.keyboard.press('e'); await att(p, () => GTC3D.cine.mode() === 'essai');
+  const v = () => p.evaluate(() => { const s = BetonUI.state(); return { a: s.garde.a.slice(), ve: s.garde.t.ve, e: s.money.propre }; }); await p.click('[data-e="v-cire"]'); let e = await v(); assert.deepStrictEqual([e.a.length, e.ve, e.e], [0, 'v-vague', 3000], 'essayer est gratuit'); await p.click('#gr-ok'); e = await v(); assert.deepStrictEqual([e.a[0], e.ve, e.e], ['v-cire', 'v-cire', 2100]);
+  await p.click('[data-e="v-gala"]'); assert(!await vu(p, '#gr-ok'), 'un vêtement à gagner ne s’achète pas'); assert.match(await p.$eval('#gr-pied', (x) => x.textContent), /Mission/); await p.keyboard.press('Escape'); await att(p, () => !GTC3D.cine.mode()); assert.strictEqual((await v()).ve, 'v-cire');
+  const g = await p.evaluate(() => { const m = {}; BetonCore.save(BetonUI.state(), { setItem: (k, x) => { m[k] = x; }, getItem: (k) => m[k] || null }); return BetonCore.load({ getItem: (k) => m[k] || null, setItem() {} }).garde.t.ve; }); assert.strictEqual(g, 'v-cire'); net(p); return 'friperie : essai gratuit, achat, tenue gardée';
+}
+/* Mode photo : temps arrêté, caméra libre, filtres, image fabriquée sur place, aucun envoi. */
+async function photo(br, u) {
+  const envois = [], p = await page(br, u + 'gtc/index.html?gfx=bas&dev=boutique', false, async (q) => { q.on('request', (r) => { if (r.method() !== 'GET') envois.push(r.url()); }); }); await att(p, () => document.querySelector('#prompt').textContent.includes('Friperie')); await p.keyboard.press('o'); await att(p, () => GTC3D.cine.mode() === 'photo');
+  const t0 = await p.evaluate(() => BetonUI.state().t), a = await p.evaluate(() => ({ x: GTC3D.cine.appareil.x, y: GTC3D.cine.appareil.y })); await p.keyboard.down('z'); await N.wait(700); await p.keyboard.up('z'); assert.strictEqual(await p.evaluate(() => BetonUI.state().t), t0, 'temps arrêté'); assert(await p.evaluate((a) => Math.hypot(GTC3D.cine.appareil.x - a.x, GTC3D.cine.appareil.y - a.y) > 3, a), 'la caméra avance'); assert.strictEqual((await p.$$('#ph-filtres button')).length, 7);
+  for (let i = 0; i < 7; i++) { await p.evaluate((i) => document.querySelectorAll('#ph-filtres button')[i].click(), i); await p.click('#ph-clic'); await att(p, () => { const m = document.querySelector('#ph-tirage img'); return !document.querySelector('#ph-tirage').hidden && m && m.naturalWidth > 1000; }); if (i < 6) await p.click('#ph-re'); }
+  assert.match(await p.$eval('#ph-dl', (x) => x.download + x.href), /^grand-thune-city.*\.jpgblob:/); assert.strictEqual(await p.evaluate(() => BetonUI.state().garde.n), 7); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await att(p, () => !GTC3D.cine.mode() && document.querySelector('.photo').hidden); assert.strictEqual(await p.evaluate(() => document.querySelector('#city3d').style.filter), ''); const t1 = await p.evaluate(() => BetonUI.state().t); await N.wait(500); assert(await p.evaluate(() => BetonUI.state().t) > t1); assert.deepStrictEqual(envois, []); net(p); return 'photo : temps arrêté, caméra libre, 6 filtres, image locale, aucun envoi';
+}
+/* Coop : loin de la scène, des sous-titres seulement ; aucun ralenti ; la partie continue pendant la garde-robe. */
+async function coop(br, u) {
+  const p = await page(br, u + 'gtc/index.html?gfx=bas'); await p.evaluate(() => { BetonNet.host = (r) => { setTimeout(() => r.onReady('ABCD'), 50); return { code: 'ABCD', send() {}, broadcast() {}, close() {}, destroy() {} }; }; document.querySelector('#btn-coop').click(); document.querySelector('#cp-name').value = 'Hote'; document.querySelector('#cp-create').click(); });
+  await att(p, () => document.querySelector('#cp-go') && BetonCoopUI.current().code); await p.evaluate(() => { const b = document.querySelector('#cp-go'); b.disabled = false; b.click(); }); await att(p, () => BetonUI.mode() === 'game'); await p.evaluate(() => { const m = BetonEmpire.SM.a2m1; BetonCore.emit(BetonUI.state(), 'storyStart', { id: m.id, n: m.n, intro: m.intro, who: m.who }); });
+  const avance = () => p.evaluate(() => { const t = BetonUI.state().t; return new Promise((r) => setTimeout(() => r(BetonUI.state().t - t), 800)); }); await att(p, () => !document.querySelector('#sous-titres').hidden); assert(!await vu(p, '#dlg'), 'aucune fenêtre'); assert(await avance() > 0.3); await p.click('#st-passer'); assert(!await vu(p, '#sous-titres'));
+  await emet(p, 'storyOk', { id: 'a1m1', n: 'Essai', reward: 900, xp: 50, t: 61 }); await N.wait(300); assert.notStrictEqual(await mode(p), 'moment', 'pas de plan imposé en coop'); await p.evaluate(() => BetonSceneUI.ouvrirGarde(false)); await att(p, () => GTC3D.cine.mode() === 'essai'); const av = await avance() + await avance(); assert(av > 0.3, 'la partie continue pour les autres : ' + av); await p.click('#gr-x'); net(p); return 'coop : sous-titres sans blocage, garde-robe sans pause';
+}
+/* Téléphone, animations réduites et vue de dessus. */
+async function sobre(br, u) {
+  const p = await page(br, u + 'gtc/index.html?gfx=bas&dev=photo-touch', true); await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await att(p, () => GTC3D.cine.mode() === 'photo' && document.body.classList.contains('calme')); for (const s of ['#ph-joy', '#ph-up', '#ph-clic', '#ph-x']) assert(await vu(p, s), s); await p.tap('#ph-x'); await att(p, () => !GTC3D.cine.mode()); assert.strictEqual(await p.$eval('#voile', (e) => getComputedStyle(e).display), 'none');
+  const q = await page2d(br, u); await q.evaluate(() => { BetonSceneUI.ouvrirGarde(true); }); assert(await vu(q, '[data-e="v-cire"]')); await q.click('#gr-x'); await emet(q, 'storyOk', { id: 'a1m1', n: 'Essai', reward: 900, xp: 50, t: 61 }); await att(q, () => !document.querySelector('#bilan').hidden); assert.deepStrictEqual(q.erreurs, []); return 'téléphone, animations réduites, vue de dessus';
+}
+async function page2d(br, u) { const p = await br.newPage(); p.erreurs = []; p.on('pageerror', (e) => p.erreurs.push(String(e))); await p.setViewport({ width: 1100, height: 700 }); await p.goto(u + 'gtc/index.html?vue=2d&dev=jeu', { waitUntil: 'load' }); await p.waitForFunction(() => BetonUI.mode() === 'game', { timeout: 30000 }); return p; }
+(async () => {
+  const s = await N.serve(); let ko = 0; await Promise.all([histoire, garde, photo, coop, sobre].map(async (f) => { const br = await N.launch(); try { console.log('  ok  ' + await f(br, s.url)); } catch (e) { ko++; console.log('  ÉCHEC ' + f.name + ' : ' + (e.stack || e)); } await br.close(); }));
+  s.close(); process.exit(ko ? 1 : 0);
+})();

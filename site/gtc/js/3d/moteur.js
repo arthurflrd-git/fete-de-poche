@@ -7,7 +7,7 @@ var GTC3D = (function () {
   var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
   var base = {}, k; for (k in BetonRender) base[k] = BetonRender[k];
   var V = BetonVille, T = V.T;
-  var ORDRE = ['ciel', 'monde', 'mobilier', 'vehicules', 'persos', 'effets', 'reperes', 'cinema'];
+  var ORDRE = ['ciel', 'monde', 'mobilier', 'ile', 'vehicules', 'persos', 'effets', 'reperes', 'cinema'];
   var G = { parties: {}, pret: false, actif: false, voulu: true, erreur: null };
   var THREE, renderer, scene, camera, cv3, cvo, W = 1, H = 1, insts = [], ctx = null, haut = null;
   var OPT = { vue: '3d', gfx: 'auto', sens: 1 };
@@ -49,7 +49,9 @@ var GTC3D = (function () {
 
   /* ---------- relief ---------- */
   var TROTTOIR = 1.6, MER = -7;
+  var LARGE = typeof BetonLarge !== 'undefined' ? BetonLarge : null; // île et tremplins : même sol que la simulation
   function solY(x, y) {
+    if (LARGE) return LARGE.sol(x, y);
     var v = V.tileAt(x, y);
     return v === V.ROAD ? 0 : v === V.WATER ? MER : TROTTOIR;
   }
@@ -57,7 +59,7 @@ var GTC3D = (function () {
   function hauteur(b) { return b.landmark ? 760 : b.kind === 'tower' ? b.z * 2.1 : b.kind === 'shop' ? b.z * 1.5 : b.z; }
   function hauteurTuile(x, y) {
     var tx = Math.floor(x / T), ty = Math.floor(y / T);
-    return tx < 0 || ty < 0 || tx >= V.W || ty >= V.H ? 0 : haut[ty * V.W + tx];
+    return tx < 0 || ty < 0 || tx >= V.W || ty >= V.H ? LARGE ? LARGE.toitT(tx, ty) : 0 : haut[ty * V.W + tx];
   }
 
   /* ---------- caméra ---------- */
@@ -69,7 +71,7 @@ var GTC3D = (function () {
   /* Vrai si un point (x, y, hauteur h) touche le décor : relief exact fourni par « monde » (toits, stores, enseignes), sinon hauteur des bâtiments. */
   function touche(x, y, h) {
     var r = ctx.relief; if (!r) return hauteurTuile(x, y) + 2 > h;
-    var i = Math.floor(x / r.pas), j = Math.floor(y / r.pas); if (i < 0 || j < 0 || i >= r.n || j >= r.n) return false;
+    var i = Math.floor(x / r.pas), j = Math.floor(y / r.pas); if (i < 0 || j < 0 || i >= r.n || j >= r.n) return LARGE ? Math.max(hauteurTuile(x, y) + 2, solY(x, y) + 2) > h : false;
     i += j * r.n; return h < r.haut[i] + 3 && h > r.bas[i] - 3;
   }
   /* Recul possible derrière un point avant de toucher un mur. */
@@ -124,7 +126,9 @@ var GTC3D = (function () {
     var bateau = pc && V.CARS[pc.type].boat, k = Math.min(1, dt * 14);
     if (!C.init || Math.hypot(px - C.x, py - C.y) > 260) { C.x = px; C.y = py; C.yaw = pc ? pc.a : st.player.a; C.h = 0; C.init = true; C.libre = 0; C.pitch = 0.22; }
     C.x += (px - C.x) * (pc ? Math.min(1, dt * 22) : k); C.y += (py - C.y) * (pc ? Math.min(1, dt * 22) : k);
-    C.h += ((bateau ? MER : solY(px, py)) - C.h) * Math.min(1, dt * 8);
+    var haut3 = pc ? pc.h || 0 : st.player.para ? st.player.para.h : 0, vole = haut3 > 0 && (!pc || V.CARS[pc.type].vol); // altitude : vol, saut, parachute
+    C.h += ((bateau ? MER : Math.max(haut3, solY(px, py))) - C.h) * Math.min(1, dt * (haut3 > 0 ? 11 : 8)); if (neuf && haut3 > 0) C.h = haut3;
+    C.vole = (C.vole || 0) + ((vole ? 1 : 0) - (C.vole || 0)) * Math.min(1, dt * 1.6); ctx.vue.alt = haut3 > 0 ? Math.max(0, haut3 - Math.max(0, solY(px, py))) : 0;
     C.libre = Math.max(0, C.libre - dt);
     C.vise += ((C.viseOn && !pc ? 1 : 0) - C.vise) * Math.min(1, dt * 10);
     var v = pc ? Math.abs(pc.v) : 0;
@@ -138,10 +142,10 @@ var GTC3D = (function () {
       }
     }
     C.yaw = angD(C.yaw, 0);
-    var L = pc ? V.CARS[pc.type].len : 0, capot = pc && C.mode === 2;
-    var loin = C.mode === 1 ? 1.45 : 1, dist = (pc ? 66 + L * 1.05 + v * 0.085 : 72 - C.vise * 30) * loin, piv = pc ? 15 + L * 0.13 : 19;
-    if (portrait) dist *= 1.12;
-    var fov = (portrait ? 74 : 60) + (pc ? Math.min(14, v * 0.032) + (pc.boost > 0 ? 7 : 0) : -C.vise * 12);
+    var L = pc ? V.CARS[pc.type].len : 0, capot = pc && C.mode === 2 && !V.CARS[pc.type].vol;
+    var loin = C.mode === 1 ? 1.45 : pc && C.mode === 2 ? 0.8 : 1, dist = (pc ? 66 + L * 1.05 + v * 0.085 : 72 - C.vise * 30) * loin, piv = pc ? 15 + L * 0.13 : 19;
+    dist += C.vole * (pc ? 34 : 26); piv += C.vole * (pc ? 5 : 16); if (portrait) dist *= 1.12;
+    var fov = (portrait ? 74 : 60) + (pc ? Math.min(14, v * 0.032) + (pc.boost > 0 && !C.vole ? 7 : 0) : -C.vise * 12);
     C.fov += (fov - C.fov) * Math.min(1, dt * 5);
     if (Math.abs(camera.fov - C.fov) > 0.05) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
     var fx = Math.cos(C.yaw), fy = Math.sin(C.yaw), cp = Math.cos(C.pitch), sp = Math.sin(C.pitch), sec = G.secousse || 0;
@@ -154,7 +158,8 @@ var GTC3D = (function () {
       camera.lookAt(camera.position.x + Math.cos(yy) * 100, camera.position.y - 4, camera.position.z + Math.sin(yy) * 100); return;
     }
     var ep = pc ? 0 : 7 + C.vise * 5, ox = C.x - fy * ep, oy = C.y + fx * ep, oh = C.h + piv; // légèrement par-dessus l'épaule
-    if (!pc) { // près d'un mur : l'épaule libre, et un point de vue écarté de la façade
+    if (haut3 > 0) { C.ex = ox - C.x; C.ey = oy - C.y; } // en l'air : aucun mur à éviter à hauteur d'homme
+    else if (!pc) { // près d'un mur : l'épaule libre, et un point de vue écarté de la façade
       if (hauteurTuile(C.x - fy * 24, C.y + fx * 24) > oh) { ox = C.x + fy * ep; oy = C.y - fx * ep; }
       var ec = V.pushOut(ox, oy, 29); if (neuf) { C.ex = ec.x - C.x; C.ey = ec.y - C.y; }
       C.ex += (ec.x - C.x - C.ex) * Math.min(1, dt * 6); C.ey += (ec.y - C.y - C.ey) * Math.min(1, dt * 6);
@@ -177,8 +182,10 @@ var GTC3D = (function () {
     serre = Math.max(serre, C.pente * cp * D);
     while (serre > 0.5 && touche(ox - fx * cp * D, oy - fy * cp * D, Math.max(sol, oh + sp * D + serre))) serre -= 3; // sous un store ou un balcon : on reste dessous
     camera.position.set(ox - fx * cp * D + jx, Math.max(sol, oh + sp * D + serre) + jy, oy - fy * cp * D + jx);
+    if (LARGE) camera.position.y = Math.max(camera.position.y, solY(camera.position.x, camera.position.z) + 6);
     var av = (pc ? 34 : 26) * (1 - plonge * 0.8); // on regarde un peu devant et au-dessus : le personnage est dans le bas de l'image
     camera.lookAt(ox + fx * av, oh + (pc ? 5 : 3) - sp * av * 0.9 - plonge * 6, oy + fy * av);
+    C.penche = (C.penche || 0) + ((vole && pc ? (pc.vol || 0) * 0.16 : 0) - (C.penche || 0)) * Math.min(1, dt * 3); if (Math.abs(C.penche) > 0.002) camera.rotateZ(-C.penche); // la caméra accompagne le virage
   }
 
   /* ---------- démarrage ---------- */

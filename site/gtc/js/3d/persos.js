@@ -619,6 +619,12 @@ GTC3D.parties.persos = function (ctx) {
       r = alea(); if (r < 0.2) A.objs.push('sacdos'); else if (r < 0.42) A.objs.push('sacoche'); if (alea() < 0.3) A.objs.push('lunettes');
       r = alea(); A.tel = r < 0.12 ? 1 : r < 0.26 ? 2 : r < 0.38 ? 3 : 0; // 1 appel, 2 message, 3 selfie à l'arrêt
       if (A.coiffe === 'casquette' || A.coiffe === 'bonnet') { if (A.objs.indexOf('sacdos') < 0) acc = choix(['#7A2E3A', '#26303F', '#2F6B68', '#B0802F']); } else if (A.coiffe === 'chapeau') { acc = '#B08D55'; if (A.objs[0] === 'sacdos') A.objs[0] = 'sacoche'; }
+      /* métiers de la rue (champ absent chez l'invité en coop : il voit une tenue ordinaire) */
+      if (p.role === 'eboueur') { A.haut = 'veste'; A.bas = 'pantalon'; A.coiffe = 'casquette'; A.motif = 0; A.objs = []; haut = '#D8641E'; sec = '#C9C48A'; acc = '#D8641E'; jean = '#2B3C55'; chaus = '#22222A'; A.tel = 0; }
+      else if (p.role === 'livreur') { A.haut = 'chemise'; A.bas = 'pantalon'; A.coiffe = 'casquette'; A.motif = 0; A.objs = []; acc = haut; jean = '#4B3A2A'; chaus = '#22222A'; A.tel = 0; }
+      else if (p.role === 'marchand') { A.haut = 'chemise'; A.bas = 'pantalon'; A.coiffe = alea() < 0.6 ? 'chapeau' : 'bonnet'; A.motif = 3; A.objs = []; sec = '#D8D2C4'; acc = '#B08D55'; }
+      else if (p.role === 'musicien') { A.haut = 'veste'; A.bas = 'pantalon'; A.coiffe = 'chapeau'; A.motif = 0; A.objs = alea() < 0.6 ? ['lunettes'] : []; sec = '#1C1D26'; acc = '#2A2B34'; jean = '#1C1D26'; }
+      else if (p.role === 'jogging') { A.haut = 'tshirt'; A.bas = 'short'; A.motif = 4; A.objs = []; if (A.coiffe === 'chapeau' || A.coiffe === 'bonnet') A.coiffe = 'court'; jean = '#26303F'; chaus = '#C9C4BA'; A.gros = Math.min(A.gros, 1.08); A.tel = 0; }
     }
     if (genre === 'motard') { A.coiffe = 'casque'; A.haut = 'veste'; A.bas = 'pantalon'; A.motif = 0; A.objs = []; acc = choix(['#8A2F2F', '#26303F', '#B0802F', '#C9C4BA']); jean = '#23252E'; }
     if (p.tenue && typeof BetonScene !== 'undefined') { var hb = habit(A, p.tenue, p); peau = hb.peau; haut = hb.haut; sec = hb.sec; jean = hb.jean; chaus = hb.chaus; sem = hb.sem; cheveux = hb.chev; acc = hb.acc; }
@@ -741,6 +747,7 @@ GTC3D.parties.persos = function (ctx) {
       mD(k, 1.4 + Math.cos(q) * 0.9, 12.6 + a * 1.5, 4.7, -0.5, -0.7, 0.4); mG(k, 1.4 - Math.cos(q) * 0.9, 12.6 - a * 1.5, -4.7, -0.5, -0.7, -0.4); pieds(k, -0.7, 0, 1.35, 0, 0.8, 0, -1.35, 0); P.kd = P.kg = 0.1;
     }
     if (g.geste > 0.001) gestes(E, g.geste, m, t, s, larg);
+    if (E.accK > 0.01) { k = E.accK; if (E.acc === 'colis') { mD(k, 4.1, 9.2, 3.1, -0.4, -1, 0.7); mG(k, 4.1, 9.2, -3.1, -0.4, -1, -0.7); P.tr += 0.07 * k; } else mD(k, 1.5, 11.4, 2.35, -0.3, -1, 0.7); } // carton porté devant, ou manche du parapluie
     /* arme portée au repos */
     var arm = E.arme, deuxM = arm === 3 || arm === 4;
     if (arm === 1) { k = g.arme; mD(k, 1.7 + P.dx * 0.12, 12.35, larg + 0.45, -0.7, -1, 0.5); arme(1, -0.55, 0.82, -0.02); }
@@ -783,7 +790,7 @@ GTC3D.parties.persos = function (ctx) {
       P.px = P.pz = P.pt = P.pl = 0; P.pr = 0.12; torse(1, -0.02, 0, 0); tete(1, 0, 0, P.ht * 0.7); mD(1, 4.1, 3.9, 1.35, -0.3, -1, 0.7); mG(1, 4.1, 3.9, -1.35, -0.3, -1, -0.7); pieds(1, 4.9, 7.6, 1.1, 0.12, 4.6, 7.6, -1.1, 0.12); P.kd = P.kg = 0.2; P.py = 1.3;
     } else if (o.assis === 3) { torse(1, -0.06, 0, 0); P.pt = 0; mD(1, 3.6, 11.9, 1.15, -0.4, -1, 0.7); mG(1, 3.6, 11.9, -1.15, -0.4, -1, -0.7); pieds(1, -0.3, 0, 1.35, 0, 0.5, 0, -1.35, 0); P.py = -0.35; }
     else if (o.assis === 4) { P.pt = 0; pieds(1, -0.4, 0, 1.25, 0, 0.5, 0, -1.25, 0); P.py = -0.3 + Math.abs(Math.sin(t * 4.2 + E.r)) * 0.3; } // debout sur un plateau, en rythme
-    else if (o.assis === 5) { P.px = P.pz = P.pt = 0; P.pl = s2 * 0.04; P.pr = 0.08; torse(1, -0.04 + s * 0.02, s2 * 0.05, 0); tete(1, 0, s2 * 0.08, Math.sin(t * 0.7 + E.r * 9) * 0.6); mD(1, 3.3, 2.3, 1.2, -0.3, -0.6, 1); mG(1, 3.3, 2.3, -1.2, -0.3, -0.6, -1); pieds(1, 3.9, 7.4, 0.8, 0, 3.8, 7.4, -0.8, 0); P.kd = P.kg = 0.05; P.py = 1.3; } // banquette, mains sur les genoux
+    else if (o.assis >= 5) { k = 1 - g.geste; q = o.assis === 6 ? 5.95 : 7.4; P.dy -= 9.3; P.gy -= 9.3; P.px = P.pz = P.pt = 0; P.pl = s2 * 0.04; P.pr = 0.08; torse(1, -0.04 + s * 0.02, s2 * 0.05, 0); tete(1, 0, s2 * 0.08, Math.sin(t * 0.7 + E.r * 9) * 0.6); mD(k, 3.3, 2.3, 1.2, -0.3, -0.6, 1); mG(k, 3.3, 2.3, -1.2, -0.3, -0.6, -1); pieds(1, 3.9, q, 0.8, 0, 3.8, q, -0.8, 0); P.kd = P.kg = 0.05; P.py = 1.3; } // 5 : banquette basse, 6 : chaise de terrasse ; mains sur les genoux, ou geste de table
     /* chute, au sol, relevé */
     if (E.sol > 0.001) {
       q = E.sol; var dos = E.koSens, lev2 = E.releve ? Math.sin(PI * q) : 0; a = E.releve ? doux((q - 0.3) / 0.65) : q * q; k = E.releve ? doux(q * 1.4) : doux(q * 1.6);
@@ -804,7 +811,7 @@ GTC3D.parties.persos = function (ctx) {
     }
 
     /* ----- os ----- */
-    var sg2 = o.assis === 1 || o.assis === 2 || o.assis === 5, hh = A.h, ca = Math.cos(E.a), sa = Math.sin(E.a), Z = RAC * 12, ci = Math.cos(P.inc + o.tan), si = Math.sin(P.inc + o.tan), cr = Math.cos(o.rou), sr = Math.sin(o.rou), dec = E.roT > 0 ? P.av - (pvx * ci - pvy * si - pvx) * rou1 : P.av + (P.inc > 0 ? 1 : -1) * Math.abs(Math.sin(P.inc)) * 4.5;
+    var sg2 = o.assis === 1 || o.assis === 2 || o.assis >= 5, hh = A.h, ca = Math.cos(E.a), sa = Math.sin(E.a), Z = RAC * 12, ci = Math.cos(P.inc + o.tan), si = Math.sin(P.inc + o.tan), cr = Math.cos(o.rou), sr = Math.sin(o.rou), dec = E.roT > 0 ? P.av - (pvx * ci - pvy * si - pvx) * rou1 : P.av + (P.inc > 0 ? 1 : -1) * Math.abs(Math.sin(P.inc)) * 4.5;
     var X0 = E.x + ca * dec * hh, Z0 = E.y + sa * dec * hh, Y0 = E.h + P.haut * hh; // racine : cap a, puis bascule de la chute
     M[Z] = ca * ci * hh; M[Z + 1] = (-ca * si * cr - sa * sr) * hh; M[Z + 2] = (ca * si * sr - sa * cr) * hh; M[Z + 3] = X0; M[Z + 4] = si * hh; M[Z + 5] = ci * cr * hh; M[Z + 6] = -ci * sr * hh; M[Z + 7] = Y0;
     M[Z + 8] = sa * ci * hh; M[Z + 9] = (-sa * si * cr + ca * sr) * hh; M[Z + 10] = (sa * si * sr + ca * cr) * hh; M[Z + 11] = Z0;
@@ -920,7 +927,7 @@ GTC3D.parties.persos = function (ctx) {
     var E = etats[id];
     if (!E || E.genre !== genre || E.app.col !== p.col || (p.skin && E.app.skin !== p.skin)) {
       var A = apparence(id, genre, p); semer(id + 'r');
-      E = etats[id] = { id: id, genre: genre, app: A, x: x, y: y, h: ctx.solY(x, y), a: a, va: 0, v: 0, ph: alea(), r: alea(), dm: 0, arr: false, reg: 0, regH: 0, regT: 0, regC: 0, vu: 0, arme: 0, recul: 0, tirT: 0, coup: -1, coupK: 0, nCoup: 0, combT: 0, touche: 0, sensT: 1, sol: 0, koSens: 1, releve: false, esqT: 0, pose: 0, clin: alea() * 4, neuf: true, roT: 0, roV: 0, cache: false, gesteK: '', jT: 0, g: { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 } };
+      E = etats[id] = { id: id, genre: genre, app: A, x: x, y: y, h: ctx.solY(x, y), a: a, va: 0, v: 0, ph: alea(), r: alea(), dm: 0, arr: false, reg: 0, regH: 0, regT: 0, regC: 0, vu: 0, arme: 0, recul: 0, tirT: 0, coup: -1, coupK: 0, nCoup: 0, combT: 0, touche: 0, sensT: 1, sol: 0, koSens: 1, releve: false, esqT: 0, pose: 0, clin: alea() * 4, neuf: true, roT: 0, roV: 0, cache: false, acc: '', accK: 0, gesteK: '', jT: 0, g: { tel: 0, garde: 0, fuite: 0, esq: 0, vise: 0, combat: 0, arme: 0, appel: 0, geste: 0, etour: 0 } };
       if (p.kind === 'civ') E.pose = alea() < 0.45 ? 1 : alea() < 0.4 ? 2 : 0;
     } else if (E.app.tenue !== (p.tenue || null)) E.app = apparence(id, genre, p); // changement de tenue : la pose continue
     return E;
@@ -958,6 +965,7 @@ GTC3D.parties.persos = function (ctx) {
       /* poids des gestes, tous fondus */
       E.arme = o.arme; var civ = p.kind === 'civ', calme = civ && !ko && (p.mode === 'ring' || p.mode === 'return' || p.mode === 'wait');
       E.film = !!film; K.tel = film ? (p.tel ? 1 : 0) : calme && A.tel && !p.fare && (A.tel !== 3 || E.v < 3) ? 1 : 0; K.appel = p.fare && E.v < 4 && !ko ? 1 : 0; K.garde = p.guard && !ko ? 1 : 0; K.fuite = civ && p.mode === 'flee' ? 1 : 0; K.esq = p.mode === 'dodge' ? 1 : 0; K.vise = !ko && o.arme > 1 && (o.vise || E.tirT > 0) ? 1 : 0; K.combat = !ko && o.arme === 0 && E.combT > 0 ? 1 : 0; K.arme = o.arme && !ko ? 1 : 0; K.etour = !ko && (p.mode === 'etourdi' || p.etourdi > 0) ? 1 : 0;
+      k = !ko && !o.assis && (p.acc === 'parapluie' || p.acc === 'colis'); if (k) E.acc = p.acc; E.accK += ((k ? 1 : 0) - E.accK) * Math.min(1, dt * 10);
       if (p.geste && !E.gesteK) E.gesteK = p.geste; K.geste = p.geste && p.geste === E.gesteK && !ko && !K.etour && !o.arme && (p.mode === 'pose' || !p.mode || p.mode === 'wait') ? 1 : 0; if (E.g.geste === 0 && !K.geste) E.gesteK = ''; E.jT += dt;
       for (q in K) { E.g[q] += (K[q] - E.g[q]) * Math.min(1, dt * (q === 'vise' || q === 'etour' ? 16 : q === 'esq' ? 14 : 8)); if (E.g[q] < 0.002) E.g[q] = 0; }
     }
@@ -992,8 +1000,8 @@ GTC3D.parties.persos = function (ctx) {
     /* Tournage (partie « cinema ») : acteurs placés par la mise en scène, animés en temps réel même quand le jeu est en pause. */
     var film = ctx.tournage; if (film && !film.actif) film = null;
     if (film) for (i = 0; i < film.acteurs.length; i++) { p = film.acteurs[i]; p.film = film; if (p.moi) { p.col = MOI.col; p.skin = MOI.skin; if (!p.essai) p.tenue = MOI.tenue; } placer(vue, p.id, p.genre, p, p.x, p.y, p.a, rang(OPT, 0, p.arme || 0, 0, 0)); }
-    if (!vue.demo && !rt.inside && !moi.car && !(film && film.sansMoi)) { i = NARME[moi.weapon] || 0; Eme = placer(vue, 'moi', 'joueur', MOI, moi.x, moi.y, moi.a, rang(OPT, 0, i, i > 1 && ctx.cam.viseOn ? 1 : 0, 0)); }
-    var mates = rt.mates || []; for (i = 0; i < mates.length; i++) { p = mates[i]; if (!p.inside && !p.carId && !(film && film.vide && ecarte(film.vide, p))) { p.tenue = tenueDe(st, p.id); placer(vue, 'm' + (p.id == null ? i : p.id), 'mate', p, p.x, p.y, p.a || 0, rang(OPT, 0, NARME[p.w] || 0, 0, 0)); } }
+    if (!vue.demo && !rt.inside && !moi.car && !moi.para && !(film && film.sansMoi)) { i = NARME[moi.weapon] || 0; Eme = placer(vue, 'moi', 'joueur', MOI, moi.x, moi.y, moi.a, rang(OPT, 0, i, i > 1 && ctx.cam.viseOn ? 1 : 0, 0)); }
+    var mates = rt.mates || []; for (i = 0; i < mates.length; i++) { p = mates[i]; if (!p.inside && !p.carId && !(p.ph > 0) && !(film && film.vide && ecarte(film.vide, p))) { p.tenue = tenueDe(st, p.id); placer(vue, 'm' + (p.id == null ? i : p.id), 'mate', p, p.x, p.y, p.a || 0, rang(OPT, 0, NARME[p.w] || 0, 0, 0)); } }
     /* pilotes visibles, donnés par la partie « vehicules » */
     var ve = ctx.partie('vehicules'), li = ve && ve.assises ? ve.assises(vue) : null;
     if (li) for (i = 0; i < li.length; i++) { o = li[i]; if (!o) continue; var j = o.joueur || (moi.car && rt.playerCar && Math.abs(o.x - rt.playerCar.x) + Math.abs(o.y - rt.playerCar.y) < 14 && !o.passager); if (j && vue.capot) continue; rang(OPT, POSES[o.pose] || 2, 0, 0, o.h); OPT.tan = o.tangage || 0; OPT.rou = o.roulis || 0; placer(vue, j ? 'moi-pilote' : 'v' + (o.id == null ? i : o.id), j ? 'moi' : o.drv === 'cop' ? 'cop' : o.genre ? o.genre : o.pose === 'moto' ? 'motard' : 'passant', j ? MOI : o, o.x, o.y, o.a, OPT); }
@@ -1007,7 +1015,7 @@ GTC3D.parties.persos = function (ctx) {
       p = ps[i]; if (film && film.vide && ecarte(film.vide, p)) continue; var ge = p.swat ? 'swat' : p.kind === 'cop' ? 'cop' : p.guard ? 'guard' : p.kind === 'gang' ? 'gang' : p.petit ? 'enfant' : QUI[p.qui] ? p.qui : p.geste === 'mime' ? 'mime' : p.geste === 'sac' ? 'voleur' : p.geste === 'plan' ? 'touriste' : 'passant', ar = p.swat ? 3 : p.kind === 'cop' ? (rech >= 3 || p.raid ? 2 : 0) : p.kind === 'gang' && p.hostile ? 2 : p.arme ? NARME[p.arme] || 0 : 0;
       if (ge === 'passant' && etats[p.id] && ROLES[etats[p.id].genre]) ge = etats[p.id].genre; // la tenue reste quand le geste s'arrête
       if (ge === 'gang' && etats[p.id] && etats[p.id].genre === 'guard') ge = 'guard'; // un gardien alerté garde sa tenue
-      placer(vue, p.id, ge, p, p.x, p.y, p.a || 0, rang(OPT, 0, ar, p.vise ? 1 : 0, 0));
+      placer(vue, p.id, ge, p, p.x, p.y, p.a || 0, rang(OPT, p.assis ? 6 : 0, ar, p.vise ? 1 : 0, p.assis ? ctx.solY(p.x, p.y) + 3.4 : 0)); // client d'une terrasse : posé sur sa chaise
     }
     for (i = 0; i < pieces.length; i++) { p = pieces[i]; p.m.visible = p.n > 0; if (p.g) p.g.instanceCount = p.n; if (p.n) { p.r.updateRange.count = p.n; p.r.needsUpdate = true; } }
     ballesM.count = nB; ballesM.visible = nB > 0; if (nB) ballesM.instanceMatrix.needsUpdate = true;

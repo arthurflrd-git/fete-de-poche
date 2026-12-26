@@ -101,9 +101,14 @@ GTC3D.parties.ciel = function (ctx) {
     return tex(d, N, N);
   }
   var MARGE = 16; // tuiles de mer autour de la ville dans la carte des côtes
+  var LARGE = typeof BetonLarge !== 'undefined' ? BetonLarge : null, EST = LARGE ? LARGE.ILE.x0 + LARGE.ILE.W + 8 - V.W : MARGE; // la carte s'étend à l'est jusqu'à l'île
+  function terre(x, y) { // l'île a une côte arrondie, la ville suit ses tuiles
+    if (LARGE && x > LARGE.X0 * T) { var u = x / T - LARGE.X0, v = y / T - LARGE.Y0; return LARGE.marge(u, v) > -0.36; }
+    return V.tileAt(x, y) !== V.WATER;
+  }
   function texCote() { // distance à la terre : R sur 400 unités (hauts-fonds, reflets), V sur 60 (écume)
-    var nx = (V.W + MARGE * 2) * 2, ny = (V.H + MARGE * 2) * 2, f = new Float32Array(nx * ny), x, y, p, pas = T / 2, dg = pas * 1.414;
-    for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) f[y * nx + x] = V.tileAt((x + 0.5) * pas - MARGE * T, (y + 0.5) * pas - MARGE * T) === V.WATER ? 9999 : 0;
+    var nx = (V.W + MARGE + EST) * 2, ny = (V.H + MARGE * 2) * 2, f = new Float32Array(nx * ny), x, y, p, pas = T / 2, dg = pas * 1.414;
+    for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) f[y * nx + x] = terre((x + 0.5) * pas - MARGE * T, (y + 0.5) * pas - MARGE * T) ? 0 : 9999;
     function passe(p, a, da) { if (f[a] + da < f[p]) f[p] = f[a] + da; }
     for (y = 1; y < ny; y++) for (x = 1; x < nx - 1; x++) { p = y * nx + x; passe(p, p - 1, pas); passe(p, p - nx, pas); passe(p, p - nx - 1, dg); passe(p, p - nx + 1, dg); }
     for (y = ny - 2; y >= 0; y--) for (x = nx - 2; x > 0; x--) { p = y * nx + x; passe(p, p + 1, pas); passe(p, p + nx, pas); passe(p, p + nx + 1, dg); passe(p, p + nx - 1, dg); }
@@ -123,7 +128,7 @@ GTC3D.parties.ciel = function (ctx) {
     uHalo: f1(), uDisque: f1(), uLuneK: f1(), uBrume: f1(), uDens: f1(), uNuit: f1(), uCouv: f1(), uGris: f1(), uFlash: f1(), uT: f1(), uExpo: f1(1), uPluie: f1(), uTp: f1(),
     uVent: { value: new THREE.Vector2() }, uEclairD: v3(),
     uBruit: { value: texBruit() }, uVagues: { value: texVagues() }, uCote: { value: texCote() },
-    uCoteR: { value: new THREE.Vector4(MARGE * T, MARGE * T, 1 / ((V.W + MARGE * 2) * T), 1 / ((V.H + MARGE * 2) * T)) }
+    uCoteR: { value: new THREE.Vector4(MARGE * T, MARGE * T, 1 / ((V.W + MARGE + EST) * T), 1 / ((V.H + MARGE * 2) * T)) }
   };
   var COMMUN = [
     'precision highp float;',
@@ -358,9 +363,10 @@ GTC3D.parties.ciel = function (ctx) {
   var ax = new THREE.Vector3(), ay = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), avant = new THREE.Vector3(), centre = new THREE.Vector3();
   function placerOmbres(vue) {
     var d = vue.demo ? 1350 : (vue.st && vue.st.player.car ? 540 : 350) * (Q.niveau > 1 ? 1.35 : 1), c = dir.shadow.camera;
+    if (vue.alt > 60 && !vue.demo) d = Math.min(1300, d + Math.ceil((vue.alt - 60) / 100) * 110); // en vol, la zone d'ombres s'élargit par paliers
     if (d !== demi) { demi = d; c.left = c.bottom = -d; c.right = c.top = d; c.far = RECUL + d * 1.7 + 300; c.updateProjectionMatrix(); dir.shadow.normalBias = d / dir.shadow.mapSize.x * 1.5; }
     if (exact.angleTo(lumDir) > 0.004) lumDir.copy(exact);              // par petits pas, sinon les ombres scintillent sans arrêt
-    centre.set(vue.x, 0, vue.y);
+    centre.set(vue.x, LARGE && vue.x > LARGE.X0 * T ? Math.max(0, ctx.solY(vue.x, vue.y)) : 0, vue.y);
     if (!vue.demo) { var l = Math.hypot(avant.x, avant.z) || 1; centre.x += avant.x / l * d * 0.5; centre.z += avant.z / l * d * 0.5; }
     ax.crossVectors(HAUT, lumDir).normalize(); ay.crossVectors(lumDir, ax);
     var tx = 2 * d / dir.shadow.mapSize.x, px = centre.dot(ax), py = centre.dot(ay);

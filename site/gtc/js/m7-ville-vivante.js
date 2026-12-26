@@ -577,7 +577,7 @@ var BetonVie = (function () {
   function medailleRadar(v) { return v >= SEUILS[2] ? 'or' : v >= SEUILS[1] ? 'argent' : v >= SEUILS[0] ? 'bronze' : null; }
   function stepRadars(st, dt) {
     var pl = st.player, c = pl.car && st.rt.playerCar; pl.radT = Math.max(0, (pl.radT || 0) - dt);
-    if (!c || pl.radT > 0 || V.CARS[c.type].boat || Math.abs(c.v) < 60) return;
+    if (!c || pl.radT > 0 || c.h > 0 || V.CARS[c.type].boat || Math.abs(c.v) < 60) return;
     for (var i = 0; i < RADARS.length; i++) {
       var r = RADARS[i]; if (Math.abs(c.x - r.x) > 45 || Math.abs(c.y - r.y) > 45) continue;
       pl.radT = 3; var v = kmh(c.v), av = st.vie.radars[i] || 0, m0 = MED.indexOf(medailleRadar(av)), m1 = MED.indexOf(medailleRadar(v)), gain = 0;

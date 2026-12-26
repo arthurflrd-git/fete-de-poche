@@ -11,7 +11,7 @@ var BetonScene = (function () {
   /* ================= catalogue ================= */
   var RAYONS = [
     { k: 'co', c: 'cc', n: 'Coiffure' }, { k: 'ha', c: 'hc', n: 'Haut' }, { k: 've', c: 'vc', n: 'Veste' }, { k: 'ba', c: 'bc', n: 'Bas' },
-    { k: 'ch', c: 'sc', n: 'Chaussures' }, { k: 'cp', c: 'pc', n: 'Chapeau' }, { k: 'lu', c: 'lc', n: 'Lunettes' }, { k: 'sa', c: 'ac', n: 'Sac' }
+    { k: 'ch', c: 'sc', n: 'Pieds' }, { k: 'cp', c: 'pc', n: 'Chapeau' }, { k: 'lu', c: 'lc', n: 'Lunettes' }, { k: 'sa', c: 'ac', n: 'Sac' }
   ];
   /* id, nom, prix (0 = fourni), forme 3D, couleur d'origine ; x : détails d'affichage ; g : comment on le gagne (s succès, m mission, f nombre de défis photo) */
   function el(id, n, prix, forme, col, x, g) { return { id: id, n: n, prix: prix, forme: forme, col: col, x: x || {}, g: g || null }; }
@@ -48,7 +48,7 @@ var BetonScene = (function () {
       el('a-aucun', 'Mains libres', 0, null, null), el('a-banane', 'Sac banane', 190, 'banane', '#6B3FA0'), el('a-sacoche', 'Sacoche', 220, 'jsacoche', '#5B3A22'), el('a-dos', 'Sac à dos', 260, 'jsacdos', '#26303F'), el('a-bouee', 'Bouée canard', -1, 'bouee', '#D9A21E', { fixe: 1 }, { s: 'voisin' })
     ]
   };
-  var IT = {}, NB = 0; RAYONS.forEach(function (r) { CATALOGUE[r.k].forEach(function (e) { e.k = r.k; IT[e.id] = e; if (e.forme || e.k === 'ch') NB++; }); });
+  var IT = Object.create(null), NB = 0; RAYONS.forEach(function (r) { CATALOGUE[r.k].forEach(function (e) { e.k = r.k; IT[e.id] = e; if (e.forme || e.k === 'ch') NB++; }); });
   var COULEURS = [['Rose néon', '#FF3D8B'], ['Brique', '#B8283A'], ['Corail', '#C8642A'], ['Moutarde', '#C9962E'], ['Kaki', '#5F6B4C'], ['Sapin', '#1F6B4C'], ['Lagune', '#1C6E68'], ['Azur', '#2D6FA8'], ['Marine', '#22304A'], ['Violet', '#6B3FA0'], ['Havane', '#8A5A36'], ['Craie', '#B9B4AA'], ['Ardoise', '#5A5A60'], ['Nuit', '#1C1D26']];
   var CHEVEUX = [['Noir', '#17110F'], ['Châtain', '#4A2D1A'], ['Noisette', '#6A4526'], ['Sable', '#9A7040'], ['Paille', '#B79A62'], ['Roux', '#74321C'], ['Gris', '#7D7A78'], ['Lagune', '#1C6E68'], ['Rose néon', '#C2326E'], ['Violet', '#5A3A8C']];
   var TEINTS = ['#FFDBAC', '#F1C27D', '#E0AC69', '#C68642', '#A9693A', '#8D5524', '#6B3F1D', '#4A2B18'];
@@ -102,11 +102,11 @@ var BetonScene = (function () {
     t = tenue(t); for (var i = 0; i < RAYONS.length; i++) if (!possede(st.garde, t[RAYONS[i].k])) return { ok: false, why: IT[t[RAYONS[i].k]].n + ' : pas encore à toi' };
     st.garde.t = t; return { ok: true };
   }
-  /* La friperie « Mouette chic » : un étal contre une façade du centre, à deux rues du départ. */
+  /* La friperie « Mouette chic » : un étal contre le pignon d’un hangar des docks, à deux rues du départ. */
   var bout = null;
   function boutique() {
     if (bout) return bout; var c = V.city(), b = null, bd = 1e9;
-    c.blds.forEach(function (q) { if (q.place || q.d !== 'centre' || q.x * T < c.spawn.x) return; var x = q.x * T, y = (q.y + q.h / 2) * T, d = Math.hypot(x - c.spawn.x, y - c.spawn.y); if (y > c.spawn.y + 200 && d < bd && V.tileAt(x - 16, y) !== V.BUILD) { bd = d; b = q; } });
+    c.blds.forEach(function (q) { if (q.place || q.kind !== 'hangar' || q.x * T < c.spawn.x) return; var x = q.x * T, y = (q.y + q.h / 2) * T, d = Math.hypot(x - c.spawn.x, y - c.spawn.y); if (d < bd && V.tileAt(x - 16, y) !== V.BUILD) { bd = d; b = q; } });
     var m = b || c.blds[0]; return (bout = { id: 'friperie', n: 'Friperie Mouette chic', x: m.x * T - 21, y: (m.y + m.h / 2) * T, a: Math.PI });
   }
 

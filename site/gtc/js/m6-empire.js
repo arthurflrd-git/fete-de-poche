@@ -563,6 +563,7 @@ var BetonEmpire = (function () {
     var j = { k: act.k, id: id, t: 0, n: 0, earned: 0 };
     if (act.k === 'course') {
       if (!car) return { ok: false, why: act.boat ? 'Monte dans un bateau' : 'Monte dans une voiture' };
+      if (V.CARS[pc.type].vol) return { ok: false, why: 'Pas en avion : ce serait trop facile' };
       if (!!act.boat !== !!isBoat) return { ok: false, why: act.boat ? 'Il faut un bateau' : 'Pas en bateau !' };
       j.i = 0; j.t = -3; j.riv = [];
       var cps = raceCps(act), a0 = Math.atan2(cps[0].y - pc.y, cps[0].x - pc.x);
@@ -749,6 +750,7 @@ var BetonEmpire = (function () {
   function upgradeCar(st, k) {
     var c = curCar(st); if (!c) return { ok: false, why: 'Monte dans une voiture' };
     if (V.CARS[c.type].boat && k !== 'eng' && k !== 'arm') return { ok: false, why: 'Pas pour un bateau' };
+    if (V.CARS[c.type].vol) return { ok: false, why: 'Les engins volants se règlent au bazar de l’île' };
     var cost = upgradeCost(st, k); if (cost == null) return { ok: false, why: 'Niveau maximum' };
     if (!E.spend(st, cost, 'any')) return { ok: false, why: 'Pas assez d\u2019argent' };
     c.cm = c.cm || cmBlank(); c.cm[k] = (c.cm[k] || 0) + 1; st.player.car.cm = c.cm;
@@ -766,7 +768,7 @@ var BetonEmpire = (function () {
   }
   function garageStore(st) {
     var c = curCar(st); if (!c) return { ok: false, why: 'Monte dans une voiture' };
-    if (V.CARS[c.type].boat || c.type === 'police' || c.type === 'swat') return { ok: false, why: 'Ce véhicule ne rentre pas au garage' };
+    if (V.CARS[c.type].boat || V.CARS[c.type].vol || c.type === 'police' || c.type === 'swat') return { ok: false, why: 'Ce véhicule ne rentre pas au garage' };
     if (st.garage.cars.length >= 6) return { ok: false, why: 'Garage plein (6 places)' };
     st.garage.cars.push({ type: c.type, col: c.col, cm: c.cm || cmBlank(), hp: Math.round(c.maxhp) });
     V.exitCar(st); c.dead = true;

@@ -36,6 +36,7 @@ var BetonSceneUI = (function () {
   /* ================= dialogues filmés ================= */
   function lieuDe(id) { var m = X.SM[id], s = st(); try { return m ? X.pos(m.at, s.story.active) : null; } catch (e) { return null; } }
   function replique(lignes, i, id) {
+    if (!mo.hidden) finMoment(); // appareil lent : le plan précédent cède la place au dialogue
     var c = cine(), s = st(), d = $('dlg'), l = lignes[i]; if (!c || !s || !l) return; var lieu = id && lieuDe(id); if (!lieu) return;
     if (c.mode() !== 'dialogue') { if (c.mode()) c.finir(true); if (!c.dialogue(s, { qui: lignes.map(function (q) { return q[0]; }), lieu: lieu })) return; }
     c.replique(l[0], l[1], i, lignes.length); d.classList.add('cine'); plein('tournage', true);
@@ -53,15 +54,15 @@ var BetonSceneUI = (function () {
   $('st-passer').onclick = function () { S.play('click'); finB(); };
 
   /* ================= moments forts ================= */
-  var mo = cree('div', 'moment', 'moment', '<div class="mo-t"><b></b><span></span></div><small>Touche l’écran pour passer</small>'), moT = 0, moK = ''; mo.hidden = true;
+  var mo = cree('div', 'moment', 'moment', '<div class="mo-t"><b></b><span></span></div><small>Touche l’écran pour passer</small>'), moT = 0, moK = '', moS = 0; mo.hidden = true; // moS : au pire, le plan se ferme seul
   function moment(k, d) {
     var c = cine(), s = st(); if (!c || !s || !solo() || $('factory').hidden === false) return false; UI.closeDlg(); if (!c.moment(s, k, finMoment)) return false;
-    moK = k; moT = performance.now(); mo.className = 'moment ' + k; mo.querySelector('b').textContent = k === 'ko' ? 'K.O.' : k === 'arrete' ? 'Arrêté' : d.final ? 'Le mot de la fin' : 'Mission réussie';
+    clearTimeout(moS); moS = setTimeout(finMoment, 2600); moK = k; moT = performance.now(); mo.className = 'moment ' + k; mo.querySelector('b').textContent = k === 'ko' ? 'K.O.' : k === 'arrete' ? 'Arrêté' : d.final ? 'Le mot de la fin' : 'Mission réussie';
     mo.querySelector('span').textContent = k === 'ko' ? 'Réveil : ' + d.where + ' · frais : ' + fmt(d.fee) : k === 'arrete' ? 'Amende et caution : ' + fmt(d.fee) : d.n + (d.reward ? ' · +' + fmt(d.reward) : ''); mo.hidden = false; plein('tournage', true); $('toasts').textContent = ''; $('big').hidden = true; return true;
   }
-  function finMoment() { if (mo.hidden) return; mo.hidden = true; plein('tournage', false); if (moK !== 'succes') { fondu(450); var c = cine(); if (c && G3.camera) G3.camera.init = false; } moK = ''; }
+  function finMoment() { clearTimeout(moS); if (mo.hidden) return; mo.hidden = true; plein('tournage', false); var c = cine(); if (c && c.mode() === 'moment') c.finir(true); if (moK !== 'succes') { fondu(450); if (c && G3.camera) G3.camera.init = false; } moK = ''; }
   function passer(e) { if (mo.hidden || performance.now() - moT < 260) return; if (e && e.preventDefault) { e.preventDefault(); e.stopPropagation(); } var c = cine(); if (c && c.mode() === 'moment') c.passer(); finMoment(); }
-  mo.addEventListener('pointerdown', passer); document.addEventListener('keydown', function (e) { if (!mo.hidden && UI.mode() === 'game') passer(e); }, true);
+  mo.addEventListener('pointerdown', passer); document.addEventListener('keydown', function (e) { if (!mo.hidden && UI.mode() === 'game' && !e.repeat) passer(e); }, true); // une touche restée enfoncée ne saute pas le plan
   function allure() { return mo.hidden ? 1 : moK === 'succes' ? 0.3 : 0; }
   function attente() { return mo.hidden ? (solo() ? 1600 : 400) : 1950; }
 
@@ -103,7 +104,7 @@ var BetonSceneUI = (function () {
   function enregistrer() { if (manque().length) return; UI.act('vetPorter', { t: B.tenue(gO.t) }); }
   function dessinerGarde(neuf) {
     var s = st(), g = s.garde, r = rayon(gO.r), h = '', i, L; gO.cle = cleGarde(); $('gr-t').textContent = gO.mag ? B.boutique().n : 'Ta garde-robe';
-    $('gr-s').innerHTML = gO.mag ? 'Propre ' + fmt(s.money.propre) + ' · sale ' + fmt(s.money.sale) : 'Les nouveautés sont à la friperie du centre-ville.';
+    $('gr-s').innerHTML = gO.mag ? 'Propre ' + fmt(s.money.propre) + ' · sale ' + fmt(s.money.sale) : 'Les nouveautés sont à la friperie des docks.';
     if (neuf) { $('gr-nav').innerHTML = [{ k: 'corps', n: 'Corps' }].concat(B.RAYONS).map(function (q) { return '<button data-r="' + q.k + '">' + icone(q.k) + '<span>' + q.n + '</span></button>'; }).join(''); }
     [].forEach.call($('gr-nav').children, function (b) { b.classList.toggle('on', b.getAttribute('data-r') === gO.r); });
     if (gO.r === 'corps') {
@@ -112,7 +113,7 @@ var BetonSceneUI = (function () {
       L = B.CATALOGUE[gO.r].filter(function (e) { return gO.mag || B.possede(g, e.id); }); h += '<div class="gr-cartes">' + L.map(function (e) {
         var ok = B.possede(g, e.id), on = gO.t[gO.r] === e.id, c = on ? B.couleur(gO.t, r) : e.col; return '<button data-e="' + e.id + '" class="gr-c' + (on ? ' on' : '') + (ok ? ' ok' : '') + (!ok && e.prix < 0 ? ' verr' : '') + '">' + (e.forme || e.k === 'ch' ? icone(gO.r, c) : '<i class="rien"></i>') + '<b>' + esc(e.n) + '</b><small>' + (ok ? (g.t[gO.r] === e.id ? 'Porté' : 'À toi') : e.prix < 0 ? 'À gagner' : fmt(e.prix)) + '</small></button>';
       }).join('') + '</div>';
-      var cur = B.IT[gO.t[gO.r]], pal = gO.r === 'co' ? B.CHEVEUX : B.COULEURS; if (cur.col && !cur.x.fixe) h += '<h4>Couleur</h4><div class="gr-coul"><button data-c="' + r.c + '" data-v="-1" aria-label="Couleur d’origine" class="' + (gO.t[r.c] < 0 ? 'on' : '') + '" style="--c:' + (cur.x.joueur ? (s.rt.myCol || cur.col) : cur.col) + '"></button>' + pal.map(function (c, j) { return '<button data-c="' + r.c + '" data-v="' + j + '" aria-label="' + c[0] + '" class="' + (gO.t[r.c] === j ? 'on' : '') + '" style="--c:' + c[1] + '"></button>'; }).join('') + '</div>';
+      var cur = B.IT[gO.t[gO.r]], pal = gO.r === 'co' ? B.CHEVEUX : B.COULEURS; if (cur.col && !cur.x.fixe) h += '<h4>Couleur</h4><div class="gr-coul"><button data-c="' + r.c + '" data-v="-1" aria-label="Couleur d’origine" class="' + (gO.t[r.c] < 0 ? 'on' : '') + '" style="--c:' + (cur.x.joueur ? (s.rt.myCol || cur.col) : cur.col) + '"></button>' + pal.map(function (c, j) { return c[1].toUpperCase() === (cur.x.joueur ? (s.rt.myCol || cur.col) : cur.col).toUpperCase() && gO.t[r.c] !== j ? '' : '<button data-c="' + r.c + '" data-v="' + j + '" aria-label="' + c[0] + '" class="' + (gO.t[r.c] === j ? 'on' : '') + '" style="--c:' + c[1] + '"></button>'; }).join('') + '</div>';
     }
     var li = $('gr-liste'), haut = li.scrollTop; li.innerHTML = h; li.scrollTop = neuf ? 0 : haut;
     var m = manque(), p = $('gr-pied'), prix = 0, bloc = null; m.forEach(function (e) { if (e.prix < 0) bloc = e; else prix += e.prix; });
@@ -131,7 +132,7 @@ var BetonSceneUI = (function () {
   /* ================= mode photo ================= */
   /* Six filtres faits maison : matrice de couleurs (la même à l'écran et dans l'image enregistrée), bords assombris, voile de couleur. */
   var FILTRES = [
-    { id: '', n: 'Naturel' }, { id: 'lagune', n: 'Lagune', m: [1.02, 0.06, -0.04, 0.02, -0.03, 1.02, 0.04, 0, -0.08, 0.14, 1.06, 0.03], v: 0.35 }, { id: 'neon', n: 'Néon', m: [1.3, -0.22, 0.16, -0.05, -0.12, 0.98, 0.1, -0.05, 0.16, -0.14, 1.42, -0.02], v: 0.5 },
+    { id: '', n: 'Sans filtre' }, { id: 'lagune', n: 'Lagune', m: [1.02, 0.06, -0.04, 0.02, -0.03, 1.02, 0.04, 0, -0.08, 0.14, 1.06, 0.03], v: 0.35 }, { id: 'neon', n: 'Néon', m: [1.3, -0.22, 0.16, -0.05, -0.12, 0.98, 0.1, -0.05, 0.16, -0.14, 1.42, -0.02], v: 0.5 },
     { id: 'postale', n: 'Carte postale', m: [0.86, 0.16, 0.04, 0.1, 0.05, 0.84, 0.05, 0.075, 0.02, 0.12, 0.68, 0.07], v: 0.2, t: 'rgba(255,196,120,.10)' }, { id: 'encre', n: 'Encre', m: [0.42, 0.82, 0.16, -0.17, 0.42, 0.82, 0.16, -0.17, 0.42, 0.82, 0.16, -0.16], v: 0.55 },
     { id: 'sel', n: 'Sel', m: [0.72, 0.2, 0.06, 0.09, 0.12, 0.8, 0.08, 0.1, 0.1, 0.18, 0.84, 0.13], v: 0.12 }, { id: 'braise', n: 'Braise', m: [1.12, 0.28, 0.02, -0.02, 0.14, 0.74, 0.02, -0.03, 0.04, 0.1, 0.52, 0.02], v: 0.5 }
   ];
@@ -199,7 +200,7 @@ var BetonSceneUI = (function () {
   function essais() {
     var d = /[?&]dev=([^&]*)/.exec(location.search); d = d && decodeURIComponent(d[1]); if (!d || !st()) return; var s = st(), m; function quand(f) { var iv = setInterval(function () { if (cine()) { clearInterval(iv); setTimeout(f, 300); } }, 60); }
     if (d.indexOf('garderobe') === 0) quand(function () { ouvrirGarde(false); }); if (d.indexOf('friperie') === 0) { s.money.propre = 4000; quand(function () { ouvrirGarde(true); }); } if (d.indexOf('boutique') === 0) { var b = B.boutique(); V.teleport(s, b.x - 26, b.y + 6); s.player.a = 0; }
-    if (d.indexOf('photo') === 0) quand(ouvrirPhoto); if ((m = /^scene-(\w+?)(-outro)?(-loin)?(-touch)?$/.exec(d))) { var M = X.SM[m[1]], p = X.pos(M.at); if (!m[3]) V.teleport(s, p.x, p.y); s.tuto.done = true; quand(function () { var i = Core.emit, l = m[2] ? (M.outros ? M.outros.lagune : M.outro) : M.intro; i(s, m[2] ? 'storyOk' : 'storyStart', m[2] ? { id: M.id, n: M.n, reward: M.reward, outro: l, xp: M.xp, t: 214, rec: true, quoi: M.unlock } : { id: M.id, n: M.n, intro: l, who: M.who }); }); }
+    if (d.indexOf('photo') === 0) quand(ouvrirPhoto); var ms; if ((ms = /^scene-(\w+?)(-outro)?(-loin)?(-touch)?$/.exec(d))) { var M = X.SM[ms[1]], p = X.pos(M.at); if (!ms[3]) V.teleport(s, p.x, p.y); s.tuto.done = true; quand(function () { var i = Core.emit, l = ms[2] ? (M.outros ? M.outros.lagune : M.outro) : M.intro; i(s, ms[2] ? 'storyOk' : 'storyStart', ms[2] ? { id: M.id, n: M.n, reward: M.reward, outro: l, xp: M.xp, t: 214, rec: true, quoi: M.unlock } : { id: M.id, n: M.n, intro: l, who: M.who }); }); }
     if ((m = /^moment-(\w+)/.exec(d))) { s.tuto.done = true; quand(function () { setTimeout(function () { moment(m[1], { n: 'Mama et les cuves', reward: 2600, where: 'Hôpital', fee: 300 }); }, 700); }); } if (d.indexOf('bilan') === 0) quand(function () { bilan({ n: 'La Guerre des Docks', reward: 5000, xp: 800, t: 214, rec: true, quoi: 'turf' }); });
   }
   setTimeout(essais, 0);

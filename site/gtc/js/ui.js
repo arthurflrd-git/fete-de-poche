@@ -411,6 +411,7 @@ var BetonUI = (function () {
         case 'arrived': toast('Tu es arrivé.', 'info'); break;
         case 'day': toast('Jour ' + d.day + ' à Grand Thune City', 'info'); break;
         case 'horn': S.play('horn'); break;
+        case 'klaxon': { var kp = BetonVille.playerPos(st), kd = Math.hypot(d.x - kp.x, d.y - kp.y); if (kd < 620) S.play(kd < 300 ? 'horn' : 'klaxonloin', kd < 300 ? { type: 'berline', loin: kd / 500, vol: 0.6 } : null); break; } // un habitant s'impatiente
         case 'nowitness': if (Math.random() < 0.5) toast('Personne n’a rien vu…', 'info', 1800); break;
         case 'coop': toast(d.text, d.kind || 'info'); break;
         case 'storyStart': S.play('mission'); if (d.intro) talk(d.intro, d.n, null, d.id); break;
@@ -486,7 +487,7 @@ var BetonUI = (function () {
     sp.hidden = !inCar || !!fOpen;
     if (inCar) {
       $('spd').textContent = Math.round(Math.abs(pc.v) * 0.5);
-      var hasN = pc.cm && pc.cm.nitro; $('n2o').hidden = !hasN; var aile = !!V.CARS[pc.type].vol; $('t-nitro').hidden = !hasN && !aile; $('t-nitro').textContent = aile ? 'Monter' : 'N2O'; if (aile && pc.h > 0) $('district').textContent = 'Altitude ' + Math.round(V.vol(pc) / 10) + ' m';
+      var hasN = pc.cm && pc.cm.nitro; $('n2o').hidden = !hasN; var aile = !!V.CARS[pc.type].vol; $('t-nitro').hidden = !hasN || aile; if (aile && pc.h > 0) $('district').textContent = 'Altitude ' + Math.round(V.vol(pc) / 10) + ' m';
       if (hasN) $('n2o').firstChild.style.width = Math.round((pc.n2o == null ? 1 : pc.n2o) * 100) + '%';
       sp.classList.toggle('boost', pc.boost > 0);
     } else $('t-nitro').hidden = true;
@@ -518,7 +519,8 @@ var BetonUI = (function () {
       pr.innerHTML = (isTouch ? '' : '<kbd>E</kbd> ') + '<b>' + esc(c.label) + '</b> · ' + esc(c.text);
       te.textContent = c.label; te.classList.add('hot');
     } else { pr.hidden = true; te.textContent = myCar() ? 'Sortir' : 'Entrer'; te.classList.remove('hot'); }
-    $('t-sprint').textContent = enVol() ? 'Descendre' : myCar() ? 'Frein' : 'Sprint';
+    document.body.classList.toggle('envol', enVol() || !!st.player.para); document.body.classList.toggle('envoile', !!st.player.para); // en l'air : deux boutons seulement
+    $('t-sprint').textContent = st.player.para ? 'Plonger' : enVol() ? 'Descendre' : myCar() ? 'Frein' : 'Sprint';
     var w = A.WEAPONS[st.player.weapon] || A.WEAPONS.poings, ammo = w.ammo ? ' · ' + (st.player.ammo[w.ammo] || 0) : '';
     $('weapon-chip').textContent = w.n + ammo;
     $('t-weapon').textContent = w.ammo ? String(st.player.ammo[w.ammo] || 0) : w.n.slice(0, 6);
@@ -969,6 +971,7 @@ var BetonUI = (function () {
     else if (a === 'radargps') { var ra = BetonVie.RADARS[+arg]; act('waypoint', { w: { x: ra.x, y: ra.y, label: 'Radar : ' + ra.n } }); closePhone(); return; }
     else if (a === 'jobabort') act('jobAbort');
     else if (a === 'turf') { r = act('turfStart', { d: arg }); if (!fail(r)) { var tp = X.turfPoint(arg); act('waypoint', { w: { x: tp.x, y: tp.y, label: 'Guerre : ' + V.DISTRICTS[arg].n } }); closePhone(); return; } }
+    else if (a === 'mapile') { mapView.ile = !(mapView.ile != null ? mapView.ile : V.playerPos(st).x > (V.W + 14) * 32); phoneTab = 'carte'; }
     else if (a === 'turfmap') { mapView.turf = !mapView.turf; phoneTab = 'carte'; }
     else if (a === 'hire') { var hp = arg.split(':'); fail(act('hire', { pid: hp[0], k: hp[1] })); }
     else if (a === 'fire') { var fp2 = arg.split(':'); act('fire', { pid: fp2[0], k: fp2[1] }); }
@@ -986,7 +989,7 @@ var BetonUI = (function () {
   /* --- carte --- */
   var mapView = { zoom: 1 };
   function tabMap() {
-    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button><button class="btn small ghost" data-act="turfmap">Territoires : ' + (mapView.turf ? 'oui' : 'non') + '</button><span class="legend"><i style="background:#FFD23F"></i>À vendre <i style="background:#3DFFA2"></i>À toi <i style="background:#FF5470"></i>Hôpital <i style="background:#6CA8FF"></i>Police</span></div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
+    return '<div class="map-wrap"><canvas id="ph-map"></canvas><div class="map-ui"><button class="btn small ghost" data-act="cleargps">Effacer le GPS</button>' + (V.city().ile ? '<button class="btn small ghost" data-act="mapile">Ville / Île</button>' : '') + '<button class="btn small ghost" data-act="turfmap">Territoires : ' + (mapView.turf ? 'oui' : 'non') + '</button><span class="legend"><i style="background:#FFD23F"></i>À vendre <i style="background:#3DFFA2"></i>À toi <i style="background:#FF5470"></i>Hôpital <i style="background:#6CA8FF"></i>Police</span></div><div id="map-info" class="map-info" hidden></div><p class="map-tip">Touche un lieu pour ses infos, ou n’importe où pour poser un repère GPS.</p></div>';
   }
   function drawPhoneMap() {
     var cv = $('ph-map'); if (!cv) return;
@@ -1009,7 +1012,7 @@ var BetonUI = (function () {
           info.innerHTML = '<div><b>' + esc(hit.name) + '</b><span>' + (t ? (owned ? 'À toi' : t.n + ' · ' + fmt(E.propPrice(st, hit.id)) + (t.lvl > st.level ? ' · réputation ' + t.lvl : '')) : ({ hopital: 'Hôpital', police: 'Commissariat', shop: 'Commerce', drop: 'Garage clandestin' }[hit.type] || '')) + '</span></div><button class="btn small" id="mi-go">GPS</button>';
           $('mi-go').onclick = function () { act('waypoint', { w: { x: hit.door.x, y: hit.door.y, label: hit.name } }); S.play('click'); closePhone(); };
         } else {
-          var c = V.city(); if (wx < 0 || wy < 0 || wx > c.W * 32 || wy > c.W * 32) return;
+          var c = V.city(); if (wx < 0 || wy < 0 || wx > (c.ile ? c.ile.x0 + c.ile.W : c.W) * 32 || wy > c.W * 32) return;
           act('waypoint', { w: { x: wx, y: wy, label: 'Repère' } }); info.hidden = true; S.play('click');
         }
       });
@@ -1053,7 +1056,7 @@ var BetonUI = (function () {
   function nextTalk() {
     if (!talkQ.length) { finTalk(); return; }
     var l = talkQ.shift(), ch = X.CAST[l[0]] || X.CAST.toi;
-    openDlg('<div class="talk"><canvas data-face="' + l[0] + '" width="160" height="160"></canvas><div><small>' + esc(talkTitle || '') + '</small><b style="color:' + ch.col + '">' + esc(ch.n) + '</b><p>' + esc(l[1]) + '</p></div></div><div class="row"><button class="btn small ghost" id="tk-skip">Passer</button><button class="btn small" id="tk-next">' + (talkQ.length ? 'Suivant ›' : 'C’est parti ›') + '</button></div>', true);
+    openDlg('<div class="talk"><canvas data-face="' + l[0] + '" width="160" height="160"></canvas><div><small>' + (talkTitle && talkTitle !== ch.n ? esc(talkTitle) : '') + '</small><b style="color:' + ch.col + '">' + esc(ch.n) + '</b><p>' + esc(l[1]) + '</p></div></div><div class="row"><button class="btn small ghost" id="tk-skip">Passer</button><button class="btn small" id="tk-next">' + (talkQ.length ? 'Suivant ›' : 'C’est parti ›') + '</button></div>', true);
     portrait($('dlg-card').querySelector('canvas'), l[0]); if (SC()) SC().replique(talkTout, talkTout.length - talkQ.length - 1, talkId);
     $('tk-next').onclick = function () { S.play('click'); nextTalk(); };
     $('tk-skip').onclick = finTalk;
@@ -1497,7 +1500,8 @@ var BetonUI = (function () {
     var d = q[1], g = Core.newGame(5);
     if (d.indexOf('touch') >= 0) setTouch(true);
     if (G3) lockKo = true;
-    if (d !== 'tuto') Core.skipTutorial(g);
+    if (d.indexOf('tuto') !== 0) Core.skipTutorial(g);
+    if (d.indexOf('planque') >= 0) { E.buyProperty(g, 'pl1'); Core.tutoSet(g, 2); } // tuto-planque : l'atelier du tutoriel
     if (d.indexOf('nuit') >= 0) g.clock = 22 * 60;
     if (d.indexOf('usine') >= 0 || d.indexOf('tel') >= 0 || d.indexOf('td') >= 0 || d.indexOf('empire') >= 0) {
       g.money.propre = 60000; g.money.sale = 23000; g.level = 7; g.sp = 3;
@@ -1510,7 +1514,7 @@ var BetonUI = (function () {
     }
     startGame(g);
     var mu = /plein(?:-(\w+))?/.exec(d); if (mu && d.indexOf('usine') >= 0) usinePleine(g, E.PTYPES[mu[1]] ? mu[1] : 'usine');
-    if (d.indexOf('usine') >= 0) enterFactory('pl1');
+    if (d.indexOf('usine') >= 0 || d.indexOf('planque') >= 0) enterFactory('pl1');
     var m = /tel-(\w+)/.exec(d); if (m) openPhone(m[1]);
     if (/large/.test(d) && typeof BetonLarge !== 'undefined') BetonLarge.vitrine(g, d); // large-ile, large-vol, large-saut, large-piste…
     if (d.indexOf('pause') >= 0) openPause();

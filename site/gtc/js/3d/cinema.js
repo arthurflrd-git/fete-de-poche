@@ -7,6 +7,7 @@
 GTC3D.parties.cinema = function (ctx) {
   'use strict';
   var G = GTC3D, THREE = ctx.THREE, V = ctx.V, cam = ctx.camera, C = ctx.cam, PI = Math.PI;
+  var RECUL_ETAL = 14; // distance entre le point d'accueil de la friperie et son étal
   var F = ctx.tournage = { actif: false, acteurs: [], dt: 0, t: 0, sansMoi: false, vide: null };
   var mode = '', T0 = 0, tm = 0, plans = [], ip = 0, tp = 0, sujet = { x: 0, y: 0 }, derniere = 0, fini = null, calme = false;
   var dehors = { x: 0, y: 0, a: 0, auto: false, ok: false }; // dernière position du joueur avant un K.O. ou une arrestation
@@ -105,8 +106,9 @@ GTC3D.parties.cinema = function (ctx) {
       var R = au ? 78 : 34, w = au ? 62 : 24, h = au ? 44 : 27, b = 1e9, bs = 1; for (i = -1; i <= 1; i += 2) { var n = bloque(st, x + Math.cos(a + 0.5 * i) * R, y + Math.sin(a + 0.5 * i) * R, g + 9, x, y, g + 13); if (n < b) { b = n; bs = i; } }
       c = [plan([x + Math.cos(a + 0.75 * bs) * R, y + Math.sin(a + 0.75 * bs) * R, g + (au ? 12 : 5)], [x, y, g + (au ? 9 : 12.5)], w, h, 1.9, { p2: [x + Math.cos(a + 0.2 * bs) * R * 0.86, y + Math.sin(a + 0.2 * bs) * R * 0.86, g + (au ? 18 : 9)], lin: 1 })];
     } else {
-      if (!dehors.ok) return false; x = dehors.x; y = dehors.y; a = dehors.a; if (dehors.auto) { i = V.pushOut(x - Math.sin(a) * 24, y + Math.cos(a) * 24, 8); x = i.x; y = i.y; } g = sol(x, y); F.vide = { x: x, y: y, r: 40 };
-      if (k === 'ko') { moiFilm(x, y, a, { mode: 'ko', ko: 9 }); F.acteurs[0].geste = ''; c = [plan([x + Math.cos(a + 2) * 16, y + Math.sin(a + 2) * 16, g + 24], [x, y, g + 6], 24, 24, 1.9, { p2: [x + Math.cos(a + 2.7) * 20, y + Math.sin(a + 2.7) * 20, g + 58], c2: [x - Math.cos(a) * 5, y - Math.sin(a) * 5, g + 1], lin: 1 })]; }
+      if (!dehors.ok) return false; x = dehors.x; y = dehors.y; a = dehors.a; if (dehors.auto) { i = V.pushOut(x - Math.sin(a) * 24, y + Math.cos(a) * 24, 8); x = i.x; y = i.y; } g = sol(x, y); F.vide = { x: x, y: y, r: 40 }; F.sansMoi = Math.hypot(pj.x - x, pj.y - y) < 80;
+      if (k === 'ko') { moiFilm(x, y, a, { mode: 'ko', ko: 9 }); F.acteurs[0].geste = ''; var bk = 1e9, ak = a + 2; for (i = 0; i < 12; i++) { var ek = a + 2 + i * PI / 6, mk = Math.min(i, 12 - i) * 0.1; for (var rk = 14; rk < 60; rk += 9) if (G.touche(x + Math.cos(ek) * rk, y + Math.sin(ek) * rk, g + 20)) mk += 30 / rk; if (mk < bk) { bk = mk; ak = ek; } } // du côté le plus dégagé, jamais dans un mur
+        c = [plan([x + Math.cos(ak) * 30, y + Math.sin(ak) * 30, g + 13], [x, y, g + 5], 30, 24, 1.9, { p2: [x + Math.cos(ak + 0.3) * 27, y + Math.sin(ak + 0.3) * 27, g + 20], c2: [x, y, g + 3], lin: 1 })]; }
       else { // arrestation : mains en l'air, deux agents
         var best = 1e9, ba = a; for (i = 0; i < 12; i++) { var e = a + i * PI / 6, m = bloque(st, x + Math.cos(e) * 44, y + Math.sin(e) * 44, g + 10, x, y, g + 13) + Math.min(i, 12 - i) * 0.1; if (m < best) { best = m; ba = e; } }
         moiFilm(x, y, ba, { geste: 'mainshaut' }); [-1, 1].forEach(function (s) { var q = V.pushOut(x - Math.cos(ba) * 9 - Math.sin(ba) * 13 * s, y - Math.sin(ba) * 9 + Math.cos(ba) * 13 * s, 7); acteur('agent' + s, 'cop', q.x, q.y, Math.atan2(y - q.y, x - q.x), { geste: s > 0 ? 'defi' : 'croise', vers: { x: x, y: y } }); });
@@ -164,18 +166,18 @@ GTC3D.parties.cinema = function (ctx) {
     cam.updateMatrixWorld(); var o = { vus: {}, gens: 0, etoiles: st.wanted ? st.wanted.lvl : 0, haut: 0, pose: A.pose, dist: 999, face: false }, m = F.acteurs[0], i, h = (st.clock / 60) % 24, me = st.weather ? st.weather.k : '';
     if (m && voit(m.x, m.y, sol(m.x, m.y) + 14, 420)) { o.vus.moi = true; o.dist = Math.hypot(A.x - m.x, A.y - m.y, A.h - 14); o.face = Math.abs(V.angDiff(m.a, Math.atan2(A.y - m.y, A.x - m.x))) < 1.05; o.haut = A.h - sol(m.x, m.y); }
     var ps = st.rt.peds; for (i = 0; i < ps.length; i++) if (ps[i].mode !== 'ko' && voit(ps[i].x, ps[i].y, 14, 330)) { if (ps[i].kind === 'cop' || ps[i].swat) o.vus.police = true; else o.gens++; }
-    var cs = st.rt.cars; for (i = 0; i < cs.length; i++) if (voit(cs[i].x, cs[i].y, 12, 260)) { o.vus.voiture = true; break; }
-    ctx.ville.decos.forEach(function (d) { if (d.k === 'wheel' && voit(d.x, d.y, 96, 1100, 1)) o.vus.roue = true; if (d.k === 'statue' && voit(d.x, d.y, 68, 700, 1)) o.vus.statue = true; if (d.k === 'phare' && voit(d.x, d.y, 80, 1300, 1)) o.vus.phare = true; });
+    var cs = st.rt.cars; for (i = 0; i < cs.length; i++) if (m && Math.hypot(cs[i].x - m.x, cs[i].y - m.y) < 70 && voit(cs[i].x, cs[i].y, 12, 260)) { o.vus.voiture = true; break; }
+    ctx.ville.decos.forEach(function (d) { if (d.k === 'wheel' && voit(d.x, d.y, 96, 1100, 1)) o.vus.roue = true; if (d.k === 'statue' && voit(d.x, d.y, 68, 400, 1)) o.vus.statue = true; if (d.k === 'phare' && voit(d.x, d.y, 80, 1300, 1)) o.vus.phare = true; });
     o.nuit = V.light(st.clock).dark > 0.3; o.dore = (h > 5 && h < 8) || (h > 17.6 && h < 20.6); o.pluie = me === 'pluie' || me === 'orage'; return o;
   }
 
   /* ================= écran titre : plans qui se suivent ================= */
   var N = 0, titres = null, surCoupe = null, CREW = [['mama', -27], ['ribaud', -14], ['joueur', 0], ['zezette', 14], ['baron', 28]];
   function plansTitre() {
-    var m = V.W * ctx.T / 2, w = null, ph = null, f = null; ctx.ville.decos.forEach(function (d) { if (d.k === 'wheel') w = d; if (d.k === 'phare') ph = d; if (d.k === 'statue') f = d; }); w = w || { x: m, y: m }; ph = ph || w; f = f || w; var n1 = V.nodeXY(3, 5), n2 = V.nodeXY(6, 5);
+    var m = V.W * ctx.T / 2, w = null, ph = null, f = null; ctx.ville.decos.forEach(function (d) { if (d.k === 'wheel') w = d; if (d.k === 'phare') ph = d; if (d.k === 'statue') f = d; }); w = w || { x: m, y: m }; ph = ph || w; f = f || w; var n1 = { x: V.nodeXY(3), y: V.nodeXY(5) }, n2 = { x: V.nodeXY(6), y: n1.y };
     return [
-      { d: 9, rue: 1, x: 1600, y: 1712, crew: { x: 1600, y: 1728, a: PI / 2 }, pl: plan([1572, 1786, 8], [1600, 1728, 15], 58, 34, 9, { p2: [1634, 1780, 11], c2: [1602, 1728, 14.5], lin: 1, libre: 1 }) },
-      { d: 8, x: m, y: m, pl: plan([m - 900, m + 1050, 300], [m + 100, m, 150], 900, 620, 8, { p2: [m - 560, m + 1180, 360], lin: 1, libre: 1 }) },
+      { d: 9, rue: 1, x: 1600, y: 1490, crew: { x: 1600, y: 1478, a: -PI / 2 }, pl: plan([1632, 1412, 7], [1600, 1478, 15], 74, 42, 9, { p2: [1566, 1416, 11], c2: [1602, 1478, 14.5], lin: 1, libre: 1 }) },
+      { d: 8, x: m, y: m, pl: plan([m - 1500, m + 1900, 560], [m, m + 100, 120], 1700, 1000, 8, { p2: [m - 1000, m + 2150, 480], lin: 1, libre: 1 }) },
       { d: 8, rue: 1, auto: 1, x: n1.x, y: n1.y, x2: n2.x, y2: n2.y, pl: plan([n1.x - 40, n1.y + 7, 15], [n1.x + 260, n1.y - 6, 42], 300, 200, 8, { p2: [n2.x - 160, n2.y + 7, 21], c2: [n2.x + 140, n2.y - 6, 46], lin: 1, libre: 1 }) },
       { d: 8, x: w.x, y: w.y, pl: plan([w.x + 60, w.y + 300, 18], [w.x + 24, w.y, 92], 260, 200, 8, { p2: [w.x + 230, w.y + 250, 70], c2: [w.x + 20, w.y, 100], lin: 1, libre: 1 }) },
       { d: 8, x: ph.x, y: ph.y, pl: plan([ph.x + 360, ph.y + 190, 26], [ph.x - 60, ph.y - 60, 70], 330, 250, 8, { p2: [ph.x + 250, ph.y + 380, 74], c2: [ph.x - 90, ph.y - 60, 74], lin: 1, libre: 1 }) }
@@ -183,13 +185,13 @@ GTC3D.parties.cinema = function (ctx) {
   }
   function titrePlan(i) {
     titres = titres || plansTitre(); N = (i + titres.length) % titres.length; var t = titres[N], c = t.crew, k; F.acteurs.length = 0; F.vide = null; F.sansMoi = true;
-    if (c) { var G2 = ['coucou', 'croise', 'hanche', 'ecoute', 'penseur']; CREW.forEach(function (q, j) { var n = cast(q[0]), A2 = acteur('t' + q[0], q[0], c.x - Math.sin(c.a) * q[1] * 1.06, c.y + Math.cos(c.a) * q[1] * 1.06 - Math.abs(q[1]) * 0.22, c.a - q[1] * 0.012, { col: q[0] === 'joueur' ? '#FF3D8B' : n.col, skin: q[0] === 'joueur' ? '#E0AC69' : n.skin, geste: G2[j] === 'hanche' ? 'defi' : G2[j] }); A2.fixe = true; }); F.acteurs[2].geste = 'croise'; F.acteurs[1].geste = 'parle'; F.vide = { x: c.x, y: c.y + 24, r: 70 }; }
+    if (c) { var G2 = ['coucou', 'croise', 'hanche', 'ecoute', 'penseur']; CREW.forEach(function (q, j) { var n = cast(q[0]), A2 = acteur('t' + q[0], q[0], c.x - Math.sin(c.a) * q[1] * 1.06, c.y + Math.cos(c.a) * q[1] * 1.06 + Math.sin(c.a) * Math.abs(q[1]) * 0.22, c.a - q[1] * 0.012, { col: q[0] === 'joueur' ? '#FF3D8B' : n.col, skin: q[0] === 'joueur' ? '#E0AC69' : n.skin, geste: G2[j] === 'hanche' ? 'defi' : G2[j] }); A2.fixe = true; }); F.acteurs[2].geste = 'croise'; F.acteurs[1].geste = 'parle'; F.vide = { x: c.x, y: c.y + Math.sin(c.a) * 24, r: 70 }; }
     sujet.x = t.x; sujet.y = t.y; sujet.rue = !!t.rue; k = t.pl; plans = [k]; ip = 0; tp = 0;
   }
   function titre() { if (mode === 'titre') return true; if (mode) finir(true); commencer('titre'); titrePlan(0); return true; }
   function majTitre(dt) {
     var t = titres[N], w = plans[0], k; if (surCoupe && !calme && tp > t.d - 0.55 && !t.vu) { t.vu = true; surCoupe(); } if (!calme && tp > t.d) { t.vu = false; titrePlan(N + 1); t = titres[N]; w = plans[0]; } if (t.x2 != null) { k = borne(tp / t.d, 0, 1); sujet.x = mel(t.x, t.x2, k) + 120; sujet.y = mel(t.y, t.y2, k); }
-    if (cam.aspect < 1) { w = { p: w.p, p2: w.p2, c: w.c, c2: w.c2, w: w.w * 0.62, h: w.h, d: w.d, lin: w.lin, libre: 1 }; } poser(w, tp);
+    if (cam.aspect < 1) { w = { p: w.p, p2: w.p2, c: w.c, c2: w.c2, w: w.w * 0.62, h: w.h, d: w.d, lin: w.lin, libre: 1 }; } if (cam.aspect > 1.1) cam.setViewOffset(window.innerWidth, window.innerHeight, -window.innerWidth * 0.19, 0, window.innerWidth, window.innerHeight); else cam.setViewOffset(window.innerWidth, window.innerHeight, 0, window.innerHeight * 0.13, window.innerWidth, window.innerHeight); poser(w, tp); // sujet à droite du menu, ou au-dessus
   }
 
   /* ================= retour en douceur vers la caméra de jeu ================= */
@@ -202,6 +204,28 @@ GTC3D.parties.cinema = function (ctx) {
   };
   /* Arrivée en jeu : la caméra descend du ciel ; les commandes répondent déjà. */
   function arrivee() { if (mode) finir(true); if (calme) return; R.d = 2.1; R.t = 0; R.ciel = 1; R.p.copy(cam.position); }
+
+  /* ================= étal de la friperie =================
+   * Deux objets seulement : le stand (couleurs par sommet) et ses deux panneaux peints. */
+  (function () {
+    if (typeof BetonScene === 'undefined') return; var b = BetonScene.boutique(), pos = [], nor = [], col = [], g = new THREE.Group(), c = new THREE.Color(), i, m4 = new THREE.Matrix4(), eu = new THREE.Euler();
+    function bloc(geo, x, h, z, teinte, rx, rz) { // x : vers la rue, z : le long du mur
+      geo = geo.toNonIndexed(); eu.set(rx || 0, 0, rz || 0); m4.makeRotationFromEuler(eu); m4.setPosition(x, h, z); geo.applyMatrix4(m4); c.set(teinte).convertSRGBToLinear(); var p = geo.attributes.position.array, n = geo.attributes.normal.array, k; for (k = 0; k < p.length; k++) { pos.push(p[k]); nor.push(n[k]); } for (k = 0; k < p.length / 3; k++) col.push(c.r, c.g, c.b);
+    }
+    function boite(l, h, p) { return new THREE.BoxGeometry(l, h, p); }
+    bloc(boite(9, 1.2, 40), -3, 0.6, 0, '#5a4230'); bloc(boite(1, 23, 40), -7, 12.5, 0, '#6d3350'); [-19.4, 19.4].forEach(function (z) { bloc(boite(1, 21, 1), 5.4, 10.5, z, '#d9b46a'); });
+    for (i = 0; i < 10; i++) bloc(boite(15, 0.5, 4.2), -0.2, 23, -18.9 + i * 4.2, i % 2 ? '#c9c0ae' : '#b8385f', 0, -0.2); for (i = 0; i < 10; i++) bloc(boite(0.4, 2.2, 4.2), 7.2, 20.6, -18.9 + i * 4.2, i % 2 ? '#c9c0ae' : '#b8385f');
+    bloc(new THREE.CylinderGeometry(0.25, 0.25, 24, 6), 1, 15.4, -6, '#8d8f99', PI / 2); [-17.6, 5.6].forEach(function (z) { bloc(new THREE.CylinderGeometry(0.3, 0.3, 14.4, 6), 1, 8.2, z, '#8d8f99'); }); // portant
+    var T = ['#a83246', '#c26a2a', '#b8912c', '#4f6b3c', '#23707a', '#2f62a0', '#5c3c8c', '#8f8a80', '#33343c', '#b8447c', '#7a5234']; for (i = 0; i < 11; i++) { var z = -16.4 + i * 2, l = 6.6 + (i * 7 % 4) * 0.7; bloc(boite(4.4, l, 0.8), 1, 14.6 - l / 2, z, T[i]); bloc(boite(6.4, 1.6, 0.7), 1, 13.6, z, T[i]); bloc(new THREE.TorusGeometry(0.5, 0.1, 4, 6), 1, 15.2, z, '#8d8f99', PI / 2); }
+    bloc(boite(7, 6, 10), 0.6, 4.2, 13, '#7a5a38'); for (i = 0; i < 6; i++) bloc(boite(3, 0.8, 3.8), i % 2 ? 2.2 : -1.2, 7.6 + (i / 2 | 0) * 0.8, i < 4 ? 10.8 : 15, T[(i * 3 + 1) % 11]); // comptoir et piles pliées
+    bloc(new THREE.CylinderGeometry(2.4, 2.4, 0.3, 12), 1.6, 7.4, 15.6, '#c79a4a'); bloc(new THREE.CylinderGeometry(1.3, 1.5, 1.6, 10), 1.6, 8.3, 15.6, '#c79a4a'); // chapeau
+    var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    var corps = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); corps.castShadow = corps.receiveShadow = true; g.add(corps);
+    var cv = document.createElement('canvas'), x; cv.width = 512; cv.height = 96; x = cv.getContext('2d'); function peindre() { x.fillStyle = '#23405a'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#d9b46a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 84); x.fillStyle = '#f0dfb8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '46px Bungee, sans-serif'; x.fillText('MOUETTE CHIC', 256, 52, 470); }
+    peindre(); var tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4; if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { peindre(); tx.needsUpdate = true; });
+    var ens = new THREE.Mesh(new THREE.PlaneGeometry(34, 6.4), new THREE.MeshLambertMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.3 })); ens.position.set(4.4, 27.4, 0); ens.rotation.y = PI / 2; g.add(ens);
+    g.position.set(b.x - Math.cos(b.a) * RECUL_ETAL, sol(b.x, b.y), b.y - Math.sin(b.a) * RECUL_ETAL); g.rotation.y = -b.a; ctx.scene.add(g); g.updateMatrixWorld(true); g.matrixAutoUpdate = false;
+  })();
 
   /* ================= conduite ================= */
   function pret() { return G.is3D(); }

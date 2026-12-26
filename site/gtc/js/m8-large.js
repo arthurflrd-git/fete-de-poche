@@ -22,7 +22,7 @@ var BetonLarge = (function () {
   var VOIES = [
     { k: 'rue', p: [[7, 11.6], [7, 17], [7, 24], [7.8, 25.6], [9, 26.6]] },
     { k: 'rue', p: [[7, 17], [15, 17], [20, 18.5], [25.2, 18.9], [27.5, 21], [27.4, 24], [26.2, 26.4]] },
-    { k: 'lacet', p: [[7, 11.6, 3], [8.5, 9.6, 6], [12, 8.7, 14], [15.5, 8, 31], [18.5, 6.4, 58], [22, 6.1, 88], [25.4, 8, 114], [26.3, 11.6, 136], [24.6, 15, 155], [21.4, 15.1, 168], [21.1, 13.6, HT]] }
+    { k: 'lacet', p: [[7, 11.6, 3], [8.5, 9.6, 6], [12, 8.7, 14], [15.5, 8, 33], [18.5, 6.4, 63], [22, 6.1, 98], [25.4, 8, 131], [26.3, 11.6, 158], [24.6, 15, 170], [21.4, 15.1, 174], [21.1, 13.6, HT]] }
   ];
   /* Bâtiments : tuiles u, v, largeur, profondeur, hauteur z ; mur, toit ; f = côté de la porte. */
   var BATS = [
@@ -111,7 +111,7 @@ var BetonLarge = (function () {
     { p: [[5, 12.5], [5, 21.5]], col: '#F2C14E' }, { p: [[7.2, 12], [7.2, 22]], col: '#4F86C6' }, { p: [[9, 17], [19, 17.7]], col: '#E8604C' }, { p: [[4.4, 15.5], [1, 15.5]], col: '#2EA6A0', g: 'peche' },
     { p: [[5.4, 18.4]], col: '#E98AA6', g: 'parle', a: 0 }, { p: [[5.4, 19.4]], col: '#9BC56B', g: 'parle', a: 0 }, { p: [[16.4, 25.4], [19.5, 25.4]], col: '#D8583E' }, { p: [[21.6, 13.1]], col: '#B9A5E0', g: 'parle', a: 2.4 }, { p: [[7.5, 29.6], [13, 30]], col: '#5EF0FF' }
   ];
-  var OBJETS = [P(0.6, 20.5), P(12.6, 6.7), P(24.8, 9.6), P(18.5, 21), P(25.6, 29.4)]; // bigornes d'or
+  var OBJETS = [P(0.6, 20.5), P(12.6, 6.7), P(24.8, 9.6), P(18.5, 21), P(25.2, 28.7)]; // bigornes d'or
 
   /* Tremplins : posés sur les trottoirs, les places et l'île, jamais sur une voie (x, y : centre ; a : sens du saut). */
   var RAMPES = [];
@@ -215,7 +215,7 @@ var BetonLarge = (function () {
   }
   function angle(c, input, thr, steer) { return steer; }
   function voler(st, c, thr, steer, input, dt) {
-    var C = V.CARS[c.type], mm = V.carMods(st, c), vmax = C.v * mm.v, bas = !!input.hb, haut = !!input.nitro, fx = cos(c.a), fy = sin(c.a), ml = hyp(input.mx || 0, input.my || 0);
+    var C = V.CARS[c.type], mm = V.carMods(st, c), vmax = C.v * mm.v, bas = !!input.hb || !input.abs && thr < -0.75, haut = !!input.nitro, fx = cos(c.a), fy = sin(c.a), ml = hyp(input.mx || 0, input.my || 0);
     if (input.abs) { steer = ml > 0.15 ? borne(V.angDiff(Math.atan2(input.my, input.mx), c.a) * 1.4, -1, 1) : 0; thr = ml > 0.15 ? ml : 0; }
     // bords de la carte : le vent ramène doucement vers le large
     var x1 = (V.W + ILE.mer - 7) * T, x0 = -29 * T, y1 = (V.H + 29) * T, dehors = c.x > x1 || c.x < x0 || c.y > y1 || c.y < x0;
@@ -231,7 +231,7 @@ var BetonLarge = (function () {
     if (haut) { c.pal = min(PLAF, c.h + C.mont * 0.7); c.rel = 1.5; }
     else if (bas) { c.pal = max(g0, c.h - 40); c.rel = 2.2; }
     else if (g) { if (c.rel <= 0) c.pal = g; }
-    else if (thr > 0.85 && c.rel <= 0) c.pal = max(c.pal, g0 + CROIS);
+    else if (thr > 0.85 && c.rel <= 0) c.pal = max(c.pal, g0 + CROIS, c.volT > 4 ? min(620, c.pal + 16 * dt) : 0); // gaz à fond : il continue de grimper doucement
     vz = bas ? -92 : borne((c.pal - c.h) * 1.5, -70, C.mont);
     // bâtiments et reliefs devant : il monte tout seul
     for (k = 1; k <= 5; k++) {
@@ -297,7 +297,7 @@ var BetonLarge = (function () {
   }
   /* Engin abandonné en vol : lui aussi descend sous une voile. */
   function planer(st, c, dt) {
-    c.v += (40 - c.v) * min(1, dt * 1.2); c.vz = (c.vz || 0) + (-58 - (c.vz || 0)) * min(1, dt * 2); c.h += c.vz * dt; c.toile = 1; c.x += cos(c.a) * c.v * dt; c.y += sin(c.a) * c.v * dt;
+    c.v += (40 - c.v) * min(1, dt * 1.2); c.vz = (c.vz || 0) + (-105 - (c.vz || 0)) * min(1, dt * 5); c.h += c.vz * dt; c.toile = 1; if (c.h > 60) c.a += 0.5 * dt; c.x += cos(c.a) * c.v * dt; c.y += sin(c.a) * c.v * dt;
     var o = V.pushOut(c.x, c.y, 12, murAir(c.h)); c.x = o.x; c.y = o.y; var g = sol(c.x, c.y), t = toit(c.x, c.y);
     if (c.h <= (t || g)) { c.h = 0; c.v = 0; c.vz = 0; c.toile = 0; if (t || !V.CARS[c.type].vol && V.tileAt(c.x, c.y) === WATER) c.dead = true; }
   }
@@ -481,7 +481,7 @@ var BetonLarge = (function () {
         outro: [['zinc', 'Tu l’as rendue entière ! Personne ne fait jamais ça. Tiens, le Martinet est à toi quand tu veux. Il est rapide. Très.']],
         effet: function (st) { debloquer(st); },
         steps: [{ k: 'car', car: 'libellule', at: { x: PISTE.x, y: PISTE.y }, col: '#FF6B4A', label: 'Monte dans la Libellule, au bout de la piste' },
-          { k: 'anneaux', pts: [TOUR[0], TOUR[1], TOUR[2], TOUR[3], TOUR[13], TOUR[8], TOUR[17]], cp: true, label: 'Gaz à fond ! Traverse les anneaux' },
+          { k: 'anneaux', pts: [TOUR[0], TOUR[1], TOUR[2], TOUR[3], TOUR[5], TOUR[7], TOUR[8], TOUR[9]], cp: true, label: 'Gaz à fond ! Traverse les anneaux' },
           { k: 'pose', at: P(16, 27), label: 'Reviens te poser sur la piste (frein pour descendre)' }] },
       { id: 'il2', act: ACTE, n: 'La tournée de Goémone', who: 'goemone', at: { x: LIEUX[0].door.x, y: LIEUX[0].door.y }, lvl: 4, req: ['il1'], reward: 6000, xp: 900,
         intro: [['goemone', 'Mon facteur a le mal de mer. Et le vertige. Et la flemme. Tu livrerais mes confitures d’algue ?'], ['toi', 'Je sonne et je les pose ?'], ['goemone', 'Tu les lâches d’en haut. Les bocaux sont solides. Les clients aussi.']],
@@ -503,7 +503,7 @@ var BetonLarge = (function () {
 
   /* Les 12 tremplins. En ville : jardins et cours, avec une rue à franchir ; jamais devant une porte ni sur une voie. */
   function rampeVille(id, n, tx, ty, d) { rampe(id, n, (tx + 0.5) * T, (ty + 0.5) * T, d * PI / 2); }
-  rampeVille('haie', 'Saute-haie des Villas', 9, 8, 0); rampeVille('gazon', 'Vol au-dessus du gazon', 17, 23, 1); rampeVille('hangars', 'Entre deux hangars', 64, 21, 0); rampeVille('lilas', 'La rue des Lilas', 12, 63, 0);
+  rampeVille('haie', 'Saute-haie des Villas', 20, 12, 2); rampeVille('gazon', 'Vol au-dessus du gazon', 17, 23, 1); rampeVille('hangars', 'Entre deux hangars', 102, 21, 2); rampeVille('lilas', 'La rue des Lilas', 12, 63, 0);
   rampeVille('linge', 'Le fil à linge', 47, 105, 2); rampeVille('docks', 'Le grand conteneur', 92, 62, 0); rampeVille('impasse', 'L’impasse volante', 67, 77, 0); rampeVille('neon', 'Le tremplin Néon', 58, 47, 3);
   rampeIle('lunule', 'Le saut de Lunule', 20.4, 12.7, PI, 66, 10); rampeIle('sable', 'Le ricochet de la plage', 15.4, 29.3, 0); rampeIle('pre', 'Le pré qui rebondit', 15.6, 20.5, 0); rampeIle('vertige', 'Le saut du Vertige', 26.9, 13.9, 1.42, 66, 9);
   rangerRampes();
@@ -528,7 +528,7 @@ var BetonLarge = (function () {
   /* ================= pas ================= */
   function stepMe(st, dt) {
     if (!st.large) afterLoad(st); ILE.direct = false; var L = st.large, c = piloteVol(st), pl = st.player, i, q, x, y;
-    if (c && pl.aile !== c.id) { pl.aile = c.id; if ((L.vols || 0) < 3) dire(st, { k: 'aide', text: 'Gaz à fond : tu décolles tout seul. Frein : descendre. Turbo : monter.', son: 'nav' }); } else if (!c) pl.aile = 0;
+    if (c && pl.aile !== c.id) { pl.aile = c.id; if ((L.vols || 0) < 3) dire(st, { k: 'aide', text: 'Gaz à fond : tu décolles tout seul. Frein : descendre. Relâche : tu voles droit.', son: 'nav' }); } else if (!c) pl.aile = 0;
     if (st.rt.inside) return; x = c ? c.x : pl.x; y = c ? c.y : pl.y; if (st.player.car && st.rt.playerCar) { x = st.rt.playerCar.x; y = st.rt.playerCar.y; }
     if (x < X0 * T - 60) return; var h = c ? V.vol(c) : pl.para ? 99 : 0; if (h > 60) return;
     for (i = 0; i < OBJETS.length; i++) if (L.obj.indexOf(i) < 0) { q = OBJETS[i]; if (abs(q.x - x) < 34 && abs(q.y - y) < 34) {
@@ -538,7 +538,9 @@ var BetonLarge = (function () {
     if (!L.sommet && hyp(SOMMET.x - x, SOMMET.y - y) < 90) { L.sommet = 1; st.money.propre += 500; E.addXP(st, 100); dire(st, { titre: 'Belvédère de Bigorne', text: 'Toute la ville dans la main : +' + Core.fmt(500), son: 'level' }); }
   }
   function step(st, dt) {
-    stepHabitants(st, dt); var L = st.rt.cars, i, c, r;
+    stepHabitants(st, dt); var L = st.rt.cars, i, c, r, a = st.story && st.story.active, s = a && a.mcar && X && X.SM[a.id].steps[a.i];
+    /* Mission « monte dans l'engin » : un autre engin du même modèle, garé à côté, convient aussi. */
+    if (s && s.k === 'car' && V.CARS[s.car] && V.CARS[s.car].vol) for (i = 0; i < L.length; i++) if (L[i].drv === 'player' && L[i].type === s.car && L[i].id !== a.mcar) { a.mcar = L[i].id; a.ents.push(L[i].id); L[i].keep = true; break; }
     for (i = 0; i < L.length; i++) { c = L[i]; if (c.drv === 'player' || c.h > 0 || c.drv == null && c.parked && abs(c.v) < 1) continue; r = rampeProche(c.x, c.y); if (r && dessus(r, c.x, c.y, 6) != null) ecarter(c, r); }
   }
 

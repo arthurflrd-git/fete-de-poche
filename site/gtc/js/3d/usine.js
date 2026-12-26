@@ -108,9 +108,14 @@ var BetonUsine3D = (function () {
     'else if(kl==13) diffuseColor.rgb=lineaire(texture2D(uSol,vAn.yz*.25).rgb);',
     'else if(kl==14){ float g=step(.5,fract(uT*1.7+vAn.w*.5)); lueur=diffuseColor.rgb*(.15+2.2*g); }'].join('\n');
   var GL_LUM = ['totalEmissiveRadiance+=lueur;', 'if(kl==7){ float nv=1.-abs(dot(normal,normalize(vViewPosition))); totalEmissiveRadiance+=diffuseColor.rgb*(.22+.75*nv*nv)+vec3(.12)*nv*nv*nv; diffuseColor.rgb*=.45; }'].join('\n');
+  /* Reflets de l'atelier (deux rampes au plafond, fenêtres à gauche, chaleur à droite) calculés au lieu d'être lus dans une image : + 10 images/s sur GT 710. */
+  var GL_REFL = ['#include <lights_fragment_maps>', '{ vec3 wn=inverseTransformDirection(geometry.normal,viewMatrix), wr=inverseTransformDirection(reflect(-geometry.viewDir,geometry.normal),viewMatrix); float ro=.08+vSurf.x*.75, ra=5.5*abs(wr.z)/max(wr.y,.02);',
+    'float tb=smoothstep(.8+ro*3.,.8-ro*.5,abs(ra-3.))*smoothstep(0.,.3,wr.y)/(1.+ro*2.4);',
+    'radiance+=.6*(vec3(.14,.108,.115)+vec3(3.4,2.5,1.5)*tb+vec3(.9,1.1,1.5)*.6*smoothstep(.75-ro*.5,.95,-wr.x)+vec3(1.3,.6,.5)*.5*smoothstep(.75-ro*.5,.95,wr.x));',
+    'iblIrradiance+=1.885*(mix(vec3(.17,.135,.13),vec3(.62,.46,.32),smoothstep(-.4,1.,wn.y))+vec3(.09,.11,.15)*max(-wn.x,0.)+vec3(.1,.05,.04)*max(wn.x,0.)); }'].join('\n');
   var UN = { uT: { value: 0 }, uCourant: { value: 1 }, uJour: { value: 1 }, uVille: { value: null }, uMur: { value: null }, uSol: { value: null }, uOmb: { value: null } };
   function matiere(anime, fant) {
-    var m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, transparent: !!fant, depthWrite: !fant, envMapIntensity: 0.6 });
+    var m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, transparent: !!fant, depthWrite: !fant });
     m.defines = m.defines || {}; if (anime) m.defines.ANIME = 1; if (fant) m.defines.FANT = 1;
     m.onBeforeCompile = function (s) {
       for (var k in UN) if (k !== 'uOmb') s.uniforms[k] = UN[k]; if (s.uniforms.gtcOmbre) s.uniforms.gtcOmbre = UN.uOmb;
@@ -118,7 +123,7 @@ var BetonUsine3D = (function () {
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normal; vec3 posA=position; vSurf=surf; vAn=anim;\n#ifdef ANIME\nvE=iE; vIC=iCol; animer(posA,objectNormal);\n#endif')
         .replace('#include <begin_vertex>', 'vec3 transformed=posA;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wm=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwm=instanceMatrix*wm;\n#endif\nvMonde=(modelMatrix*wm).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GL_FRAG).replace('#include <color_fragment>', GL_COUL).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vSurf.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;')
-        .replace('#include <emissivemap_fragment>', GL_LUM).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef FANT\ngl_FragColor=vec4(mix(gl_FragColor.rgb,vIC,.5),.66);\n#endif');
+        .replace('#include <lights_fragment_maps>', GL_REFL).replace('#include <emissivemap_fragment>', GL_LUM).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n#ifdef FANT\ngl_FragColor=vec4(mix(gl_FragColor.rgb,vIC,.5),.66);\n#endif');
     };
     m.customProgramCacheKey = function () { return 'gtc-usine' + (anime ? 'A' : 'S') + (fant ? 'F' : ''); };
     return m;
@@ -239,8 +244,7 @@ var BetonUsine3D = (function () {
       S.mA = matiere(true); S.mS = matiere(false); S.mF = matiere(true, true);
       S.hemi = new THREE.HemisphereLight(0xffe8cc, 0x4a3a4c, 0.8); S.dir = new THREE.DirectionalLight(0xffe2b8, 1); S.scene.add(S.hemi, S.dir, S.dir.target); lumiereOmbre();
       var cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; S.ville = { g: cv.getContext('2d'), t: new THREE.CanvasTexture(cv), h: -99, jour: 1 }; S.ville.t.wrapS = THREE.RepeatWrapping; UN.uVille.value = S.ville.t;
-      cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; S.fond = { g: cv.getContext('2d'), t: new THREE.CanvasTexture(cv) }; S.fond.t.encoding = THREE.sRGBEncoding; S.scene.background = S.fond.t;
-      reflets(); for (var k in TEINTES) COUL[k] = M3.rgb(TEINTES[k]);
+      cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; S.fond = { g: cv.getContext('2d'), t: new THREE.CanvasTexture(cv) }; S.fond.t.encoding = THREE.sRGBEncoding; S.scene.background = S.fond.t; for (var k in TEINTES) COUL[k] = M3.rgb(TEINTES[k]);
       S.mach = {}; S.obj = {}; S.gens = {}; S.tours = {}; S.fant = {}; S.sols = {};
       S.plats = images(true, 700, true); S.part = images(false, 420, true); S.pann = images(false, 620, false);
       S.P = []; for (var i = 0; i < 300; i++) S.P.push({ v: 0 }); S.pi = 0;
@@ -256,11 +260,6 @@ var BetonUsine3D = (function () {
     if (!S.prof) return; var p = S.rd.properties.get(S.prof), gl = S.rd.getContext(); if (p.__webglTexture && p.__webglTexture === S.profGL) return;
     S.rd.setRenderTarget(S.dir.shadow.map); S.rd.setRenderTarget(null); S.profGL = p.__webglTexture; if (!S.profGL) return;
     S.rd.state.bindTexture(gl.TEXTURE_2D, S.profGL); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-  }
-  function reflets() { // atelier imaginaire reflété par les métaux et le verre
-    var s = new THREE.Scene(), b = function (x, y, z, w, h, d, c) { var m = new THREE.Mesh(new THREE.BoxBufferGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0], c[1], c[2]), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
-    b(0, 0, 0, 20, 12, 20, [0.13, 0.1, 0.12]); b(0, 5.5, -3, 14, 0.2, 1.6, [3.4, 2.5, 1.5]); b(0, 5.5, 3, 14, 0.2, 1.6, [3.4, 2.5, 1.5]); b(-9.6, 2, 0, 0.2, 4, 12, [0.9, 1.1, 1.5]); b(9.6, 1, 0, 0.2, 3, 9, [1.3, 0.6, 0.5]); b(0, -5.6, 0, 19, 0.3, 19, [0.16, 0.12, 0.09]); b(0, 1.5, 9.6, 15, 1.2, 0.2, [1.1, 0.9, 0.7]);
-    var g = new THREE.PMREMGenerator(S.rd); S.scene.environment = g.fromScene(s, 0.02, 0.1, 60).texture; g.dispose();
   }
 
   /* ================= particules ================= */
@@ -319,7 +318,7 @@ var BetonUsine3D = (function () {
   }
   function ombres(demiX, demiZ, sale) {
     var d = S.dir, c = d.shadow.camera, m = Math.hypot(demiX, demiZ) + 0.8; if (S.demi !== m) { S.demi = m; c.left = c.bottom = -m; c.right = c.top = m; c.near = 1; c.far = 80; c.updateProjectionMatrix(); d.position.set(-0.46 * 40, 0.8 * 40, -0.32 * 40); d.target.position.set(0, 0, 0); d.target.updateMatrixWorld(); sale = true; }
-    d.castShadow = S.ctx.q.ombres !== false; if (d.castShadow !== S.ombOn) { S.ombOn = d.castShadow; sale = true; } if (d.castShadow) comparer(); return sale;
+    d.castShadow = S.ctx.q.ombres !== false; if (d.castShadow !== S.ombOn) { S.ombOn = d.castShadow; S.ombreT = 0.3; sale = true; } if (d.castShadow) comparer(); return sale;
   }
   function rendre(cv, W, H, sale) {
     var r = cv.getBoundingClientRect(), rd = S.rd, IH = window.innerHeight, sm = rd.shadowMap; sm.autoUpdate = false; if (sale) sm.needsUpdate = true;
@@ -360,10 +359,11 @@ var BetonUsine3D = (function () {
   }
 
   /* ================= image de l'usine ================= */
-  function preparer(v, gw, gh, W, H) { // première image : le quart de tour qui montre la grille en plus grand
-    var c = v.v3; if (!c) { c = v.v3 = P3.vue({}); c.pente = H > W ? 1.02 : 0.93; c.q = P3.meilleurQuart(c.pente, gw, gh, W, H); c.yaw = c.q * PI / 2; c.zoom = v.zoom || 1; } c.gw = gw; c.gh = gh; c.biais = W > H * 1.3 && gw < 13 ? 0.11 : 0; return c;
+  function preparer(v, gw, gh, W, H, fond) { // première image : le quart de tour qui montre la grille en plus grand
+    var c = v.v3; if (!c) { c = v.v3 = P3.vue({}); c.pente = H > W ? 1.02 : 0.93; c.q = P3.meilleurQuart(c.pente, gw, gh, W, H) * (fond ? -1 : 1); c.yaw = c.q * PI / 2; c.zoom = v.zoom || 1; } c.gw = gw; c.gh = gh; c.biais = W > H * 1.3 && gw < 13 ? 0.11 : 0; return c;
   }
   var OBJ_PAS = [];
+  var HORS = false;
   function draw(cv, st, pid, view, t) {
     var ok = on(); document.body.classList.toggle('salle3d', !!ok); if (!ok) return base2D.draw(cv, st, pid, view, t);
     var p = st.props[pid]; if (!p || !p.grid) return; var g = p.grid, W = cv.clientWidth, H = cv.clientHeight; if (W < 2 || H < 2) return; vider(cv); mode('usine'); ouvrir(st, pid, p);
@@ -375,17 +375,21 @@ var BetonUsine3D = (function () {
     // lumière des fenêtres sur le sol, puis cercles chauds des suspensions
     var jour = S.ville.jour, sr = jour > 0.3 ? [1, 0.82, 0.55] : [0.45, 0.42, 1], fj = jour > 0.3 ? 0.2 : 0.09; R.baies.forEach(function (b) { var q = b[0], u = b[1], pr = 1.5 + b[2] * 0.3; if (q === 0) S.plats.mettre(u + 0.4, 0.007, -R.Z + pr * 0.75, 0, b[2] * 0.95, pr, 'jour', sr[0], sr[1], sr[2], fj, 1); else if (q === 3) S.plats.mettre(-R.X + pr * 0.75, 0.007, u + 0.3, 0, pr, b[2] * 0.95, 'jour', sr[0], sr[1], sr[2], fj, 1); });
     var lc = M3.rgb(R.def.lampe); R.lampes.forEach(function (l) { S.plats.mettre(l[0], 0.008, l[1], 0, 5.4, 5.4, 'doux', lc[0], lc[1], lc[2], 0.17 * S.cour, 1); });
-    var petit = S.px < 24, lg = S.px < 54 && n > 120; if (lg !== S.leger) { S.leger = lg; S.ombreT = 0.3; } var ombre = S.ombOn === false;
+    var petit = S.px < 24, lg = S.px < 70 && n > 120; if (lg !== S.leger) { S.leger = lg; S.ombreT = 0.3; } var ombre = S.ombOn === false;
+    // zoomé : les cases hors de l'écran ne sont pas dessinées, sauf quand la carte des ombres est refaite (tout doit y figurer)
+    var trier = v.zoom > 1.05 && !(S.ombreT > 0) && !S.neuf, bord = S.px * 1.7;
     for (i = 0; i < n; i++) {
       c = g.cells[i]; x = i % g.w - hx + 0.5; y = F(i / g.w) - hz + 0.5; var sig = c ? c.t + c.r : '';
       if (S.vuT[i] !== sig) { if (!S.neuf && S.vuT.length > i) { if (c && (!S.vuT[i] || S.vuT[i].slice(0, -1) !== c.t)) { S.ne[i] = S.reel; poussiere(x, y, 7); } else if (!c) poussiere(x, y, 9, [0.9, 0.5, 0.42]); } S.vuT[i] = sig; S.ombreT = 0.5; S.ph[i] = (i * 0.37) % 3; }
       if (!c) continue; M = U.MACHINES[c.t]; var age = S.reel - S.ne[i], s = age < 0.34 ? 0.6 + 0.4 * lisse(age / 0.2) + Math.sin(borne(age / 0.34, 0, 1) * PI) * 0.13 : 1, ang = c.r * PI / 2, d = U.DIRS[c.r];
+      HORS = false; if (trier) { var ec = P3.ecran(C, i % g.w + 0.5, F(i / g.w) + 0.5, 0.4); HORS = ec.x < -bord || ec.y < -bord || ec.x > W + bord || ec.y > H + bord; }
       if (M.belt) {
-        var f = formeTapis(g, i % g.w, F(i / g.w), c.r); machLot(f).mettre(x, 0, y, ang, s, M.belt, 0, 1, 1, COUL[c.t]); if (S.vuT[i + n] !== f) { S.vuT[i + n] = f; S.ombreT = 0.3; }
+        var f = formeTapis(g, i % g.w, F(i / g.w), c.r); if (!HORS) machLot(f).mettre(x, 0, y, ang, s, M.belt, 0, 1, 1, COUL[c.t]); if (S.vuT[i + n] !== f) { S.vuT[i + n] = f; S.ombreT = 0.3; }
         objets(i, c, f, x, y, d, dt, M.belt); continue;
       }
       var e = etat(g, c), gen = !!M.gen, tourne = e === 1 && (c.work || gen || c.t === 'sortie' || c.t === 'stock'), av = gen ? (M.solar ? jour : 1) : c.t === 'stock' ? U.total(c.inb) / M.cap : c.pr || 0;
       if (tourne) S.ph[i] += dt * (gen || c.t === 'stock' ? 1 : Math.max(0.25, ratio)) * (c.t === 'stock' ? 0.5 : 0.8 + 0.25 * c.lv);
+      if (HORS) { if (c.t === 'sortie') S.fait[i] = c.made; continue; }
       machLot(c.t).mettre(x, 0, y, ang, s, Math.min(1, av), S.ph[i], e, c.lv, COUL[c.t]); if (ombre) S.plats.mettre(x, 0.014, y, 0, 1.25, 1.25, 'ombre', 0.03, 0.015, 0.05, 0.5);
       if (!gen) S.plats.mettre(x + d[0] * 0.53, 0.235, y + d[1] * 0.53, ang, 0.27, 0.27, 'fleche', 1, 1, 1, 1);
       if (tourne && dt > 0) souffle(c, x, y, ang, dt);
@@ -410,7 +414,7 @@ var BetonUsine3D = (function () {
     else if (f !== 'droit') for (j = 0; j < n; j++) m[j] = f === 'g' ? -1 : 1;
     for (j = 0; j < n; j++) {
       p = its[j].p; L0[b + j * 2] = p; L0[b + j * 2 + 1] = m[j]; var o = p - 0.5, l = 0, a = 0; if (m[j] && p >= 0.499) { a = (p - 0.5) * PI; o = 0.5 - 0.5 * Math.cos(a); l = m[j] * (0.5 - 0.5 * Math.sin(a)); a = -m[j] * (PI / 2 - a); }
-      objLot(its[j].k).mettre(x + d[0] * o - d[1] * l, M3.TAPIS_H + 0.005, y + d[1] * o + d[0] * l, Math.atan2(d[1], d[0]) + a, 1.12, 0, 0, 1, 1, BLANC);
+      if (!HORS) objLot(its[j].k).mettre(x + d[0] * o - d[1] * l, M3.TAPIS_H + 0.005, y + d[1] * o + d[0] * l, Math.atan2(d[1], d[0]) + a, 1.12, 0, 0, 1, 1, BLANC);
     }
     S.latN[i] = n;
   }
@@ -450,13 +454,13 @@ var BetonUsine3D = (function () {
   /* ================= plan de défense ================= */
   function ouvrirTD(td) {
     var XX = X(), cle = td.pi; if (S.tdCle === cle && S.tdRef === td) return; S.tdRef = td; S.tdM = {}; S.tdT = {}; S.tdFin = null;
-    if (S.tdCle !== cle) { S.tdCle = cle; if (S.cour3) { S.gT.remove(S.cour3); S.cour3.geometry.dispose(); } var set = {}; XX.tdPathCells(td.pi).forEach(function (k) { set[k] = 1; }); S.tdSet = set; S.cour3 = maille(M3.cour(XX.TDW, XX.TDH, XX.TD_PATHS[td.pi], set), S.gT, 3); }
+    if (S.tdCle !== cle) { S.tdCle = cle; if (S.cour3) [S.cour3, S.faca].forEach(function (o) { S.gT.remove(o); o.geometry.dispose(); }); var set = {}; XX.tdPathCells(td.pi).forEach(function (k) { set[k] = 1; }); S.tdSet = set; var fo = M3.cour(XX.TDW, XX.TDH, XX.TD_PATHS[td.pi], set); S.cour3 = maille(fo, S.gT, 3); S.faca = maille(fo.planque, S.gT, 2); }
   }
   var tdVue = {}, tdT = { w: 0, h: 0 };
   function drawTD(cv, st, t, sel) {
     var ok = on(); document.body.classList.toggle('salle3d', !!ok); if (!ok) { var l2 = base2D.td(cv, st, t, sel); if (l2) l2.cellule = function (x, y) { var d = l2.dpr || 1, a = F((x * d - l2.ox) / l2.cs), b = F((y * d - l2.oy) / l2.cs); return l2.tr ? { x: b, y: a } : { x: a, y: b }; }; return l2; }
     var XX = X(), td = st.raid && st.raid.td, W = cv.clientWidth, H = cv.clientHeight; if (!td || W < 2 || H < 2) return null; vider(cv); mode('td'); ouvrirTD(td);
-    if ((tdT.w > tdT.h) !== (W > H)) tdVue = {}; tdT.w = W; tdT.h = H; var T = pas(st), dt = T.dt, GW = XX.TDW, GH = XX.TDH, v = preparer(tdVue, GW, GH, W, H), hx = GW / 2, hz = GH / 2, k, sale = false; placerCamera(v, W, H, T.r); lumieres(st, 1, true, T.r);
+    if ((tdT.w > tdT.h) !== (W > H)) tdVue = {}; tdT.w = W; tdT.h = H; var T = pas(st), dt = T.dt, GW = XX.TDW, GH = XX.TDH, v = preparer(tdVue, GW, GH, W, H, true), hx = GW / 2, hz = GH / 2, k, sale = false; placerCamera(v, W, H, T.r); S.faca.visible = v.cam.E[0] < hx + 1; lumieres(st, 1, true, T.r);
     for (k in S.tours) S.tours[k].n = 0; for (k in S.gens) S.gens[k].n = 0; for (k in S.fant) S.fant[k].n = 0; S.plats.n = S.part.n = S.pann.n = 0;
     var E0 = XX.TD_PATHS[td.pi], fin = E0[E0.length - 1], nuit = 1 - S.ville.jour; S.plats.mettre(fin[0] + 0.5 - hx, 0.012, fin[1] + 0.5 - hz, 0, 3.2, 3.2, 'doux', 1, 0.62, 0.28, 0.35 + 0.2 * nuit, 1); S.plats.mettre(E0[0][0] - 0.2 - hx, 0.012, E0[0][1] + 0.5 - hz, 0, 3.4, 3.4, 'doux', F(S.t * 3.4) % 2 ? 0.2 : 1, 0.25, F(S.t * 3.4) % 2 ? 1 : 0.25, 0.4, 1);
     S.pann.mettre(fin[0] + 0.5 - hx, 1.15 + Math.sin(S.reel * 2.4) * 0.05, fin[1] + 0.5 - hz, 0, 0.6, 0.6, 'euro', 1, 0.8, 0.25, 1);
