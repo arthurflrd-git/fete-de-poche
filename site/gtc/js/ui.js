@@ -335,7 +335,7 @@ var BetonUI = (function () {
   var trajet = { on: false, fin: 0 };
   function ouvrirTrajet(dit, n) { trajet.on = true; trajet.fin = performance.now() + (dit ? 1700 : 300); $('tr-dit').textContent = dit || 'Chargement…'; $('tr-nom').textContent = n; $('tr-bar').style.width = '0%'; $('trajet').classList.add('la'); }
   function enTrajet() {
-    var c = G3 && G3.charge ? G3.charge() : null, s = st || demo; if (!trajet.on && c != null) ouvrirTrajet('', BetonRegions.fiche(s.region || BetonRegions.DEFAUT).n);
+    var c = G3 && G3.charge ? G3.charge() : null, s = st || demo; if (!trajet.on && c != null && mode === 'game') ouvrirTrajet('', BetonRegions.fiche(s.region || BetonRegions.DEFAUT).n);
     if (!trajet.on) return false; $('tr-bar').style.width = Math.round((c == null ? 1 : c) * 100) + '%';
     if (c == null && performance.now() > trajet.fin) { trajet.on = false; $('trajet').classList.remove('la'); }
     return trajet.on;

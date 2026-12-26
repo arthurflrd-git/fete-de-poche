@@ -3,7 +3,7 @@
  * dans les InstancedMesh, quelques fois par seconde. Le vent, les feux, les guirlandes et la fumée vivent dans les shaders.
  * Purement visuel : la simulation est lue, jamais modifiée.
  */
-GTC3D.parties.mobilier = function (ctx) {
+GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la main à la page (chantier.js)
   'use strict';
   var THREE = ctx.THREE, V = ctx.V, ville = ctx.ville, T = ctx.T, W = V.W, H = V.H, P = ville.P, NB = ville.NB, scene = ctx.scene;
   var PI = Math.PI, SOL = ctx.TROTTOIR, MER = ctx.MER, TAILLE = W * T;
@@ -153,7 +153,7 @@ GTC3D.parties.mobilier = function (ctx) {
     g.fillStyle = '#8d8578'; g.fillRect(256, 768, 256, 256); for (i = 0; i < 260; i++) { g.fillStyle = 'rgba(' + (alea() < 0.5 ? '40,36,34' : '210,200,184') + ',' + entre(0.05, 0.22).toFixed(2) + ')'; g.save(); g.beginPath(); g.rect(256, 768, 256, 256); g.clip(); g.translate(256 + alea() * 256, 768 + alea() * 256); g.rotate(alea() * 3); g.fillRect(0, 0, entre(6, 46), entre(3, 16)); g.restore(); }
     var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; return t;
   }
-  var tFeuille = atlasFeuilles(), tObjet = atlasObjets();
+  var tFeuille = atlasFeuilles(); yield; var tObjet = atlasObjets(); yield;
 
   /* ================= matériaux ================= */
   var U = { uT: { value: 0 }, uFeux: { value: 0 }, uNuit: { value: 0 }, uVent: { value: 1 }, uCible: { value: new THREE.Vector4() }, uOeil: { value: new THREE.Vector3() }, uJour: { value: 1 }, uMouille: { value: 0 } };
@@ -604,7 +604,7 @@ GTC3D.parties.mobilier = function (ctx) {
     if (!o || !o.copie) return geoSimple.call(this, g, m, col, o); g.applyMatrix4(m); var d = this.p.length / 3, A2 = g.attributes, k; for (k = 0; k < A2.position.count; k++) { this.p.push(A2.position.getX(k), A2.position.getY(k), A2.position.getZ(k)); this.n.push(A2.normal.getX(k), A2.normal.getY(k), A2.normal.getZ(k)); this.u.push(A2.uv.getX(k), A2.uv.getY(k)); this.c.push(A2.color.getX(k), A2.color.getY(k), A2.color.getZ(k)); this.x.push(A2.aX.getX(k), A2.aX.getY(k), A2.aX.getZ(k), A2.aX.getW(k)); this.i.push(d + k); } return this;
   };
 
-  placer();
+  yield; placer(); yield;
   ville.decos.forEach(function (d) { fixes.push(fixe = new Modele()); if (d.k === 'chimney') cheminee(d); else if (d.k === 'crane') { socleGrue(d); grues.push(d); } else if (d.k === 'phare') monterPhare(d); else if (d.k === 'wheel') monterRoue(d); else if (d.k === 'boat') bateaux.push(d); });
   /* Regroupés par grands carrés de la ville : un seul appel pour les cheminées voisines, éliminé hors champ. */
   var carres = {}; fixes.forEach(function (F) { if (!F.p.length) return; var k = Math.floor(F.p[0] / 1200) + ',' + Math.floor(F.p[2] / 1200), C = carres[k] || (carres[k] = new Modele()), d = C.p.length / 3, i; for (i = 0; i < F.p.length; i++) { C.p.push(F.p[i]); C.n.push(F.n[i]); C.c.push(F.c[i]); } for (i = 0; i < F.u.length; i++) C.u.push(F.u[i]); for (i = 0; i < F.x.length; i++) C.x.push(F.x[i]); for (i = 0; i < F.i.length; i++) C.i.push(d + F.i[i]); });
@@ -612,7 +612,7 @@ GTC3D.parties.mobilier = function (ctx) {
   var mPhare = new THREE.Mesh(fixe2.fin(), MFIXE); mPhare.userData.ombre = 0; groupes.push(mPhare); scene.add(mPhare);
   var iGrue = grues.length ? instances(mGrue(), grues.length, null, 0) : null, iBateau = bateaux.length ? instances(mBateau(), bateaux.length, null, 0) : null;
   grues.forEach(function (d, i) { var c = choix([lin('#a8322c'), lin('#1f6b8f'), lin('#2f7a56'), lin('#b8621a')]); iGrue.instanceColor.setXYZ(i, c[0], c[1], c[2]); }); bateaux.forEach(function (d, i) { var c = lin(d.c); iBateau.instanceColor.setXYZ(i, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); });
-  liste.forEach(finir);
+  liste.forEach(finir); yield;
 
   /* ================= fumées et jets d'eau (tout dans le shader) ================= */
   var NF = 15, NJ = 90, MJ = 3, iFumee, jets = [], jetPos = 0;
@@ -682,7 +682,7 @@ GTC3D.parties.mobilier = function (ctx) {
     bal = { g: new THREE.Group(), c: c2, tx: tx, n: 0, a: 2.1, corps: new THREE.Mesh(M.fin(), MFIXE), ecran: new THREE.Mesh(pn, new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })), dep: 0 }; bal.g.name = 'dirigeable'; bal.g.add(bal.corps, bal.ecran); scene.add(bal.g);
   })();
   function ecrire() { var g = bal.c.getContext('2d'), s = SLOGANS[bal.n++ % SLOGANS.length], i; g.fillStyle = '#0c0a1c'; g.fillRect(0, 0, 2048, 128); g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '900 76px Bungee, "Arial Black", Arial, sans-serif'; g.fillStyle = ['#ffd23f', '#5ef0ff', '#ff7ab8', '#a8ff6a'][bal.n % 4]; g.fillText(s, 30, 68, 1960); g.fillStyle = 'rgba(12,10,28,.38)'; for (i = 0; i < 128; i += 6) g.fillRect(0, i, 2048, 1.6); for (i = 0; i < 2048; i += 6) g.fillRect(i, 0, 1.6, 128); bal.tx.needsUpdate = true; }
-  ecrire();
+  yield; ecrire();
   function majBallon(dt) {
     bal.a += dt * 0.018; var r = 1020, c = TAILLE / 2, x = c + Math.cos(bal.a) * r, y = c + Math.sin(bal.a) * r * 0.9; bal.g.position.set(x, 610 + Math.sin(bal.a * 5) * 24, y); bal.g.rotation.set(0, -(bal.a + PI / 2), Math.sin(U.uT.value * 0.3) * 0.025);
     bal.dep += dt * 0.055; if (bal.dep >= 1) { bal.dep -= 1; ecrire(); } bal.tx.offset.x = bal.dep; var l = 0.55 + 0.45 * U.uNuit.value; bal.ecran.material.color.setRGB(l + 0.35, l + 0.35, l + 0.35);

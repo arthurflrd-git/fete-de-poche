@@ -25,10 +25,15 @@ var GTC3D = (function () {
     Q.fait = true; redim();
     if (neuf || niv !== Q.vu || o !== Q.ombres) {
       renderer.shadowMap.enabled = Q.ombres;
-      if (scene && o !== Q.ombres) scene.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); }); // seul cas où les shaders changent
       insts.forEach(function (p) { if (p.qualite) p.qualite(Q); });
+      if (G.pret && o !== Q.ombres) refaireProgrammes(); // seul cas où les programmes de la carte graphique changent
     }
     Q.vu = niv;
+  }
+  /* Tous les programmes sont à refaire : la carte les compile en parallèle pendant que la dernière image reste affichée (sinon : plusieurs secondes de gel). */
+  function refaireProgrammes() {
+    scene.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); });
+    CH.oublier(); CH.demanderScene(); fige = true; CH.tache('programmes', CH.programmes(), { rang: -1, fin: function () { fige = false; mesure.repos = maintenant() + 1200; } });
   }
   function maintenant() { return window.performance ? performance.now() : Date.now(); }
   function choisirQualite() { var n = { bas: 0, moyen: 1, haut: 2 }[OPT.gfx]; reglerQualite(n == null ? (mobile() ? 1 : 2) : n); mesure.repos = maintenant() + 3000; }
@@ -39,6 +44,7 @@ var GTC3D = (function () {
   function surveiller() {
     if (OPT.gfx !== 'auto' || document.hidden) return;
     var t = maintenant(), e = t - mesure.av; mesure.av = t;
+    if (CH.reste()) mesure.repos = t + 1500; // des travaux sont en cours : la mesure ne serait pas juste
     if (t < mesure.repos || e > 1000 || e <= 0) return;
     mesure.l.push(e); mesure.t = (mesure.t || 0) + e; if (mesure.t < 1500 || mesure.l.length < 8) return;
     var ips = 1000 / mesure.l.sort(function (a, b) { return a - b; })[mesure.l.length >> 1], i = 0; mesure.l = []; mesure.t = 0;
@@ -71,7 +77,7 @@ var GTC3D = (function () {
   var tmpV, tmpL;
   /* Vrai si un point (x, y, hauteur h) touche le décor : relief exact fourni par « monde » (toits, stores, enseignes), sinon hauteur des bâtiments. */
   function touche(x, y, h) {
-    var r = ctx.relief; if (!r) return hauteurTuile(x, y) + 2 > h;
+    var r = ctx.relief; if (!r || r.absent && r.absent(x, y)) return hauteurTuile(x, y) + 2 > h;
     var i = Math.floor(x / r.pas), j = Math.floor(y / r.pas); if (i < 0 || j < 0 || i >= r.n || j >= r.n) return LARGE ? Math.max(hauteurTuile(x, y) + 2, solY(x, y) + 2) > h : false;
     i += j * r.n; return h < r.haut[i] + 3 && h > r.bas[i] - 3;
   }
@@ -245,49 +251,80 @@ var GTC3D = (function () {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, 2, 9000); scene.add(camera);
     cv3.addEventListener('webglcontextlost', function (e) { e.preventDefault(); G.actif = false; montrer(); });
-    cv3.addEventListener('webglcontextrestored', function () { G.actif = OPT.vue === '3d'; montrer(); });
+    cv3.addEventListener('webglcontextrestored', function () { CH.oublier(); G.actif = G.pret && OPT.vue === '3d'; montrer(); });
     ctx = {
       THREE: THREE, scene: scene, renderer: renderer, camera: camera, V: V, ville: null, T: T, q: Q, solY: solY, hauteur: hauteur, hauteurTuile: hauteurTuile,
-      TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, liberer: liberer, overlay: cvo, cam: C,
+      TROTTOIR: TROTTOIR, MER: MER, env: null, partie: function (n) { return ctx.p[n] || null; }, p: {}, liberer: liberer, ressources: ressources, classer: classer, foyer: foyer, flux: null, chantier: null, overlay: cvo, cam: C,
       vue: { st: null, dt: 0, t: 0, lum: null, meteo: null, x: 0, y: 0, demo: false, capot: false, W: 1, H: 1 }
     };
-    plan(); alleger(); choisirQualite();
-    if (!G.parties.ciel) secours();
-    AVANT.forEach(creer); V.region().parties3d.forEach(creerLocal); APRES.forEach(creer); ranger();
-    redim(); mesure.repos = maintenant() + 3000; G.pret = true; G.actif = OPT.vue === '3d'; montrer();
+    alleger(); CH = ctx.chantier = G.creerChantier(ctx, renderer, scene, camera); choisirQualite(); redim();
+    CH.tache('démarrage', demarrer(), { fin: function () { mesure.repos = maintenant() + 3000; G.pret = true; G.actif = OPT.vue === '3d'; C.init = false; montrer(); } });
   }
-  function creer(n) {
-    if (!G.parties[n]) return;
-    try { ctx.p[n] = G.parties[n](ctx) || {}; } catch (e) { console.error('GTC3D ' + n + ' : ' + (e.stack || e)); }
+  /* ---------- construction par étapes (voir chantier.js) : une partie est une fonction, ou un générateur qui rend souvent la main ---------- */
+  var CH = null, fige = false, vu = null, etapes = 0; // vu : point autour duquel construire d'abord
+  function foyer() { var s = G.sujet; return s ? { x: s.x, y: s.y } : vu && V.region().id === (vu.region || BetonRegions.DEFAUT) ? vu.player.car && vu.rt.playerCar || vu.player : V.city().spawn; }
+  function* demarrer() {
+    if (!G.parties.ciel) secours(); plan(); yield;
+    for (var i = 0; i < AVANT.length; i++) yield* partie(AVANT[i]);
+    yield* decor(); for (i = 0; i < APRES.length; i++) yield* partie(APRES[i]);
+    yield* achever();
   }
+  function* decor() { var l = V.region().parties3d; for (var i = 0; i < l.length; i++) yield* partie(l[i], true); }
+  function* achever() { CH.sous = 'finition'; ranger(); CH.demanderScene(); yield* CH.programmes(); yield* CH.textures(scene, ressources); }
+  /* locale : tout ce que la partie ajoute va dans le groupe de la région. « yield { partie: … } » : déjà utilisable, la suite se fait en jouant. */
+  function* partie(n, locale) {
+    var g, q, r; if (!G.parties[n]) return;
+    function pas(f) { etapes++; CH.sous = n; if (!locale) return f(); ctx.scene = racine; try { return f(); } finally { ctx.scene = scene; } }
+    try {
+      r = pas(function () { return G.parties[n](ctx); });
+      if (r && typeof r.next === 'function') for (g = r; ;) {
+        q = pas(function () { return g.next(); }); if (q.done) { r = q.value; break; }
+        if (q.value && q.value.partie) { r = q.value.partie; CH.tache(n, suite(g, pas), { rang: 4, groupe: locale ? 'region' : '' }); break; }
+        yield q.value;
+      }
+      ctx.p[n] = r || {};
+    } catch (e) { console.error('GTC3D ' + n + ' : ' + (e.stack || e)); }
+    finally { if (g && !r) g.return(); }
+    if (locale) classer(racine); ranger(); CH.sous = n + ' (programmes)'; CH.demanderScene(); yield;
+  }
+  function* suite(g, pas) { var q; try { while (!(q = pas(function () { return g.next(); })).done) yield q.value; } finally { g.return(); } }
   function ranger() { insts = AVANT.concat(V.region().parties3d, APRES).map(function (n) { return ctx.p[n]; }).filter(Boolean); }
 
   /* ---------- régions : une seule en mémoire, dans son propre groupe ---------- */
   var posee = null, racine = null, change = null; // posee : région affichée ; racine : son groupe ; change : passage en cours
+  /* Distances de chargement : proche = prêt avant de jouer ; charge = construit en jouant ; libere = rendu. Une petite ville reste entière ; une grande met ses distances dans sa fiche (flux). */
+  var FLUX = { proche: 700, charge: Infinity, libere: Infinity };
   function plan() { // plan et hauteurs de la région en cours
-    var c = ctx.ville = V.city(); posee = V.region().id; haut = new Float32Array(V.W * V.H); racine = new THREE.Group(); racine.name = 'region-' + posee; scene.add(racine);
+    var c = ctx.ville = V.city(); posee = V.region().id; haut = new Float32Array(V.W * V.H); ctx.flux = G.flux || V.region().flux || FLUX; racine = new THREE.Group(); racine.name = 'region-' + posee; scene.add(racine);
     c.blds.forEach(function (b) { for (var y = b.y; y < b.y + b.h; y++) for (var x = b.x; x < b.x + b.w; x++) haut[y * V.W + x] = hauteur(b); });
   }
-  function creerLocal(n) { // tout ce que la partie ajoute va dans le groupe de la région
-    ctx.scene = racine; try { creer(n); } finally { ctx.scene = scene; } ranger();
-    /* À rang égal, three.js dessine d'abord le plus ancien : un décor recréé passerait sur les ombres et les repères. Un rien plus tôt suffit. */
-    racine.traverse(function (m) { if (m.renderOrder >= 2 && !m.userData.rang) { m.userData.rang = 1; m.renderOrder -= 0.001; } });
-  }
+  /* À rang égal, three.js dessine d'abord le plus ancien : un décor recréé passerait sur les ombres et les repères. Un rien plus tôt suffit. */
+  function classer(o) { o.traverse(function (m) { if (m.renderOrder >= 2 && !m.userData.rang) { m.userData.rang = 1; m.renderOrder -= 0.001; } }); }
   function vider() {
     Object.keys(ctx.p).forEach(function (n) { if (AVANT.indexOf(n) >= 0 || APRES.indexOf(n) >= 0) return; var p = ctx.p[n]; if (p.liberer) p.liberer(); delete ctx.p[n]; });
     if (racine) liberer(racine); racine = null; ctx.relief = null; ctx.ville = null; ctx.grade.x = 0; ranger();
   }
-  /* Une étape par image, pour que l'écran de trajet reste vivant : libérer, chaque partie du décor, puis les parties communes se recalent. */
+  /* Travaille un temps limité par image, pour que l'écran de trajet reste vivant : libérer, chaque partie du décor, puis les parties communes se recalent. */
   function changer(st) {
-    var id = st.region || BetonRegions.DEFAUT, e; if (!change && id === posee) return false; V.suivre(st);
+    var id = st.region || BetonRegions.DEFAUT; if (!change && id === posee) return false; V.suivre(st);
     if (!change || change.id !== id) { // première image : rien de lourd, l'écran de trajet doit d'abord apparaître
-      change = { id: id, i: 0, l: [function () { vider(); plan(); }].concat(V.region().parties3d.map(function (n) { return function () { creerLocal(n); }; }), function () {
-        ranger(); insts.forEach(function (p) { if (p.region) { try { p.region(); } catch (er) { console.error('GTC3D region : ' + (er.stack || er)); } } }); C.init = false;
-      }) }; return true;
+      CH.annuler('region'); change = { id: id }; etapes = 0; CH.tache('région', passage(), { groupe: 'region', fin: function () { change = null; mesure = { l: [], av: 0, repos: maintenant() + 3000 }; } }); return true;
     }
-    e = change.l[change.i++]; e(); if (change.i >= change.l.length) { change = null; mesure = { l: [], av: 0, repos: maintenant() + 3000 }; } return true;
+    CH.avancer(22); return true;
   }
-  G.charge = function () { return on() && change ? change.i / change.l.length : null; };
+  function* passage() {
+    yield; vider(); yield; plan(); yield; yield* decor(); ranger();
+    for (var i = 0; i < insts.length; i++) if (insts[i].region) { try { insts[i].region(); } catch (er) { console.error('GTC3D region : ' + (er.stack || er)); } yield; }
+    C.init = false; yield* achever();
+  }
+  /* Avancement (0 à 1) d'un chargement qui empêche encore de jouer, sinon null : démarrage, autre région, ou quartier du joueur pas encore construit. */
+  var retard = false, enPlan = false; // enPlan : la partie a commencé en vue de dessus (téléchargement lent) ; la 3D se prépare sans l'interrompre
+  function perdue() { return !renderer || renderer.getContext().isContextLost(); }
+  G.charge = function () { if (OPT.vue !== '3d' || perdue() || enPlan && !G.pret) return null; return !G.pret || change || retard ? Math.min(0.97, 1 - Math.exp(-etapes / (V.region().etapes || 110))) : null; };
+  /* Travaux de fond encore en cours (0 à 1), ou null : la ville est complète. */
+  G.chantier = function () { return CH && G.pret && !change && !CH.reste() ? null : CH ? CH.part() : 0; };
+  G.journal = function () { return CH ? CH.journal : []; };
+  function enRetard() { for (var i = 0; i < insts.length; i++) if (insts[i].manque && insts[i].manque(260)) return true; return false; }
 
   /* Libère un objet et tout ce qu'il contient : géométries, matières, textures, sauf ce que le reste de la scène utilise encore. */
   function liberer(o) {
@@ -355,7 +392,17 @@ var GTC3D = (function () {
   var enCours = null;
   function lancer() { return enCours || (enCours = charger().then(monter).catch(function (e) { enCours = null; G.erreur = e; console.warn('3D indisponible, vue de dessus conservée : ' + e.message); })); }
   BetonRender.resize = function () { base.resize(); redim(); };
-  BetonRender.draw = function (st, dt, opts) { if (!on()) base.draw(st, dt, opts); else if (!changer(st)) dessiner(st, dt, opts); };
+  BetonRender.draw = function (st, dt, opts) {
+    vu = st; var demo = opts && opts.demo;
+    if (!on()) { // vue de dessus : au choix, ou en attendant la 3D (en partie, l'écran de chargement couvre tout)
+      var c = G.charge(); if (demo || c == null) base.draw(st, dt, opts);
+      if (!CH && !demo) enPlan = true; if (CH && !G.pret && OPT.vue === '3d' && !perdue()) CH.avancer(demo ? 24 : c == null ? 6 : 40); return;
+    }
+    if (changer(st)) return;
+    if (fige) { CH.avancer(10); return; }
+    if (CH.reste() || retard) { if ((retard = !demo && enRetard())) { CH.avancer(40); return; } }
+    dessiner(st, dt, opts); if (CH.reste()) CH.avancer(demo ? 12 : dt > 0.03 ? 3 : 5); // en jouant : quelques millisecondes par image
+  };
   BetonRender.onEvent = function (st, e) { if (!on()) return base.onEvent(st, e); if (change || (st.region || BetonRegions.DEFAUT) !== posee) return; for (var i = 0; i < insts.length; i++) if (insts[i].evenement) { try { insts[i].evenement(st, e); } catch (er) { console.error('GTC3D evenement : ' + er); } } };
   BetonRender.toWorld = function (x, y) {
     if (!on()) return base.toWorld(x, y);

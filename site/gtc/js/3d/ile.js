@@ -2,7 +2,7 @@
  * et de l'île, et les repères du large (anneaux, bouées, cibles de largage, colis, bigornes d'or).
  * Le relief vient de BetonLarge : mêmes sommets et mêmes triangles que la simulation. Rien ici ne modifie la partie.
  */
-GTC3D.parties.ile = function (ctx) {
+GTC3D.parties.ile = function* (ctx) { // par étapes : « yield » rend la main à la page (chantier.js)
   'use strict';
   if (typeof BetonLarge === 'undefined') return {};
   var THREE = ctx.THREE, V = ctx.V, L = BetonLarge, T = ctx.T, MER = ctx.MER, X0 = L.X0 * T, Y0 = L.Y0 * T, N = L.N, NV = L.NV, COTE = N * T, PI = Math.PI;
@@ -44,18 +44,18 @@ GTC3D.parties.ile = function (ctx) {
     }
   })();
 
-  function peindreSol(S) { // image du sol : sable, herbe, roche, chemins, routes et piste, vus de dessus
+  function* peindreSol(S) { // image du sol : sable, herbe, roche, chemins, routes et piste, vus de dessus
     var n = 512, c = toile(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data, i, j, k, q = n / N;
     var SAB = [205, 178, 124], HUM = [150, 122, 82], H1 = [92, 128, 54], H2 = [126, 142, 66], ROC = [122, 112, 100], ROC2 = [88, 80, 78], VASE = [66, 104, 98];
-    for (j = 0; j < n; j++) for (i = 0; i < n; i++) {
+    for (j = 0; j < n; j++) { if (j % 48 === 47) yield; for (i = 0; i < n; i++) {
       var u = (i + 0.5) / q, v = (j + 0.5) / q, m = L.marge(u, v), h = haut(u, v), s = pente(u, v), b = sin(u * 2.3 + sin(v * 1.7) * 1.3) * 0.5 + sin(v * 3.1 - u * 1.2 + sin(u * 4.1) * 0.8) * 0.3 + sin(u * 9.7 + v * 7.1) * 0.12;
       var sab = 1 - lisse(1.15, 1.75, m + b * 0.28), hu = 1 - lisse(0.1, 0.62, m + b * 0.05), ro = lisse(0.62, 1.05, s + b * 0.12), va = 1 - lisse(-0.75, -0.1, m), t = lisse(8, 120, h) * 0.75 + b * 0.35; k = (j * n + i) * 4;
       for (var e = 0; e < 3; e++) {
         var w = H1[e] + (H2[e] - H1[e]) * borne(t, 0, 1); w += (SAB[e] - w) * sab; w += (HUM[e] - w) * hu * 0.75; w += (ROC[e] + (ROC2[e] - ROC[e]) * borne(0.5 + b, 0, 1) - w) * ro; w += (VASE[e] - w) * va; d[k + e] = w * (1 + b * 0.07);
       }
       d[k + 3] = 255;
-    }
-    g.putImageData(im, 0, 0);
+    } }
+    g.putImageData(im, 0, 0); yield;
     var C = toile(S, S), z = C.getContext('2d'), r, a, x, y; z.imageSmoothingEnabled = true; z.drawImage(c, 0, 0, S, S); z.scale(S / N, S / N); z.lineJoin = z.lineCap = 'round';
     for (i = 0; i < 2600; i++) { u = entre(0, N); v = entre(0, N); m = L.marge(u, v); if (m < 0.3) continue; r = m > 1.6; z.fillStyle = r ? ['rgba(40,72,22,.22)', 'rgba(150,170,70,.2)', 'rgba(210,190,90,.14)', 'rgba(230,120,150,.3)'][i % 11 ? i % 3 : 3] : 'rgba(255,240,200,.18)'; a = entre(0.03, r ? 0.2 : 0.08); z.beginPath(); z.ellipse(u, v, a, a * 0.6, alea() * 3, 0, 7); z.fill(); }
     arbres.forEach(function (t) { x = z.createRadialGradient(t[1], t[2], 0, t[1], t[2], 0.62 * t[3]); x.addColorStop(0, 'rgba(24,26,14,.62)'); x.addColorStop(1, 'rgba(24,26,14,0)'); z.fillStyle = x; z.fillRect(t[1] - 1, t[2] - 1, 2, 2); });
@@ -80,13 +80,13 @@ GTC3D.parties.ile = function (ctx) {
     var gr = toile(128, 128), p = gr.getContext('2d'), di = p.createImageData(128, 128); for (i = 0; i < 16384; i++) { k = 128 + (alea() - 0.5) * 120; di.data[i * 4] = di.data[i * 4 + 1] = di.data[i * 4 + 2] = k; di.data[i * 4 + 3] = 255; } p.putImageData(di, 0, 0);
     return { sol: texture(C, true), grain: texture(gr, false, true) };
   }
-  (function terrain() {
+  yield; yield* (function* terrain() {
     var ps = [], ns = [], us = [], ix = [], i, j, k, e = PAS_(), x, y; function PAS_() { return COTE / (NV - 1); }
     function h(i, j) { return HS[borne(j, 0, NV - 1) * NV + borne(i, 0, NV - 1)]; }
     for (j = 0; j < NV; j++) for (i = 0; i < NV; i++) { ps.push(i * e, h(i, j), j * e); x = (h(i - 1, j) - h(i + 1, j)) / (2 * e); y = (h(i, j - 1) - h(i, j + 1)) / (2 * e); k = 1 / hyp(x, 1, y); ns.push(x * k, k, y * k); us.push(i / (NV - 1), 1 - j / (NV - 1)); }
     for (j = 0; j < NV - 1; j++) for (i = 0; i < NV - 1; i++) { k = j * NV + i; if (max(HS[k], HS[k + 1], HS[k + NV], HS[k + NV + 1]) < -20) continue; ix.push(k, k + NV, k + 1, k + NV + 1, k + 1, k + NV); }
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(us, 2)); g.setIndex(ix); g.computeBoundingSphere();
-    var t = peindreSol(ctx.q.niveau > 0 ? 2048 : 1024), m = new THREE.MeshLambertMaterial({ map: t.sol });
+    var t = yield* peindreSol(ctx.q.niveau > 0 ? 2048 : 1024), m = new THREE.MeshLambertMaterial({ map: t.sol });
     m.onBeforeCompile = function (s) { s.uniforms.uGrain = { value: t.grain }; s.fragmentShader = 'uniform sampler2D uGrain;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= .62 + .42 * texture2D(uGrain, vUv * 61.).g + .34 * texture2D(uGrain, vUv * 13.3).g;'); };
     var o = new THREE.Mesh(g, m); o.position.set(X0, 0, Y0); o.receiveShadow = true; o.name = 'ile-relief'; o.renderOrder = 1; groupe.add(o);
   })();
@@ -210,6 +210,7 @@ GTC3D.parties.ile = function (ctx) {
   });
   /* village : réverbères, bancs, fontaine, séchoirs à filets, barques, guirlandes de fanions */
   [[5.95, 11.6], [8.3, 14], [5.95, 16], [8.3, 17.9], [5.95, 20.4], [8.3, 23.2], [12.2, 18.1], [17.6, 16.6]].forEach(function (q) { lampe(A, mx(q[0]), mz(q[1]), haut(q[0], q[1]), 26); });
+  yield;
   (function village() {
     var Q = A, k, j, a; Q.en(mx(4.5), 1.8, mz(17)); Q.cyl(0, -1, 0, 17, 16, 5, 14, PIERRE, lin('#b0a290')); Q.cyl(0, 3.4, 0, 14, 14, 0.8, 14, BLANC, lin('#3f98a8')); Q.cyl(0, 3, 0, 3.6, 2.4, 10, 8, PIERRE, lin('#b0a290')); Q.cyl(0, 13, 0, 1.5, 7, 2.4, 10, BLANC, lin('#b0a290'));
     for (k = 0; k < 7; k++) { a = k * 1.05; Q.cyl(cos(a) * (6 - k * 0.8), 15 + k * 1.9, sin(a) * (6 - k * 0.8) * 0.4, 3.6 - k * 0.42, 3 - k * 0.4, 3, 7, BLANC, lin(k % 2 ? '#c8963a' : '#e2b654')); } // la bigorne géante
@@ -227,6 +228,7 @@ GTC3D.parties.ile = function (ctx) {
   })();
   /* balises de piste et rochers */
   for (var bp = 0; bp <= 10; bp++) [25.82, 28.18].forEach(function (v) { var u = 6.3 + bp * 2.14; if (voieA(u, v) < 1.1 && u < 9.5 || voieA(u, v) < 0.95) return; B.en(mx(u), haut(u, v), mz(v)); B.cyl(0, 0, 0, 1.1, 0.9, 2.4, 6, BLANC, SOMBRE); B.boite(0, 2.4, 0, 1.8, 1.6, 1.8, LAMPE); lampes.push([mx(u), haut(u, v) + 3.4, mz(v), 13, bp % 10 ? [1, 0.78, 0.4] : [0.2, 1, 0.45], null]); });
+  yield;
   (function roches() {
     var n = 0, k = 0, c = [lin('#8b8176'), lin('#75706e'), lin('#9a8b78')]; while (n < 54 && k++ < 4000) { var u = entre(0.5, 33.5), v = entre(0.5, 33.5), m = L.marge(u, v), s = pente(u, v), crique = hyp(u - 12.4, v - 2.2) < 5.4; if (!(m > -0.9 && m < (crique ? 0.6 : 0.25) && (crique || alea() < 0.22) || s > 0.75 && m > 1.5 && alea() < 0.6)) continue; if (voieA(u, v) < 1.6 || v > 24.5 && u > 4 && m > 0 || u < 6.5 && v > 9 && v < 25 || hyp(u - 12.4, v - 6.6) < 1.6 || L.PONTONS.some(function (p) { return rect(p, u, v) < 2.4; }) || L.RAMPES.some(function (r) { return hyp(r.x / T - L.X0 - u, r.y / T - L.Y0 - v) < 4; }) || L.OBJETS.some(function (o) { return hyp(o.x / T - L.X0 - u, o.y / T - L.Y0 - v) < 1; })) continue; var r = s > 0.75 ? entre(5, 11) : entre(6, 17), Q = tasDe(u, v); Q.en(0, 0, 0); Q.roc(mx(u), max(haut(u, v), -14) + r * 0.12, mz(v), r, c[n % 3]); n++; }
   })();
@@ -249,6 +251,7 @@ GTC3D.parties.ile = function (ctx) {
 
   /* ================= forêt : modèles du mobilier, deux niveaux de détail ================= */
   var MO = ctx.partie('mobilier'), VG = MO && MO.vegetation, bois = [], PRES = 265, halos = null;
+  yield;
   (function foret() {
     if (!VG) return; var LOIN = { pin: 'loinPin', palmier: 'loinPalmier', arbreA: 'loinArbre', arbreB: 'loinArbre' }, par = {}, FL = [lin('#a05fd0'), lin('#e0608f'), lin('#d8402a'), lin('#ee9fc4'), lin('#e8a23a')], o = new THREE.Object3D();
     arbres.forEach(function (a) {

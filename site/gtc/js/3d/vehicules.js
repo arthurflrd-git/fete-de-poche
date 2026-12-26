@@ -13,7 +13,7 @@
  * assises(vue) → tableau réutilisé [{x, y, h, a, pose, col, joueur, roulis, tangage}] ; h = hauteur de la selle
  * (« moto », « volant ») ou du plancher (« debout »).
  */
-GTC3D.parties.vehicules = function (ctx) {
+GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la main à la page (chantier.js)
   'use strict';
   var THREE = ctx.THREE, V = ctx.V, CARS = V.CARS, scene = ctx.scene, PI = Math.PI;
   var sin = Math.sin, cos = Math.cos, abs = Math.abs, min = Math.min, max = Math.max, hypot = Math.hypot;
@@ -991,10 +991,11 @@ GTC3D.parties.vehicules = function (ctx) {
   }
   Lot.prototype.fin = function () { var n = this.n; this.mesh.count = n; this.mesh.visible = n > 0; if (n) { this.m.updateRange.count = n * 16; this.m.needsUpdate = true; this.iCol.updateRange.count = this.iFeu.updateRange.count = this.iEtat.updateRange.count = n * 4; this.iCol.needsUpdate = this.iFeu.needsUpdate = this.iEtat.needsUpdate = true; } this.n = 0; };
 
-  peindreCellules(); peindreHabillages();
+  yield; peindreCellules(); yield; peindreHabillages(); yield;
   var FORMES = {}, LOTS = {}, CAPOTS = {}, type;
-  for (type in CARS) { var F0 = type === 'moto' ? monterMoto() : type === 'bateau' ? monterBateau() : type === 'libellule' ? monterLibellule() : type === 'martinet' ? monterMartinet() : type === 'yacht' ? monterYacht() : FICHES[type] ? monterVoiture(type) : null; if (F0) { FORMES[type] = F0; LOTS[type] = new Lot(F0.geo(), type === 'yacht' ? 8 : 48); } }
+  for (type in CARS) { var F0 = type === 'moto' ? monterMoto() : type === 'bateau' ? monterBateau() : type === 'libellule' ? monterLibellule() : type === 'martinet' ? monterMartinet() : type === 'yacht' ? monterYacht() : FICHES[type] ? monterVoiture(type) : null; if (F0) { FORMES[type] = F0; LOTS[type] = new Lot(F0.geo(), type === 'yacht' ? 8 : 48); } yield; }
   var ROUES = [0, 1, 2, 3, 4].map(function (s) { return new Lot(monterRoue(s).geo(), s === 4 ? 48 : 140, s === 4); }), RLOIN = new Lot(monterRoueLoin().geo(), 260, false);
+  yield;
   var LAIL = new Lot(monterAileron().geo(), 16), LJUP = new Lot(monterJupes().geo(), 16), LHEL = new Lot(monterHeli().geo(), 1), LPAL = new Lot(monterPales().geo(), 16), LTOI = typeof BetonLarge === 'undefined' ? null : new Lot(monterVoile().geo(), 10);
   /* caisse lointaine : proportions d'une berline de 44 × 21, étirée à la taille de chaque modèle */
   function monterCaisse() {

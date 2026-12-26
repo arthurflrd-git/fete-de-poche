@@ -3,7 +3,7 @@
  * le brouillard est ajouté après l'encodage, donc ciel, mer et décor se fondent exactement dans la même teinte.
  * Fournit ctx.env, ctx.nuit, ctx.humide, ctx.soleil (direction de la lumière visible) et ctx.eclair (0-1).
  */
-GTC3D.parties.ciel = function (ctx) {
+GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main à la page (chantier.js)
   'use strict';
   var THREE = ctx.THREE, scene = ctx.scene, renderer = ctx.renderer, camera = ctx.camera, V = ctx.V, T = ctx.T, MER = ctx.MER, Q = ctx.q;
   var CX = V.W * T / 2, CY = V.H * T / 2, PI = Math.PI;
@@ -77,18 +77,19 @@ GTC3D.parties.ciel = function (ctx) {
     for (i = 0; i <= n; i++) { var v = lo + (hi - lo) * i / n; while (j < tri.length && tri[j] < v) j++; lut[i] = Math.round(j / tri.length * 255); }
     for (i = 0; i < src.length; i++) out[i * 4 + canal] = lut[Math.round((src[i] - lo) / (hi - lo) * n)];
   }
-  function texBruit() { // R : masses de nuages, V : volutes, B : filaments, A : grain fin
+  function* texBruit() { // R : masses de nuages, V : volutes, B : filaments, A : grain fin
     var N = 512, d = new Uint8Array(N * N * 4), f = new Float32Array(N * N);
-    bruitPeriodique(N, 5, 6, f); egaliser(f, d, 0);
-    bruitPeriodique(N, 12, 5, f); egaliser(f, d, 1);
-    bruitPeriodique(N, 7, 3, f); egaliser(f, d, 2);
-    bruitPeriodique(N, 64, 3, f); egaliser(f, d, 3);
+    bruitPeriodique(N, 5, 6, f); yield; egaliser(f, d, 0); yield;
+    bruitPeriodique(N, 12, 5, f); yield; egaliser(f, d, 1); yield;
+    bruitPeriodique(N, 7, 3, f); yield; egaliser(f, d, 2); yield;
+    bruitPeriodique(N, 64, 3, f); yield; egaliser(f, d, 3); yield;
     return tex(d, N, N);
   }
-  function texVagues() { // somme de houles raccordables : pentes en R et V, hauteur en B
+  function* texVagues() { // somme de houles raccordables : pentes en R et V, hauteur en B
     var N = 256, sx = new Float32Array(N * N), sy = new Float32Array(N * N), h = new Float32Array(N * N), S = new Float32Array(N), C = new Float32Array(N), i, x, y, m = 0, mh = 0;
     for (i = 0; i < N; i++) { S[i] = Math.sin(i / N * 2 * PI); C[i] = Math.cos(i / N * 2 * PI); }
     for (i = 0; i < 54; i++) {
+      if (i % 14 === 13) yield;
       var k = 2 + Math.pow(alea(), 1.5) * 30, a = 0.5 + (alea() - 0.5) * 3.4, kx = Math.round(Math.cos(a) * k), ky = Math.round(Math.sin(a) * k), kk = Math.hypot(kx, ky) || 1, A = 1 / Math.pow(kk, 1.15), ph = Math.floor(alea() * N);
       for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
         var q = (kx * x + ky * y + ph + N * 4096) % N, p = y * N + x;
@@ -106,12 +107,14 @@ GTC3D.parties.ciel = function (ctx) {
     if (LARGE && x > LARGE.X0 * T) { var u = x / T - LARGE.X0, v = y / T - LARGE.Y0; return LARGE.marge(u, v) > -0.36; }
     return V.tileAt(x, y) !== V.WATER;
   }
-  function texCote() { // distance à la terre : R sur 400 unités (hauts-fonds, reflets), V sur 60 (écume)
+  function* texCote() { // distance à la terre : R sur 400 unités (hauts-fonds, reflets), V sur 60 (écume)
     var nx = (V.W + MARGE + EST) * 2, ny = (V.H + MARGE * 2) * 2, f = new Float32Array(nx * ny), x, y, p, pas = T / 2, dg = pas * 1.414;
     for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) f[y * nx + x] = terre((x + 0.5) * pas - MARGE * T, (y + 0.5) * pas - MARGE * T) ? 0 : 9999;
+    yield;
     function passe(p, a, da) { if (f[a] + da < f[p]) f[p] = f[a] + da; }
     for (y = 1; y < ny; y++) for (x = 1; x < nx - 1; x++) { p = y * nx + x; passe(p, p - 1, pas); passe(p, p - nx, pas); passe(p, p - nx - 1, dg); passe(p, p - nx + 1, dg); }
     for (y = ny - 2; y >= 0; y--) for (x = nx - 2; x > 0; x--) { p = y * nx + x; passe(p, p + 1, pas); passe(p, p + nx, pas); passe(p, p + nx + 1, dg); passe(p, p + nx - 1, dg); }
+    yield;
     var d = new Uint8Array(nx * ny * 4);
     for (p = 0; p < f.length; p++) { var v = Math.max(0, f[p] - pas / 2); d[p * 4] = Math.min(255, v / 400 * 255); d[p * 4 + 1] = Math.min(255, v / 60 * 255); d[p * 4 + 3] = 255; }
     for (x = 0; x < nx; x++) { d[x * 4] = d[x * 4 + 1] = 255; p = ((ny - 1) * nx + x) * 4; d[p] = d[p + 1] = 255; }
@@ -127,7 +130,7 @@ GTC3D.parties.ciel = function (ctx) {
     uSol: v3(), uSolH: { value: new THREE.Vector2(1, 0) }, uLune: v3(), uLum: v3(), uVel: v3(),
     uHalo: f1(), uDisque: f1(), uLuneK: f1(), uBrume: f1(), uDens: f1(), uNuit: f1(), uCouv: f1(), uGris: f1(), uFlash: f1(), uT: f1(), uExpo: f1(1), uPluie: f1(), uTp: f1(),
     uVent: { value: new THREE.Vector2() }, uEclairD: v3(),
-    uBruit: { value: texBruit() }, uVagues: { value: texVagues() }, uCote: { value: texCote() },
+    uBruit: { value: yield* texBruit() }, uVagues: { value: yield* texVagues() }, uCote: { value: yield* texCote() },
     uCoteR: { value: new THREE.Vector4() }, uCentre: { value: new THREE.Vector2(CX, CY) } // centre de la ville : l'horizon l'entoure
   };
   function cadrerCote() { U.uCoteR.value.set(MARGE * T, MARGE * T, 1 / ((V.W + MARGE + EST) * T), 1 / ((V.H + MARGE * 2) * T)); } cadrerCote();
@@ -558,7 +561,7 @@ GTC3D.parties.ciel = function (ctx) {
   }
   placerHorizon();
   function region() {
-    CX = V.W * T / 2; CY = V.H * T / 2; est(); U.uCote.value.dispose(); U.uCote.value = texCote(); cadrerCote(); placerHorizon();
+    CX = V.W * T / 2; CY = V.H * T / 2; est(); U.uCote.value.dispose(); var pas = texCote(), q; while (!(q = pas.next()).done) { /* petite carte : d'une traite, sous l'écran de trajet */ } U.uCote.value = q.value; cadrerCote(); placerHorizon();
   }
   return { maj: maj, region: region, qualite: regler, triangles: { horizon: triH } };
 };

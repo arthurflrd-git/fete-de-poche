@@ -43,8 +43,8 @@ GTC3D.norme = function (o) {
    * rebords, couleurs passées, grain. peindre(o, x, y, i, j, r) est le même contrat que FAC dans « monde ». */
   var PASTEL = ['#d3c9b6', '#cbbfa8', '#c2ae92', '#d2bda4', '#b5baa9', '#bf9a82'];
   /* Grain, taches et coulures : calculés une fois, décalés d'une façade à l'autre. */
-  var cache = {}; function bruits(n) { var r = alea(9050); return cache[n] || (cache[n] = [bruit(n, 32, 3, r), bruit(n, 3, 4, r), bruit(n, 24, 2, r)]); }
-  function facade(fond, rugo, peindre, graine, reglage) {
+  var cache = {}; function* bruits(n) { var r = alea(9050), a, b, c; a = bruit(n, 32, 3, r); yield; b = bruit(n, 3, 4, r); yield; c = bruit(n, 24, 2, r); yield; cache[n] = [a, b, c]; }
+  function* facade(fond, rugo, peindre, graine, reglage) { // par étapes : « yield » rend la main à la page
     var q = reglage || {}, n = 512 * fin, r = alea(graine), c = toile(n, n), g = c.getContext('2d'), hc = toile(n, n), h = hc.getContext('2d'), mc = toile(n, n), m = mc.getContext('2d'), x, y, k;
     g.fillStyle = fond; g.fillRect(0, 0, n, n); [g, h, m].forEach(function (t) { t.scale(fin, fin); }); h.fillStyle = 'rgb(140,140,140)'; h.fillRect(0, 0, 512, 512); m.fillStyle = 'rgb(0,' + rugo + ',0)'; m.fillRect(0, 0, 512, 512);
     function haut(px, py, w, l, v) { h.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; h.fillRect(px, py, w, l); }
@@ -63,33 +63,33 @@ GTC3D.norme = function (o) {
       }
     };
     for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) peindre(p, x * 128, y * 128, x, y, r);
-    var D = g.getImageData(0, 0, n, n), d = D.data, hd = lire(hc), md = lire(mc), N2 = n * n, H = new Float32Array(N2), ru = new Uint8Array(N2), vi = new Uint8Array(N2), b = bruits(n), grain = b[0], taches = b[1], col = b[2], dec = (r() * n | 0) * n;
+    yield; if (!cache[n]) { yield* bruits(n); } var D = g.getImageData(0, 0, n, n), d = D.data, hd = lire(hc), md = lire(mc), N2 = n * n, H = new Float32Array(N2), ru = new Uint8Array(N2), vi = new Uint8Array(N2), b = cache[n], grain = b[0], taches = b[1], col = b[2], dec = (r() * n | 0) * n;
     for (k = 0; k < N2; k++) H[k] = hd[k * 4] / 255;
-    var F = flou(H, n, 5 * fin), G = flou(H, n, 18 * fin), coule = new Float32Array(n); H = flou(H, n, 1);
-    for (y = -n >> 1; y < n; y++) for (x = 0; x < n; x++) { // de haut en bas : l'eau laisse une trace sous chaque rebord (demi-tour à vide pour que le motif se répète)
+    yield; var F = flou(H, n, 5 * fin); yield; var G = flou(H, n, 18 * fin), coule = new Float32Array(n); yield; H = flou(H, n, 1); yield;
+    for (y = -n >> 1; y < n; y++) { if (y > 0 && y % 256 === 0) yield; for (x = 0; x < n; x++) { // de haut en bas : l'eau laisse une trace sous chaque rebord (demi-tour à vide pour que le motif se répète)
       var yy = (y + n) % n; k = yy * n + x; var bord = H[((yy - 2 + n) % n) * n + x] - H[k]; coule[x] = Math.max(coule[x] * (1 - 0.011 / fin), bord > 0.06 ? borne((col[dec + x] - 0.36) * 3.2, 0, 1) : 0); if (y < 0) continue;
       var kb = (k + dec) % N2, v = md[k * 4] > 128, j = k * 4, creux = borne(1 - Math.max(0, F[k] - H[k]) * 1.5 - Math.max(0, G[k] - H[k]) * 0.7, 0.32, 1), R = d[j], V = d[j + 1], B = d[j + 2], l = R * 0.32 + V * 0.56 + B * 0.12, s = v ? 0.3 : 0.26 + 0.3 * (Math.max(R, V, B) - Math.min(R, V, B)) / 255;
       var u2 = v ? creux * (0.94 + 0.12 * taches[kb]) : creux * (1 + (taches[kb] - 0.5) * 0.42 + (grain[kb] - 0.5) * 0.24) * (1 - 0.34 * coule[x]);
       d[j] = (R + (l * 1.03 - R) * s) * u2; d[j + 1] = (V + (l - V) * s) * u2 * (v ? 1 : 1 - 0.02 * coule[x]); d[j + 2] = (B + (l * 0.94 - B) * s) * u2 * (v ? 1 : 1 - 0.07 * coule[x]);
       ru[k] = borne(md[j + 1] + (v ? taches[kb] * 26 : (grain[kb] - 0.5) * 60 - 14), 12, 255); vi[k] = v ? 255 : 0; if (!v) H[k] += (grain[kb] - 0.5) * 0.05;
-    }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(D, 0, 0); return { map: o.texture(c, true), relief: relief(H, n, 330, ru, vi) };
+    } }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(D, 0, 0); yield; return { map: o.texture(c, true), relief: relief(H, n, 330, ru, vi) };
   }
 
   /* ====================================================================== sols peints */
-  function sol(c, force, rugo, creuse) { // la hauteur se lit dans la clarté : joints, fissures et graviers sont plus sombres
-    var n = c.width, d = lire(c), H = new Float32Array(n * n), ru = new Uint8Array(n * n), cr = new Uint8Array(n * n), k, F; for (k = 0; k < n * n; k++) H[k] = d[k * 4 + 1] / 255; F = flou(H, n, 8);
-    for (k = 0; k < n * n; k++) { var e = H[k] - F[k]; ru[k] = borne(rugo - e * 260, 60, 255); cr[k] = borne(255 + Math.min(0, e) * creuse, 60, 255); } return { map: o.texture(c, true), relief: relief(H, n, force, ru, cr) };
+  function* sol(c, force, rugo, creuse) { // la hauteur se lit dans la clarté : joints, fissures et graviers sont plus sombres
+    var n = c.width, d = lire(c), H = new Float32Array(n * n), ru = new Uint8Array(n * n), cr = new Uint8Array(n * n), k, F; for (k = 0; k < n * n; k++) H[k] = d[k * 4 + 1] / 255; yield; F = flou(H, n, 8); yield;
+    for (k = 0; k < n * n; k++) { var e = H[k] - F[k]; ru[k] = borne(rugo - e * 260, 60, 255); cr[k] = borne(255 + Math.min(0, e) * creuse, 60, 255); } yield; return { map: o.texture(c, true), relief: relief(H, n, force, ru, cr) };
   }
   function trait(g, r, x, y, n, pas, lw, col) { var a = r() * 6.28, i; g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); for (i = 0; i < n; i++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * pas; y += Math.sin(a) * pas; g.lineTo(x, y); } g.stroke(); }
-  function bitume() { // enrobé usé : granulats clairs, fissures fines, joints de goudron
+  function* bitume() { // enrobé usé : granulats clairs, fissures fines, joints de goudron
     var n = 512 * fin, r = alea(9011), c = toile(n, n), g = o.matiere(c, '#5b5955', 0.24, 0.26, 4, r), i, s = n / 1024; g.scale(s, s);
     for (i = 0; i < 16000; i++) { var k = r(); g.fillStyle = k < 0.46 ? 'rgba(178,172,160,' + (0.08 + r() * 0.24) + ')' : k < 0.54 ? 'rgba(150,124,98,.24)' : 'rgba(24,23,23,' + (0.12 + r() * 0.24) + ')'; var t = 1 + r() * 1.5; g.fillRect(r() * 1024, r() * 1024, t, t * (0.6 + r() * 0.6)); }
     for (i = 0; i < 22; i++) trait(g, r, r() * 1024, r() * 1024, 10, 13, 0.9 + r() * 0.8, 'rgba(22,21,21,.55)');
     for (i = 0; i < 3; i++) trait(g, r, r() * 1024, r() * 1024, 12, 26, 3 + r() * 2, 'rgba(30,29,29,.45)');
-    return sol(c, 150, 226, 220);
+    yield; return yield* sol(c, 150, 226, 220);
   }
-  function trottoir() { // béton balayé, dalles de 1,6 m, bords arrondis, chewing-gums et auréoles
+  function* trottoir() { // béton balayé, dalles de 1,6 m, bords arrondis, chewing-gums et auréoles
     var n = 512, r = alea(9021), c = toile(n, n), g = o.matiere(c, '#a39d92', 0.24, 0.15, 4, r), x, y, i, d = 128;
     for (i = 0; i < 1500; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,250,238,.07)' : 'rgba(40,34,30,.09)'; g.fillRect(r() * n, r() * n, 26 + r() * 60, 1); }
     for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) {
@@ -99,7 +99,7 @@ GTC3D.norme = function (o) {
     for (i = 0; i < 5; i++) { var a = r() * n, b = r() * n, q = 16 + r() * 40, t = g.createRadialGradient(a, b, q * 0.5, a, b, q); t.addColorStop(0, 'rgba(50,42,36,.13)'); t.addColorStop(0.85, 'rgba(50,42,36,.2)'); t.addColorStop(1, 'rgba(50,42,36,0)'); g.fillStyle = t; g.fillRect(a - q, b - q, q * 2, q * 2); }
     for (i = 0; i < 60; i++) { g.fillStyle = 'rgba(34,31,30,' + (0.2 + r() * 0.3) + ')'; g.beginPath(); g.arc(r() * n, r() * n, 1.2 + r() * 2, 0, 7); g.fill(); }
     g.strokeStyle = 'rgba(62,55,48,.8)'; g.lineWidth = 2.4; for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) g.strokeRect(x * d, y * d, d, d);
-    return sol(c, 110, 222, 170);
+    yield; return yield* sol(c, 110, 222, 170);
   }
 
   /* ====================================================================== shaders */
