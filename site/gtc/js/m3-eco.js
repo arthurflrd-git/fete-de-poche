@@ -213,6 +213,13 @@ var BetonEco = (function () {
     return { d: best, p: bp };
   }
 
+  /* Une vente fait baisser le cours du produit dans ce quartier ; il remonte tout seul (marketTick). Toute vente au cours du marché doit passer par ici. */
+  /** @param {Partie} st @param {string} k @param {string} d */
+  function peser(st, k, d) {
+    var f = st.market.d[d], I = BetonUsine.ITEMS[k];
+    if (f && f[k] != null && !I.raw) f[k] = Math.max(0.55, f[k] - 0.0025 * Math.min(4, I.v / 35));
+  }
+
   /* ---------- usine ↔ économie ---------- */
   /** @param {Partie} st @param {string} pid */
   function factoryCtx(st, pid) {
@@ -225,8 +232,7 @@ var BetonEco = (function () {
         var pr = price(st, k, d);
         st.money.sale += pr; st.stats.sold++; st.stats.earned += pr;
         p.earned = (p.earned || 0) + pr;
-        var f = st.market.d[d];
-        if (f && f[k] != null && !BetonUsine.ITEMS[k].raw) f[k] = Math.max(0.55, f[k] - 0.0025 * Math.min(4, BetonUsine.ITEMS[k].v / 35));
+        peser(st, k, d);
         addXP(st, pr / 20);
         st.rt.saleAcc += pr;
         st.rt.lastSale = { pid: pid, k: k, p: pr, t: st.t };
@@ -440,6 +446,6 @@ var BetonEco = (function () {
     xpNeed: xpNeed, addXP: addXP, init: init, price: price, avgPrice: avgPrice, rawCost: rawCost, bestDistrict: bestDistrict, sellables: sellables,
     factoryCtx: factoryCtx, gridSize: gridSize, propPrice: propPrice, canBuy: canBuy, buyProperty: buyProperty,
     buildMachine: buildMachine, destroyMachine: destroyMachine, upgradeMachine: upgradeMachine,
-    nodeState: nodeState, research: research, step: step, stepSlow: stepSlow, afterLoad: afterLoad, ouvrirMarche: ouvrirMarche, summary: summary, countProps: countProps, maxHp: maxHp, propValue: propValue, EVENTS: EVENTS
+    peser: peser, nodeState: nodeState, research: research, step: step, stepSlow: stepSlow, afterLoad: afterLoad, ouvrirMarche: ouvrirMarche, summary: summary, countProps: countProps, maxHp: maxHp, propValue: propValue, EVENTS: EVENTS
   };
 })();

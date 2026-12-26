@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : bourse et livreur rééquilibrés (publié le 26 décembre 2026)
+
+- Bourse : un cours bas peut encore baisser. Plus aucune stratégie connue ne gagne à coup sûr. 100 000 € au plus par entreprise.
+- Livreur : ses ventes font baisser le cours, comme toutes les autres ventes.
+- Argent, actions et sauvegardes gardés tels quels, même au-delà du plafond.
+- Détail et mesures : `docs/ECONOMIE.md`. Essais : `tests/gtc-economie.test.js` (robots).
+
 ## Grand Thune City : fondations (étape 4, publié le 26 décembre 2026)
 
 - Si la partie ne peut pas être sauvegardée, une alerte le dit clairement et reste affichée. Quitter demande alors une confirmation.

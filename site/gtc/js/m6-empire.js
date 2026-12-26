@@ -152,7 +152,7 @@ var BetonEmpire = (function () {
   var STAFF = {
     gerant: { n: 'Gérant', d: 'Machines +25 % plus rapides.', pay: 40, grid: true },
     guetteur: { n: 'Guetteur', d: 'La chaleur monte 40 % moins vite.', pay: 30, grid: true },
-    livreur: { n: 'Livreur', d: 'Vend le contenu des coffres toutes les 20 s au meilleur prix de la ville (−8 %).', pay: 55, grid: true },
+    livreur: { n: 'Livreur', d: 'Vend le contenu des coffres toutes les 20 s au meilleur prix de la ville (−8 %). Trop du même produit fait baisser son cours.', pay: 55, grid: true },
     vigile: { n: 'Vigile', d: 'Descentes 2× moins fréquentes, +1 garde gratuit en défense.', pay: 45, grid: true },
     comptable: { n: 'Comptable', d: 'Blanchiment de la façade +60 %.', pay: 60, facade: true }
   };
@@ -983,8 +983,8 @@ var BetonEmpire = (function () {
           for (var k in c.inb) {
             if (!U.ITEMS[k] || !U.ITEMS[k].v) continue;
             while (c.inb[k] > 0 && n < 15) {
-              var pr = Math.round(E.bestDistrict(st, k).p * 0.92);
-              c.inb[k]--; n++; got += pr;
+              var bd = E.bestDistrict(st, k), pr = Math.round(bd.p * 0.92); if (!bd.d) break;
+              E.peser(st, k, bd.d); c.inb[k]--; n++; got += pr;
               st.stats.sold++; st.stats.earned += pr; st.props[p2].earned = (st.props[p2].earned || 0) + pr;
             }
             if (!c.inb[k]) delete c.inb[k];
@@ -995,7 +995,16 @@ var BetonEmpire = (function () {
     }
   }
 
-  /* ================= bourse ================= */
+  /* ================= bourse =================
+   * Un cours garde la trace de ce qui lui arrive : hasard et nouvelles ne s'effacent plus en quelques minutes. Un rappel très lent vers le prix
+   * de base l'empêche seulement de s'envoler ou de tomber à rien. Acheter bas aide un peu, mais on peut perdre. Équilibre mesuré par des robots :
+   * tests/gtc-economie.test.js, docs/ECONOMIE.md. agite : ampleur du hasard ; rappel : force du retour, à chaque pas de 5 s ; plafond : somme placée par entreprise. */
+  var BOURSE = { agite: 0.6, rappel: 0.0008, plafond: 100000 };
+  /* Ce que les nouvelles rapportent en moyenne à une entreprise, par pas de 5 s (une nouvelle toutes les 105 s) : retiré de son cours, sinon il suffirait de garder celle qui n'a que de bonnes nouvelles. */
+  var /** @type {Record<string, number>} */ BIAIS = {};
+  NEWS.forEach(function (n) { BIAIS[n.s] = (BIAIS[n.s] || 0) + (n.m - 1) / NEWS.length / 21; });
+  /** @param {string} s */
+  function biais(s) { return BIAIS[s] || 0; }
   /** @param {Partie} st */
   function bourseShock(st, s, m, text) {
     var b = st.bourse; if (!b.p[s]) return;
@@ -1010,8 +1019,8 @@ var BetonEmpire = (function () {
     if (b.t >= 5) {
       b.t -= 5;
       SYMS.forEach(function (y) {
-        var p = b.p[y.s], n = (R(st) + R(st) + R(st) - 1.5) * 1.15, drift = (y.p0 - p) / y.p0 * 0.01;
-        p = p * Math.exp(n * y.vol + drift);
+        var p = b.p[y.s], n = (R(st) + R(st) + R(st) - 1.5) * 1.15, v = y.vol * BOURSE.agite;
+        p = p * Math.exp(n * v - v * v * 0.165 - Math.log(p / y.p0) * BOURSE.rappel - biais(y.s)); // 0,165 : la moitié de la variance de n, pour que le hasard seul ne rapporte rien en moyenne
         b.p[y.s] = Math.max(1, Math.round(p * 100) / 100);
         var h = b.h[y.s]; h.push(b.p[y.s]); if (h.length > 48) h.shift();
       });
@@ -1022,11 +1031,15 @@ var BetonEmpire = (function () {
       bourseShock(st, nw.s, nw.m, nw.t);
     }
   }
+  /* Nombre d'actions encore achetables dans cette entreprise. Des actions déjà possédées au-delà du plafond restent au joueur. */
+  /** @param {Partie} st @param {string} s */
+  function maxAchat(st, s) { var b = st.bourse, p = b.p[s]; return p ? Math.max(0, Math.floor((BOURSE.plafond - b.avg[s] * b.own[s]) / p)) : 0; }
   /** @param {Partie} st */
   function trade(st, s, n) {
     var b = st.bourse, p = b.p[s]; n = Math.round(n || 0);
     if (!p || !n) return { ok: false, why: '?' };
     if (n > 0) {
+      n = Math.min(n, maxAchat(st, s)); if (!n) return { ok: false, why: 'Pas plus de ' + fmt(BOURSE.plafond) + ' par entreprise' };
       var cost = Math.round(p * n * 1.01 * 100) / 100;
       if (!E.spend(st, cost, 'propre')) return { ok: false, why: 'Il faut ' + fmt(cost) + ' d\u2019argent propre' };
       b.avg[s] = (b.avg[s] * b.own[s] + p * n) / (b.own[s] + n); b.own[s] += n;
@@ -1358,7 +1371,7 @@ var BetonEmpire = (function () {
     jobStart: jobStart, jobAbort: jobAbort, jobText: jobText, raceCps: raceCps, medals: medals, goldSpots: goldSpots,
     customsOpen: customsOpen, paint: paint, upgradeCar: upgradeCar, upgradeCost: upgradeCost, repairCar: repairCar, garageStore: garageStore, garageCall: garageCall, garageSell: garageSell,
     hire: hire, fire: fire, payroll: payroll, staffOf: staffOf, propMods: propMods, facadeMul: facadeMul, raidChance: raidChance, facadeUp: facadeUp, facadeUpCost: facadeUpCost,
-    buyDecor: buyDecor, sellBonus: sellBonus, hasHome: hasHome, trade: trade, portfolio: portfolio, bourseShock: bourseShock,
+    buyDecor: buyDecor, sellBonus: sellBonus, hasHome: hasHome, trade: trade, maxAchat: maxAchat, BOURSE: BOURSE, portfolio: portfolio, bourseShock: bourseShock,
     turfStart: turfStart, turfPoint: turfPoint, turfOpen: turfOpen,
     tdStart: tdStart, tdPlace: tdPlace, tdWave: tdWave, tdPathCells: tdPathCells, tdAt: tdAt, tdPathLen: tdPathLen,
     weatherFx: weatherFx, netWorth: netWorth, completion: completion, progression: progression,

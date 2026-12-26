@@ -1381,7 +1381,7 @@ var BetonUI = (function () {
     h += section('Bourse de Port-Lagune · portefeuille ' + fmt(X.portfolio(st)), (b.news ? '<div class="card hot"><b>Flash</b><p>' + esc(b.news.t) + '</p></div>' : '') + X.SYMS.map(function (y) {
       var hst = b.h[y.s], prev = hst.length > 6 ? hst[hst.length - 7] : hst[0], tr = b.p[y.s] - prev, own = b.own[y.s];
       return '<div class="mk stock"><b class="sym">' + y.s + '</b><div class="mk-n"><b>' + esc(y.n) + '</b><small>' + (own ? own + ' actions · PRU ' + fmt(b.avg[y.s]) : 'Aucune action') + '</small></div><canvas data-stock="' + y.s + '" width="140" height="44" class="spark"></canvas><div class="mk-p"><b>' + fmt(b.p[y.s]) + '</b><small class="' + (tr >= 0 ? 'up' : 'down') + '">' + (tr >= 0 ? '▲' : '▼') + ' ' + Math.abs(tr / (prev || 1) * 100).toFixed(1).replace('.', ',') + ' %</small><span class="bs"><button class="btn small" data-act="stock" data-arg="' + y.s + ':10">+10</button><button class="btn small ghost" data-act="stock" data-arg="' + y.s + ':-' + (own || 0) + '"' + (own ? '' : ' disabled') + '>Vendre</button></span></div></div>';
-    }).join('') + '<p class="muted small">Achat/vente en argent propre (frais 1 %). Les cours réagissent aux actus… et à tes casses.</p>');
+    }).join('') + '<p class="muted small">Achat/vente en argent propre (frais 1 %), ' + fmt(X.BOURSE.plafond) + ' au plus par entreprise. Les cours réagissent aux actus… et à tes casses. Un cours bas peut encore baisser : ne mise pas tout.</p>');
     return h;
   }
   /* --- onglet Garage --- */
