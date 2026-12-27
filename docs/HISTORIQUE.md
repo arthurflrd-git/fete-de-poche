@@ -1,6 +1,6 @@
 # Historique
 
-## Grand Thune City : personnages, plantes et véhicules plus réalistes (étape 5b, 27 décembre 2026, pas encore publié)
+## Grand Thune City : personnages, plantes et véhicules plus réalistes (étape 5b, publié le 27 décembre 2026)
 
 - Tout le jeu : visages, mains, vêtements et démarche refaits ; arbres, palmiers, mobilier, chiens et chats plus naturels ; peinture, vitres, roues et usure des véhicules.
 - La rue des années 80 garde ses façades, ses couleurs et la Ministre 8, affinée.

@@ -110,7 +110,7 @@ Relevées dans Chrome, en rendu logiciel. **Aucune vitesse n'a été mesurée**,
 
 # Étape 5b : harmonisation visuelle
 
-27 décembre 2026, branche `gtc-etape-5b-harmonisation`. Ni fusionnée, ni publiée.
+27 décembre 2026, branche `gtc-etape-5b-harmonisation`, publiée le même jour à la demande de l'utilisateur.
 
 But : que personnages, végétation, mobilier et véhicules aient le même niveau de réalisme que les façades. À la demande de l'utilisateur, tout sert aussi à Port-Lagune, pas seulement au prototype.
 
