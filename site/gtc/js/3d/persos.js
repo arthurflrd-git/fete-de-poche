@@ -645,7 +645,7 @@ GTC3D.parties.persos = function (ctx) {
       A.pal[i * 4] = c[0]; A.pal[i * 4 + 1] = c[1]; A.pal[i * 4 + 2] = c[2]; }
     if (A.x) for (i = 0; i < 3; i++) { c = lin(A.x[i]); A.pal[40 + i * 4] = c[0]; A.pal[41 + i * 4] = c[1]; A.pal[42 + i * 4] = c[2]; }
     /* teintes passées par le soleil et les lavages ; bien moins pour les tenues qui servent à reconnaître quelqu'un */
-    c = passant ? 0.36 : genre === 'joueur' || genre === 'moi' || genre === 'mate' ? 0.14 : 0.2; [1, 2, 3, 7].forEach(function (k) { var o = k * 4, l = A.pal[o] * 0.3 + A.pal[o + 1] * 0.59 + A.pal[o + 2] * 0.11; for (var j = 0; j < 3; j++) A.pal[o + j] = (l + (A.pal[o + j] - l) * (1 - c)) * (1 - c * 0.3); });
+    c = passant ? 0.46 : genre === 'joueur' || genre === 'moi' || genre === 'mate' ? 0.14 : 0.2; [1, 2, 3, 7].forEach(function (k) { var o = k * 4, l = A.pal[o] * 0.3 + A.pal[o + 1] * 0.59 + A.pal[o + 2] * 0.11; for (var j = 0; j < 3; j++) A.pal[o + j] = (l + (A.pal[o + j] - l) * (1 - c)) * (1 - c * 0.3); });
     var TIS = { robe: 4, veste: 1, chemise: 1, uniforme: 1, gilet: 2, doudoune: 2, manteau: 3, fanfare: 1 }; A.pal[19] = A.fem && !A.enfant ? 0.75 + r2 * 0.35 : 0; A.pal[23] = Math.max(0, Math.min(0.75, (A.ven - 1) * 2.2 + (age > 0.6 && !A.fem ? 0.2 : 0))); A.pal[27] = A.tissuH != null ? A.tissuH : TIS[A.haut] || 0; A.pal[31] = A.tissuB != null ? A.tissuB : A.haut === 'robe' ? 4 : genre === 'cop' || genre === 'swat' || genre === 'baron' ? 1 : 0; A.pal[35] = 0; A.pal[39] = CO.visages[A.tete].c; A.pal[52] = A.barbe; A.pal[53] = age; A.pal[54] = A.fard; A.pal[55] = r1 * 7 % 1;
     A.pal[3] = 1; A.pal[11] = A.motif; return A;
   }
