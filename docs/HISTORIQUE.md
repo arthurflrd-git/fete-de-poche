@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : personnages, plantes et véhicules plus réalistes (étape 5b, 27 décembre 2026, pas encore publié)
+
+- Tout le jeu : visages, mains, vêtements et démarche refaits ; arbres, palmiers, mobilier, chiens et chats plus naturels ; peinture, vitres, roues et usure des véhicules.
+- La rue des années 80 garde ses façades, ses couleurs et la Ministre 8, affinée.
+- Règles, missions, argent, coop et sauvegardes : rien ne change.
+- Avant et après, mesures, limites : `docs/prototype-annees-80/RAPPORT.md`, partie « Étape 5b ».
+
 ## Grand Thune City : prototype graphique des années 1980 (étape 5, publié le 27 décembre 2026)
 
 - Une rue de bord de mer en 1986, à voir avec `gtc/?proto=costa-80` : quatre façades, une berline, trois passants, à 17 h 45 et 22 h.

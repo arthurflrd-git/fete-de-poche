@@ -526,7 +526,7 @@ GTC3D.parties.persos = function (ctx) {
   matO.customProgramCacheKey = function () { return 'gtc-persos-ombre'; };
 
   /* ================= pièces ================= */
-  var pieces = [], IDX = {};
+  var pieces = [], IDX = {}, reste = 0;
   function forme(p, fin) { // construite au premier besoin, une fois par finesse
     if (!p.f[fin]) { DET = fin ? 1 : 0.64; p.f[fin] = p.faire(); if (p.petit) { var T3 = p.f[fin].index.count / 3; p.f[fin] = ranger(p.f[fin]); p.f[fin].tri = T3; } else { p.f[fin].setAttribute('aRang', p.r); p.f[fin].instanceCount = 0; } DET = 1; }
     p.g = p.f[fin]; if (!p.petit) p.m.geometry = p.g;
@@ -1018,6 +1018,8 @@ GTC3D.parties.persos = function (ctx) {
   function tenueDe(st, id) { var j = st.coop && st.coop.players && st.coop.players[id], t = j && j.s && j.s.garde && j.s.garde.t, m = tenues[id]; if (!t) return null; if (!m || m.t !== t) m = tenues[id] = { t: t, v: BetonScene.code(t) === BetonScene.CODE0 ? null : t }; return m.v; }
   function maj(vue) {
     var st = vue.st, i, p, o; if (!st) return; var rt = st.rt, cam = ctx.camera, moi = st.player;
+    /* changement de qualité : une pièce refaite par image, pour ne pas figer la page */
+    while (reste > 0) { var pf = pieces[reste--], fi = ctx.q.niveau > 1 ? 1 : 0; if (pf.g && pf.g !== pf.f[fi]) { forme(pf, fi); break; } }
     image++; n = nT = nA = nB = petits.n = 0; for (i = 0; i < pieces.length; i++) pieces[i].n = 0;
     tanY = Math.tan(cam.fov * PI / 360); tanX = tanY * cam.aspect; MOI.col = rt.myCol || '#FF3D8B'; MOI.roule = moi.car ? 0 : moi.roule || 0; MOI.ra = moi.ra; MOI.tenue = st.garde ? st.garde.t : null; Eme = null;
     /* Tournage (partie « cinema ») : acteurs placés par la mise en scène, animés en temps réel même quand le jeu est en pause. */
@@ -1061,7 +1063,7 @@ GTC3D.parties.persos = function (ctx) {
     else if (k === 'wasted') { E = etats.moi; if (E) { E.sol = 1; E.releve = true; E.koSens = 1; } } // se relève devant l'hôpital
   }
   function qualite(q) {
-    SEUIL = [260, 700, 950][q.niveau]; SEUIL2 = [330, 320, 540][q.niveau]; var m = q.niveau ? matN : matB, i; petits.m.material = q.niveau ? matNp : matBp; for (i = 1; i < pieces.length; i++) { if (!pieces[i].petit) pieces[i].m.material = m; if (pieces[i].g) forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
+    SEUIL = [260, 700, 950][q.niveau]; SEUIL2 = [330, 320, 540][q.niveau]; var m = q.niveau ? matN : matB, i; petits.m.material = q.niveau ? matNp : matBp; for (i = 1; i < pieces.length; i++) { if (!pieces[i].petit) pieces[i].m.material = m; } reste = pieces.length - 1; pieces[0].m.castShadow = q.ombres;
   }
   qualite(ctx.q);
   function region() { contacts = []; contactT = 0; actifs.length = 0; nA = 0; } // personnages d'histoire de l'ancienne région

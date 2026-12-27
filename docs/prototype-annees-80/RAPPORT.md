@@ -107,3 +107,72 @@ Relevées dans Chrome, en rendu logiciel. **Aucune vitesse n'a été mesurée**,
 3. Mains et expressions, si l'on joue à la première personne.
 4. Mesurer la fluidité sur les machines visées.
 5. Vérifier juridiquement les noms Costa Lumbre et San Aurelio.
+
+# Étape 5b : harmonisation visuelle
+
+27 décembre 2026, branche `gtc-etape-5b-harmonisation`. Ni fusionnée, ni publiée.
+
+But : que personnages, végétation, mobilier et véhicules aient le même niveau de réalisme que les façades. À la demande de l'utilisateur, tout sert aussi à Port-Lagune, pas seulement au prototype.
+
+## Avant et après
+
+Dossier `harmonisation/`, mêmes cadrages, moteur du jeu, sans retouche. « Avant » = version publiée.
+
+| Vue | Avant | Après |
+|---|---|---|
+| 1. La rue | `1-rue-avant.jpg` | `1-rue-apres.jpg` |
+| 2. Personnages | `2-personnages-avant.jpg`, `2-visages-avant.jpg` | `2-personnages-apres.jpg`, `2-visages-apres.jpg` |
+| 3. Palmiers et végétation | `3-vegetation-avant.jpg`, `3-palmes-avant.jpg` | `3-vegetation-apres.jpg`, `3-palmes-apres.jpg` |
+| 4. Ministre 8 | `4-ministre-8-avant.jpg` | `4-ministre-8-apres.jpg` |
+| 5. Générale, 17 h 45 | `5-generale-17h45-avant.jpg` | `5-generale-17h45-apres.jpg` |
+| 6. Générale, 22 h | `6-generale-22h-avant.jpg` | `6-generale-22h-apres.jpg` |
+| Port-Lagune, en jeu | | `7-port-lagune-parc.jpg`, `7-port-lagune-rue.jpg` |
+
+## Ce qui a changé
+
+**Personnages** (`3d/corps.js` nouveau, `3d/persos.js`, `3d/epoque-80.js`)
+- Six visages modelés, dont deux âgés : paupières, nez, lèvres, oreilles creusées. Têtes plus petites, mains à cinq doigts.
+- Tissus : plis aux coudes, genoux et taille, coutures, boutons, poches, toile de jean, cuir. Chaussures à semelle et lacets.
+- Âge, corpulence, voûte du dos, barbe et teintes tirés par personne. Couleurs plus passées.
+- Marche : avant-bras en retard sur le bras, pas asymétriques, tête stable, clignement des yeux.
+
+**Végétation et mobilier** (`3d/kit-rue.js`, `3d/costa-80.js`, `3d/mobilier.js`)
+- Rue 80 : cocotier, palmier à jupe sèche, palmier royal ; troncs courbés et annelés, palmes irrégulières, plantes variées.
+- Bancs à lattes, corbeilles, lampadaires, parcmètres, abribus, distributeurs, parasols refaits.
+- Port-Lagune : arbres, haies, massifs et mobilier repris ; pelouse moins verte ; chiens et chats en volumes anatomiques ; clients des vitrines redessinés.
+
+**Véhicules** (`3d/vehicules.js`, `3d/epoque-80.js`)
+- Matières communes à toute la flotte : vernis, chrome, pneus sculptés, vitres qui laissent deviner l'habitacle, optiques, usure légère propre à chaque voiture.
+- Ministre 8 gardée et affinée : épaule, capot, pare-chocs, optiques, serrures, trappe, plaque.
+- Méthode réutilisable en tête de `vehicules.js`. Aucun nouveau modèle.
+- Une version de loin se fabrique toute seule : une Ministre 8 passe d'environ 6 060 à 1 730 triangles au-delà de 32 m.
+
+Façades, palette, ambiances de 17 h 45 et de 22 h, régions et époques : inchangées.
+
+## Mesures
+
+Rendu logiciel. **Aucune fluidité mesurée** ; la GT 710 n'a pas été testée, comme demandé.
+
+| Prototype | Avant | Après | Budget |
+|---|---|---|---|
+| Textures du décor, PC | 49,9 Mo | 55,6 Mo | 60 Mo |
+| Textures du décor, téléphone simulé | 21,9 Mo | 22,3 Mo | |
+| Toutes les textures, PC | 90 Mo | 101 Mo | |
+| Appels de dessin | 42 à 52 | 54 à 63 | 140 |
+| Triangles | 218 000 à 248 000 | 240 000 à 320 000 | 350 000 |
+
+@@PL@@
+
+## Essais
+
+@@ES@@
+
+## Limites
+
+- Aucun essai sur un vrai téléphone ni sur une vraie carte graphique.
+- Port-Lagune coûte plus cher qu'avant à dessiner (voir les mesures).
+- Les enseignes et plusieurs façades de Port-Lagune restent colorées et plus simples que celles de la rue 80 : seuls les gens, le mobilier, les plantes et les véhicules ont été harmonisés.
+- Clôtures non refaites ; l'abribus de Port-Lagune n'a reçu que des lattes.
+- De très près, les cols et les cheveux restent un peu raides, et les visages peu expressifs.
+- La nuit, une flaque de lumière passe parfois devant le bas d'une roue.
+- Un seul modèle de voiture dans la rue 80.
