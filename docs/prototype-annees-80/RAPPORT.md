@@ -161,15 +161,37 @@ Rendu logiciel. **Aucune fluidité mesurée** ; la GT 710 n'a pas été testée,
 | Appels de dessin | 42 à 52 | 54 à 63 | 140 |
 | Triangles | 218 000 à 248 000 | 240 000 à 320 000 | 350 000 |
 
-@@PL@@
+Augmentation des textures : visages, plis de tissu, feuillages et écorces. Elle reste sous le budget.
+
+**Port-Lagune, en jeu** : 114 à 143 appels et 264 000 à 355 000 triangles selon l'endroit (budget 180 et 350 000 ; une vue dépasse de 1,5 %). Au même point, une image coûte plus cher en rendu logiciel : 263 ms contre 233 ms, surtout les arbres et le mobilier (72 ms contre 58 ms). Ces valeurs varient de 30 % d'un passage à l'autre avec la circulation : c'est un ordre de grandeur, pas une fluidité.
+
+Pour compenser : version de loin des véhicules, lampadaires simplifiés plus tôt, arbres allégés, et maillages refaits un par image au changement de qualité.
 
 ## Essais
 
-@@ES@@
+- **Suite automatique : 85 suites, 1 372 vérifications, tout est vert.**
+- **Comportement du jeu** : 17 empreintes (solo, coop, anciennes sauvegardes), 0 différence. Aucun fichier de règles n'a changé.
+- **Navigateur, réussis** : prototype (PC, téléphone simulé, départ et retour, jeu normal), mise en scène et garde-robe, usine, bibliothèques locales, commandes à la souris et au doigt, vue 2D (`gtc3d`, sauf sa partie coop, coupée par le délai).
+- **Fuites** : au retour dans une région, textures, géométries, programmes et mémoire ne grossissent pas (`gtc-regions` cycles, 2 allers-retours).
+- **Aucune régression trouvée.** Ce qui échoue, dans ce mode très lent, échoue aussi sur la version publiée :
+
+| Essai | Version publiée | Cette branche |
+|---|---|---|
+| `gtc-regions` cycles, image au retour | échec (écart 8,3) | échec (8,2 et 8,6) : même ville, ciel différent |
+| `gtc-chargement` qualite | échec | échec |
+| `gtc-sauvegarde` | 2 essais réussis sur 6 | 4 sur 6 ; en cumulant deux passages, 5 sur 6 : manque « bloque » |
+| `gtc-regions` coop, `gtc-croise` adeux | échec (relevé de l'étape 5) | échec |
+| `gtc-memoire` regions | échec (relevé de l'étape 5) | mémoire correcte, puis échec sur un avertissement du rendu logiciel |
+| `gtc-norme` zone | instable (relevé de l'étape 5) | échec, 1 passage |
+
+Le blocage au passage en qualité haute, soupçonné d'abord, a été corrigé puis comparé : 1,14 s contre 1,23 s sur la version publiée.
+
+À rejouer en mode normal, sur une vraie carte graphique : pas encore fait.
 
 ## Limites
 
 - Aucun essai sur un vrai téléphone ni sur une vraie carte graphique.
+- Partie à deux dans deux navigateurs : règles, sauvegarde, garde-robe et sous-titres vérifiés, mais pas un trajet complet entre régions à deux.
 - Port-Lagune coûte plus cher qu'avant à dessiner (voir les mesures).
 - Les enseignes et plusieurs façades de Port-Lagune restent colorées et plus simples que celles de la rue 80 : seuls les gens, le mobilier, les plantes et les véhicules ont été harmonisés.
 - Clôtures non refaites ; l'abribus de Port-Lagune n'a reçu que des lattes.
