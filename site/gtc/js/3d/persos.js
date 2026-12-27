@@ -1061,7 +1061,7 @@ GTC3D.parties.persos = function (ctx) {
     else if (k === 'wasted') { E = etats.moi; if (E) { E.sol = 1; E.releve = true; E.koSens = 1; } } // se relève devant l'hôpital
   }
   function qualite(q) {
-    SEUIL = [260, 700, 950][q.niveau]; SEUIL2 = [330, 360, 540][q.niveau]; var m = q.niveau ? matN : matB, i; petits.m.material = q.niveau ? matNp : matBp; for (i = 1; i < pieces.length; i++) { if (!pieces[i].petit) pieces[i].m.material = m; if (pieces[i].g) forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
+    SEUIL = [260, 700, 950][q.niveau]; SEUIL2 = [330, 320, 540][q.niveau]; var m = q.niveau ? matN : matB, i; petits.m.material = q.niveau ? matNp : matBp; for (i = 1; i < pieces.length; i++) { if (!pieces[i].petit) pieces[i].m.material = m; if (pieces[i].g) forme(pieces[i], q.niveau > 1 ? 1 : 0); } pieces[0].m.castShadow = q.ombres;
   }
   qualite(ctx.q);
   function region() { contacts = []; contactT = 0; actifs.length = 0; nA = 0; } // personnages d'histoire de l'ancienne région

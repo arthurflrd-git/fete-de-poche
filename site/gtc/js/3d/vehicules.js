@@ -1024,6 +1024,15 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     this.mesh = new THREE.InstancedMesh(G, autre || materiau, cap); if (autre) this.mesh.renderOrder = 3; this.m = this.mesh.instanceMatrix; [this.iCol, this.iFeu, this.iEtat, this.m].forEach(function (a) { a.setUsage(THREE.DynamicDrawUsage); });
     this.mesh.frustumCulled = false; this.mesh.castShadow = ombre !== false; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh); lots.push(this);
   }
+  /* Version de loin d'un modèle, faite toute seule : les sommets d'une même case de « pas » unités sont soudés, les triangles écrasés disparaissent.
+   * Normales, couleurs et matières restent celles du modèle ; aucun trou. Construite au premier besoin. */
+  function alleger(g, pas) {
+    var P = g.attributes.position.array, I = g.index.array, N = P.length / 3, K = new Map(), rep = new Int32Array(N), Q = new Float32Array(P.length), J = [], i, a, b, c, k, r;
+    for (i = 0; i < N; i++) { k = (Math.round(P[i * 3] / pas) + 512) * 1048576 + (Math.round(P[i * 3 + 1] / pas) + 512) * 1024 + Math.round(P[i * 3 + 2] / pas) + 512; r = K.get(k); if (r === undefined) K.set(k, r = i); rep[i] = r; Q[i * 3] = P[r * 3]; Q[i * 3 + 1] = P[r * 3 + 1]; Q[i * 3 + 2] = P[r * 3 + 2]; }
+    for (i = 0; i < I.length; i += 3) { a = rep[I[i]]; b = rep[I[i + 1]]; c = rep[I[i + 2]]; if (a !== b && b !== c && a !== c) J.push(I[i], I[i + 1], I[i + 2]); }
+    var h = new THREE.BufferGeometry(); for (k in g.attributes) if (!/^i(Col|Feu|Etat)$/.test(k)) h.setAttribute(k, g.attributes[k]); h.setAttribute('position', new THREE.BufferAttribute(Q, 3)); h.setIndex(new THREE.BufferAttribute(N > 65535 ? new Uint32Array(J) : new Uint16Array(J), 1)); return h;
+  }
+  Lot.prototype.deLoin = function () { return this.loin || (this.loin = new Lot(alleger(this.mesh.geometry, 1.3), this.cap)); };
   Lot.prototype.fin = function () { var n = this.n; this.mesh.count = n; this.mesh.visible = n > 0; if (n) { this.m.updateRange.count = n * 16; this.m.needsUpdate = true; this.iCol.updateRange.count = this.iFeu.updateRange.count = this.iEtat.updateRange.count = n * 4; this.iCol.needsUpdate = this.iFeu.needsUpdate = this.iEtat.needsUpdate = true; } this.n = 0; };
 
   yield; peindreCellules(); yield; peindreHabillages(); yield;
@@ -1245,14 +1254,14 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     var cli = c.cli && s && !mort && !warn && (t * 1.45 + e.gr) % 1 < 0.55 ? (c.cli < 0 ? -20 : 20) : 0;
     /* au loin (moins de 30 pixels), une berline tient en quelques volumes et ne projette pas d'ombre */
     if (d > 950 && s && (!LK || LK.fiche) && !joueur && LOINTAIN[c.type]) { decaler(M, 0, 0, 0, C.len / 44, 1, C.wid / 21); poser(LCAISSE, R, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, 0, e.gr, cli + (warn ? warn * 5 : allume * 1.6)); }
-    else poser(L, cap && s ? MC : M, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, bande, e.gr, cli + (C.boat ? 0.15 + (mort ? 0 : nuit * 3) : warn ? warn * 5 : LK && LK.guirlande ? (mort ? 0 : 0.35 + nuit * 2.2) : LK && LK.gyroO && pil && !mort ? ((t * 1.6 + e.gr) % 1 < 0.4 ? 5 : 0.3 + allume) : allume * 1.6));
+    else poser(!cap && !joueur && s && d > [220, 320, 620][reglage.niveau] ? L.deLoin() : L, cap && s ? MC : M, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, bande, e.gr, cli + (C.boat ? 0.15 + (mort ? 0 : nuit * 3) : warn ? warn * 5 : LK && LK.guirlande ? (mort ? 0 : 0.35 + nuit * 2.2) : LK && LK.gyroO && pil && !mort ? ((t * 1.6 + e.gr) % 1 < 0.4 ? 5 : 0.3 + allume) : allume * 1.6));
     if (cli && !cap && d < 1100) for (var g1 = -1; g1 <= 1; g1 += 2) { pt(M, g1 > 0 ? s.phare[0] - 0.4 : s.feu[0], g1 > 0 ? s.phare[1] - 0.6 : s.feu[1] - 0.6, (g1 > 0 ? s.phare[2] : s.feu[2]) * (cli < 0 ? -1.08 : 1.08), LP); LUM.face(HALO, 1, 0.45, 0.05, 0.55 + 0.35 * nuit, LP.x, LP.y, LP.z, 8 + d * 0.012, 2.5); }
     if (LK && LK.anime && !cap) LK.anime(c, e, vue, dt, col, deg, mort, d);
     if (warn && !cap) { e.ouv += ((c.panne ? 1 : 0) - e.ouv) * min(1, dt * 5 + (e.pv ? 0 : 1)); e.pv = 1; if (warn > 0.5 && d < 1400) for (var w1 = -1; w1 <= 1; w1 += 2) for (var w2 = -1; w2 <= 1; w2 += 2) { pt(M, w1 > 0 ? s.phare[0] - 0.4 : s.feu[0], w1 > 0 ? s.phare[1] - 0.6 : s.feu[1] - 0.6, (w1 > 0 ? s.phare[2] : s.feu[2]) * w2 * 1.08, LP); LUM.face(HALO, 1, 0.45, 0.05, 0.55 + 0.35 * nuit, LP.x, LP.y, LP.z, 9 + d * 0.012, 2.5); } if (c.panne) capotOuvert(c, e, s, col, deg); }
     if (C.vol) return engin(c, C, e, vue, dt, d, eau, sf, mort);
     if (C.moto) { roue(ROUES[4], M, 10.2, 3.75, 0.001, borne(e.br, -0.3, 0.3), e.rot, 3.75, 2.1, mort); roue(ROUES[4], M, -10.1, 3.75, 0.001, 0, e.rot, 3.75, 2.7, mort); }
     else if (s) { // les roues suivent le sol, la caisse bouge au-dessus
-      var i, k, W = C.wid / 2 - s.lw / 2 - 0.35, tot = s.axe2 ? 3 : 2, LR = d > 330 ? RLOIN : ROUES[s.jante], tm = Math.atan2(hv - hr, C.len * 0.64), rm = Math.atan2(hg - hd, C.wid * 0.84);
+      var i, k, W = C.wid / 2 - s.lw / 2 - 0.35, tot = s.axe2 ? 3 : 2, LR = d > [200, 260, 420][reglage.niveau] ? RLOIN : ROUES[s.jante], tm = Math.atan2(hv - hr, C.len * 0.64), rm = Math.atan2(hg - hd, C.wid * 0.84);
       if (tire) { tm += 0.1; } if (c.h > 0) tm += e.air; base(MR, c.x, (c.h > 0 ? h - 0.8 : (hv + hr) / 2) + (tire ? C.len * 0.032 : 0), c.y, c.a, tm, rm); for (i = 0; i < tot; i++) for (k = -1; k <= 1; k += 2) { var ax = i === 0 ? s.ax[0] : s.axe2 ? s.axe2[i - 1] : s.ax[1]; if (cap) continue; roue(LR, MR, ax, s.ra - (mort ? 0.7 : 0), W * k, i === 0 ? e.br : 0, e.rot + i, s.ra, s.lw, mort); }
       if (c.cm && !pol && !mort && !cap) { if ((c.cm.eng || 0) >= 2 && c.type !== 'van' && c.type !== 'camion' && c.type !== 'sport' && c.type !== 'citadine') { var yq = s.cles[1][3]; decaler(M, s.cles[0][0] + 2.4, yq - 0.2, 0, 1, 1, C.wid / 22); poser(LAIL, R, col, deg, 0, 0, 0, 0, 0, 0, e.gr, 0); } if ((c.cm.grip || 0) >= 2 && s.ax.length > 1) { decaler(M, (s.ax[0] + s.ax[1]) / 2, 0, 0, (s.ax[0] - s.ax[1] - 2 * s.ra - 2) / 16.6, 1, C.wid / 22.6); poser(LJUP, R, col, deg, 0, 0, 0, 0, 0, 0, e.gr, 0); } }
     }

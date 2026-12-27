@@ -84,9 +84,9 @@ GTC3D.parties.monde = function* (ctx) {
     return c;
   }
   function texHerbe() {
-    var r = alea(51), c = toile(512, 512), g = matiere(c, '#4f7f35', 0.5, 0.3, 4, r), i, x, y;
-    for (i = 0; i < 9000; i++) { x = r() * 512; y = r() * 512; var k = r(); g.strokeStyle = k < 0.35 ? 'rgba(28,62,22,.5)' : k < 0.8 ? 'rgba(112,158,62,.45)' : 'rgba(176,190,88,.35)'; g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 5, y - 4 - r() * 7); g.stroke(); }
-    for (i = 0; i < 46; i++) { g.fillStyle = pris(r, ['#f3efe0', '#f0d34f', '#e98fb4', '#f3efe0']); x = r() * 512; y = r() * 512; g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); }
+    var r = alea(51), c = toile(512, 512), g = matiere(c, '#5c6a38', 0.62, 0.34, 3, r), i, x, y;
+    for (i = 0; i < 9000; i++) { x = r() * 512; y = r() * 512; var k = r(); g.strokeStyle = k < 0.35 ? 'rgba(34,50,24,.5)' : k < 0.72 ? 'rgba(108,128,62,.42)' : k < 0.9 ? 'rgba(158,156,88,.36)' : 'rgba(150,124,74,.4)'; g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 5, y - 4 - r() * 7); g.stroke(); }
+    for (i = 0; i < 26; i++) { g.fillStyle = pris(r, ['#e2dcc8', '#cdb55e', '#c9a0ae', '#e2dcc8']); x = r() * 512; y = r() * 512; g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); }
     return c;
   }
   function texEau() {
@@ -539,7 +539,7 @@ GTC3D.parties.monde = function* (ctx) {
       var v = tuile(bx + tx, bz + ty); if (vu[ty * 10 + tx] || (v !== V.GRASS && v !== V.PLAZA)) continue;
       for (w = 1; tx + w < 10 && !vu[ty * 10 + tx + w] && tuile(bx + tx + w, bz + ty) === v; w++) { /* élargir */ } for (hh = 1, ok = true; ty + hh < 10 && ok;) { for (k = 0; k < w; k++) if (tuile(bx + tx + k, bz + ty + hh) !== v || vu[(ty + hh) * 10 + tx + k]) ok = false; if (ok) hh++; }
       for (k = 0; k < w * hh; k++) vu[(ty + (k / w | 0)) * 10 + tx + k % w] = 1;
-      plan(v === V.GRASS ? L.herbe : i === 3 && j === 3 ? L.place : d === 'centre' ? L.dalle : L.cour, (bx + tx) * T, (bz + ty) * T, (bx + tx + w) * T, (bz + ty + hh) * T, SOL, v === V.GRASS ? (d === 'villas' ? C('#f2ffd8') : i === 3 && j === 3 ? C('#e8ffd0') : C('#ffffff', 0.95)) : i === 3 && j === 3 ? C('#fff') : tc);
+      plan(v === V.GRASS ? L.herbe : i === 3 && j === 3 ? L.place : d === 'centre' ? L.dalle : L.cour, (bx + tx) * T, (bz + ty) * T, (bx + tx + w) * T, (bz + ty + hh) * T, SOL, v === V.GRASS ? (d === 'villas' ? C('#fbf8e2') : i === 3 && j === 3 ? C('#f4f6de') : C('#ffffff', 0.95)) : i === 3 && j === 3 ? C('#fff') : tc);
     }
     if (bassin) for (k = 0; k < 4; k++) { // le mur regarde vers l'eau
       var bX = bx * T, bZ = bz * T, S = 10 * T, FB = k === 0 ? cadre(0, bX, bZ, bX + S, bZ) : k === 1 ? cadre(1, bX, bZ, bX, bZ + S) : k === 2 ? cadre(2, bX, bZ + S, bX + S, bZ + S) : cadre(3, bX + S, bZ, bX + S, bZ + S);
