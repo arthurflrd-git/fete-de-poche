@@ -107,3 +107,94 @@ Relevées dans Chrome, en rendu logiciel. **Aucune vitesse n'a été mesurée**,
 3. Mains et expressions, si l'on joue à la première personne.
 4. Mesurer la fluidité sur les machines visées.
 5. Vérifier juridiquement les noms Costa Lumbre et San Aurelio.
+
+# Étape 5b : harmonisation visuelle
+
+27 décembre 2026, branche `gtc-etape-5b-harmonisation`, publiée le même jour à la demande de l'utilisateur.
+
+But : que personnages, végétation, mobilier et véhicules aient le même niveau de réalisme que les façades. À la demande de l'utilisateur, tout sert aussi à Port-Lagune, pas seulement au prototype.
+
+## Avant et après
+
+Dossier `harmonisation/`, mêmes cadrages, moteur du jeu, sans retouche. « Avant » = version publiée.
+
+| Vue | Avant | Après |
+|---|---|---|
+| 1. La rue | `1-rue-avant.jpg` | `1-rue-apres.jpg` |
+| 2. Personnages | `2-personnages-avant.jpg`, `2-visages-avant.jpg` | `2-personnages-apres.jpg`, `2-visages-apres.jpg` |
+| 3. Palmiers et végétation | `3-vegetation-avant.jpg`, `3-palmes-avant.jpg` | `3-vegetation-apres.jpg`, `3-palmes-apres.jpg` |
+| 4. Ministre 8 | `4-ministre-8-avant.jpg` | `4-ministre-8-apres.jpg` |
+| 5. Générale, 17 h 45 | `5-generale-17h45-avant.jpg` | `5-generale-17h45-apres.jpg` |
+| 6. Générale, 22 h | `6-generale-22h-avant.jpg` | `6-generale-22h-apres.jpg` |
+| Port-Lagune, en jeu | | `7-port-lagune-parc.jpg`, `7-port-lagune-rue.jpg` |
+
+## Ce qui a changé
+
+**Personnages** (`3d/corps.js` nouveau, `3d/persos.js`, `3d/epoque-80.js`)
+- Six visages modelés, dont deux âgés : paupières, nez, lèvres, oreilles creusées. Têtes plus petites, mains à cinq doigts.
+- Tissus : plis aux coudes, genoux et taille, coutures, boutons, poches, toile de jean, cuir. Chaussures à semelle et lacets.
+- Âge, corpulence, voûte du dos, barbe et teintes tirés par personne. Couleurs plus passées.
+- Marche : avant-bras en retard sur le bras, pas asymétriques, tête stable, clignement des yeux.
+
+**Végétation et mobilier** (`3d/kit-rue.js`, `3d/costa-80.js`, `3d/mobilier.js`)
+- Rue 80 : cocotier, palmier à jupe sèche, palmier royal ; troncs courbés et annelés, palmes irrégulières, plantes variées.
+- Bancs à lattes, corbeilles, lampadaires, parcmètres, abribus, distributeurs, parasols refaits.
+- Port-Lagune : arbres, haies, massifs et mobilier repris ; pelouse moins verte ; chiens et chats en volumes anatomiques ; clients des vitrines redessinés.
+
+**Véhicules** (`3d/vehicules.js`, `3d/epoque-80.js`)
+- Matières communes à toute la flotte : vernis, chrome, pneus sculptés, vitres qui laissent deviner l'habitacle, optiques, usure légère propre à chaque voiture.
+- Ministre 8 gardée et affinée : épaule, capot, pare-chocs, optiques, serrures, trappe, plaque.
+- Méthode réutilisable en tête de `vehicules.js`. Aucun nouveau modèle.
+- Une version de loin se fabrique toute seule : une Ministre 8 passe d'environ 6 060 à 1 730 triangles au-delà de 32 m.
+
+Façades, palette, ambiances de 17 h 45 et de 22 h, régions et époques : inchangées.
+
+## Mesures
+
+Rendu logiciel. **Aucune fluidité mesurée** ; la GT 710 n'a pas été testée, comme demandé.
+
+| Prototype | Avant | Après | Budget |
+|---|---|---|---|
+| Textures du décor, PC | 49,9 Mo | 55,6 Mo | 60 Mo |
+| Textures du décor, téléphone simulé | 21,9 Mo | 22,3 Mo | |
+| Toutes les textures, PC | 90 Mo | 101 Mo | |
+| Appels de dessin | 42 à 52 | 54 à 63 | 140 |
+| Triangles | 218 000 à 248 000 | 240 000 à 320 000 | 350 000 |
+
+Augmentation des textures : visages, plis de tissu, feuillages et écorces. Elle reste sous le budget.
+
+**Port-Lagune, en jeu** : 114 à 143 appels et 264 000 à 355 000 triangles selon l'endroit (budget 180 et 350 000 ; une vue dépasse de 1,5 %). Au même point, une image coûte plus cher en rendu logiciel : 263 ms contre 233 ms, surtout les arbres et le mobilier (72 ms contre 58 ms). Ces valeurs varient de 30 % d'un passage à l'autre avec la circulation : c'est un ordre de grandeur, pas une fluidité.
+
+Pour compenser : version de loin des véhicules, lampadaires simplifiés plus tôt, arbres allégés, et maillages refaits un par image au changement de qualité.
+
+## Essais
+
+- **Suite automatique : 85 suites, 1 372 vérifications, tout est vert.**
+- **Comportement du jeu** : 17 empreintes (solo, coop, anciennes sauvegardes), 0 différence. Aucun fichier de règles n'a changé.
+- **Navigateur, réussis** : prototype (PC, téléphone simulé, départ et retour, jeu normal), mise en scène et garde-robe, usine, bibliothèques locales, commandes à la souris et au doigt, vue 2D (`gtc3d`, sauf sa partie coop, coupée par le délai).
+- **Fuites** : au retour dans une région, textures, géométries, programmes et mémoire ne grossissent pas (`gtc-regions` cycles, 2 allers-retours).
+- **Aucune régression trouvée.** Ce qui échoue, dans ce mode très lent, échoue aussi sur la version publiée :
+
+| Essai | Version publiée | Cette branche |
+|---|---|---|
+| `gtc-regions` cycles, image au retour | échec (écart 8,3) | échec (8,2 et 8,6) : même ville, ciel différent |
+| `gtc-chargement` qualite | échec | échec |
+| `gtc-sauvegarde` | 2 essais réussis sur 6 | 4 sur 6 ; en cumulant deux passages, 5 sur 6 : manque « bloque » |
+| `gtc-regions` coop, `gtc-croise` adeux | échec (relevé de l'étape 5) | échec |
+| `gtc-memoire` regions | échec (relevé de l'étape 5) | mémoire correcte, puis échec sur un avertissement du rendu logiciel |
+| `gtc-norme` zone | instable (relevé de l'étape 5) | échec, 1 passage |
+
+Le blocage au passage en qualité haute, soupçonné d'abord, a été corrigé puis comparé : 1,14 s contre 1,23 s sur la version publiée.
+
+À rejouer en mode normal, sur une vraie carte graphique : pas encore fait.
+
+## Limites
+
+- Aucun essai sur un vrai téléphone ni sur une vraie carte graphique.
+- Partie à deux dans deux navigateurs : règles, sauvegarde, garde-robe et sous-titres vérifiés, mais pas un trajet complet entre régions à deux.
+- Port-Lagune coûte plus cher qu'avant à dessiner (voir les mesures).
+- Les enseignes et plusieurs façades de Port-Lagune restent colorées et plus simples que celles de la rue 80 : seuls les gens, le mobilier, les plantes et les véhicules ont été harmonisés.
+- Clôtures non refaites ; l'abribus de Port-Lagune n'a reçu que des lattes.
+- De très près, les cols et les cheveux restent un peu raides, et les visages peu expressifs.
+- La nuit, une flaque de lumière passe parfois devant le bas d'une roue.
+- Un seul modèle de voiture dans la rue 80.
