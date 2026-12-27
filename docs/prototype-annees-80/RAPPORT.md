@@ -1,6 +1,6 @@
 # Étape 5 : prototype graphique des années 1980
 
-26 décembre 2026. Branche `gtc-etape-5-prototype-annees-80`, ni fusionnée ni publiée.
+26 décembre 2026, publié le 27 décembre à la demande de l'utilisateur. Visible seulement avec `?proto=costa-80`.
 
 Le « boulevard des Alizés », rue de bord de mer de San Aurelio (Costa Lumbre, 1986). Il sert à décider de la direction artistique avant de construire une vraie région.
 
@@ -85,7 +85,7 @@ Relevées dans Chrome, en rendu logiciel. **Aucune vitesse n'a été mesurée**,
 | `gtc-croise` camera | réussi 1 fois sur 4 | réussi 1 fois sur 3 |
 | `gtc3d` coop | réussi (1 seul passage) | réussi 1 fois sur 2 |
 
-`gtc-norme` et `gtc-croise` échouent avec les mêmes messages sur les deux versions. Aucune régression trouvée ; mais ces suites ne valident pas vraiment dans ce mode. **À rejouer en mode normal avant toute fusion.** Les autres échecs communs n'ont pas toujours le même message d'une version à l'autre.
+`gtc-norme` et `gtc-croise` échouent avec les mêmes messages sur les deux versions. Aucune régression trouvée ; mais ces suites ne valident pas vraiment dans ce mode. **À rejouer en mode normal : pas encore fait.** Les autres échecs communs n'ont pas toujours le même message d'une version à l'autre.
 
 - Mémoire, vérifiée à part : quatre allers-retours entre régions, mêmes textures à chaque retour (78, 291,3 Mo) sur les deux versions.
 - Une image ordinaire de Port-Lagune coûte le même temps qu'avant, à la précision de la mesure (rendu logiciel, comparaison seulement).
