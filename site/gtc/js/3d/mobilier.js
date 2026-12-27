@@ -275,7 +275,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
     var M = new Modele(), c = [0, 50, 0], P = [[0, 0, 0], [0.5, 9, 0.3], [-0.3, 19, -0.2], [0.5, 30, 0.4], [-0.2, 44, 0.2], [0.6, 60, -0.4]]; tronc(M, P, 1.75, 0.6, 7, EC); M.tour(0, 0, [[-0.4, 3.1], [0.8, 2.3], [2.6, 1.8], [5, 1.66]], 7, fois(EC, 0.72), { uv: F_ECORCE });
     [[12, 47, 5, 11, 9], [-12, 45, 5, 11.5, 9.5], [3, 44, -13, 11, 9], [-4, 51, 13, 10, 9], [9, 61, -7, 10.5, 9.5], [-9, 63, -4, 10, 9], [2, 66, 6, 11, 9.5], [-1, 76, 0, 9, 8.5]].forEach(function (L, i) {
       var h = i < 4 ? 22 + i * 3 : 34 + i * 2, m = [L[0] * 0.5, (h + L[1]) / 2 + 1.5, L[2] * 0.5]; M.tube([0, h, 0], m, 0.95 - i * 0.07, 0.62 - i * 0.04, 5, EC, { uv: F_ECORCE }); M.tube(m, [L[0], L[1], L[2]], 0.6 - i * 0.04, 0.25, 4, EC, { uv: F_ECORCE });
-      touffe(M, L, 17, 13.5, F_FEUILLE, VB, VH, 34, 84, false, c, 0); }); return M.marque(-2).fin();
+      touffe(M, L, 13, 14.8, F_FEUILLE, VB, VH, 34, 84, false, c, 0); }); return M.marque(-2).fin();
   }
   function mArbreB() { // flamboyant / jacaranda : couronne étalée en ombrelle, fleurs teintées par exemplaire, feuillage dessous
     var M = new Modele(), E2 = lin('#857565'), c = [0, 38, 0], fb = [0.42, 0.36, 0.42], fh = [0.94, 0.94, 0.94]; tronc(M, [[0, 0, 0], [0.9, 8, -0.4], [1.3, 16, -0.6], [0, 27, 0]], 1.8, 1.3, 7, E2); M.tour(0, 0, [[-0.4, 3], [0.8, 2.3], [3, 1.85]], 7, fois(E2, 0.7), { uv: F_ECORCE });
@@ -300,14 +300,14 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
   }
   var PB = lin('#42662f'), PH = lin('#8fa850'), ST = lin('#a39480');
   function mPalmier(loin) { // stipe évasé au pied, renflé, anneaux de cicatrices ; palmes toutes différentes, jupe sèche, cœur dressé
-    var M = new Modele(), pts = loin ? [[0, 0, 0], [0.6, 38, 0.2], [1.2, 75, 0]] : [[0, 0, 0], [0.3, 11, 0.1], [0.9, 23, 0.3], [0.8, 36, 0.6], [0.4, 49, 0.5], [0.7, 62, 0.2], [1.2, 75, 0]], i, x = 1.2, y = 75, z = 0, n = loin ? 8 : 17;
+    var M = new Modele(), pts = loin ? [[0, 0, 0], [0.6, 38, 0.2], [1.2, 75, 0]] : [[0, 0, 0], [0.3, 11, 0.1], [0.9, 23, 0.3], [0.8, 36, 0.6], [0.4, 49, 0.5], [0.7, 62, 0.2], [1.2, 75, 0]], i, x = 1.2, y = 75, z = 0, n = loin ? 6 : 15;
     if (loin) tronc(M, pts, 1.8, 1.1, 4, ST, F_STIPE); else { var R = [1.75, 1.5, 1.56, 1.42, 1.34, 1.22, 1.12]; for (i = 0; i < 6; i++) M.tube(pts[i], pts[i + 1], R[i], R[i + 1], 7, fois(mel(ST, lin('#8d7658'), i / 6), 0.92 + (i % 2) * 0.08), { uv: F_STIPE, bas: i ? null : 0.7 }); M.tour(0, 0, [[-0.6, 3.3], [0.6, 2.7], [2.2, 2.1], [4.6, 1.75]], 8, fois(ST, 0.72), { uv: F_ECORCE });
       M.tour(x, z, [[y - 4, 1.15], [y - 1.6, 1.9], [y + 1, 1.7], [y + 3, 0.2]], 7, lin('#8a7450'), { uv: F_ECORCE }); for (i = 0; i < 5; i++) M.boule(x + Math.cos(i * 1.3) * 2.1, y - 2 - (i % 3) * 1.1, z + Math.sin(i * 1.3) * 2.1, 1.05, 1.25, 1.05, 6, 4, lin(['#8c8a4c', '#9a7844', '#7f7a40'][i % 3]), { uvp: [(F_DENSE[0] + F_DENSE[2]) / 2, (F_DENSE[1] + F_DENSE[3]) / 2] }); }
     for (i = 0; i < n; i++) { var e = i / (n - 1), je = !loin && i < 3, j = entre(-0.12, 0.12); palme(M, x, y + 1.4 - e, z, i * 2.39996 + entre(-0.25, 0.25), je ? entre(20, 26) : entre(31, 40), je ? 4.4 : loin ? 8 : entre(6.4, 7.8), je ? 1.5 : 1.12 - e * 0.95 + j, je ? 0.45 : 0.86 + e * 0.25 + entre(-0.1, 0.12), loin ? 2 : je ? 3 : 5, PB, fois(mel(PH, lin('#9c9a50'), e * 0.35), entre(0.76, 1.08) * (je ? 1.1 : 1)), 0.55, entre(-0.5, 0.5), entre(0.6, 1.25)); }
     if (!loin) for (i = 0; i < 6; i++) palme(M, x, y - 1, z, i * 1.047 + entre(0, 0.6), entre(17, 25), 4.6, entre(-0.75, -0.3), 0.6, 3, lin('#6f5e3c'), lin('#a08c5c'), 0.4, entre(-0.6, 0.6), 1.7);
     return M.marque(-1).fin();
   }
-  function mLoinArbre() { var M = new Modele(); M.tube([0, 0, 0], [0, 44, 0], 2.6, 1.6, 4, EC, { uv: F_ECORCE }); touffe(M, [0, 54, 0, 20, 21], 17, 25, F_FEUILLE, [0.42, 0.42, 0.42], [1, 1, 1], 34, 80, true, null, 0); return M.marque(-2).fin(); }
+  function mLoinArbre() { var M = new Modele(); M.tube([0, 0, 0], [0, 44, 0], 2.6, 1.6, 4, EC, { uv: F_ECORCE }); touffe(M, [0, 54, 0, 20, 21], 14, 27, F_FEUILLE, [0.42, 0.42, 0.42], [1, 1, 1], 34, 80, true, null, 0); return M.marque(-2).fin(); }
   function mLoinPin() { var M = new Modele(); M.tube([0, 0, 0], [5, 72, 0], 3, 1.8, 4, lin('#8a5a3c'), { uv: F_ECORCE }); touffe(M, [4, 80, 0, 33, 10], 14, 32, F_PIN, lin('#35543a'), lin('#7b9652'), 68, 92, false, [4, 50, 0], 0); return M.marque(-2).fin(); }
   function mHaie() { // segment de 32 le long de l'axe Z : taillé à la main, dessus ondulé, brins qui dépassent
     var M = new Modele(), hb = lin('#4d6d3a'), hh = lin('#8fa956'), i, k; for (k = -1; k < 2; k++) { var g = new THREE.BoxGeometry(7.6 + (k & 1) * 0.5, 10.6 + (k + 1) * 0.35, 10.9); M.geo(g, mat((k & 1) * 0.25, 5.3, k * 10.66), mel(hb, hh, 0.34 + k * 0.05), { uv: F_DENSE, bas: 0.4 }); }
@@ -333,7 +333,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
     var M = new Modele(), k; M.tour(0, 0, [[0, 2.1], [0.8, 2.1], [1, 1.75], [2.4, 1.6], [3, 1.2], [6, 0.95], [6.4, 1.15], [7, 1.1], [7.4, 0.72], [22, 0.6], [22.4, 0.8], [23, 0.78], [23.4, 0.56], [37, 0.46], [38, 0.95], [38.8, 0.9], [39.4, 0.5], [41, 0.8], [42, 1.6]], 9, FONTE, ZF); M.boite(0, 36.6, 0, 6.6, 0.45, 0.45, FONTE, ZF); [-1, 1].forEach(function (s) { M.boule(s * 3.4, 36.8, 0, 0.42, 0.42, 0.42, 5, 4, FONTE); });
     M.cyl(0, 42, 0, 1.5, 2.6, 6, 6, lin('#f0dcae'), { emi: 2.3 }); for (k = 0; k < 6; k++) { var a = k * PI / 3 + PI / 6; M.tube([Math.sin(a) * 1.55, 42, Math.cos(a) * 1.55], [Math.sin(a) * 2.7, 48, Math.cos(a) * 2.7], 0.16, 0.16, 4, FONTE); } M.tour(0, 0, [[48, 3.1], [48.5, 3], [50.4, 1.5], [51, 0.9], [51.6, 0.9], [52, 0.3], [53.4, 0.12]], 6, FONTE, ZF); return M.fin();
   }
-  function mLampLoin() { var M = new Modele(); M.tube([0, 0, 0], [0, 60, 0], 1.5, 0.9, 3, MAT); M.boite(12, 61.5, 0, 22, 2, 2.4, MAT); return M.fin(); }
+  function mLampLoin() { var M = new Modele(); M.tube([0, 0, 0], [0, 60, 0], 1.1, 0.75, 4, MAT); M.tube([0, 0, 0], [0, 6, 0], 1.9, 1.3, 5, MAT); M.boite(12, 61.5, 0, 22, 2, 2.4, MAT); return M.fin(); }
   function tete(M, x, y, z, k) { // caisson de feu tourné vers +X
     M.boite(x, y - 7.4 * k, z, 3 * k, 14.8 * k, 5.4 * k, lin('#262b31')); [[10, ROUGE], [11, JAUNE], [12, lin('#12a35c')]].forEach(function (l, i) { var yy = y + (4.6 - i * 4.6) * k; M.geo(new THREE.CircleGeometry(1.75 * k, 10), mat(x + 1.56 * k, yy, z, 0, PI / 2, 0), l[1], { code: l[0], emi: 3.4 }); M.boite(x + 2.5 * k, yy + 1.7 * k, z, 2.2 * k, 0.4, 3.8 * k, lin('#262b31')); });
   }
@@ -434,7 +434,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
   type('arbreA', mArbreA(), { veg: 1, rayon: PRES, ombre: 1 }); type('arbreB', mArbreB(), { veg: 1, rayon: PRES, ombre: 1 }); type('pin', mPin(), { veg: 1, rayon: PRES, ombre: 1 }); type('palmier', mPalmier(), { veg: 1, rayon: PRES, ombre: 1 });
   type('loinArbre', mLoinArbre(), { veg: 2, rmin: PRES, rayon: 2300, garde: 1 }); type('loinPin', mLoinPin(), { veg: 2, rmin: PRES, rayon: 2300, garde: 1 }); type('loinPalmier', mPalmier(true), { veg: 1, rmin: PRES, rayon: 2300, garde: 1 });
   type('haie', mHaie(), { veg: 2, rayon: 950 }); type('massif', mMassif(), { veg: 2, rayon: 620 });
-  type('lampA', mLampA(), { rayon: 560, ombre: 1 }); type('lampB', mLampB(), { rayon: 560, ombre: 1 }); type('lampLoin', mLampLoin(), { rmin: 560, rayon: 1500, garde: 1 });
+  type('lampA', mLampA(), { rayon: 330, ombre: 1 }); type('lampB', mLampB(), { rayon: 330, ombre: 1 }); type('lampLoin', mLampLoin(), { rmin: 330, rayon: 1500, garde: 1 });
   type('feu', mFeu(), { rayon: 720, ombre: 2 }); type('panneau', mPanneau(), { rayon: 560 }); type('banc', mBanc(), { rayon: 480 }); type('poubelle', mPoubelle(), { rayon: 460 }); type('borne', mBorne(), { rayon: 440 }); type('boite', mBoite(), { rayon: 500 });
   type('abri', mAbri(), { rayon: 850, ombre: 2 }); type('kiosque', mKiosque(), { rayon: 950, ombre: 2 }); type('terrasse', mTerrasse(), { rayon: 620, ombre: 2 }); type('cone', mCone(), { rayon: 420 }); type('barriere', mBarriere(), { rayon: 560 });
   type('caisses', mCaisses(), { rayon: 620 }); type('palettes', mPalettes(), { rayon: 560 }); type('bac', mBac(), { rayon: 620 });
