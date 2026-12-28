@@ -25,9 +25,10 @@ GTC3D.parties.interieur = function (ctx) {
   var couleur = mat('#777777', 0.22, 0.55);
 
   /* reflets : un ciel et une rue peints, pour que métal, laque et cuir prennent la lumière */
-  var envRT = null;
+  var envRT = null, ecoute = 0;
   function reflets(renderer) {
     if (envRT) return;
+    if (!ecoute) { ecoute = 1; renderer.domElement.addEventListener('webglcontextrestored', function () { envRT = null; }); } // la carte a redémarré : à repeindre
     var c = toile(256, 128), g = c.getContext('2d'), d = g.createLinearGradient(0, 0, 0, 128), k;
     d.addColorStop(0, '#5f86b4'); d.addColorStop(0.4, '#c3d4e2'); d.addColorStop(0.5, '#e9dfcc'); d.addColorStop(0.52, '#4c4a48'); d.addColorStop(1, '#14130f'); g.fillStyle = d; g.fillRect(0, 0, 256, 128);
     g.fillStyle = '#fff'; [[20, 30, 30, 5], [150, 22, 46, 6], [96, 44, 18, 3]].forEach(function (p) { g.fillRect(p[0], p[1], p[2], p[3]); });
@@ -230,7 +231,7 @@ GTC3D.parties.interieur = function (ctx) {
   }
 
   var braq = 0, avant = null, essai = 0, taille = 0;
-  function reglage(portrait) { return portrait ? { fov: 80, pente: -0.31 } : { fov: 62, pente: -0.205 }; }
+  function reglage(portrait) { return portrait ? { fov: 80, pente: -0.205 } : { fov: 62, pente: -0.205 }; }
   return {
     /* le moteur appelle dessiner() après la ville ; ctx.vue.interieur = { car, fiche, regard, hauteur, col } ou null */
     dessiner: function (renderer, vue) {
