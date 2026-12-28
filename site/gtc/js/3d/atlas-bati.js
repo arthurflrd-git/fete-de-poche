@@ -178,7 +178,7 @@ GTC3D.atlasBati = function* (ctx, O) {
       }
       for (i = 0; i <= n; i++) { var u = i * pas; mb(be, F, Math.max(-0.6, u - 2.2), TR, Math.min(F.L + 0.6, u + 2.2), TR + 19, -1.8, 0.8, pilier); }
       mb(be, F, -0.8, TR + 17.2, F.L + 0.8, TR + 19.4, -1.8, 1.2, pilier);
-      if (style === 'hall') mb(me, F, F.L * 0.3, TR + 17, F.L * 0.7, TR + 18.2, 0, 10, C('#6a6c6a'));
+      if (style === 'hall') mb(me, F, F.L * 0.36, TR + 17, F.L * 0.64, TR + 18.2, 0, 4.5, C('#6a6c6a'));
       else for (i = 0; i < n; i++) if (r() < 0.7) { var lw = Math.min(pas - 6, 36), m = (i + 0.5) * pas, o = place((r() * NOMS.length) | 0); O.image(en, F, o, m - lw / 2, TR + 19.5, m + lw / 2, TR + 19.5 + lw / 8, 1.3); }
     }
   }

@@ -209,7 +209,7 @@ GTC3D.parties.atlas = function* (ctx) {
       if (s < s0 || s >= s1) continue; var b = ligne(h, s, s + 1, 2)[0]; if (!terreA(Math.floor(b.x / T), Math.floor(b.y / T))) continue;
       var un = be, tr = function (d, long) { return [b.x + b.nx * d + b.tx * long, b.y + b.ny * d + b.ty * long]; };
       var dalle = function (d0, d1, h0, h1, l0, l1, col) { var a = tr(d0, l0), c = tr(d1, l0), e = tr(d1, l1), f = tr(d0, l1); un.quad([a[0], h0, a[1]], [c[0], h1, c[1]], [e[0], h1, e[1]], [f[0], h0, f[1]], 0, 0, 1, 1, col); };
-      var vert = function (d0, d1, h0, h1, l, e0, e1, col, lot) { var a = tr(d0, l), c = tr(d1, l); (lot || un).quad([a[0], h0, a[1]], [c[0], h1, c[1]], [c[0], h1 + e1, c[1]], [a[0], h0 + e0, a[1]], d0 / 96, h0 / 96, d1 / 96, (h1 + e1) / 96, col); };
+      var vert = function (d0, d1, h0, h1, l, e0, e1, col, lot) { var a = tr(d0, l), c = tr(d1, l); (lot || un).quad([a[0], h0, a[1]], [c[0], h1, c[1]], [c[0], h1 + e1, c[1]], [a[0], h0 + e0, a[1]], d0 / 96, h0 / 96, d1 / 96, (Math.max(h0, h1) + Math.max(e0, e1)) / 96, col); };
       [[-150, 150, 152, 152], [-420, -150, 0.2, 152], [150, 420, 152, 0.2]].forEach(function (t, k) {
         dalle(t[0], t[1], t[2], t[3], -30, 30, C('#77736c')); dalle(t[0], t[1], t[2] + 0.6, t[3] + 0.6, -1, 1, C('#d8b048'));
         [-30, 30].forEach(function (l) { vert(t[0], t[1], t[2] - (k ? 0 : 16), t[3] - (k ? 0 : 16), l, k ? 9 : 25, k ? 9 : 25, BETON); if (k) vert(t[0], t[1], -0.5, -0.5, l * 1.02, t[2], t[3], C(TERRE[clim(b.x, b.y)], 1.05), sac.de('herbe')); });
