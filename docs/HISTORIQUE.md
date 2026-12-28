@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : rendu plus réaliste (publié le 28 décembre 2026)
+
+- Ciel, soleil, ombres et mer refaits ; fin des teintes rose et violet.
+- Grand monde : façades en relief, vitrines, bitume, autoroutes en béton, arbres à feuillage, montagnes, plages.
+- Voitures aux couleurs de série, vitres et phares retravaillés, habitacle refait, caméra de poursuite resserrée.
+- Limites : reste loin d’un gros jeu sur console ; formes des voitures et personnages peu changés ; fluidité jamais mesurée sur un vrai appareil ; les centres denses dépassent le budget d’affichage.
+
 ## Grand Thune City : le grand monde et ses 10 villes (publié le 28 décembre 2026)
 
 - Écran titre : bouton « Les 10 villes », avec la carte du monde et une vue réelle de chaque ville.
