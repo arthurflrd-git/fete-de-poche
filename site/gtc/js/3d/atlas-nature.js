@@ -84,33 +84,50 @@ GTC3D.nature = function (ctx, O, opt) {
     });
     dans(TISSU, function () { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#b9b9b9'; for (var x = 20; x < 256; x += 56) g.fillRect(x, 0, 22, 256); for (var i = 0; i < 900; i++) { g.fillStyle = 'rgba(0,0,0,0.06)'; g.fillRect(r() * 256, r() * 256, 3, 3); } });
 
-    var d = c;
-    if (TAILLE !== 1024) { d = O.toile(TAILLE, TAILLE); d.getContext('2d').drawImage(c, 0, 0, TAILLE, TAILLE); }
-    /* les pixels vides prennent la couleur moyenne de leur case : sinon les bords découpés virent au noir de loin */
-    var px = d.getContext('2d').getImageData(0, 0, TAILLE, TAILLE).data, data = new Uint8Array(px), cote = TAILLE / 4, i, x, y;
-    for (i = 0; i < 16; i++) {
-      var x0 = i % 4 * cote, y0 = Math.floor(i / 4) * cote, R = 0, G = 0, B = 0, n = 0, k;
-      for (y = y0; y < y0 + cote; y++) for (x = x0; x < x0 + cote; x++) { k = (y * TAILLE + x) * 4; if (data[k + 3] > 180) { R += data[k]; G += data[k + 1]; B += data[k + 2]; n++; } }
-      if (!n) continue;
-      for (y = y0; y < y0 + cote; y++) for (x = x0; x < x0 + cote; x++) { k = (y * TAILLE + x) * 4; if (data[k + 3] < 40) { data[k] = R / n; data[k + 1] = G / n; data[k + 2] = B / n; } }
+    /* Niveaux réduits calculés ici : l'opacité y est renforcée, sinon les feuillages s'évaporent au loin. */
+    function niveaux() {
+      var d = c;
+      if (TAILLE !== 1024) { d = O.toile(TAILLE, TAILLE); d.getContext('2d').drawImage(c, 0, 0, TAILLE, TAILLE); }
+      /* les pixels vides prennent la couleur moyenne de leur case : sinon les bords découpés virent au noir de loin */
+      var px = d.getContext('2d').getImageData(0, 0, TAILLE, TAILLE).data, data = new Uint8Array(px), cote = TAILLE / 4, i, x, y;
+      for (i = 0; i < 16; i++) {
+        var x0 = i % 4 * cote, y0 = Math.floor(i / 4) * cote, R = 0, G = 0, B = 0, n = 0, k;
+        for (y = y0; y < y0 + cote; y++) for (x = x0; x < x0 + cote; x++) { k = (y * TAILLE + x) * 4; if (data[k + 3] > 180) { R += data[k]; G += data[k + 1]; B += data[k + 2]; n++; } }
+        if (!n) continue;
+        for (y = y0; y < y0 + cote; y++) for (x = x0; x < x0 + cote; x++) { k = (y * TAILLE + x) * 4; if (data[k + 3] < 40) { data[k] = R / n; data[k + 1] = G / n; data[k + 2] = B / n; } }
+      }
+      var liste = [{ data: data, width: TAILLE, height: TAILLE }], src = data, w = TAILLE, niv = 0;
+      while (w > 1) {
+        var m = w >> 1, out = new Uint8Array(m * m * 4), pleine = new Uint8Array(m * m * 4); niv++;
+        for (y = 0; y < m; y++) for (x = 0; x < m; x++) for (var k2 = 0; k2 < 4; k2++) pleine[(y * m + x) * 4 + k2] = (src[(2 * y * w + 2 * x) * 4 + k2] + src[(2 * y * w + 2 * x + 1) * 4 + k2] + src[((2 * y + 1) * w + 2 * x) * 4 + k2] + src[((2 * y + 1) * w + 2 * x + 1) * 4 + k2]) / 4;
+        out.set(pleine); var gain = 1 + Math.min(niv, 5) * 0.2; for (x = 3; x < out.length; x += 4) out[x] = Math.min(255, out[x] * gain);
+        liste.push({ data: out, width: m, height: m }); src = pleine; w = m;
+      }
+      return liste;
     }
-    var t = new THREE.DataTexture(data, TAILLE, TAILLE, THREE.RGBAFormat);
-    /* niveaux réduits calculés ici : l'opacité y est renforcée, sinon les feuillages s'évaporent au loin */
-    var niveaux = [{ data: data, width: TAILLE, height: TAILLE }], src = data, w = TAILLE, niv = 0;
-    while (w > 1) {
-      var m = w >> 1, out = new Uint8Array(m * m * 4), pleine = new Uint8Array(m * m * 4); niv++;
-      for (y = 0; y < m; y++) for (x = 0; x < m; x++) for (var k2 = 0; k2 < 4; k2++) pleine[(y * m + x) * 4 + k2] = (src[(2 * y * w + 2 * x) * 4 + k2] + src[(2 * y * w + 2 * x + 1) * 4 + k2] + src[((2 * y + 1) * w + 2 * x) * 4 + k2] + src[((2 * y + 1) * w + 2 * x + 1) * 4 + k2]) / 4;
-      out.set(pleine); var gain = 1 + Math.min(niv, 5) * 0.24; for (x = 3; x < out.length; x += 4) out[x] = Math.min(255, out[x] * gain);
-      niveaux.push({ data: out, width: m, height: m }); src = pleine; w = m;
-    }
-    t.mipmaps = niveaux;
+    var mips = niveaux(), t = new THREE.DataTexture(mips[0].data, TAILLE, TAILLE, THREE.RGBAFormat);
+    t.mipmaps = mips;
     t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = false; t.anisotropy = O.aniso; t.needsUpdate = true;
+    /* Les feuilles photographiées (CC0, voir modeles/LICENCES.md) remplacent le dessin ; si l'image manque, le dessin reste. */
+    var img = new Image();
+    img.onload = function () {
+      try {
+        [FRONDE, FRONDE_SECHE, FEUILLES, FLEURS, BRANCHE, BRANCHE_NEIGE, ECORCE, PIN, FEUILLU, HERBES, PIN_NEIGE, PALMIER_LOIN, FLEURI].forEach(function (i) {
+          var x = i % 4 * 256, y = Math.floor(i / 4) * 256; g.clearRect(x, y, 256, 256); g.drawImage(img, x, y, 256, 256, x, y, 256, 256);
+        });
+        var n = niveaux(); t.image.data = n[0].data; t.mipmaps = n; t.needsUpdate = true;
+      } catch (e) { /* page ouverte depuis un fichier : toile illisible, on garde le dessin */ }
+    };
+    img.src = 'img/vegetation/nature-feuillage.webp';
     return t;
   })();
 
   /* Feuillage éclairé de la même façon des deux côtés : les cartes portent des normales « rondes », celles du houppier. */
-  var matFeuille = new THREE.MeshLambertMaterial({ map: texAtlas, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.36 });
-  matFeuille.onBeforeCompile = function (s) { s.fragmentShader = s.fragmentShader.replace(/\( gl_FrontFacing \)/g, '( true )'); };
+  /* alphaToCoverage : bords fondus par l'anticrénelage. Une feuille est mince : un peu de lumière la traverse (translucidité). */
+  var matFeuille = new THREE.MeshLambertMaterial({ map: texAtlas, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.36, alphaToCoverage: true });
+  matFeuille.onBeforeCompile = function (s) {
+    s.fragmentShader = s.fragmentShader.replace('reflectedLight.directDiffuse = ( gl_FrontFacing ) ? vLightFront : vLightBack;', 'reflectedLight.directDiffuse = vLightFront + vLightBack * vec3( 0.42, 0.5, 0.2 );').replace(/\( gl_FrontFacing \)/g, '( true )');
+  };
   matFeuille.customProgramCacheKey = function () { return 'gtc-feuille'; };
   var matOmbre = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: texAtlas, alphaTest: 0.36, side: THREE.DoubleSide });
 
@@ -145,75 +162,142 @@ GTC3D.nature = function (ctx, O, opt) {
   }
   function modele(f) { var l = new Lot(64); f(l, alea(31)); return geometrie(l); }
 
-  /* ---------- les espèces ---------- */
-  function palmier(l, r) {
-    var pts = [], ray = [], k, i, H = 70;
-    for (k = 0; k <= 5; k++) { var t = k / 5; pts.push([9 * t * t - 1.5 * Math.sin(t * PI), H * t, 2 * Math.sin(t * PI * 1.3)]); ray.push(k ? 2.6 - 1.1 * t : 3.6); }
-    tube(l, pts, ray, 5, ECORCE, C('#9a8a76'));
-    var tete = pts[5], cx = tete[0], cy = tete[1], cz = tete[2];
-    tube(l, [[cx, cy - 2, cz], [cx, cy + 3, cz], [cx, cy + 8, cz]], [2.2, 2.6, 0.6], 5, UNI, C('#6c7a3a'));
-    for (i = 0; i < 15; i++) {
-      var seche = i >= 13, a = i * 2.39996 + r() * 0.3, monte = seche ? -0.5 : i < 4 ? 1.05 - r() * 0.2 : 0.55 - (i - 4) * 0.075 + r() * 0.15, L = seche ? 22 : i < 4 ? 26 : 35 + r() * 6, chute = seche ? 0.45 : 0.55 + r() * 0.3, large = seche ? 6 : 10;
-      var dx = Math.cos(a), dz = Math.sin(a), av = null, seg = 3;
-      for (k = 0; k <= seg; k++) {
-        var u = k / seg, d = L * u * Math.cos(monte * (1 - u * 0.6)), y = cy + 4 + L * (Math.sin(monte) * u - chute * u * u), w = large * (k === seg ? 0.55 : 1);
-        var p = [cx + dx * d, y, cz + dz * d], pli = w * 0.34;
-        var q = { g: [p[0] + dz * w, y - pli, p[2] - dx * w], m: p, d: [p[0] - dz * w, y - pli, p[2] + dx * w], u: u };
-        if (av) {
-          var col = ton(seche ? BLANC : C('#e6f0d0'), seche ? 0.8 : 0.82 + r() * 0.3), ctr = [cx + dx * L * 0.3, cy - 14, cz + dz * L * 0.3], cel = seche ? FRONDE_SECHE : FRONDE;
-          carte(l, av.g, q.g, q.m, av.m, cel, col, ctr, [[av.u, 0], [u, 0], [u, 0.5], [av.u, 0.5]]);
-          carte(l, av.m, q.m, q.d, av.d, cel, col, ctr, [[av.u, 0.5], [u, 0.5], [u, 1], [av.u, 1]]);
-        }
-        av = q;
+  /* ---------- les espèces ----------
+   * Aucune carte ne dessine un arbre entier : troncs et branches en volume, puis de nombreuses petites grappes dont les normales
+   * partent du cœur (du houppier et de sa masse) ; l'intérieur et le dessous sont assombris. */
+  /* Une grappe : carré de côté 2 × demi, tourné vers `dir` à peu près, roulé au hasard. */
+  function grappe(l, r, p, demi, cel, col, centre, dir) {
+    var nx = dir[0] + (r() - 0.5) * 1.5, ny = dir[1] + (r() - 0.5) * 1.5, nz = dir[2] + (r() - 0.5) * 1.5, m = Math.hypot(nx, ny, nz) || 1; nx /= m; ny /= m; nz /= m;
+    var ax = Math.abs(ny) < 0.92 ? nz : 1, ay = 0, az = Math.abs(ny) < 0.92 ? -nx : 0, k = Math.hypot(ax, ay, az) || 1; ax /= k; az /= k;
+    var bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax, t = r() * 6.283, c = Math.cos(t) * demi, s = Math.sin(t) * demi;
+    var ux = ax * c + bx * s, uy = ay * c + by * s, uz = az * c + bz * s, vx = bx * c - ax * s, vy = by * c - ay * s, vz = bz * c - az * s;
+    carte(l, [p[0] - ux - vx, p[1] - uy - vy, p[2] - uz - vz], [p[0] + ux - vx, p[1] + uy - vy, p[2] + uz - vz], [p[0] + ux + vx, p[1] + uy + vy, p[2] + uz + vz], [p[0] - ux + vx, p[1] - uy + vy, p[2] - uz + vz], cel, col, centre);
+  }
+  /* Palme arquée en V, de `seg` tronçons. monte : angle au départ ; chute : retombée ; roule : vrille. */
+  function palme(l, o, a, monte, L, chute, large, seg, cel, col, roule, centre) {
+    var dx = Math.cos(a), dz = Math.sin(a), av = null, k;
+    for (k = 0; k <= seg; k++) {
+      var u = k / seg, d = L * u * Math.cos(monte * (1 - u * 0.6)), y = o[1] + L * (Math.sin(monte) * u - chute * u * u), w = large * (k === seg ? 0.45 : k ? 1 : 0.7);
+      var p = [o[0] + dx * d, y, o[2] + dz * d], pli = w * 0.3, ro = roule * w * u;
+      var q = { g: [p[0] + dz * w, y - pli + ro, p[2] - dx * w], m: p, d: [p[0] - dz * w, y - pli - ro, p[2] + dx * w], u: u };
+      if (av) {
+        var c = ton(col, 0.72 + 0.34 * Math.min(1, u * 1.5));
+        carte(l, av.g, q.g, q.m, av.m, cel, c, centre, [[av.u, 0], [u, 0], [u, 0.5], [av.u, 0.5]]);
+        carte(l, av.m, q.m, q.d, av.d, cel, ton(c, 0.93), centre, [[av.u, 0.5], [u, 0.5], [u, 1], [av.u, 1]]);
       }
+      av = q;
     }
-    for (i = 0; i < 3; i++) { var b = i * 2.1; solide(l, function () { l.boule(cx + Math.cos(b) * 2.8, cy - 1, cz + Math.sin(b) * 2.8, 2, 2.4, 2, 4, 2, C('#5d5020')); }); }
   }
-  /* Une carte de bouquet, orientée au hasard, autour d'un point. */
-  function bouquet(l, r, p, demi, cel, col, centre) {
-    var a = r() * 6.28, b = (r() - 0.5) * 2.2, ux = Math.cos(a) * demi, uz = Math.sin(a) * demi, vx = -Math.sin(a) * Math.sin(b) * demi, vy = Math.cos(b) * demi, vz = Math.cos(a) * Math.sin(b) * demi;
-    carte(l, [p[0] - ux - vx, p[1] - vy, p[2] - uz - vz], [p[0] + ux - vx, p[1] - vy, p[2] + uz - vz], [p[0] + ux + vx, p[1] + vy, p[2] + uz + vz], [p[0] - ux + vx, p[1] + vy, p[2] - uz + vz], cel, col, centre);
+  function stipe(H) {
+    var pts = [], ray = [], k;
+    for (k = 0; k <= 7; k++) { var t = k / 7; pts.push([9 * t * t - 1.5 * Math.sin(t * PI), H * t, 2 * Math.sin(t * PI * 1.3)]); ray.push(k ? (2.5 - 1.1 * t) * (k % 2 ? 1.08 : 0.95) : 3.8); }
+    return { pts: pts, ray: ray };
   }
+  function palmier(l, r) {
+    var T = stipe(70), pts = T.pts, i;
+    tube(l, pts, T.ray, 6, ECORCE, C('#8f8274'));
+    var tete = pts[pts.length - 1], cx = tete[0], cy = tete[1], cz = tete[2];
+    tube(l, [[cx, cy - 4, cz], [cx, cy, cz], [cx, cy + 4, cz], [cx, cy + 9, cz]], [1.5, 2.8, 2.2, 0.4], 5, ECORCE, C('#8a9a48'));
+    for (i = 0; i < 17; i++) {
+      var seche = i >= 14, jeune = i < 4, a = i * 2.39996 + r() * 0.35, monte = seche ? -0.75 - r() * 0.3 : jeune ? 1.2 - r() * 0.25 : 0.82 - (i - 4) * 0.11 + (r() - 0.5) * 0.24;
+      var L = seche ? 21 : jeune ? 23 + r() * 5 : 34 + r() * 8, col = seche ? ton(BLANC, 0.6 + r() * 0.25) : ton(C('#f2f8e4'), (jeune ? 1.1 : 1) * (0.8 + r() * 0.3));
+      palme(l, [cx, cy + 5 - i * 0.16, cz], a, monte, L, seche ? 0.25 : jeune ? 0.45 : 0.62 + r() * 0.32, seche ? 5 : jeune ? 5.5 : 8.4, 4, seche ? FRONDE_SECHE : FRONDE, col, (r() - 0.5) * 0.7, [cx + Math.cos(a) * 8, cy - 9, cz + Math.sin(a) * 8]);
+    }
+    for (i = 0; i < 3; i++) { var b = i * 2.1; solide(l, function () { l.boule(cx + Math.cos(b) * 2.6, cy - 2.5, cz + Math.sin(b) * 2.6, 1.6, 2, 1.6, 4, 2, C('#5d5020')); }); }
+  }
+  /* Feuillu : tronc évasé, charpentières, une masse de feuillage au bout de chacune. Le ciel passe entre les masses. */
+  var MASSES = [[0, 50, 0, 12, 10], [12.5, 40, 4, 11, 8.5], [-12, 38, 7, 11, 8.5], [-3, 42, -13, 11, 9], [5, 36, 12.5, 9.5, 7.5], [10, 45, -9, 9.5, 8], [-11, 47, -4, 9, 8]];
   function arbre(cel, teinte) {
     return function (l, r) {
-      var bois = C('#6a5545'), i;
-      tube(l, [[0, 0, 0], [0.4, 9, 0.2], [0, 22, 0]], [3.6, 2.4, 1.8], 5, ECORCE, bois);
-      [[11, 36, 4], [-10, 34, 7], [-2, 40, -11]].forEach(function (b) { tube(l, [[0, 17, 0], b], [1.7, 0.5], 3, ECORCE, bois); });
-      var centre = [0, 35, 0];
-      for (i = 0; i < 34; i++) {
-        var a = i * 2.39996, y = 1 - (i + 0.5) / 34 * 1.7, q = Math.sqrt(Math.max(0, 1 - y * y)), k = 0.55 + r() * 0.45;
-        var p = [Math.cos(a) * q * 20 * k, 36 + y * 15 * k, Math.sin(a) * q * 20 * k];
-        bouquet(l, r, p, 8.8 + r() * 3.5, cel, ton(teinte, 0.62 + 0.42 * (y + 1) / 2 * (0.6 + k * 0.4) + r() * 0.12), centre);
-      }
+      var bois = C('#776a5e'), i, j;
+      tube(l, [[0, -0.5, 0], [0.2, 4, 0.1], [0.5, 13, 0.3], [0, 23, 0]], [4.6, 2.8, 2.3, 1.9], 6, ECORCE, bois);
+      MASSES.forEach(function (M, n) {
+        var bas = [0.2, 15 + (n % 3) * 3.5, 0.1], mi = [M[0] * 0.48, (bas[1] + M[1]) / 2 + 2, M[2] * 0.48];
+        tube(l, [bas, mi, [M[0], M[1], M[2]]], [1.5, 0.95, 0.3], 3, ECORCE, ton(bois, 0.85));
+        var centre = [M[0] * 0.55, M[1] - 5 - (M[1] - 38) * 0.3, M[2] * 0.55], nb = n ? 8 : 12;
+        for (j = 0; j < nb; j++) {
+          var a = j * 2.39996 + n, y = 1 - (j + 0.5) / nb * 1.85, q = Math.sqrt(Math.max(0, 1 - y * y)), k = 0.62 + r() * 0.46;
+          var d = [Math.cos(a) * q, y, Math.sin(a) * q], p = [M[0] + d[0] * M[3] * k, M[1] + d[1] * M[4] * k, M[2] + d[2] * M[3] * k];
+          var dehors = Math.min(1, Math.hypot(p[0], (p[1] - 42) * 1.2, p[2]) / 20), haut = Math.max(0, Math.min(1, (p[1] - 30) / 28));
+          grappe(l, r, p, 5.7 + r() * 2.5, cel, ton(teinte, 0.46 + 0.36 * haut + 0.34 * dehors * dehors + r() * 0.12), centre, d);
+        }
+      });
+      for (i = 0; i < 5; i++) { var b = i * 2.39996; grappe(l, r, [Math.cos(b) * 6, 36 + i * 3, Math.sin(b) * 6], 8.6, cel, ton(teinte, 0.42 + i * 0.02), [0, 30, 0], [Math.cos(b), 0.4, Math.sin(b)]); }
     };
+  }
+  /* Une branche de conifère : deux pans repliés le long du rachis, pointe retombante. */
+  function rameauPin(l, y, a, L, large, pente, cel, col, ctr) {
+    var dx = Math.cos(a), dz = Math.sin(a), o = [dx * 0.6, y, dz * 0.6], e = [dx * L, y - L * pente, dz * L];
+    var og = [o[0] + dz * large * 0.25, y - 1.2, o[2] - dx * large * 0.25], od = [o[0] - dz * large * 0.25, y - 1.2, o[2] + dx * large * 0.25];
+    var eg = [e[0] + dz * large, e[1] - large * 0.4, e[2] - dx * large], ed = [e[0] - dz * large, e[1] - large * 0.4, e[2] + dx * large];
+    carte(l, og, eg, e, o, cel, col, ctr, [[0, 0.08], [1, 0.08], [1, 0.5], [0, 0.5]]);
+    carte(l, o, e, ed, od, cel, ton(col, 0.9), ctr, [[0, 0.5], [1, 0.5], [1, 0.92], [0, 0.92]]);
   }
   function conifere(neige) {
     return function (l, r) {
-      var i, j, cel = neige ? BRANCHE_NEIGE : BRANCHE, clair = neige ? BLANC : C('#d4e2d0');
-      tube(l, [[0, 0, 0], [0, 30, 0], [0, 62, 0]], [2.8, 1.8, 0.3], 4, ECORCE, C('#5a483a'));
-      for (i = 0; i < 7; i++) {
-        var t = i / 7, y = 11 + t * 52, L = 21 * (1 - t * 0.86) + 3, col = ton(clair, 0.6 + t * 0.4 + r() * 0.15);
-        for (j = 0; j < 4; j++) {
-          var a = j / 4 * 6.283 + i * 1.7 + r() * 0.4, dx = Math.cos(a), dz = Math.sin(a), w = L * 0.6, bas = y - L * 0.34;
-          var o = [0, y + 1, 0], e = [dx * L, bas, dz * L], og = [dz * w * 0.5, y - 2.5, -dx * w * 0.5], od = [-dz * w * 0.5, y - 2.5, dx * w * 0.5], eg = [e[0] + dz * w, bas - 2.5, e[2] - dx * w], ed = [e[0] - dz * w, bas - 2.5, e[2] + dx * w], ctr = [0, y - 18, 0];
-          carte(l, og, eg, e, o, cel, col, ctr, [[0, 0], [1, 0], [1, 0.5], [0, 0.5]]);
-          carte(l, o, e, ed, od, cel, col, ctr, [[0, 0.5], [1, 0.5], [1, 1], [0, 1]]);
+      var i, j, cel = neige ? BRANCHE_NEIGE : BRANCHE, clair = neige ? BLANC : C('#e8f0e0');
+      tube(l, [[0, -0.5, 0], [0, 5, 0], [0, 34, 0], [0, 66, 0]], [3.6, 2.5, 1.5, 0.25], 6, ECORCE, C('#77604c'));
+      for (i = 0; i < 9; i++) {
+        var t = i / 9, y = 13 + t * 51, L = 22 * (1 - t * 0.86) + 2.5, nb = i < 4 ? 5 : 4;
+        for (j = 0; j < nb; j++) {
+          var a = j / nb * 6.283 + i * 2.4 + (r() - 0.5) * 0.5, Lj = L * (0.8 + r() * 0.34);
+          rameauPin(l, y + (r() - 0.5) * 3, a, Lj, Lj * 0.42 + 1.2, 0.3 + r() * 0.22 - t * 0.12, cel, ton(clair, 0.56 + t * 0.46 + r() * 0.18), [0, y - 13, 0]);
         }
       }
-      for (j = 0; j < 3; j++) { var b = j * 1.047, x = Math.cos(b) * 13, z = Math.sin(b) * 13; carte(l, [-x, 6, -z], [x, 6, z], [x, 68, z], [-x, 68, -z], neige ? PIN_NEIGE : PIN, ton(clair, 0.62), [0, 30, 0]); }
+      for (j = 0; j < 3; j++) { var b = j * 2.1, ux = Math.cos(b), uz = Math.sin(b); carte(l, [0, 59, 0], [0, 71, 0], [ux * 4.2, 62, uz * 4.2], [ux * 5, 56, uz * 5], cel, ton(clair, 0.95), [0, 55, 0], [[0, 0.5], [1, 0.5], [0.7, 1], [0, 1]]); }
     };
   }
-  /* Arbre au loin : deux cartes croisées. */
-  function lointain(cel, larg, haut) {
+  /* ---------- au loin : mêmes masses, en moins de cartes, pour que le changement ne se voie pas ---------- */
+  function loinArbre(cel) {
+    return function (l, r) {
+      tube(l, [[0, -2, 0], [0, 34, 0]], [3, 1], 3, ECORCE, C('#6c6055'));
+      MASSES.forEach(function (M, n) {
+        var d = [M[0] / 16, (M[1] - 40) / 14, M[2] / 16];
+        grappe(l, r, [M[0], M[1], M[2]], M[3] * 1.12, cel, ton(BLANC, 0.72 + (M[1] - 36) / 46), [0, 30, 0], d);
+        if (n < 3) grappe(l, r, [M[0] * 0.4, M[1] - 4, M[2] * 0.4], M[3], cel, ton(BLANC, 0.66), [0, 30, 0], [d[2], 0.3 + (n % 2), -d[0]]);
+      });
+    };
+  }
+  function loinSapin(neige) {
+    return function (l, r) {
+      var i, j, cel = neige ? BRANCHE_NEIGE : BRANCHE, clair = neige ? BLANC : C('#e8f0e0');
+      tube(l, [[0, -2, 0], [0, 64, 0]], [2.8, 0.3], 3, ECORCE, C('#77604c'));
+      for (i = 0; i < 5; i++) {
+        var t = i / 5, y = 17 + t * 50, L = 23 * (1 - t * 0.84) + 3;
+        for (j = 0; j < 3; j++) {
+          var a = j * 2.094 + i * 2.4, dx = Math.cos(a), dz = Math.sin(a), w = L * 0.85, e = [dx * L * (0.85 + r() * 0.3), y - L * 0.42, dz * L], o = [-dx * L * 0.15, y + 2, -dz * L * 0.15];
+          carte(l, [o[0] + dz * w * 0.4, o[1], o[2] - dx * w * 0.4], [e[0] + dz * w, e[1], e[2] - dx * w], [e[0] - dz * w, e[1], e[2] + dx * w], [o[0] - dz * w * 0.4, o[1], o[2] + dx * w * 0.4], cel, ton(clair, 0.62 + t * 0.44), [0, y - 13, 0]);
+        }
+      }
+    };
+  }
+  function loinPalmier(l, r) {
+    var T = stipe(70), pts = [T.pts[0], T.pts[4], T.pts[7]], i, c = T.pts[7];
+    tube(l, pts, [3.2, 1.9, 1.5], 3, ECORCE, C('#8f8274'));
+    for (i = 0; i < 10; i++) {
+      var a = i * 2.39996 + r() * 0.35, jeune = i < 2, monte = jeune ? 1.1 : 0.75 - (i - 2) * 0.16, L = jeune ? 25 : 36 + r() * 6, W = jeune ? 6 : 9, dx = Math.cos(a), dz = Math.sin(a), col = ton(C('#f2f8e4'), 0.82 + r() * 0.26), ctr = [c[0] + dx * 8, c[1] - 9, c[2] + dz * 8], av = null, k;
+      for (k = 0; k <= 2; k++) {
+        var u = k / 2, d = L * u * Math.cos(monte * (1 - u * 0.6)), y = c[1] + 4 + L * (Math.sin(monte) * u - 0.7 * u * u), w = W * (k === 1 ? 1 : 0.6), q = { g: [c[0] + dx * d + dz * w, y, c[2] + dz * d - dx * w], d: [c[0] + dx * d - dz * w, y, c[2] + dz * d + dx * w], u: u };
+        if (av) carte(l, av.g, q.g, q.d, av.d, i === 9 ? FRONDE_SECHE : FRONDE, col, ctr, [[av.u, 0], [u, 0], [u, 1], [av.u, 1]]);
+        av = q;
+      }
+    }
+  }
+  /* Forêts des massifs, vues de très loin et par milliers : deux cartes croisées. */
+  function foret(cel, larg, haut) {
     return function (l) { for (var j = 0; j < 2; j++) { var x = j ? 0 : larg / 2, z = j ? larg / 2 : 0; carte(l, [-x, -2, -z], [x, -2, z], [x, haut, z], [-x, haut, -z], cel, BLANC, [0, haut * 0.35, 0]); } };
   }
   function buisson(l, r) {
-    for (var i = 0; i < 11; i++) { var a = i * 2.39996, d = i < 3 ? 1.5 : 7 + r() * 3; bouquet(l, r, [Math.cos(a) * d, 3 + r() * (i < 3 ? 7 : 3), Math.sin(a) * d], 4.5 + r() * 2.5, FEUILLES, ton(C('#e2ecd0'), 0.6 + r() * 0.45), [0, 0, 0]); }
+    for (var i = 0; i < 30; i++) {
+      var a = i * 2.39996, y = 1 - (i + 0.5) / 30, q = Math.sqrt(Math.max(0, 1 - y * y)), k = 0.6 + r() * 0.5, d = [Math.cos(a) * q, y, Math.sin(a) * q];
+      grappe(l, r, [d[0] * 10 * k, 2 + y * 9 * k, d[2] * 10 * k], 2.9 + r() * 1.7, FEUILLES, ton(C('#dfe6d2'), 0.5 + 0.5 * y * k + r() * 0.3), [0, -1, 0], d);
+    }
   }
+  /* Touffe d'herbe : petites gerbes penchées vers l'extérieur, aucune ne traverse le centre. */
   function touffe(l, r) {
-    for (var i = 0; i < 7; i++) {
-      var a = r() * 3.14, x = (r() - 0.5) * 20, z = (r() - 0.5) * 20, w = 4 + r() * 3, h = 5 + r() * 5, ux = Math.cos(a) * w, uz = Math.sin(a) * w;
-      carte(l, [x - ux, -0.5, z - uz], [x + ux, -0.5, z + uz], [x + ux, h, z + uz], [x - ux, h, z - uz], HERBES, ton(BLANC, 0.8 + r() * 0.35), [x, -12, z]);
+    for (var i = 0; i < 11; i++) {
+      var a = i * 2.39996 + r(), R = 2 + Math.sqrt(i / 11) * 9, x = Math.cos(a) * R, z = Math.sin(a) * R, t = a + PI / 2 + (r() - 0.5) * 1.4, w = 2.6 + r() * 2.2, h = 4.5 + r() * 5, pe = 1 + r() * 3, ux = Math.cos(t) * w, uz = Math.sin(t) * w, px = Math.cos(a) * pe, pz = Math.sin(a) * pe;
+      carte(l, [x - ux, -0.5, z - uz], [x + ux, -0.5, z + uz], [x + ux + px, h, z + uz + pz], [x - ux + px, h, z - uz + pz], HERBES, ton(C('#dcdcd0'), 0.75 + r() * 0.36), [x * 0.6, -12, z * 0.6]);
     }
   }
   /* Saguaro : colonnes côtelées aux bouts arrondis. */
@@ -261,14 +345,15 @@ GTC3D.nature = function (ctx, O, opt) {
 
   var ESPECES = {
     palmier: modele(palmier), sapin: modele(conifere(false)), enneige: modele(conifere(true)),
-    feuillu: modele(arbre(FEUILLES, C('#e8f0d8'))), cerisier: modele(arbre(FLEURS, BLANC)),
+    feuillu: modele(arbre(FEUILLES, C('#d6dccb'))), cerisier: modele(arbre(FLEURS, C('#e4d6da'))),
     cactus: modele(cactus), buisson: modele(buisson), rocher: modele(rocher), touffe: modele(touffe),
-    loinPin: modele(lointain(PIN, 40, 68)), loinNeige: modele(lointain(PIN_NEIGE, 40, 68)), loinFeuillu: modele(lointain(FEUILLU, 46, 54)),
-    loinPalmier: modele(lointain(PALMIER_LOIN, 74, 90)), loinFleurs: modele(lointain(FLEURI, 44, 50)),
+    loinPin: modele(loinSapin(false)), loinNeige: modele(loinSapin(true)), loinFeuillu: modele(loinArbre(FEUILLES)),
+    loinPalmier: modele(loinPalmier), loinFleurs: modele(loinArbre(FLEURS)),
+    foretPin: modele(foret(PIN, 40, 68)), foretNeige: modele(foret(PIN_NEIGE, 40, 68)), foretFeuillu: modele(foret(FEUILLU, 46, 54)),
     parasolR: modele(parasol('#d9698f', '#eee7dc')), parasolB: modele(parasol('#2f93a6', '#3aa4b4')), parasolJ: modele(parasol('#d8a63a', '#e5bc55')),
     transat: modele(transat), serviette: modele(serviette), algues: modele(algues)
   };
-  var SANS_OMBRE = { touffe: 1, serviette: 1, algues: 1, loinPin: 1, loinNeige: 1, loinFeuillu: 1 };
+  var SANS_OMBRE = { touffe: 1, serviette: 1, algues: 1, foretPin: 1, foretNeige: 1, foretFeuillu: 1, loinPin: 1, loinNeige: 1, loinFeuillu: 1, loinPalmier: 1, loinFleurs: 1 };
   /* Au-delà d'une courte distance : deux cartes croisées à la place du modèle, et les menus objets disparaissent. */
   var AU_LOIN = { palmier: 'loinPalmier', sapin: 'loinPin', enneige: 'loinNeige', feuillu: 'loinFeuillu', cerisier: 'loinFleurs', touffe: '', algues: '', serviette: '', buisson: '', rocher: '', transat: '' };
   var SERVIETTES = ['#d96a8a', '#3a8aa8', '#e0b44a', '#6aa87a', '#c4523a', '#e8e4da', '#7a62a8'];
@@ -290,7 +375,7 @@ GTC3D.nature = function (ctx, O, opt) {
       m.setColorAt(k, coul);
     }
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, hm / 2, 0), Math.hypot(ray, hm / 2) + 110);
-    m.castShadow = !!ombre && !SANS_OMBRE[e]; m.receiveShadow = e === 'serviette' || e === 'algues'; m.customDepthMaterial = matOmbre; return m;
+    m.castShadow = !!ombre && !SANS_OMBRE[e]; m.receiveShadow = e === 'serviette' || e === 'algues'; m.customDepthMaterial = matOmbre; m.name = 'nat-' + e; return m;
   }
   Bois.prototype.verser = function (groupe, ombre) {
     for (var e in this.l) {
@@ -299,7 +384,7 @@ GTC3D.nature = function (ctx, O, opt) {
       var cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ray = Math.hypot(x1 - x0, z1 - z0) / 2, pres = semer(e, a, cx, cz, ombre), loin = AU_LOIN[e];
       if (loin === undefined) { pres.position.set(cx, 0, cz); pres.updateMatrix(); groupe.add(pres); continue; }
       var lod = new THREE.LOD(); lod.position.set(cx, 0, cz);
-      lod.addLevel(pres, 0); lod.addLevel(loin ? semer(loin, a, cx, cz, false) : new THREE.Object3D(), ray * 0.75 + (loin ? 520 : 900)); groupe.add(lod);
+      lod.addLevel(pres, 0); lod.addLevel(loin ? semer(loin, a, cx, cz, false) : new THREE.Object3D(), loin ? ray * 0.55 + 430 : ray * 0.75 + 900); groupe.add(lod);
     }
   };
 
@@ -440,12 +525,12 @@ GTC3D.nature = function (ctx, O, opt) {
       var v = Math.min(NR - 0.001, q * NR), j0 = Math.floor(v), k = v - j0; return anneau(j0) * (1 - k) + anneau(j0 + 1) * k;
     }
     /* les pentes boisées et les éboulis du pied */
-    var essence = neige ? 'loinNeige' : 'loinPin', nb = mesa ? 0 : Math.round(R * R / 2600);
+    var essence = neige ? 'foretNeige' : 'foretPin', nb = mesa ? 0 : Math.round(R * R / 2600);
     for (i = 0; i < nb; i++) {
       var ta = r() * 6.283, tq = Math.sqrt(r()) * 0.97, tr = rayon(-ta) * tq, tx = cx + Math.cos(-ta) * tr, tz = cz + Math.sin(-ta) * tr, ty = pose(ta, tq);
       if (ty > H * (neige ? 0.36 : 0.56) || bruit(tx / 210 + oz, tz / 210) < 0.38) continue;
       if (Math.abs(pose(ta, Math.min(0.99, tq + 0.05)) - ty) > rayon(-ta) * 0.065) continue;
-      bois.planter(!neige && ty < H * 0.16 && r() < 0.55 ? 'loinFeuillu' : essence, tx, tz, 0.7 + r() * 0.6, r() * 6, ty - 3);
+      bois.planter(!neige && ty < H * 0.16 && r() < 0.55 ? 'foretFeuillu' : essence, tx, tz, 0.7 + r() * 0.6, r() * 6, ty - 3);
     }
     for (i = 0; i < 14; i++) { var ra = r() * 6.283, q = 0.82 + r() * 0.17, rq = rayon(-ra) * q; bois.planter('rocher', cx + Math.cos(-ra) * rq, cz + Math.sin(-ra) * rq, 0.8 + r() * r() * 2.6, r() * 6, pose(ra, q) - 2.5); }
   }
