@@ -97,6 +97,8 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
       g.fillStyle = gris(0.62, 5); g.fillRect(0, 0, FE, FE); var hs = [0, 34, 62, 101, 131, 168, 196, 230, 256], w1 = alea() * 6; for (i = 0; i < 8; i++) { var h0 = hs[i], h1 = hs[i + 1]; for (x = 0; x < FE; x += 2) { var on = Math.sin(x / FE * 6.2832 + w1 + i) * 2.2 + Math.sin(x / FE * 18.85 + i * 2) * 0.7; g.fillStyle = gris(0.68 + 0.04 * Math.sin(x * 0.4 + i), 6); g.fillRect(x, h0 + on + 2, 2, (h1 - h0) * 0.36); g.fillStyle = gris(0.42 + 0.06 * Math.sin(x * 0.21 + i * 2), 5); g.fillRect(x, h0 + on, 2, 2); g.fillStyle = gris(0.55, 5); g.fillRect(x, h0 + on - 3, 2, 3); if (!i) { g.fillStyle = gris(0.42, 5); g.fillRect(x, 256 + on, 2, 2); g.fillStyle = gris(0.55, 5); g.fillRect(x, 253 + on, 2, 3); } } }
       for (i = 0; i < 90; i++) { x = alea() * FE; y = alea() * FE; g.strokeStyle = gris(entre(0.26, 0.42), 4); g.globalAlpha = 0.55; g.lineWidth = entre(0.8, 1.8); g.beginPath(); g.moveTo(x, y); g.lineTo(x + entre(-2, 2), y + entre(8, 24)); g.stroke(); } for (i = 0; i < 200; i++) { g.fillStyle = gris(entre(0.4, 0.88), 6); g.globalAlpha = 0.3; g.fillRect(alea() * FE, alea() * FE, 2, entre(4, 12)); } g.globalAlpha = 1; });
     dans(9, function () { for (i = 0; i < 150; i++) { k = i / 150; x = 128 + (alea() - 0.5) * 150; var dx = (x - 128) * entre(0.3, 0.9) + entre(-14, 14), ht = entre(90, 240); g.fillStyle = gris(0.4 + k * 0.45 + entre(-0.1, 0.1), entre(0, 20)); g.beginPath(); g.moveTo(x - 3, 256); g.quadraticCurveTo(x + dx * 0.3, 256 - ht * 0.6, x + dx, 256 - ht); g.quadraticCurveTo(x + dx * 0.3 + 3.4, 256 - ht * 0.5, x + 3, 256); g.fill(); } });
+    function couverture(t, n2, x1, y1, l, e) { var s = 0; for (var yy = y1; yy < y1 + l; yy++) for (var xx = x1; xx < x1 + l; xx++) if (t[(yy * n2 + xx) * 4 + 3] * e > 127) s++; return s / (l * l); }
+    function niveaux() {
     var src = g.getImageData(0, 0, FN, FN).data, n = FN, niv = new Uint8Array(FN * FN * 4), cel, cx, cy;
     for (cel = 0; cel < 16; cel++) { // remplissage du vide et retournement vertical
       var x0 = (cel % 4) * FE, y0 = Math.floor(cel / 4) * FE, sr = 0, sg = 0, sb = 0, ns = 0, j;
@@ -104,7 +106,6 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
       ns = ns || 1; sr /= ns; sg /= ns; sb /= ns;
       for (cy = 0; cy < FE; cy++) for (cx = 0; cx < FE; cx++) { j = ((y0 + cy) * FN + x0 + cx) * 4; var d = ((FN - 1 - y0 - cy) * FN + x0 + cx) * 4, al = src[j + 3], f = al > 40 ? 1 : 0; niv[d] = f ? src[j] : sr; niv[d + 1] = f ? src[j + 1] : sg; niv[d + 2] = f ? src[j + 2] : sb; niv[d + 3] = al; }
     }
-    function couverture(t, n2, x1, y1, l, e) { var s = 0; for (var yy = y1; yy < y1 + l; yy++) for (var xx = x1; xx < x1 + l; xx++) if (t[(yy * n2 + xx) * 4 + 3] * e > 127) s++; return s / (l * l); }
     var cible = [], mips = [{ data: niv, width: FN, height: FN }];
     for (cel = 0; cel < 16; cel++) cible.push(couverture(niv, FN, (cel % 4) * FE, Math.floor(cel / 4) * FE, FE, 1));
     while (n > 1) {
@@ -118,7 +119,19 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
       }
       mips.push({ data: nv, width: m, height: m }); n = m;
     }
-    var t = new THREE.DataTexture(niv, FN, FN, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; t.needsUpdate = true; t.jetable = true; return t;
+    return mips;
+    }
+    var mips = niveaux(), t = new THREE.DataTexture(mips[0].data, FN, FN, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; t.needsUpdate = true; t.jetable = true;
+    /* feuilles photographiées (CC0, voir modeles/LICENCES.md) ; si l'image manque, le dessin reste */
+    var img = new Image();
+    img.onload = function () {
+      try {
+        [0, 1, 2, 3, 4, 6, 9].forEach(function (i) { var x = i % 4 * 256, y = Math.floor(i / 4) * 256, x2 = i % 4 * FE, y2 = Math.floor(i / 4) * FE; g.clearRect(x2, y2, FE, FE); g.drawImage(img, x, y, 256, 256, x2, y2, FE, FE); });
+        var m = niveaux(); t.image.data = m[0].data; t.mipmaps = m; t.needsUpdate = true;
+      } catch (e) { /* page ouverte depuis un fichier : on garde le dessin */ }
+    };
+    img.src = 'img/vegetation/lagune-feuillage.webp';
+    return t;
   }
 
   /* Atlas du mobilier : blanc uni, panneaux, affiches inventées, enseignes. */
@@ -198,7 +211,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
     ' if (aX.y > -1.5) { transformed.xz += (hz - .5) * 26. * pow(hy, 1.7) + (hw - .5) * 7. * sin(hy * 3.14); }',
     ' else { float an = atan(position.z, position.x); transformed.xz *= 1. + smoothstep(.3, .6, hy) * (.17 * sin(an * 2. + hz.x * 6.28) + .12 * sin(an * 3. + position.y * .09 + hz.y * 6.28)); transformed.y *= 1. + .1 * sin(an * 2. + hw.x * 6.28) * hy; transformed.xz += (hz - .5) * 9. * hy * hy; } }', '#endif'].join('\n');
   function matiere(genre, instance) {
-    var veg = genre === 'veg', m = new THREE.MeshLambertMaterial({ map: veg ? tFeuille : tObjet, vertexColors: true, alphaTest: veg ? 0.5 : 0.4, side: veg ? THREE.DoubleSide : THREE.FrontSide });
+    var veg = genre === 'veg', m = new THREE.MeshLambertMaterial({ map: veg ? tFeuille : tObjet, vertexColors: true, alphaTest: veg ? 0.5 : 0.4, alphaToCoverage: veg, side: veg ? THREE.DoubleSide : THREE.FrontSide });
     m.onBeforeCompile = function (sh) {
       unis(sh);
       sh.vertexShader = (veg ? '#undef DOUBLE_SIDED\n' : '') + 'attribute vec4 aX; attribute vec2 aH; varying float vEm; uniform vec4 uCible; uniform vec3 uOeil; uniform float uT, uFeux, uNuit, uVent;\n' + PHASE + sh.vertexShader
@@ -221,7 +234,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
           ' transformed.x += (sin(ph + position.y * .03) + .4 * sin(ph * 2.3)) * aX.w * uVent * 1.3; transformed.z += cos(ph * .8 + position.y * .03) * aX.w * uVent;',
           ' transformed += normal * sin(uT * 3.4 + dot(position, vec3(.33, .21, .29)) + orig.x) * aX.w * uVent * .55; }', EFFACE_V
         ].join('\n'));
-      if (veg) sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\nvIndirectFront = vIndirectFront * 1.35 + vLightFront * .1; vLightFront *= .86;');
+      if (veg) sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\nvIndirectFront = vIndirectFront * 1.35 + vLightFront * .1; vLightFront *= .86;\n#if NUM_DIR_LIGHTS > 0\nvLightFront += directionalLights[ 0 ].color * max( -dot( normalize( transformedNormal ), directionalLights[ 0 ].direction ), 0. ) * vec3( .34, .42, .14 );\n#endif');
       sh.fragmentShader = (veg ? '#undef DOUBLE_SIDED\n' : '') + 'varying float vEm;\n' + sh.fragmentShader
         .replace('#include <emissivemap_fragment>', 'if (vEm < -.5) diffuseColor.rgb = vColor; totalEmissiveRadiance += diffuseColor.rgb * max(vEm, 0.);');
     };
@@ -258,15 +271,15 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
   }
   /* boule feuillue : noyau sombre + cartes sur la surface */
   function touffe(M, L, n, taille, uv, bas, haut, y0, y1, teinte, nc, noyau) {
-    var g = new THREE.IcosahedronGeometry(1, noyau == null ? 1 : noyau), k, c = nc || [L[0], L[1], L[2]]; g.scale(L[3] * 0.66, L[4] * 0.64, L[3] * 0.66);
+    var g = new THREE.IcosahedronGeometry(1, noyau == null ? 0 : noyau), loin = taille > 20, coeur = loin ? 0.66 : 0.5, k, c = nc || [L[0], L[1], L[2]]; g.scale(L[3] * coeur, L[4] * coeur, L[3] * coeur); if (!loin) { n = Math.round(n * 1.8); taille *= 0.64; }
     var u = g.attributes.uv, p = g.attributes.position, j; for (k = 0; k < p.count; k += 3) { // texture projetée face par face : le feuillage du cœur n'est jamais étiré
       var A = [0, 0, 0]; for (j = 0; j < 3; j++) { A[0] += p.getX(k + j); A[1] += p.getY(k + j); A[2] += p.getZ(k + j); } var ax = Math.abs(A[0]) > Math.abs(A[2]) ? 0 : 2; if (Math.abs(A[1]) > Math.abs(A[ax]) * 1.1) ax = 1;
       for (j = 0; j < 3; j++) { var P = [p.getX(k + j), p.getY(k + j), p.getZ(k + j)]; u.setXY(k + j, 0.5 + P[ax === 0 ? 2 : 0] / L[3] * 0.7, 0.5 + P[ax === 1 ? 2 : 1] / L[3] * 0.7); } }
-    M.geo(g, mat(L[0], L[1], L[2]), fois(mel(bas, haut, 0.5), teinte ? 1.5 : 0.92), { uv: F_DENSE, v: 0.6, t: teinte ? 1 : 0, bas: 0.72 });
+    M.geo(g, mat(L[0], L[1], L[2]), fois(mel(bas, haut, 0.5), teinte ? 1.15 : 0.7), { uv: F_DENSE, v: 0.6, t: teinte ? 1 : 0, bas: 0.72 });
     for (k = 0; k < n; k++) {
-      var th = k * 2.39996 + entre(-0.3, 0.3), ph = 1 - 2 * (k + 0.5) / n, r = Math.sqrt(1 - ph * ph), e = entre(0.8, 1.02), ox = Math.cos(th) * r, oz = Math.sin(th) * r;
+      var th = k * 2.39996 + entre(-0.3, 0.3), ph = 1 - 2 * (k + 0.5) / n, r = Math.sqrt(1 - ph * ph), e = loin ? entre(0.8, 1.02) : entre(0.55, 1.08), ox = Math.cos(th) * r, oz = Math.sin(th) * r;
       var x = L[0] + ox * L[3] * e, y = L[1] + ph * L[4] * e, z = L[2] + oz * L[3] * e, f = Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
-      carte(M, x, y, z, taille * entre(0.8, 1.25), ox + entre(-0.75, 0.75), ph + entre(-0.6, 0.6), oz + entre(-0.75, 0.75), uv, fois(mel(bas, haut, f), entre(0.84, 1.14)), 0.5 + f * 0.6, c, teinte);
+      carte(M, x, y, z, taille * entre(0.8, 1.25), ox + entre(-0.75, 0.75), ph + entre(-0.6, 0.6), oz + entre(-0.75, 0.75), uv, fois(mel(bas, haut, f), entre(0.84, 1.14) * (loin ? 1 : 0.35 + 0.65 * e)), 0.5 + f * 0.6, c, teinte);
     }
   }
   function tronc(M, pts, r0, r1, n, col, uv) { for (var i = 0; i < pts.length - 1; i++) { var a = i / (pts.length - 1), b = (i + 1) / (pts.length - 1); M.tube(pts[i], pts[i + 1], r0 + (r1 - r0) * a, r0 + (r1 - r0) * b, n, col, { uv: uv || F_ECORCE, bas: i ? null : 0.6 }); } }
@@ -281,7 +294,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
     var M = new Modele(), E2 = lin('#857565'), c = [0, 38, 0], fb = [0.42, 0.36, 0.42], fh = [0.94, 0.94, 0.94]; tronc(M, [[0, 0, 0], [0.9, 8, -0.4], [1.3, 16, -0.6], [0, 27, 0]], 1.8, 1.3, 7, E2); M.tour(0, 0, [[-0.4, 3], [0.8, 2.3], [3, 1.85]], 7, fois(E2, 0.7), { uv: F_ECORCE });
     [[0, 58, 0, 12, 7.5], [17, 50, 4, 11, 6.5], [-15, 49, 10, 11, 6.5], [-6, 52, -16, 11, 6.5], [8, 53, 15, 10, 6.5], [13, 54, -11, 9.5, 6], [-16, 54, -5, 9, 6]].forEach(function (L, i) {
       var m = [L[0] * 0.5, 40 + (i % 3) * 2, L[2] * 0.5]; M.tube([0, 26, 0], m, 1.15, 0.7, 5, E2, { uv: F_ECORCE }); M.tube(m, [L[0], L[1], L[2]], 0.68, 0.28, 4, E2, { uv: F_ECORCE });
-      touffe(M, L, 14, 13, F_FLEUR, fb, fh, 42, 66, true, c, 0); for (var k = 0; k < 6; k++) { var a = k * 1.05 + alea(); carte(M, L[0] + Math.cos(a) * L[3] * 0.75, L[1] - L[4] * 0.6, L[2] + Math.sin(a) * L[3] * 0.75, 12.5, Math.cos(a), -0.4, Math.sin(a), F_FEUILLE, fois(VH, entre(0.55, 0.85)), 0.8, c, false); } }); return M.marque(-2).fin();
+      touffe(M, L, 14, 13, F_FLEUR, fb, fh, 42, 66, true, c, 0); for (var k = 0; k < 6; k++) { var a = k * 1.05 + alea(); carte(M, L[0] + Math.cos(a) * L[3] * 0.75, L[1] - L[4] * 0.6, L[2] + Math.sin(a) * L[3] * 0.75, 8.5, Math.cos(a), -0.4, Math.sin(a), F_FEUILLE, fois(VH, entre(0.55, 0.85)), 0.8, c, false); } }); return M.marque(-2).fin();
   }
   function mPin() { // pin parasol
     var M = new Modele(), E3 = lin('#86604a'), pb = lin('#35543a'), ph = lin('#7b9652'); tronc(M, [[0, 0, 0], [0.8, 10, 0.4], [1.5, 22, 0.6], [3.4, 40, 0.2], [5, 66, -1]], 2.2, 1.2, 7, E3); M.tour(0, 0, [[-0.4, 3.6], [0.8, 2.8], [3.2, 2.25]], 7, fois(E3, 0.7), { uv: F_ECORCE });
@@ -300,7 +313,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
   }
   var PB = lin('#42662f'), PH = lin('#8fa850'), ST = lin('#a39480');
   function mPalmier(loin) { // stipe évasé au pied, renflé, anneaux de cicatrices ; palmes toutes différentes, jupe sèche, cœur dressé
-    var M = new Modele(), pts = loin ? [[0, 0, 0], [0.6, 38, 0.2], [1.2, 75, 0]] : [[0, 0, 0], [0.3, 11, 0.1], [0.9, 23, 0.3], [0.8, 36, 0.6], [0.4, 49, 0.5], [0.7, 62, 0.2], [1.2, 75, 0]], i, x = 1.2, y = 75, z = 0, n = loin ? 6 : 15;
+    var M = new Modele(), pts = loin ? [[0, 0, 0], [0.6, 38, 0.2], [1.2, 75, 0]] : [[0, 0, 0], [0.3, 11, 0.1], [0.9, 23, 0.3], [0.8, 36, 0.6], [0.4, 49, 0.5], [0.7, 62, 0.2], [1.2, 75, 0]], i, x = 1.2, y = 75, z = 0, n = loin ? 8 : 19;
     if (loin) tronc(M, pts, 1.8, 1.1, 4, ST, F_STIPE); else { var R = [1.75, 1.5, 1.56, 1.42, 1.34, 1.22, 1.12]; for (i = 0; i < 6; i++) M.tube(pts[i], pts[i + 1], R[i], R[i + 1], 7, fois(mel(ST, lin('#8d7658'), i / 6), 0.92 + (i % 2) * 0.08), { uv: F_STIPE, bas: i ? null : 0.7 }); M.tour(0, 0, [[-0.6, 3.3], [0.6, 2.7], [2.2, 2.1], [4.6, 1.75]], 8, fois(ST, 0.72), { uv: F_ECORCE });
       M.tour(x, z, [[y - 4, 1.15], [y - 1.6, 1.9], [y + 1, 1.7], [y + 3, 0.2]], 7, lin('#8a7450'), { uv: F_ECORCE }); for (i = 0; i < 5; i++) M.boule(x + Math.cos(i * 1.3) * 2.1, y - 2 - (i % 3) * 1.1, z + Math.sin(i * 1.3) * 2.1, 1.05, 1.25, 1.05, 6, 4, lin(['#8c8a4c', '#9a7844', '#7f7a40'][i % 3]), { uvp: [(F_DENSE[0] + F_DENSE[2]) / 2, (F_DENSE[1] + F_DENSE[3]) / 2] }); }
     for (i = 0; i < n; i++) { var e = i / (n - 1), je = !loin && i < 3, j = entre(-0.12, 0.12); palme(M, x, y + 1.4 - e, z, i * 2.39996 + entre(-0.25, 0.25), je ? entre(20, 26) : entre(31, 40), je ? 4.4 : loin ? 8 : entre(6.4, 7.8), je ? 1.5 : 1.12 - e * 0.95 + j, je ? 0.45 : 0.86 + e * 0.25 + entre(-0.1, 0.12), loin ? 2 : je ? 3 : 5, PB, fois(mel(PH, lin('#9c9a50'), e * 0.35), entre(0.76, 1.08) * (je ? 1.1 : 1)), 0.55, entre(-0.5, 0.5), entre(0.6, 1.25)); }
