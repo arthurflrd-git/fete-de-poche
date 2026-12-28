@@ -209,11 +209,11 @@ GTC3D.parties.atlas = function* (ctx) {
       if (s < s0 || s >= s1) continue; var b = ligne(h, s, s + 1, 2)[0]; if (!terreA(Math.floor(b.x / T), Math.floor(b.y / T))) continue;
       var un = be, tr = function (d, long) { return [b.x + b.nx * d + b.tx * long, b.y + b.ny * d + b.ty * long]; };
       var dalle = function (d0, d1, h0, h1, l0, l1, col) { var a = tr(d0, l0), c = tr(d1, l0), e = tr(d1, l1), f = tr(d0, l1); un.quad([a[0], h0, a[1]], [c[0], h1, c[1]], [e[0], h1, e[1]], [f[0], h0, f[1]], 0, 0, 1, 1, col); };
-      var vert = function (d0, d1, h0, h1, l, e0, e1, col) { var a = tr(d0, l), c = tr(d1, l); un.quad([a[0], h0, a[1]], [c[0], h1, c[1]], [c[0], h1 + e1, c[1]], [a[0], h0 + e0, a[1]], 0, 0, 1, 1, col); };
+      var vert = function (d0, d1, h0, h1, l, e0, e1, col, lot) { var a = tr(d0, l), c = tr(d1, l); (lot || un).quad([a[0], h0, a[1]], [c[0], h1, c[1]], [c[0], h1 + e1, c[1]], [a[0], h0 + e0, a[1]], d0 / 96, h0 / 96, d1 / 96, (h1 + e1) / 96, col); };
       [[-150, 150, 152, 152], [-420, -150, 0.2, 152], [150, 420, 152, 0.2]].forEach(function (t, k) {
         dalle(t[0], t[1], t[2], t[3], -30, 30, C('#77736c')); dalle(t[0], t[1], t[2] + 0.6, t[3] + 0.6, -1, 1, C('#d8b048'));
-        [-30, 30].forEach(function (l) { vert(t[0], t[1], t[2] - (k ? 0 : 16), t[3] - (k ? 0 : 16), l, k ? 9 : 25, k ? 9 : 25, BETON); if (k) vert(t[0], t[1], -0.5, -0.5, l * 1.02, t[2], t[3], C(TERRE[clim(b.x, b.y)], 0.85)); });
-        if (!k) { dalle(t[0], t[1], 136, 136, -30, 30, BETON_O); [-19, -4, 11].forEach(function (l) { vert(t[0], t[1], 128, 128, l, 9, 9, BETON_O); vert(t[1], t[0], 128, 128, l + 8, 9, 9, BETON_O); vert(t[0], t[1], 128, 128, l + 8, 9, 9, BETON_O); }); [-31, 31].forEach(function (l) { dalle(t[0], t[1], 175, 175, l - 1.2, l + 1.2, C('#9a9ea2')); vert(t[0], t[1], 171, 171, l, 3, 3, C('#9a9ea2')); vert(t[1], t[0], 171, 171, l, 3, 3, C('#9a9ea2')); }); }
+        [-30, 30].forEach(function (l) { vert(t[0], t[1], t[2] - (k ? 0 : 16), t[3] - (k ? 0 : 16), l, k ? 9 : 25, k ? 9 : 25, BETON); if (k) vert(t[0], t[1], -0.5, -0.5, l * 1.02, t[2], t[3], C(TERRE[clim(b.x, b.y)], 1.05), sac.de('herbe')); });
+        if (!k) { dalle(t[0], t[1], 136, 136, -30, 30, BETON_O); [-19, -4, 11].forEach(function (l) { vert(t[0], t[1], 128, 128, l, 9, 9, BETON_O); vert(t[1], t[0], 128, 128, l + 8, 9, 9, BETON_O); vert(t[0], t[1], 128, 128, l + 8, 9, 9, BETON_O); }); [-31, 31].forEach(function (l) { vert(t[0], t[1], 166, 166, l, 2.5, 2.5, C('#9a9ea2')); for (var mo = t[0]; mo <= t[1]; mo += 25) { var pm = tr(mo, l); un.boite(pm[0] - 0.8, 161, pm[1] - 0.8, pm[0] + 0.8, 167, pm[1] + 0.8, C('#8a8e92'), 62); } }); }
       });
       [-134, 134].forEach(function (d) { [-18, 18].forEach(function (l) { var m = tr(d, l); un.cyl(m[0], m[1], 9, 8, 0, 120, 12, BETON, 0); un.cyl(m[0], m[1], 12, 12, 0, 6, 12, BETON_O, 1); }); var c0 = tr(d, -31), c1 = tr(d, 31); un.barre([c0[0], 124, c0[1]], [c1[0], 124, c1[1]], 6, BETON); });
     }
@@ -414,7 +414,7 @@ GTC3D.parties.atlas = function* (ctx) {
       items.forEach(function (it) { if (it.g && distance(it, p) > it.rayon + 700) retirer(it); });
       lancer();
       /* au loin, les petits détails ne se voient plus : on ne les dessine pas */
-      var vue = ctx.q.niveau > 1 ? 700 : ctx.q.niveau ? 440 : 220;
+      var vue = ctx.leger ? 300 : ctx.q.niveau > 1 ? 700 : ctx.q.niveau ? 440 : 220; // téléphone : relief modelé seulement tout près
       items.forEach(function (it) { if (it.g && it.g.userData.fins) it.g.userData.fins.forEach(function (f) { f.g.visible = distance(f, p) < vue; }); });
     },
     manque: function (rayon) { var p = foyer(); return items.some(function (it) { return !it.g && distance(it, p) < rayon; }); },
