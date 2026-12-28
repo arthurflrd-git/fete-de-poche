@@ -75,6 +75,25 @@ var BetonUI = (function () {
     else nouvelle();
   };
   function nouvelle() { if (Core.hasSave() && !Core.load()) Core.mettreDeCote(Core.SAVE_KEY); startGame(Core.newGame()); act('accueil'); showTuto(); }
+  /* ---------- les 10 villes ---------- */
+  function ouvrirVilles() {
+    var L = BetonAtlas.VILLES, g = $('villes-grille'), c = $('villes-carte');
+    if (!g.firstChild) {
+      g.innerHTML = L.map(function (v) { return '<button class="ville" data-ville="' + v.id + '"><img src="img/villes/' + v.id + '.jpg" alt="" loading="lazy" width="480" height="270"><b>' + esc(v.n) + '</b><span>' + esc(v.dit) + '</span></button>'; }).join('');
+      c.insertAdjacentHTML('beforeend', L.map(function (v) { return '<button class="point" data-ville="' + v.id + '" style="left:' + v.x * 100 + '%;top:' + v.y * 100 + '%" aria-label="' + esc(v.n) + '"></button>'; }).join(''));
+    }
+    $('villes').hidden = false; $('villes').scrollTop = 0;
+  }
+  function allerVille(id) {
+    var v = BetonAtlas.VILLES.filter(function (x) { return x.id === id; })[0], q = BetonAtlas.depart(id), s; if (!v || !q) return;
+    $('villes').hidden = true;
+    if (Core.hasSave()) { s = Core.load(); if (!s) return illisible(); reprendre(s); }
+    else { s = Core.newGame(undefined, BetonAtlas.MONDE); Core.skipTutorial(s); startGame(s); }
+    fail(BetonVoyage.rapide(st, BetonAtlas.MONDE, q, v.n));
+  }
+  $('btn-villes').onclick = ouvrirVilles;
+  $('villes-close').onclick = function () { $('villes').hidden = true; };
+  $('villes').onclick = function (e) { var b = /** @type {HTMLElement} */ (e.target).closest('[data-ville]'); if (b) allerVille(b.getAttribute('data-ville')); };
   $('btn-sound-t').onclick = toggleSound; $('p-sound').onclick = toggleSound;
   function toggleSound() { OPTS.sound = !OPTS.sound; S.setOn(OPTS.sound); saveOpts(); if (st) st.settings.sound = OPTS.sound; updateSoundLabels(); S.unlock(); S.play('click'); }
   function updateSoundLabels() { var t = 'Son : ' + (OPTS.sound ? 'activé' : 'coupé'); $('btn-sound-t').textContent = t; $('p-sound').textContent = t; }

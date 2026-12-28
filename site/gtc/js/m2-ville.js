@@ -22,7 +22,15 @@ var BetonVille = (function () {
     camion: { n: 'Camion Mammouth', v: 205, acc: 130, grip: 4.6, steer: 1.8, hp: 260, len: 66, wid: 28 },
     swat: { n: 'Fourgon d\u2019intervention', v: 310, acc: 250, grip: 5.8, steer: 2.3, hp: 280, len: 54, wid: 26 },
     bateau: { n: 'Hors-bord Mouette', v: 340, acc: 250, grip: 2.4, steer: 2.3, hp: 150, len: 48, wid: 20, boat: true },
-    yacht: { n: 'Yacht « Petit Baron »', v: 250, acc: 150, grip: 2, steer: 1.6, hp: 300, len: 80, wid: 30, boat: true }
+    yacht: { n: 'Yacht « Petit Baron »', v: 250, acc: 150, grip: 2, steer: 1.6, hp: 300, len: 80, wid: 30, boat: true },
+    coupe: { n: 'Lynx Coupé', v: 345, acc: 300, grip: 6.4, steer: 2.7, hp: 105, len: 42, wid: 22 },
+    supercar: { n: 'Aiguille R', v: 395, acc: 350, grip: 7, steer: 2.8, hp: 95, len: 44, wid: 24 },
+    pickup: { n: 'Bison pick-up', v: 260, acc: 200, grip: 5.4, steer: 2.3, hp: 160, len: 52, wid: 24 },
+    toutterrain: { n: 'Chamois 4x4', v: 265, acc: 215, grip: 5.8, steer: 2.4, hp: 170, len: 46, wid: 24 },
+    cabriolet: { n: 'Riviera décapotable', v: 285, acc: 220, grip: 5.2, steer: 2.4, hp: 110, len: 46, wid: 23 },
+    volante: { n: 'Nimbus', v: 360, acc: 320, grip: 5.6, steer: 2.7, hp: 110, len: 44, wid: 23 },
+    velo: { n: 'Vélo de plage', v: 150, acc: 170, grip: 7.5, steer: 3.4, hp: 50, len: 20, wid: 9, moto: true },
+    jetski: { n: 'Jet-ski Dauphin', v: 310, acc: 300, grip: 2.8, steer: 3, hp: 90, len: 24, wid: 11, boat: true }
   };
   /* météo (module empire) : adhérence globale */
   var WGRIP = 1;
@@ -152,19 +160,25 @@ var BetonVille = (function () {
   function passable(v) { return v !== BUILD && v !== WATER; }
 
   /* Champ de distances (BFS) vers une cible — poursuites de police et GPS. */
-  function flowField(x, y) {
-    var c = city(), n = W * H, d = new Int16Array(n), q = new Int32Array(n);
-    for (var i = 0; i < n; i++) d[i] = -1;
+  /* Très grand monde : champ limité à FENETRE tuiles autour de la cible, tableaux réemployés (un pour la police, un pour le GPS). */
+  var FENETRE = 110, BUF = [];
+  function flowField(x, y, gps) {
+    var c = city(), n = W * H, grand = W > 400, k = gps ? 1 : 0, B = grand ? BUF[k] : null, i;
+    if (!B || B.d.length !== n) { B = { d: new Int16Array(n), q: new Int32Array(grand ? 4 * FENETRE * FENETRE + 8 * FENETRE + 4 : n), t: 0 }; B.d.fill(-1); if (grand) BUF[k] = B; }
+    else for (i = 0; i < B.t; i++) B.d[B.q[i]] = -1;
+    var d = B.d, q = B.q;
     var tx = Math.max(0, Math.min(W - 1, Math.floor(x / T))), ty = Math.max(0, Math.min(H - 1, Math.floor(y / T)));
-    var s = ty * W + tx, h = 0, t = 0;
+    var s = ty * W + tx, h = 0, t = 0, x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1;
+    if (grand) { x0 = Math.max(0, tx - FENETRE); x1 = Math.min(W - 1, tx + FENETRE - 1); y0 = Math.max(0, ty - FENETRE); y1 = Math.min(H - 1, ty + FENETRE - 1); }
     d[s] = 0; q[t++] = s;
     while (h < t) {
       var cur = q[h++], cx = cur % W, cy = (cur / W) | 0, nd = d[cur] + 1;
-      if (cx > 0 && d[cur - 1] < 0 && passable(c.tiles[cur - 1])) { d[cur - 1] = nd; q[t++] = cur - 1; }
-      if (cx < W - 1 && d[cur + 1] < 0 && passable(c.tiles[cur + 1])) { d[cur + 1] = nd; q[t++] = cur + 1; }
-      if (cy > 0 && d[cur - W] < 0 && passable(c.tiles[cur - W])) { d[cur - W] = nd; q[t++] = cur - W; }
-      if (cy < H - 1 && d[cur + W] < 0 && passable(c.tiles[cur + W])) { d[cur + W] = nd; q[t++] = cur + W; }
+      if (cx > x0 && d[cur - 1] < 0 && passable(c.tiles[cur - 1])) { d[cur - 1] = nd; q[t++] = cur - 1; }
+      if (cx < x1 && d[cur + 1] < 0 && passable(c.tiles[cur + 1])) { d[cur + 1] = nd; q[t++] = cur + 1; }
+      if (cy > y0 && d[cur - W] < 0 && passable(c.tiles[cur - W])) { d[cur - W] = nd; q[t++] = cur - W; }
+      if (cy < y1 && d[cur + W] < 0 && passable(c.tiles[cur + W])) { d[cur + W] = nd; q[t++] = cur + W; }
     }
+    B.t = t;
     return d;
   }
   /* Point vers lequel avancer pour descendre le champ (look-ahead de k cases). */
@@ -195,7 +209,8 @@ var BetonVille = (function () {
   /* Itinéraire GPS : suit le champ depuis le joueur vers la cible. */
   function route(fx, fy, tx, ty) {
     if (ILE && (ILE.direct || Math.max(fx, tx) > (W + 4) * T)) return ILE.route(fx, fy, tx, ty, route);
-    var ff = flowField(tx, ty), pts = [], x = fx, y = fy, guard = 0, last = -1;
+    city(); if (REG.route) { var it = REG.route(fx, fy, tx, ty); if (it) return it; } // grand monde : d'une ville à l'autre par les autoroutes
+    var ff = flowField(tx, ty, true), pts = [], x = fx, y = fy, guard = 0, last = -1;
     var cx = Math.floor(fx / T), cy = Math.floor(fy / T);
     var cur = cy * W + cx;
     if (cx < 0 || cy < 0 || cx >= W || cy >= H || ff[cur] < 0) return { pts: [{ x: tx, y: ty }], d: Math.hypot(tx - fx, ty - fy) };
@@ -262,7 +277,19 @@ var BetonVille = (function () {
   }
   /* Couleurs et modèles de la circulation : ceux de la région si sa fiche en donne (couleurs, vehicules), sinon ceux de tout le jeu. */
   function palette() { return REG && REG.couleurs || CAR_COLS; }
-  function modele(type, tirage) { var l = REG && REG.vehicules; return l ? l[Math.floor(tirage * 97) % l.length] : type; } // sans tirage de plus : le hasard des autres régions ne bouge pas
+  function modele(type, tirage) { var l = REG && REG.vehicules; return l ? l[Math.floor(tirage * 97) % l.length] : variante(type, tirage * 37.31 % 1); } // sans tirage de plus : le hasard des autres régions ne bouge pas
+  /* Modèles plus rares de la circulation, selon l'année de la région. */
+  function variante(type, k) {
+    if (!(REG && REG.monde)) return type; // les villes d'avant gardent leur circulation : missions et robots d'essai en dépendent
+    var an = REG && REG.epoque && REG.epoque.an || 2026;
+    if (an >= 2040) return (type === 'berline' || type === 'sport' || type === 'luxe') && k < 0.6 ? 'volante' : type;
+    if (an < 1990) return (type === 'berline' || type === 'muscle') && k < 0.25 ? 'cabriolet' : type;
+    if (type === 'berline') return k < 0.14 ? 'toutterrain' : k < 0.26 ? 'pickup' : k < 0.38 ? 'coupe' : type;
+    if (type === 'muscle') return k < 0.25 ? 'cabriolet' : k < 0.4 ? 'pickup' : type;
+    if (type === 'sport' || type === 'luxe') return k < 0.3 ? 'supercar' : k < 0.45 ? 'coupe' : type;
+    if (type === 'moto') return k < 0.3 ? 'velo' : type;
+    return type;
+  }
   function makeCar(st, type, x, y, a, drv, o) {
     var C = CARS[type] || CARS.berline, R = BetonCore.rnd;
     var c = {
@@ -325,6 +352,7 @@ var BetonVille = (function () {
       c.hp = Math.max(0, c.hp - dmg);
       if (c.drv === 'player') BetonCore.emit(st, 'crash', { x: c.x, y: c.y, f: Math.min(1, impact / 300) });
     }
+    if (REG.murs && c.drv === 'player') { var choc = REG.murs(st, c); if (choc > 90) { c.hp = Math.max(0, c.hp - (choc - 90) * 0.06); BetonCore.emit(st, 'crash', { x: c.x, y: c.y, f: Math.min(1, choc / 300) }); } } // terre-pleins et glissières
     return impact;
   }
   function carRadius(c) { return (CARS[c.type] || CARS.berline).len * 0.42; }
@@ -515,6 +543,7 @@ var BetonVille = (function () {
     return opts[Math.floor(BetonCore.rnd(st) * opts.length)];
   }
   function stepNpcCar(st, c, dt) {
+    if (c.hw && REG.conduire) return REG.conduire(st, c, dt); // autoroute : la région conduit
     if (rueM()) return rueM().conduire(st, c, dt);
     var nav = c.nav; if (!nav) { drive(c, 0, 0, true, dt); return; }
     var tp = lanePt(nav.i, nav.j, nav.d), dx = tp.x - c.x, dy = tp.y - c.y, dist = Math.hypot(dx, dy);
@@ -862,9 +891,12 @@ var BetonVille = (function () {
         for (var kb = 0; kb < rt.cars.length; kb++) if (rt.cars[kb].spot === dk.id) { usedB = true; break; }
         if (!usedB && (!rt.spotT || !rt.spotT[dk.id] || st.t > rt.spotT[dk.id])) {
           makeCar(st, 'bateau', dk.x, dk.y, dk.a, null, { spot: dk.id, parked: true, col: '#F5F1E8' });
+          var jx = dk.x - Math.sin(dk.a) * 46, jy = dk.y + Math.cos(dk.a) * 46; // un jet-ski à côté quand l'eau le permet
+          if (REG.monde && tileAt(jx, jy) === WATER && !rt.cars.some(function (q) { return q.spot === dk.id + '_js'; })) makeCar(st, 'jetski', jx, jy, dk.a, null, { spot: dk.id + '_js', parked: true });
           rt.spotT = rt.spotT || {}; rt.spotT[dk.id] = st.t + 45;
         }
       }
+      if (REG.peupler) REG.peupler(st, first); // circulation propre à la région (autoroutes)
       rt.populated = true;
     }
   }

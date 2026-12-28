@@ -61,6 +61,7 @@ var GTC3D = (function () {
   var TROTTOIR = 1.6, MER = -7;
   var LARGE = typeof BetonLarge !== 'undefined' ? BetonLarge : null; // île et tremplins : même sol que la simulation
   function solY(x, y) {
+    if (V.region().monde) { var w = V.tileAt(x, y); return w === V.WATER ? MER : w === V.ROAD || w === V.GRASS && !BetonAtlas.zoneDe(x, y) ? 0 : TROTTOIR; } // grand monde : campagne plate
     if (LARGE) return LARGE.sol(x, y);
     var v = V.tileAt(x, y);
     return v === V.ROAD ? 0 : v === V.WATER ? MER : TROTTOIR;

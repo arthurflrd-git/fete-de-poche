@@ -886,7 +886,7 @@ var BetonRender = (function () {
   var MINI = { 1: '#4A4458', 2: '#7D7690', 3: '#3F7E3F', 4: '#C9BEDF', 5: '#2C7FA8', 6: '#5A5470' };
   function mapImage() {
     if (mapCache) return mapCache;
-    var c = V().city(), s = 4, cvs = document.createElement('canvas'); cvs.width = cvs.height = c.W * s;
+    var c = V().city(), s = c.W > 400 ? 1 : 4, cvs = document.createElement('canvas'); cvs.width = cvs.height = c.W * s;
     var g = cvs.getContext('2d'), DC = V().DLIST.map(function (d) { return V().DISTRICTS[d].mini; });
     for (var y = 0; y < c.W; y++) for (var x = 0; x < c.W; x++) {
       var v = c.tiles[y * c.W + x], col = MINI[v];

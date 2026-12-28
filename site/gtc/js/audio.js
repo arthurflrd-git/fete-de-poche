@@ -778,6 +778,7 @@ var BetonAudio = (function () {
   };
   function famille(t) {
     t = String(t || '').toLowerCase(); if (MOTEURS[t]) return t;
+    if (/supercar|coupe|volante/.test(t)) return 'sport'; if (/cabriolet|toutterrain/.test(t)) return 'v8';
     return /moto|scoot|quad/.test(t) ? 'moto' : /camion|van|bus|swat|fourgon|truck|benne|tank/.test(t) ? 'camion' : /bateau|yacht|jet|boat|bord/.test(t) ? 'bateau' : /sport|police|gt|course/.test(t) ? 'sport' : /muscle|gang|v8|4x4|pickup/.test(t) ? 'v8' : /luxe|limo|berline/.test(t) ? 'luxe' : 'citadine';
   }
   function boucleMoteur(M, charge) {
@@ -845,7 +846,7 @@ var BetonAudio = (function () {
     var D = decor, xy = typeof o.x === 'number' && typeof o.y === 'number', v = Math.abs(vitesse), voit = E.voiture && !E.pause, fam = famille(E.type), mer = fam === 'bateau' && voit;
     if (!(now - E.tq < 0.8)) { E.tq = now; E.eau = o.port != null ? borne(num(o.port, 0), 0, 1) : xy ? eauProche(o.x, o.y) : 0.12; var V = ville(); try { E.quartier = xy && V && V.districtAt ? V.districtAt(o.x, o.y) : ''; E.quartier = E.quartier && (V.DISTRICTS[E.quartier] || {}).genre || E.quartier; } catch (e) { E.quartier = ''; } }
     /* moteur */
-    if (voit) {
+    if (voit && E.type !== 'velo') {
       if (!moteur || moteur.nom !== fam) { coupeMoteur(); moteur = new Moteur(fam); }
       moteur.maj(vitesse, dt, o); if (o.boost && !E.boost) play('nitro'); E.boost = !!o.boost;
     } else { coupeMoteur(); E.boost = false; }

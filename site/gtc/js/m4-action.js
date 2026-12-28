@@ -570,7 +570,7 @@ var BetonAction = (function () {
     st.stats.busted++;
     failMission(st, 'Arrêté : contrat perdu.');
     clearPolice(st);
-    var d = V().lieu('police');
+    var d = V().lieu('police', st.player.x, st.player.y);
     V().teleport(st, d.door.x, d.door.y + 10);
     st.player.hp = Math.max(st.player.hp, 50);
     BetonCore.emit(st, 'busted', { fee: paid });
@@ -683,7 +683,8 @@ var BetonAction = (function () {
   function genOffers(st) {
     var M = st.missions, pp = { x: st.player.x, y: st.player.y }, mul = (1 + st.level * 0.12) * (1 + (BetonEco.mods(st).contract || 0));
     var types = ['livraison', 'braquage', 'convoyage'], offers = [];
-    var L = V().city().places, shops = L.filter(function (p) { return p.type === 'shop'; }), drop = L.filter(function (p) { return p.type === 'drop'; })[0];
+    var L = V().city().places, pres = function (p) { return Math.hypot(p.door.x - pp.x, p.door.y - pp.y); }, type = function (t) { return L.filter(function (p) { return p.type === t; }).sort(function (a, b) { return pres(a) - pres(b); }); };
+    var shops = V().region().monde ? type('shop').slice(0, 3) : L.filter(function (p) { return p.type === 'shop'; }), drop = V().region().monde ? type('drop')[0] : L.filter(function (p) { return p.type === 'drop'; })[0]; // grand monde : la ville où l'on est
     for (var i = 0; i < 3; i++) {
       if (types[i] === 'braquage' && !shops.length || types[i] === 'convoyage' && !drop) continue; // région sans commerce ou sans garage
       var t = types[i], o = { type: t, id: st.t + ':' + i };

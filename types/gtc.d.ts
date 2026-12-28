@@ -14,6 +14,9 @@ interface FicheRegion {
   epoque?: { an: number; style: string };
   /** Facultatif : faux là où la grille n'a pas de carrefour (en mer). */
   carrefour?(i: number, j: number): boolean;
+  /** Facultatif, grand monde (regions/atlas.js) : une région qui couvre plusieurs villes, avec sa propre route et sa propre circulation. */
+  monde?: boolean; etapes?: number; etiquettes?: [string, number, number][];
+  route?(fx: number, fy: number, tx: number, ty: number): any; peupler?(st: any, neuf: boolean): void; conduire?(st: any, c: any, dt: number): void; murs?(st: any, c: any): number;
   /** Facultatif : circulation propre à la région (types de véhicules, teintes) et ambiance (étalonnage 0-1, ciel : lignes au format de la table CLES de 3d/ciel.js). */
   vehicules?: string[]; couleurs?: string[]; ambiance?: { etalonnage?: number; ciel?: (string | number)[][] }; horizon?: boolean;
   systemes?: { [nom: string]: boolean }; parties3d?: string[]; etiquettes?: [string, number, number][]; flux?: Flux; etapes?: number;

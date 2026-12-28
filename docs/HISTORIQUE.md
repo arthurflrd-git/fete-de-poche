@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : le grand monde et ses 10 villes (publié le 28 décembre 2026)
+
+- Écran titre : bouton « Les 10 villes », avec la carte du monde et une vue réelle de chaque ville.
+- Grand Thune City, Vice Bay, Neo Kyoto, Redstone City, Steelport, Eastbridge, Pinecrest, Riverview, Port Santos et Oceanview, reliées par autoroute sans chargement ; ferry depuis Port-Lagune.
+- Vue conducteur avec habitacle, nouveaux modèles de voitures dans le grand monde. Port-Lagune, ses missions et les sauvegardes sont gardés.
+- Limites : pas d’histoire ni de missions propres aux nouvelles villes ; jamais essayé sur un vrai téléphone ; plus d’appels de dessin que prévu dans les centres.
+
 ## Grand Thune City : personnages, plantes et véhicules plus réalistes (étape 5b, publié le 27 décembre 2026)
 
 - Tout le jeu : visages, mains, vêtements et démarche refaits ; arbres, palmiers, mobilier, chiens et chats plus naturels ; peinture, vitres, roues et usure des véhicules.

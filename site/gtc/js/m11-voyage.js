@@ -20,9 +20,23 @@ var BetonVoyage = (function () {
     var L = acces(st), p, i, b = null, bd = r || PRES, d; if (!L.length) return null; p = V.playerPos(st);
     for (i = 0; i < L.length; i++) { d = Math.hypot(L[i].ici.x - p.x, L[i].ici.y - p.y); if (d < bd) { bd = d; b = L[i]; } } return b;
   }
-  /* Accès de la région en cours qui mène à une autre région (le plus proche), ou null. */
+  /* Plus court chemin en nombre de liaisons, de la région de à la région a : liste des régions traversées (a compris), ou null. */
+  /** @param {string} de @param {string} a @returns {string[] | null} */
+  function chemin(de, a) {
+    var vu = /** @type {{ [id: string]: string }} */ ({}), file = [de], x, i, L; vu[de] = '';
+    while (file.length) {
+      x = /** @type {string} */ (file.shift()); if (x === a) { L = []; while (x !== de) { L.unshift(x); x = vu[x]; } return L; }
+      var l = Rg.liens(x); for (i = 0; i < l.length; i++) if (vu[l[i].dest.id] === undefined) { vu[l[i].dest.id] = x; file.push(l[i].dest.id); }
+    }
+    return null;
+  }
+  /* Accès de la région en cours qui mène vers une autre région : la première étape du chemin, le départ le plus proche (au volant, ou un départ à pied sinon), ou null. */
   /** @param {Partie} st */
-  function vers(st, id) { var p = V.playerPos(st); return acces(st).filter(function (l) { return l.dest.id === id; }).sort(function (a, b) { return Math.hypot(a.ici.x - p.x, a.ici.y - p.y) - Math.hypot(b.ici.x - p.x, b.ici.y - p.y); })[0] || null; }
+  function vers(st, id) {
+    var p = V.playerPos(st), c = chemin(region(st), id), voiture = roulant(st.player.car && st.rt.playerCar); if (!c || !c.length) return null;
+    var ou = p, cout = function (l) { return Math.hypot(l.ici.x - ou.x, l.ici.y - ou.y) + (!voiture && l.t.seul ? 1e6 : 0); };
+    var vers1 = c[0]; return acces(st).filter(function (l) { return l.dest.id === vers1; }).sort(function (a, b) { return cout(a) - cout(b); })[0] || null;
+  }
   function roulant(c) { var C = c && V.CARS[c.type]; return !!C && !C.boat && !C.vol; }
   /* Pourquoi le voyage est impossible maintenant (texte), ou null. */
   /** @param {Partie} st */
@@ -80,7 +94,18 @@ var BetonVoyage = (function () {
     Core.emit(st, 'voyage', { de: de, vers: v.vers.region, n: v.dest.n, type: v.type, dit: v.t.dit });
     return { ok: true, vers: v.vers.region };
   }
+  /* Voyage choisi au menu titre : vers un point d'une région, à pied. Mêmes refus qu'un départ normal. */
+  /** @param {Partie} st @param {string} id @param {{ x: number, y: number, a?: number }} q @param {string} nom */
+  function rapide(st, id, q, nom) {
+    V.suivre(st); var de = region(st), v = /** @type {any} */ ({ t: { seul: false, vehicule: false } }), non = refus(st, v), d;
+    if (non) return { ok: false, why: non };
+    chacun(st, function () { quitter(st, v); });
+    donnees(st, de).parti = st.day; installer(st, id); d = donnees(st, id); if (d.vu == null) d.vu = st.day;
+    chacun(st, function (i) { poser(st, q, i); });
+    Core.emit(st, 'voyage', { de: de, vers: id, n: nom, type: 'menu', dit: 'En route…' });
+    return { ok: true, vers: id };
+  }
   /** @param {Partie} st */
   function action(st, name, a) { return name === 'voyage' ? partir(st, a.l, a.de) : null; }
-  return { PRES: PRES, region: region, donnees: donnees, acces: acces, pres: pres, vers: vers, refus: refus, partir: partir, installer: installer, action: action };
+  return { PRES: PRES, region: region, donnees: donnees, acces: acces, pres: pres, chemin: chemin, vers: vers, refus: refus, rapide: rapide, partir: partir, installer: installer, action: action };
 })();

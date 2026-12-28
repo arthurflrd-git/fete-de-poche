@@ -113,7 +113,7 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     return V.tileAt(x, y) !== V.WATER;
   }
   function* texCote() { // distance à la terre : R sur 400 unités (hauts-fonds, reflets), V sur 60 (écume)
-    var nx = (V.W + MARGE + EST) * 2, ny = (V.H + MARGE * 2) * 2, f = new Float32Array(nx * ny), x, y, p, pas = T / 2, dg = pas * 1.414;
+    var pas = V.W > 400 ? T : T / 2, nx = Math.ceil((V.W + MARGE + EST) * T / pas), ny = Math.ceil((V.H + MARGE * 2) * T / pas), f = new Float32Array(nx * ny), x, y, p, dg = pas * 1.414; // grand monde : deux fois moins fin
     for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) f[y * nx + x] = terre((x + 0.5) * pas - MARGE * T, (y + 0.5) * pas - MARGE * T) ? 0 : 9999;
     yield;
     function passe(p, a, da) { if (f[a] + da < f[p]) f[p] = f[a] + da; }
