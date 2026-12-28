@@ -1004,7 +1004,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(vMatA.z,.42,txA.a*step(.0,vMatA.x)),.85,max(usure,min(.9,salete*1.3)));')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMatA.y*(1.-txA.a*.85)*(1.-usure)*(1.-salete);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef FIN\nif(vMatA.x>.9&&vEtat.y>=0.) normal=normalize(normal+.011*vec3(bruitV(vPL*.42+vEtat.y*3.),bruitV(vPL.yzx*.42+5.),bruitV(vPL.zxy*.42+9.))); // tôle légèrement ondulée\n#endif\nif(vTeint.w>.01 && vEtat.y>=0.){ vec3 q=vPL*.4+vEtat.y*5.; normal=normalize(normal+vec3(bruitV(q),bruitV(q.yzx+3.),bruitV(q.zxy+7.))*(vMatA.x<-.5?.12:.6)*min(vTeint.w,1.)); }')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ vec3 vd=normalize(vViewPosition), rf=inverseTransformDirection(reflect(-vd,normal),viewMatrix); float fr=pow(1.-saturate(dot(vd,normal)),4.), az=atan(rf.z,rf.x), hb=.1+.045*sin(az*5.+1.)+.04*sin(az*11.3)+.02*sin(az*23.), fl=.02+.3*roughnessFactor, chr=step(.9,vMatA.y)*step(vMatA.z,.2); vec3 re=mix(uVilleR*(.75+.25*sin(az*17.)), mix(uCielR*1.3,uCielR*.6,smoothstep(0.,.75,rf.y)), smoothstep(hb-fl,hb+fl,rf.y)); re=mix(uRouteR*(1.+.6*chr),re,smoothstep(-.02-fl,.02,rf.y)); float kk=cabine?.06+.78*fr:vitre?.17+.75*fr:chr>.5?.42+.4*fr:vMatA.x>.5?.085+.62*fr:vMatA.z<.2?.12+.4*fr:0.; reflectedLight.indirectSpecular+=re*kk*(1.-usure)*(1.-salete)*(1.-.8*txA.a*step(-.5,vMatA.x)); }')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ vec3 vd=normalize(vViewPosition), rf=inverseTransformDirection(reflect(-vd,normal),viewMatrix); float fr=pow(1.-saturate(dot(vd,normal)),4.), az=atan(rf.z,rf.x), hb=.1+.045*sin(az*5.+1.)+.04*sin(az*11.3)+.02*sin(az*23.), fl=.02+.3*roughnessFactor, chr=step(.9,vMatA.y)*step(vMatA.z,.2); vec3 re=mix(uVilleR*(.75+.25*sin(az*17.)), mix(uCielR*1.3,uCielR*.6,smoothstep(0.,.75,rf.y)), smoothstep(hb-fl,hb+fl,rf.y)); re=mix(uRouteR*(1.+.6*chr),re,smoothstep(-.02-fl,.02,rf.y)); float kk=cabine?.06+.78*fr:vitre?.17+.75*fr:chr>.5?.42+.4*fr:vMatA.x>.5?.125+.7*fr:vMatA.z<.2?.12+.4*fr:0.; reflectedLight.indirectSpecular+=re*kk*(1.-usure)*(1.-salete)*(1.-.8*txA.a*step(-.5,vMatA.x)); }')
       .replace('#include <emissivemap_fragment>', 'if(vTeint.w<1.5) totalEmissiveRadiance+=vLampe*mix(1.,dot(txC,vec3(.33)),txA.a);');
   };
   /* Env. de secours tant que la partie « ciel » n'en fournit pas. */
@@ -1064,7 +1064,9 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     surface(F, function (a, b, w) { var ra = 3.1 + cos(b) * 0.24; w.y = 9.4 + cos(a) * ra * 0.8; w.x = 12 + cos(a) * ra * 0.6 + sin(b) * 0.24; w.z = -5.2 + sin(a) * ra; }, suite(-1.7, 1.7, 14), suite(0, 2 * PI, 5), function (a) { return [12 + cos(a) * 1.86, 9.4 + cos(a) * 2.48, -5.2 + sin(a) * 3.1]; }, GOMME);
     q = F.marque(); boite(F, 18.6, 18, 13.6, 1, 16, 1, NOIR, 0.2); F.double(q); return new Lot(F.geo(), 1, false);
   }
-  function lotCapot(type) {
+  var CAPLOOK = {};
+  function lotCapot(type, look, s) {
+    if (look && s && s.habiter) { var lx = s.habiter.A[0] - 1.6; return CAPLOOK[look] || (CAPLOOK[look] = new Lot(monterVoiture(type, look).geo(function (x) { return x > lx; }), 1, false)); }
     if (HAUTS[type] != null) return CAPOTS.haut || (CAPOTS.haut = planche());
     // vue intérieure : seulement ce qui est devant le pare-brise
     if (!CAPOTS[type]) { var lim = type === 'moto' ? 4 : (FICHES[type] && FICHES[type].habiter ? FICHES[type].habiter.A[0] - 1.6 : 8); CAPOTS[type] = new Lot(FORMES[type].geo(function (x) { return x > lim; }), 1, false); } return CAPOTS[type];
@@ -1248,13 +1250,14 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     // lumières
     var allume = !mort && (pil || abs(c.v) > 25 && !tire || c.siren) ? nuit : 0, stop = !mort && c.brk && (pil || abs(c.v) > 60) ? 1 : 0; if ((c.panne || tire) && !mort && s) warn = (t * 1.35 + e.gr) % 1 < 0.5 ? 1 : 0.02; e.stop += (stop - e.stop) * min(1, dt * 18); stop = e.stop; if (abs(c.v) < 3 && c.drv === null) stop = 0;
     var recul = c.v < -5 && c.drv && !mort ? 1 : 0, fr = 0.05, fb = 0.05, pol = c.type === 'police' || c.type === 'swat'; if (c.siren && !mort) { var f = (t * 1.7 + e.sir) % 1; fr = f < 0.5 && (f * 8 % 1) < 0.62 ? 6 : 0.12; fb = f >= 0.5 && (f * 8 % 1) < 0.62 ? 6 : 0.12; }
-    var cap = joueur && vue.capot && !C.vol, L = cap ? lotCapot(c.type) : LOTS[c.type], col = teinteDe(c.type === 'swat' ? '#262F44' : pol ? '#EDEFF4' : c.col), bande = c.cm && c.cm.stripe && !pol && !C.boat ? 1 : 0, fav = pil && !mort ? 0.35 : 0; if (LK && !cap) { L = lotLook(look, c.type); if (LK.col) col = teinteDe(LK.col); }
-    if (cap && s) { decaler(M, HAUTS[c.type] || 0, HAUTS[c.type] != null ? 0 : 14.5 - s.habiter.A[1] - 4.3, 0, 1, 1, 1); for (var u = 0; u < 16; u++) MC[u] = R[u]; } // le capot reste visible quelle que soit la hauteur de caisse
+    var cap = joueur && vue.capot && !C.vol, int_ = cap && vue.interieur, L = cap ? lotCapot(c.type, int_ && LK ? look : null, s) : LOTS[c.type], col = teinteDe(c.type === 'swat' ? '#262F44' : pol ? '#EDEFF4' : c.col), bande = c.cm && c.cm.stripe && !pol && !C.boat ? 1 : 0, fav = pil && !mort ? 0.35 : 0; if (LK && !cap) { L = lotLook(look, c.type); if (LK.col) col = teinteDe(LK.col); }
+    if (int_) { vue.interieur.col = col; }
+    if (cap && s) { decaler(M, int_ ? 0 : HAUTS[c.type] || 0, int_ || HAUTS[c.type] != null ? 0 : 14.5 - s.habiter.A[1] - 4.3, 0, 1, 1, 1); for (var u = 0; u < 16; u++) MC[u] = R[u]; } // le capot reste visible quelle que soit la hauteur de caisse
     /* clignotant (c.cli : -1 gauche, 1 droite) : le côté est porté par le signe de la dernière valeur d'état, sans attribut de plus */
     var cli = c.cli && s && !mort && !warn && (t * 1.45 + e.gr) % 1 < 0.55 ? (c.cli < 0 ? -20 : 20) : 0;
     /* au loin (moins de 30 pixels), une berline tient en quelques volumes et ne projette pas d'ombre */
     if (d > 950 && s && (!LK || LK.fiche) && !joueur && LOINTAIN[c.type]) { decaler(M, 0, 0, 0, C.len / 44, 1, C.wid / 21); poser(LCAISSE, R, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, 0, e.gr, cli + (warn ? warn * 5 : allume * 1.6)); }
-    else poser(!cap && !joueur && s && d > [220, 320, 620][reglage.niveau] ? L.deLoin() : L, cap && s ? MC : M, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, bande, e.gr, cli + (C.boat ? 0.15 + (mort ? 0 : nuit * 3) : warn ? warn * 5 : LK && LK.guirlande ? (mort ? 0 : 0.35 + nuit * 2.2) : LK && LK.gyroO && pil && !mort ? ((t * 1.6 + e.gr) % 1 < 0.4 ? 5 : 0.3 + allume) : allume * 1.6));
+    else if (!(int_ && HAUTS[c.type] != null && !LK)) poser(!cap && !joueur && s && d > [220, 320, 620][reglage.niveau] ? L.deLoin() : L, cap && s ? MC : M, col, deg, mort ? 0 : fav + allume * 5, mort ? 0 : allume * 0.9 + stop * 5, recul * 4, fr, fb, bande, e.gr, cli + (C.boat ? 0.15 + (mort ? 0 : nuit * 3) : warn ? warn * 5 : LK && LK.guirlande ? (mort ? 0 : 0.35 + nuit * 2.2) : LK && LK.gyroO && pil && !mort ? ((t * 1.6 + e.gr) % 1 < 0.4 ? 5 : 0.3 + allume) : allume * 1.6));
     if (cli && !cap && d < 1100) for (var g1 = -1; g1 <= 1; g1 += 2) { pt(M, g1 > 0 ? s.phare[0] - 0.4 : s.feu[0], g1 > 0 ? s.phare[1] - 0.6 : s.feu[1] - 0.6, (g1 > 0 ? s.phare[2] : s.feu[2]) * (cli < 0 ? -1.08 : 1.08), LP); LUM.face(HALO, 1, 0.45, 0.05, 0.55 + 0.35 * nuit, LP.x, LP.y, LP.z, 8 + d * 0.012, 2.5); }
     if (LK && LK.anime && !cap) LK.anime(c, e, vue, dt, col, deg, mort, d);
     if (warn && !cap) { e.ouv += ((c.panne ? 1 : 0) - e.ouv) * min(1, dt * 5 + (e.pv ? 0 : 1)); e.pv = 1; if (warn > 0.5 && d < 1400) for (var w1 = -1; w1 <= 1; w1 += 2) for (var w2 = -1; w2 <= 1; w2 += 2) { pt(M, w1 > 0 ? s.phare[0] - 0.4 : s.feu[0], w1 > 0 ? s.phare[1] - 0.6 : s.feu[1] - 0.6, (w1 > 0 ? s.phare[2] : s.feu[2]) * w2 * 1.08, LP); LUM.face(HALO, 1, 0.45, 0.05, 0.55 + 0.35 * nuit, LP.x, LP.y, LP.z, 9 + d * 0.012, 2.5); } if (c.panne) capotOuvert(c, e, s, col, deg); }
@@ -1310,6 +1313,8 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
       if (ev.type !== 'carHit' || !ev.data) return; var e = etats[ev.data.id]; if (!e || e.C.moto || e.C.boat) return; var dx = ev.data.x - e.x, dy = ev.data.y - e.y, a = dx * cos(e.a) + dy * sin(e.a), b = -dx * sin(e.a) + dy * cos(e.a), l = hypot(a, b) || 1; e.vt += a / l * 0.75; e.vr -= b / l * 1.15; e.vsus -= 5;
     },
     assises: function () { return places; },
+    /* modèle affiché pour une voiture (habillage d'époque compris), pour la vue conducteur */
+    fiche: function (c) { var EP = epoque(), look = EP && EP.look && EP.look(c) || c.look, LK = look && LOOKS[look] && LOOKS[look].base === c.type ? LOOKS[look] : null, s = LK && LK.fiche || FICHES[c.type]; return s && s.habiter && !CARS[c.type].moto && !CARS[c.type].boat && !CARS[c.type].vol ? s : null; },
     qualite: function (q) { reglage = q; },
     formes: FORMES
   };

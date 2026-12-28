@@ -8,7 +8,7 @@ var GTC3D = (function () {
   var base = {}, k; for (k in BetonRender) base[k] = BetonRender[k];
   var V = BetonVille, T = V.T;
   /* Parties communes, créées une seule fois. Le décor d'une région (fiche.parties3d) vient après « ciel » ; il est créé et libéré avec elle. */
-  var AVANT = ['ciel'], APRES = ['vehicules', 'persos', 'effets', 'reperes', 'cinema'];
+  var AVANT = ['ciel'], APRES = ['vehicules', 'interieur', 'persos', 'effets', 'reperes', 'cinema'];
   var G = { parties: {}, pret: false, actif: false, voulu: true, erreur: null };
   var THREE, renderer, scene, camera, cv3, cvo, W = 1, H = 1, insts = [], ctx = null, haut = null;
   var OPT = { vue: '3d', gfx: 'auto', sens: 1 };
@@ -76,7 +76,7 @@ var GTC3D = (function () {
   var C = { ex: 0, ey: 0, yaw: -Math.PI / 2, pitch: 0.24, dist: 80, mode: 0, libre: 0, vise: 0, viseOn: false, x: 0, y: 0, h: 20, fov: 62, dClip: 80, pente: 0, penteV: 0, init: false, rec: 0 };
   function angD(a, b) { return V.angDiff(a, b); }
   function regarder(dx, dy) { C.yaw += dx * 0.0032 * OPT.sens; C.pitch = Math.max(-0.22, Math.min(1.15, C.pitch + dy * 0.0026 * OPT.sens)); C.libre = 1.6; }
-  function changerCamera() { C.mode = (C.mode + 1) % 3; return ['Caméra proche', 'Caméra éloignée', 'Caméra capot'][C.mode]; }
+  function changerCamera() { C.mode = (C.mode + 1) % 4; return ['Caméra proche', 'Caméra éloignée', 'Caméra capot', 'Vue conducteur'][C.mode]; }
   var tmpV, tmpL;
   /* Vrai si un point (x, y, hauteur h) touche le décor : relief exact fourni par « monde » (toits, stores, enseignes), sinon hauteur des bâtiments. */
   function touche(x, y, h) {
@@ -123,7 +123,7 @@ var GTC3D = (function () {
     return by;
   }
   function majCamera(st, dt, demo) {
-    if (G.prise && G.prise(st, dt, demo)) { ctx.vue.capot = false; return; } // la mise en scène (partie « cinema ») tient la caméra
+    if (G.prise && G.prise(st, dt, demo)) { ctx.vue.capot = false; ctx.vue.interieur = null; return; } // la mise en scène (partie « cinema ») tient la caméra
     var portrait = H > W;
     if (demo) {
       var a = st.demoT * 0.045, r = 1120, cx = V.W * T / 2;
@@ -132,6 +132,7 @@ var GTC3D = (function () {
       if (camera.fov !== 55) { camera.fov = portrait ? 72 : 55; camera.updateProjectionMatrix(); }
       C.init = false; ctx.vue.capot = false; return;
     }
+    ctx.vue.interieur = null;
     var neuf = !C.init, pc = st.player.car && st.rt.playerCar, px = pc ? pc.x : st.player.x, py = pc ? pc.y : st.player.y;
     var bateau = pc && V.CARS[pc.type].boat, k = Math.min(1, dt * 14);
     if (!C.init || Math.hypot(px - C.x, py - C.y) > 260) { C.x = px; C.y = py; C.yaw = pc ? pc.a : st.player.a; C.h = 0; C.init = true; C.libre = 0; C.pitch = 0.22; }
@@ -145,15 +146,16 @@ var GTC3D = (function () {
     if (C.libre <= 0) { // la caméra revient toute seule derrière
       if (pc) {
         if (v > 14) { var cap = pc.a + (pc.v < -20 ? Math.PI : 0) + Math.max(-0.35, Math.min(0.35, -(pc.vs || 0) / 260)); C.yaw += angD(cap, C.yaw) * Math.min(1, dt * (2 + v / 90)); }
-        C.pitch += (0.2 - C.pitch) * Math.min(1, dt * 1.6);
+        C.pitch += (0.17 - C.pitch) * Math.min(1, dt * 1.6);
       } else if (st.player.moving > 0.1 && !C.viseOn) {
         var d = angD(st.player.a, C.yaw); C.yaw += Math.sin(d) * Math.min(1, dt * 1.5);
         C.pitch += (0.2 - C.pitch) * Math.min(1, dt * 0.8);
       }
     }
     C.yaw = angD(C.yaw, 0);
-    var L = pc ? V.CARS[pc.type].len : 0, capot = pc && C.mode === 2 && !V.CARS[pc.type].vol;
-    var loin = C.mode === 1 ? 1.45 : pc && C.mode === 2 ? 0.8 : 1, dist = (pc ? 66 + L * 1.05 + v * 0.085 : 72 - C.vise * 30) * loin, piv = pc ? 15 + L * 0.13 : 19;
+    var L = pc ? V.CARS[pc.type].len : 0, capot = pc && C.mode >= 2 && !V.CARS[pc.type].vol;
+    var fiche = pc && C.mode === 3 && ctx.p.interieur && ctx.p.vehicules && ctx.p.vehicules.fiche(pc);
+    var loin = C.mode === 1 ? 1.45 : pc && C.mode >= 2 ? 0.8 : 1, dist = (pc ? 46 + L * 0.95 + v * 0.07 : 72 - C.vise * 30) * loin, piv = pc ? 13 + L * 0.12 : 19;
     dist += C.vole * (pc ? 34 : 26); piv += C.vole * (pc ? 5 : 16); if (portrait) dist *= 1.12;
     var fov = (portrait ? 74 : 60) + (pc ? Math.min(14, v * 0.032) + (pc.boost > 0 && !C.vole ? 7 : 0) : -C.vise * 12);
     C.fov += (fov - C.fov) * Math.min(1, dt * 5);
@@ -162,6 +164,13 @@ var GTC3D = (function () {
     G.secousse = Math.max(0, sec - dt * 18); if (st.settings && st.settings.shake === false) sec = 0;
     var jx = (Math.random() - 0.5) * sec * 0.35, jy = (Math.random() - 0.5) * sec * 0.35;
     ctx.vue.capot = !!capot;
+    if (fiche) { // les yeux du conducteur, portés par la voiture ; la souris ou le doigt tournent la tête
+      var o = ctx.p.interieur.oeil(fiche), ci = Math.cos(pc.a), si = Math.sin(pc.a), regard = C.libre > 0 ? angD(C.yaw, pc.a) : 0, leve = C.libre > 0 ? C.pitch - 0.2 : 0, dir = pc.a + regard;
+      ctx.vue.interieur = { car: pc, fiche: fiche, regard: regard, hauteur: leve, col: null };
+      camera.position.set(pc.x + ci * o[0] - si * o[2] + jx, C.h + o[1] + jy, pc.y + si * o[0] + ci * o[2]);
+      var ff = portrait ? 84 : 68; if (camera.fov !== ff) { camera.fov = C.fov = ff; camera.updateProjectionMatrix(); }
+      var pi = (portrait ? -0.3 : -0.17) - leve; camera.lookAt(camera.position.x + Math.cos(dir) * Math.cos(pi) * 100, camera.position.y + Math.sin(pi) * 100, camera.position.z + Math.sin(dir) * Math.cos(pi) * 100); return;
+    }
     if (capot) {
       var ca = Math.cos(pc.a), sa = Math.sin(pc.a), yy = C.libre > 0 ? C.yaw : pc.a;
       camera.position.set(pc.x + ca * L * 0.12 + jx, C.h + (V.CARS[pc.type].moto ? 17 : 14.5) + jy, pc.y + sa * L * 0.12);
@@ -386,7 +395,7 @@ var GTC3D = (function () {
     if (sj) { v.x = sj.x; v.y = sj.y; } else if (opts.demo) { v.x = V.W * T / 2; v.y = v.x; } else { v.x = C.x; v.y = C.y; }
     camera.updateMatrixWorld();
     for (var i = 0; i < insts.length; i++) if (insts[i].maj) { try { insts[i].maj(v); } catch (e) { if (!insts[i]._err) { insts[i]._err = 1; console.error('GTC3D maj : ' + (e.stack || e)); } } }
-    renderer.render(scene, camera); st.clock = heure;
+    renderer.render(scene, camera); if (ctx.p.interieur) ctx.p.interieur.dessiner(renderer, v); st.clock = heure;
     surveiller();
   }
   /* Projette un point du monde (x, y ville, h hauteur) à l'écran. z > 1 : derrière la caméra. */

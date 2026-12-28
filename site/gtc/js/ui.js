@@ -245,6 +245,7 @@ var BetonUI = (function () {
   holdBtn($('t-enter'), function () { interact(); });
   holdBtn($('t-weapon'), function () { cycleWeapon(); });
   var nitroBtn = false;
+  $('btn-cam').onclick = function () { if (en3D()) toast(G3.changerCamera(), 'info', 1200); this.blur(); };
   holdBtn($('t-nitro'), function () { nitroBtn = true; }, function () { nitroBtn = false; });
   $('radio').addEventListener('click', function () { radioNext(); });
   function radioNext() {
@@ -565,6 +566,7 @@ var BetonUI = (function () {
       if (hasN) $('n2o').firstChild.style.width = Math.round((pc.n2o == null ? 1 : pc.n2o) * 100) + '%';
       sp.classList.toggle('boost', pc.boost > 0);
     } else $('t-nitro').hidden = true;
+    $('btn-cam').hidden = !(pc && en3D());
     if (!$('td').hidden) drawTDView();
     if (!fOpen) R.drawMini($('mini'), st, st.t);
   }
