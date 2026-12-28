@@ -15,19 +15,18 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
    * heure, zénith, milieu, horizon, horizon côté soleil, nuage éclairé, nuage à l'ombre, mer profonde, mer claire,
    * lumière directe, ciel d'ambiance, sol d'ambiance, puis : force directe, force ambiance, exposition, halo du soleil */
   var CLES = [
-    [0, '0B1233', '182552', '33437A', '35457C', '46548A', '1A2349', '071127', '12395A', '9DB8FF', '8C9CDC', '5C4E70', 0.62, 1.12, 1.12, 0],
-    [4.7, '0C1436', '1B2857', '3A4880', '444A80', '4A5688', '1C254C', '081229', '133B5C', '9DB8FF', '8E9EDC', '5C4E70', 0.5, 1.12, 1.12, 0],
-    [5.7, '24336F', '5E5F9F', 'A587B0', 'F59A84', 'E9A09C', '4C4A80', '14264A', '2A6078', 'FFB48C', 'A8A8DC', '6A586E', 0.16, 1.2, 1.04, 0.5],
-    [6.6, '3667AE', '86A6D6', 'DDBDBE', 'FFC588', 'FFDDC0', '8F8FB4', '1C466C', '3C8C98', 'FFC48E', 'BCC6E8', '80706E', 1.2, 1.16, 0.88, 0.9],
-    [8.5, '2C73C4', '70AEE6', 'BCDAEB', 'EFE6CE', 'FFF8EC', '9DB2CC', '125078', '35A0AA', 'FFE3BC', 'C6D6F0', '8E8274', 1.6, 1.12, 0.71, 0.7],
-    [13, '1C66BF', '579FE0', 'B2D8EE', 'CFE5EE', 'FFFFFF', 'A4B8D0', '0C4D7C', '2FAAB2', 'FFF2DC', 'CADAF2', '968A7C', 1.75, 1.1, 0.64, 0.55],
-    [16.3, '2868B8', '6DA6DC', 'C4D6E2', 'F3DDB2', 'FFF4DE', '9CA9C4', '124E78', '37A2A8', 'FFE0B0', 'C6D2EC', '928272', 1.7, 1.1, 0.69, 0.75],
-    [17.8, '3460AC', '8A9CCE', 'E2BDB6', 'FFC477', 'FFDDB0', '8E88B2', '1E4A76', '4590A0', 'FFC07C', 'C2C0E2', '8A7270', 1.65, 1.16, 0.8, 1],
-    [18.8, '2C4494', '9C6CAC', 'EE98A0', 'FF9A42', 'FFB07A', '735A98', '2A3C70', '58748E', 'FF9A55', 'C2ACDC', '84606E', 1.6, 1.24, 0.92, 1.15],
-    [19.5, '232E78', '7E4C98', 'D0709A', 'FF6B42', 'FF8A72', '4F3F7E', '232B5E', '4B5680', 'FF7E4C', 'AE98D6', '745470', 0.7, 1.26, 1, 1.1],
-    [20.2, '161E54', '463A80', '80558F', 'CC5A78', '9A5E92', '2C2B60', '121A42', '2A3E68', 'C08CC0', '9A94D8', '664E74', 0.05, 1.22, 1.08, 0.4],
-    [21.1, '0C1438', '1D2A5A', '3D4880', '4A4A82', '505A8E', '1D264E', '081229', '143A5C', '9DB8FF', '8E9CDE', '5C4E70', 0.5, 1.14, 1.12, 0],
-    [24, '0B1233', '182552', '33437A', '35457C', '46548A', '1A2349', '071127', '12395A', '9DB8FF', '8C9CDC', '5C4E70', 0.62, 1.12, 1.12, 0]
+    [0, '070B16', '0E1524', '212B3B', '2A3242', '2E3646', '151B28', '050B12', '112430', 'A9BEE0', '8394B4', '4A4440', 0.55, 0.9, 0.95, 0],
+    [4.7, '070B16', '0E1524', '212B3B', '2A3242', '2E3646', '151B28', '050B12', '112430', 'A9BEE0', '8394B4', '4A4440', 0.48, 0.9, 0.95, 0],
+    [5.7, '2A3F66', '63779A', 'B9A8A4', 'E8A77C', 'E8C0A8', '5A5C70', '12283A', '2E5660', 'FFC09A', 'A6B0C8', '665A52', 0.5, 0.9, 0.9, 0.5],
+    [6.8, '3A639A', '7FA0C2', 'CFCBC4', 'F0C896', 'FFE6CC', '8C93A6', '1A4258', '4C8C8C', 'FFD2A0', 'B4C4DC', '7C6E60', 1.9, 0.75, 0.78, 0.85],
+    [8.5, '33659E', '6E9AC4', 'C0D2DE', 'DEDCD2', 'FCF8F0', '8F9DB2', '16506A', '5CAAA0', 'FFEBD0', 'BCCDE4', '8C7C6A', 2.4, 0.76, 0.76, 0.6],
+    [13, '2B5B96', '5D8CBC', 'B4CADA', 'C9D6DC', 'FDFCF9', '8E9FB5', '12506C', '64B6A6', 'FFF4E4', 'BDD0EA', '96846C', 2.6, 0.7, 0.72, 0.45],
+    [16.5, '2E5D95', '638EBA', 'BACBD6', 'E0D6C4', 'FFF7EA', '8C99AE', '124C66', '60AC9C', 'FFE8C6', 'B8CAE4', '948066', 2.65, 0.74, 0.74, 0.6],
+    [18.5, '325A90', '6E8FB6', 'C4C6C4', 'EFCC9A', 'FFECD2', '838A9E', '15465E', '5A9C90', 'FFD6A2', 'B8C6E0', '96806A', 2.8, 1.0, 0.9, 0.85],
+    [19.6, '2C4878', '677A9E', 'CDB4A0', 'F5A661', 'F7C096', '66687E', '14344A', '46747A', 'FFB474', 'A8B4D0', '7C6854', 2.1, 0.95, 0.92, 1.05],
+    [20.4, '1B2C4E', '3D5176', '8E8488', 'D2805A', 'A87C78', '363B52', '0D2234', '284854', 'E89A78', '8C9ABC', '584C48', 0.45, 0.9, 0.95, 0.5],
+    [21.2, '070B16', '0E1524', '212B3B', '2A3242', '2E3646', '151B28', '050B12', '112430', 'A9BEE0', '8394B4', '4A4440', 0.5, 0.9, 0.95, 0],
+    [24, '070B16', '0E1524', '212B3B', '2A3242', '2E3646', '151B28', '050B12', '112430', 'A9BEE0', '8394B4', '4A4440', 0.55, 0.9, 0.95, 0]
   ];
   /* Une région peut avoir son ciel : fiche.ambiance.ciel = lignes au même format, qui remplacent toute la table. */
   var NOMS = ['zen', 'mid', 'hor', 'glow', 'nl', 'ns', 'deep', 'clair', 'dir', 'hs', 'hg'];
@@ -185,13 +184,23 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     '      vec3 lc=mix(vec3(.62,.67,.8),vec3(1.,.985,.93),smoothstep(.25,.7,cr))*(.14+.86*ph); c=mix(c,lc,smoothstep(1.,.95,r)*uLuneK*(1.-.92*uGris)); }',
     '    vec2 p=d.xz/(d.y+.13); vec2 v=uVent;',                      // nuages : deux couches
     '    float ci=texture2D(uBruit,p*vec2(.03,.085)+v*.5).b*.6+texture2D(uBruit,p*vec2(.07,.21)+v*.7).g*.4;',
-    '    float ca=smoothstep(.56,.95,ci)*.42*(1.-.7*uGris)*smoothstep(.03,.2,d.y); c=mix(c,mix(uNl,c,.25)+uSolC*pow(sd,10.)*.16*uHalo,ca);',
-    '    vec2 v2=v*1.7; float a=texture2D(uBruit,p*.052+v).r, b2=texture2D(uBruit,p*.15+v2).g, b3=texture2D(uBruit,p*.43+v2*1.6).g;',
-    '    float n=a*.66+b2*.24+b3*.12; vec2 so=uSolH*(.32+.3*(1.-uSol.y)); float a2=texture2D(uBruit,(p-so)*.052+v).r*.66+texture2D(uBruit,(p-so*.6)*.15+v2).g*.24+.06;',
-    '    float seuil=1.-uCouv*1.02; float de=smoothstep(seuil-.04,seuil+.24,n);',
-    '    float ec=clamp(.62-(a2-n)*1.9-(de*.32-.12)+(b3-.5)*.22,0.,1.); ec=mix(ec,.25+.6*b2+(b3-.5)*.3,uGris*.75);',
-    '    vec3 nu=mix(uNs,uNl,ec); nu+=uSolC*uHalo*pow(sd,9.)*(1.-de*.75)*.38*clar; nu+=uFlash*vec3(.45,.47,.6)*(.3+ec)*(.3+.7*pow(max(dot(d,uEclairD),0.),4.));',
-    '    nu=mix(nu,c,.42*(1.-smoothstep(.03,.3,d.y))); c=mix(c,nu,de*smoothstep(.0,.13,d.y)*(1.-.75*uBrume)*.97);',
+    '    float ca=smoothstep(.56,.95,ci)*.4*(1.-.7*uGris)*smoothstep(.03,.2,d.y); c=mix(c,mix(uNl,c,.25)+uSolC*pow(sd,10.)*.16*uHalo,ca);',
+    // cumulus : masses à bords découpés, cœur ombré, face au soleil éclairée
+    '    vec2 v2=v*1.7; float a=texture2D(uBruit,p*.055+v).r, b2=texture2D(uBruit,p*.16+v2).g, b3=texture2D(uBruit,p*.47+v2*1.6).g, b4=texture2D(uBruit,p*1.21+v2*2.3).a;',
+    '    float n=a*.62+b2*.26+b3*.12+(b4-.5)*.05; vec2 so=uSolH*(.3+.3*(1.-uSol.y)); float a2=texture2D(uBruit,(p-so)*.055+v).r*.62+texture2D(uBruit,(p-so*.55)*.16+v2).g*.26+.06;',
+    '    float seuil=1.04-uCouv*1.02; float de=smoothstep(seuil-.015,seuil+.14,n); float coeur=smoothstep(seuil+.05,seuil+.32,n);',
+    '    float ec=clamp(.86-(a2-n)*2.3-coeur*.62+(b3-.5)*.5+(b4-.5)*.16,0.,1.); ec=mix(ec,.25+.6*b2+(b3-.5)*.3,uGris*.75);',
+    '    vec3 nu=mix(uNs,uNl,ec); nu+=uSolC*uHalo*pow(sd,9.)*(1.-coeur*.8)*.34*clar; nu+=uFlash*vec3(.45,.47,.6)*(.3+ec)*(.3+.7*pow(max(dot(d,uEclairD),0.),4.));',
+    '    nu=mix(nu,c,.5*(1.-smoothstep(.03,.34,d.y))); c=mix(c,nu,de*smoothstep(.02,.16,d.y)*(1.-.75*uBrume)*.97);',
+    // tours de cumulus posées sur l'horizon : base plate, sommet en chou-fleur (biais -16 : pas de couture là où l'angle reboucle)
+    '    if(d.y<.34&&uGris<.95){ float az=atan(d.x,d.z)*.15915494; vec2 q=vec2(az*3.+v.x*.6,d.y*2.1);',
+    '      float m=texture2D(uBruit,vec2(az*2.+v.x*.35,.37),-16.).r; float pr=smoothstep(.62-uCouv*.55,1.-uCouv*.35,m);',
+    '      if(pr>0.){ float o1=texture2D(uBruit,q,-16.).g, o2=texture2D(uBruit,q*3.+.3,-16.).g, o3=texture2D(uBruit,q*vec2(8.,8.)+.7,-16.).a;',
+    '        float bouf=o1*.62+o2*.29+o3*.09; float h=(d.y-.028)/(.035+.2*pr*pr); float f=pr*1.15-h+(bouf-.5)*1.5;',
+    '        float t=smoothstep(.22,.4,f)*smoothstep(.022,.036,d.y+(o2-.5)*.008);',
+    '        if(t>0.){ vec2 ds=vec2(sign(uSol.x*d.z-uSol.z*d.x)*.02,.045); float s1=texture2D(uBruit,q+ds,-16.).g*.62+texture2D(uBruit,(q+ds)*3.+.3,-16.).g*.29+o3*.09;',
+    '          float lu=clamp(.3+h*.55+(bouf-s1)*2.6+(1.-smoothstep(.3,.9,f))*.18,0.,1.); vec3 cu=mix(uNs,uNl,lu)+uSolC*uHalo*pow(sd,6.)*(1.-smoothstep(.3,.8,f))*.3;',
+    '          cu=mix(cu,c,.46-.3*smoothstep(.03,.2,d.y)); c=mix(c,cu,t*(1.-uGris)*(1.-.8*uBrume)); } } }',
     '  }',
     '  c+=(grain(gl_FragCoord.xy)-.5)/170.; gl_FragColor=vec4(c,1.);',
     '}'].join('\n');
@@ -217,10 +226,11 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     '  vec3 t1=texture2D(uVagues,p*.0019+uT*vec2(.007,.005)).xyz, t2=texture2D(uVagues,p.yx*.0071+uT*vec2(-.016,.019)).xyz, t3=texture2D(uVagues,p*.027+uT*vec2(.05,-.031)).xyz, t4=texture2D(uVagues,p.yx*.079+uT*vec2(-.11,.09)).xyz;',
     '  float pr=1.-smoothstep(120.,1500.,D); vec2 s=(t1.xy-.5)*.42+(t2.yx-.5)*.62+(t3.xy-.5)*(.2+.5*pr)+(t4.yx-.5)*.42*pr*pr;',
     '  s*=large*(1.+.7*uPluie)*(1.-.45*smoothstep(500.,5000.,D)); vec3 n=normalize(vec3(-s.x,1.,-s.y));',
-    '  float nv=clamp(dot(n,-v),0.,1.); float F=.025+.975*pow(1.-nv,5.); F=min(F,.6-.1*smoothstep(.1,.5,uSol.y));',
+    '  float nv=clamp(dot(n,-v),0.,1.); float F=.025+.975*pow(1.-nv,5.); F=min(F,.6-.16*smoothstep(.1,.5,uSol.y));',
     '  vec3 r=reflect(v,n); r.y=abs(r.y)+.03+.2*(1.-nv)*(1.-.75*uHalo*smoothstep(.35,.05,uSol.y)); r=normalize(r); vec3 re=cielBase(r);',
     '  vec2 q=r.xz/(r.y+.3); float nn=texture2D(uBruit,q*.052+uVent).r*.72+texture2D(uBruit,q*.15+uVent*1.7).g*.28; re=mix(re,mix(uNs,uNl,.65),smoothstep(.95-uCouv,1.35-uCouv,nn)*(.6-.3*uGris)*smoothstep(0.,.25,r.y));',
-    '  float bord=1.-co.r; vec3 eau=mix(uDeep,uClair,clamp(bord*bord*bord*.8+.04+(t1.z-.5)*.22+(t2.z-.5)*.2*pr+vH*.05,0.,1.)); eau+=uClair*max(0.,t2.z*.7+t3.z-.98)*.45*pr;',
+    '  float bord=1.-co.r; vec3 eau=mix(uDeep,uClair,clamp(bord*bord*.86+.05+(t1.z-.5)*.22+(t2.z-.5)*.2*pr+vH*.05,0.,1.)); eau+=uClair*max(0.,t2.z*.7+t3.z-.98)*.45*pr;',
+    '  eau=mix(eau,uClair*vec3(1.08,1.05,.9)+vec3(.09,.075,.035)*(1.-uNuit),smoothstep(.2,.02,co.r)*.55);',
     '  vec3 c=mix(eau,re,F);',
     // chemin de lumière du soleil ou de la lune, avec paillettes
     '  vec3 L=uLum; vec3 h=normalize(L-v); float nh=clamp(dot(normalize(vec3(-s.x*1.25,1.,-s.y*1.25)),h),0.,1.); float force=max(uHalo*(1.-uGris),uLuneK*.55*(1.-uGris));',
@@ -229,9 +239,9 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     '  vec3 lc=mix(uSolC,vec3(.72,.82,1.),step(uHalo,.02)); c+=lc*min(gl+voie,1.1)*force*(1.-c*.45);',
     // écume et clapot le long des quais
     '  float ec=co.g; float bn=texture2D(uBruit,p*.012+uT*.01).g; float l1=smoothstep(.16,.0,abs(ec-.18-.1*sin(uT*.7+bn*5.)))*smoothstep(.42,.75,bn)+smoothstep(.12,0.,ec)*(.35+.5*bn);',
-    '  float mou=smoothstep(.83,.93,t2.z*.55+t3.z*.45)*(.12+.6*uPluie)*pr*large; vec3 ecu=mix(uNl,vec3(1.),.25)*(1.-.55*uNuit); c=mix(c,ecu,clamp(l1*.5+mou,0.,.75));',
+    '  float mou=smoothstep(.83,.93,t2.z*.55+t3.z*.45)*(.12+.6*uPluie)*pr*large; float ro=fract(co.r*5.4+uT*.16+bn*.7); mou=max(mou,smoothstep(.72,.93,ro)*(1.-smoothstep(.93,1.,ro))*smoothstep(.34,.06,co.r)*smoothstep(.25,.65,bn+(t3.z-.5)*.8)*(1.-smoothstep(900.,2600.,D))*.9); vec3 ecu=mix(uNl,vec3(1.),.35)*(1.-.55*uNuit); c=mix(c,ecu,clamp(l1*.5+mou,0.,.75));',
     // lumières de la ville qui dansent sur l'eau la nuit
-    '  if(uNuit>.02){ float br=exp(-co.r*4.2)*step(co.r,.995); float ba=texture2D(uBruit,p*.0045+s*.02).r; vec3 ne=mix(vec3(1.,.62,.3),mix(vec3(1.,.25,.6),vec3(.2,.8,.95),smoothstep(.55,.7,ba)),smoothstep(.35,.55,ba));',
+    '  if(uNuit>.02){ float br=exp(-co.r*4.2)*step(co.r,.995); float ba=texture2D(uBruit,p*.0045+s*.02).r; vec3 ne=mix(vec3(1.,.66,.34),mix(vec3(1.,.82,.58),vec3(.66,.8,.95),smoothstep(.55,.7,ba)),smoothstep(.35,.55,ba));',
     '    c+=ne*br*uNuit*(.1+.5*smoothstep(.52,.8,t2.z*.5+t3.z*.5))*(.35+.65*F); }',
     '  if(uPluie>.02&&D<420.){ vec2 g=p*.09; vec2 ce=floor(g); float a=grain(ce); float ph=fract(uT*1.6+a*7.); float ro=length(fract(g)-.5-.25*(vec2(a,fract(a*17.))-.5)); c+=uNl*.3*uPluie*smoothstep(.06,0.,abs(ro-ph*.42))*(1.-ph)*(1.-D/420.); }',
     '  vec3 hd=normalize(vec3(v.x,0.,v.z)); float x=D*uDens; float f=1.-exp(-x*x); f=max(f,smoothstep(6200.,8700.,D)); c=mix(c,cielBase(hd),f);',
@@ -371,7 +381,7 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
   }
   var ax = new THREE.Vector3(), ay = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), avant = new THREE.Vector3(), centre = new THREE.Vector3();
   function placerOmbres(vue) {
-    var d = vue.demo ? 1350 : (vue.st && vue.st.player.car ? 540 : 350) * (Q.niveau > 1 ? 1.35 : 1), c = dir.shadow.camera;
+    var d = vue.demo ? 1350 : (vue.st && vue.st.player.car ? 500 : 310) * (Q.niveau > 1 ? 1.35 : 1), c = dir.shadow.camera;
     if (vue.alt > 60 && !vue.demo) d = Math.min(1300, d + Math.ceil((vue.alt - 60) / 100) * 110); // en vol, la zone d'ombres s'élargit par paliers
     if (d !== demi) { demi = d; c.left = c.bottom = -d; c.right = c.top = d; c.far = RECUL + d * 1.7 + 300; c.updateProjectionMatrix(); dir.shadow.normalBias = d / dir.shadow.mapSize.x * 1.5; }
     if (exact.angleTo(lumDir) > 0.004) lumDir.copy(exact);              // par petits pas, sinon les ombres scintillent sans arrêt
@@ -465,9 +475,9 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     'varying vec3 vD; void main(){ vec3 d=normalize(vD); vec3 c=cielBase(vec3(d.x,abs(d.y)*.9+.02,d.z)); vec2 p=d.xz/(abs(d.y)+.3);',
     '  float n=texture2D(uBruit,p*.06+uVent).r*.7+texture2D(uBruit,p*.17).g*.3; c=mix(c,mix(uNs,uNl,.6),smoothstep(1.-uCouv,1.25-uCouv,n)*.8*step(0.,d.y));',
     '  vec3 l=pow(max(c,0.),vec3(2.2)); l+=uDirC*(pow(max(dot(d,uLum),0.),60.)*1.6+pow(max(dot(d,uLum),0.),500.)*7.)*(1.-uGris);',
-    '  float sol=smoothstep(.03,-.05,d.y); vec3 g=vec3(.075,.07,.075)*(uAmb+uDirC*max(uLum.y,0.)); l=mix(l,g,sol);',
+    '  float sol=smoothstep(.03,-.05,d.y); vec3 g=vec3(.088,.076,.062)*(uAmb+uDirC*max(uLum.y,0.)); l=mix(l,g,sol);',
     '  float a=atan(d.z,d.x); float im=step(d.y,.06+.2*texture2D(uBruit,vec2(a*.35,.2)).a); l=mix(l,l*.45+g*.5,im*(1.-sol)*.75);',   // silhouettes de rue
-    '  vec2 ce=floor(vec2(a*9.,d.y*22.)); float r=grain(ce); vec3 ne=r>.86?vec3(1.,.25,.55):r>.72?vec3(.2,.75,1.):vec3(1.,.66,.34); l+=ne*uNuit*im*(1.-sol)*step(.5,r)*.95;',
+    '  vec2 ce=floor(vec2(a*9.,d.y*22.)); float r=grain(ce); vec3 ne=r>.9?vec3(1.,.4,.5):r>.78?vec3(.55,.78,1.):vec3(1.,.68,.38); l+=ne*uNuit*im*(1.-sol)*step(.5,r)*.95;',
     '  gl_FragColor=vec4(l*.9,1.);\n#include <encodings_fragment>\n}'].join('\n'), { side: THREE.BackSide, depthWrite: false, depthTest: false })));
   scEnv.children[0].frustumCulled = false;
   (function () { // recopie dans une texture fixe : les matériaux qui gardent ctx.env restent toujours valables
@@ -510,15 +520,15 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     if (h < 0) h += 24;
     // météo adoucie ; la première image prend tout de suite les bonnes valeurs
     k = M.init ? 1 - Math.exp(-dt / 4) : 1; M.c += (me.cloud - M.c) * k; M.f += (me.fog - M.f) * k; M.r += (me.rain - M.r) * k; M.o += ((vue.orage ? 1 : 0) - M.o) * k;
-    var nuitV = vue.lum ? vue.lum.dark / 0.55 : 0; nuitV = Math.max(nuitV, 0.3 * M.o, 0.14 * M.r);
+    var nuitV = vue.lum ? lisse(0.28, 1, vue.lum.dark / 0.55) : 0; // fenêtres et lampadaires ne s'allument qu'au crépuscule nuitV = Math.max(nuitV, 0.3 * M.o, 0.14 * M.r);
     ctx.nuit = M.init ? ctx.nuit + (nuitV - ctx.nuit) * (1 - Math.exp(-dt / 0.8)) : nuitV;
     var hu = me.rain > 0 ? 1 : 0; ctx.humide = M.init ? ctx.humide + (hu - ctx.humide) * (1 - Math.exp(-dt / (hu ? 7 : 40))) : hu; M.init = true;
     var gris = lisse(0.55, 1, M.c) * (0.86 + 0.14 * M.r); gris = Math.max(gris, M.f * 0.8);
 
-    // astres : lever vers 5 h 40, coucher vers 19 h 35 ; la lune prend le relais
-    var kS = (h - 5.65) / 13.95; if (kS < -0.5) kS += 24 / 13.95; orbite(U.uSol.value, borne(kS, -0.2, 1.2), 58);
-    var kL = ((h < 12 ? h + 24 : h) - 19.2) / 10.4; orbite(U.uLune.value, borne(kL, -0.1, 1.1), 44);
-    var jour = h > 5.65 && h < 19.9, sol = U.uSol.value; U.uSolH.value.set(sol.x, sol.z).normalize();
+    // astres : lever vers 5 h 40, coucher vers 20 h 30 (à 18 h 30, début de partie, le soleil est encore franc) ; la lune prend le relais
+    var kS = (h - 5.65) / 14.85; if (kS < -0.5) kS += 24 / 14.85; orbite(U.uSol.value, borne(kS, -0.2, 1.2), 62);
+    var kL = ((h < 12 ? h + 24 : h) - 20.1) / 9.5; orbite(U.uLune.value, borne(kL, -0.1, 1.1), 44);
+    var jour = h > 5.65 && h < 20.45, sol = U.uSol.value; U.uSolH.value.set(sol.x, sol.z).normalize();
 
     // couleurs
     palette(h); var assombri = 1 - 0.2 * M.r - 0.14 * M.o;
@@ -528,8 +538,8 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     poserU(U.uZen, P.zen); poserU(U.uMid, P.mid); poserU(U.uHor, P.hor); poserU(U.uGlow, P.glow); poserU(U.uNl, P.nl); poserU(U.uNs, P.ns); poserU(U.uDeep, P.deep); poserU(U.uClair, P.clair);
     var rouge = lisse(0.32, 0.02, sol.y); U.uSolC.value.set(1, 0.93 - 0.36 * rouge, 0.78 - 0.5 * rouge);
     U.uHalo.value = P.n[3] * (1 - 0.88 * gris); U.uGris.value = gris; U.uDisque.value = Math.cos((1.35 + 1.25 * rouge) * PI / 180);
-    U.uNuit.value = ctx.nuit; U.uLuneK.value = lisse(20, 21.2, h < 12 ? h + 24 : h) * (1 - lisse(28.6, 29.4, h < 12 ? h + 24 : h)) * (1 - 0.85 * gris);
-    U.uCouv.value = 0.29 + 0.5 * borne(M.c, 0, 0.7) + lisse(0.6, 1, M.c) * 0.62; U.uBrume.value = 0.12 + 0.14 * M.r + 0.8 * M.f; U.uPluie.value = M.r;
+    U.uNuit.value = ctx.nuit; U.uLuneK.value = lisse(20.5, 21.3, h < 12 ? h + 24 : h) * (1 - lisse(28.6, 29.4, h < 12 ? h + 24 : h)) * (1 - 0.85 * gris);
+    U.uCouv.value = 0.39 + 0.42 * borne(M.c, 0, 0.7) + lisse(0.6, 1, M.c) * 0.62; U.uBrume.value = 0.12 + 0.14 * M.r + 0.8 * M.f; U.uPluie.value = M.r;
     U.uDens.value = 0.000165 + 0.00004 * M.c + 0.0002 * M.r + 0.00004 * M.o + 0.00085 * M.f;
     U.uT.value = (U.uT.value + dt) % 7200; U.uVent.value.x += dt * (0.0011 + 0.0013 * M.r); U.uVent.value.y += dt * 0.0005;
 
@@ -549,6 +559,8 @@ GTC3D.parties.ciel = function* (ctx) { // par étapes : « yield » rend la main
     var l = Math.hypot(avant.x, avant.z) || 1, s = Math.pow(borne((avant.x * U.uSolH.value.x + avant.z * U.uSolH.value.y) / l * 0.5 + 0.5, 0, 1), 2.4), sd = Math.pow(Math.max(0, (avant.x * sol.x + avant.z * sol.z) / l), 7) * 0.13 * U.uHalo.value, sc = U.uSolC.value;
     for (i = 0; i < 3; i++) { cF[i] = P.hor[i] + (P.glow[i] - P.hor[i]) * s; cF[i] += (i === 0 ? sc.x : i === 1 ? sc.y : sc.z) * sd * (1 - cF[i] * 0.55) + fl * 0.2; }
     scene.fog.color.setRGB(borne(cF[0], 0, 1), borne(cF[1], 0, 1), borne(cF[2], 0, 1)); scene.fog.density = U.uDens.value;
+
+    sonde.intensity = 1 - 0.18 * lisse(0.05, 0.3, sol.y) * (1 - gris); // au soleil, moins d'ambiance : ombres franches
 
     comparer(); placerOmbres(vue); majPluie(vue, dt, M.r);
  majHalo(dt); majEnv(vue, dt);

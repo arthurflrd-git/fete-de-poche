@@ -233,7 +233,10 @@ var GTC3D = (function () {
     ['lambert', 'standard', 'physical', 'phong', 'toon', 'basic', 'sprite'].forEach(function (n) { THREE.ShaderLib[n].uniforms.gtcGrade = { value: gr }; });
     r('tonemapping_pars_fragment', 'uniform float toneMappingExposure;', 'uniform float toneMappingExposure; uniform vec4 gtcGrade;');
     r('tonemapping_pars_fragment', /return saturate\( color \);(\s*\}\s*vec3 CustomToneMapping)/, [
+      /* Partout : noirs et blancs francs (courbe douce en gamma), couleurs criardes retenues, roses et violets surtout. */
       'color = saturate( color ); float lu = dot( color, vec3( 0.27, 0.62, 0.11 ) ), sa = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );',
+      'color = mix( color, vec3( lu ), clamp( 0.14 * sa + 0.7 * max( 0.0, min( color.r, color.b ) - color.g ), 0.0, 0.4 ) );',
+      'vec3 co = sqrt( color ); co = mix( co, co * co * ( 3.0 - 2.0 * co ), 0.16 ); color = co * co; lu = dot( color, vec3( 0.27, 0.62, 0.11 ) ); sa = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );',
       'vec3 gc = mix( color, vec3( lu ), 0.16 + 0.34 * sa + 0.24 * smoothstep( 0.22, 0.02, lu ) ); gc *= mix( vec3( 1.02, 1.0, 0.95 ), vec3( 1.05, 1.0, 0.91 ), smoothstep( 0.02, 0.5, lu ) ); gc *= 1.02 + 0.12 * smoothstep( 0.0, 0.3, lu );',
       'return saturate( mix( color, gc, gtcGrade.x ) );$1'].join('\n'));
     if (ctx.ombreGL2) ['lambert', 'standard', 'physical', 'phong', 'toon'].forEach(function (n) { THREE.ShaderLib[n].uniforms.gtcOmbre = { value: prof }; });

@@ -997,7 +997,7 @@ GTC3D.parties.monde = function* (ctx) {
         /* Détail coupé par la distance depuis plus de 4 s : sa mémoire est rendue à la carte graphique (three la renvoie s'il redevient visible). */
         if (l < 1.15) o.loin = 0; else if (o.loin >= 0 && (o.loin += v.dt || 0) > 4) { o.m.geometry.dispose(); o.loin = -1; }
       }
-      if (mats.halo) mats.halo.opacity = n * 0.85;
+      if (mats.halo) mats.halo.opacity = n * 0.55; // flaques de lumière sans zones brûlées
       if (ctx.env && !ctx.scene.environment) for (var k in mats) if (mats[k] && mats[k].isMeshStandardMaterial && mats[k].envMap !== ctx.env) { mats[k].envMap = ctx.env; mats[k].needsUpdate = true; }
     }
   };
