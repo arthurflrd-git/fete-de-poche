@@ -79,6 +79,9 @@ GTC3D.parties.atlas = function* (ctx) {
   var clim = function (x, y) { var c = A.climat(x, y); return c === 1 ? 'desert' : c === 2 ? 'neige' : y / A.S > 430 ? 'sud' : 'vert'; };
   var TERRE = { desert: '#b57a4c', neige: '#cdd6de', sud: '#55803c', vert: '#4a7236' }, PLAGE = '#cdb786', ROCHE = { desert: '#a4603a', neige: '#8a929c', sud: '#6f6c62', vert: '#66655c' };
 
+  var NAT = GTC3D.nature(ctx, O, { TERRE: TERRE, clim: clim }); // végétation, plages, massifs, grain du sol (atlas-nature.js)
+  NAT.habillerSol(M.sol);
+
   /* ====================================================================== le pays : sol, côtes, massifs */
   var fixe = new THREE.Group(); racine.add(fixe);
   var W = V.W, sec = 336, terre = plan.terre || plan.tiles, G4 = 4;
@@ -105,18 +108,7 @@ GTC3D.parties.atlas = function* (ctx) {
     ajouter(fixe, lot, M.sol);
     yield;
   }
-  (function massifs() {
-    var lot = new Lot(128), r = alea(404);
-    A.MASSIFS.forEach(function (m) {
-      var cx = m[0] * A.S, cz = m[1] * A.S, R = m[2] * A.S * 0.8, k = clim(cx, cz), neige = k === 'neige' || cz / A.S < 140, mesa = k === 'desert';
-      [[0, 0, 1, 1], [0.42, 0.3, 0.62, 0.6], [-0.4, -0.22, 0.6, 0.72]].forEach(function (b) {
-        var x = cx + b[0] * R, z = cz + b[1] * R, ray = R * b[2], haut = R * b[3] * (mesa ? 0.62 : 1.15), col = C(ROCHE[k], 0.85 + r() * 0.3), d = r() * 6;
-        if (mesa) { lot.cyl(x, z, ray, ray * 0.72, -1, haut * 0.55, 9, col, 0, 0, d); lot.cyl(x, z, ray * 0.66, ray * 0.6, haut * 0.55, haut, 9, C(ROCHE[k], 1.2), 1, 0, d); }
-        else { lot.cyl(x, z, ray * 1.05, ray * 0.42, -1, haut * 0.6, 10, col, 0, 0, d); lot.cyl(x, z, ray * 0.42, ray * 0.02, haut * 0.6, haut, 10, neige ? C('#dfe6ee') : C(ROCHE[k], 1.15), 1, 0, d); lot.cyl(x, z, ray * 1.25, ray * 0.86, -1, haut * 0.13, 10, C(TERRE[k], 0.8), 0, 0, d + 0.3); }
-      });
-    });
-    ajouter(fixe, lot, M.uni);
-  })();
+  yield* NAT.massifs(fixe);
   yield;
 
   /* ====================================================================== autoroutes : chaussées, murets, ponts (toujours là) */
@@ -147,32 +139,7 @@ GTC3D.parties.atlas = function* (ctx) {
     yield;
   }
 
-  /* ====================================================================== végétation : modèles instanciés */
-  function modele(f) { var l = new Lot(64); f(l); var m = maille(l, M.uni, true); return m.geometry; }
-  function palme(l, x, h, z, dx, dz, col) { var lx = -dz * 4.2, lz = dx * 4.2; l.trig([x, h, z], [x + dx * 11 + lx, h + 3, z + dz * 11 + lz], [x + dx * 25, h - 7, z + dz * 25], col); l.trig([x, h, z], [x + dx * 25, h - 7, z + dz * 25], [x + dx * 11 - lx, h + 3, z + dz * 11 - lz], col); }
-  var ESPECES = {
-    palmier: modele(function (l) { var t = C('#8a6a48'), i; l.cyl(0, 0, 3.4, 2.6, 0, 26, 6, t, 0); l.cyl(1.6, 0, 2.6, 2.1, 26, 48, 6, t, 0); l.cyl(3, 0, 2.1, 1.7, 48, 62, 6, t, 0); for (i = 0; i < 8; i++) palme(l, 3, 64, 0, Math.cos(i * PI / 4), Math.sin(i * PI / 4), C(i % 2 ? '#2f7a34' : '#43923a')); l.boule(3, 62, 0, 4, 4, 4, 6, 3, C('#5a4a20')); }),
-    sapin: modele(function (l) { l.cyl(0, 0, 2.6, 2.2, 0, 10, 6, C('#5f4630'), 0); l.cyl(0, 0, 17, 3, 8, 30, 7, C('#1f4c38'), 0); l.cyl(0, 0, 13, 2, 23, 45, 7, C('#24573e'), 0); l.cyl(0, 0, 9, 0.2, 38, 60, 7, C('#2c6446'), 0); }),
-    enneige: modele(function (l) { l.cyl(0, 0, 2.6, 2.2, 0, 10, 6, C('#5f4630'), 0); l.cyl(0, 0, 17, 3, 8, 30, 7, C('#2c5446'), 0); l.cyl(0, 0, 13, 2, 23, 45, 7, C('#7f9a92'), 0); l.cyl(0, 0, 9, 0.2, 38, 60, 7, C('#d5dee6'), 0); }),
-    feuillu: modele(function (l) { l.cyl(0, 0, 3, 2.2, 0, 20, 6, C('#66492f'), 0); l.boule(0, 31, 0, 15, 15, 15, 7, 5, C('#3c7a30')); l.boule(9, 25, 4, 9, 9, 9, 6, 4, C('#4a8a34')); l.boule(-8, 27, -5, 10, 10, 10, 6, 4, C('#336a2c')); }),
-    cerisier: modele(function (l) { l.cyl(0, 0, 3, 2, 0, 18, 6, C('#5a4038'), 0); l.boule(0, 29, 0, 14, 14, 14, 7, 5, C('#c9698e')); l.boule(9, 24, 3, 8, 8, 8, 6, 4, C('#d88aa8')); l.boule(-8, 25, -5, 9, 9, 9, 6, 4, C('#b8567e')); }),
-    cactus: modele(function (l) { var v = C('#4f7a3c'); l.cyl(0, 0, 4, 3.6, 0, 34, 7, v, 1); l.boite(3, 14, -2.5, 12, 19, 2.5, v); l.cyl(10, 0, 2.6, 2.4, 17, 30, 6, v, 1); l.boite(-11, 9, -2.5, -3, 14, 2.5, v); l.cyl(-9, 0, 2.6, 2.4, 12, 23, 6, v, 1); }),
-    buisson: modele(function (l) { l.boule(0, 3, 0, 8, 8, 8, 6, 3, C('#3f6e30')); l.boule(7, 2, 3, 5.5, 5.5, 5.5, 5, 3, C('#4d7f36')); l.boule(-6, 2, -3, 6, 6, 6, 5, 3, C('#35602a')); }),
-    rocher: modele(function (l) { l.cyl(0, 0, 10, 6, 0, 8, 6, C('#8d7a68'), 1); l.cyl(7, 3, 5, 3, 0, 5, 5, C('#7a6a5c'), 1); })
-  };
-  var mat4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), vUp = new THREE.Vector3(0, 1, 0), vP = new THREE.Vector3(), vS = new THREE.Vector3();
-  function Bois() { this.l = {}; }
-  Bois.prototype.planter = function (e, x, z, ech, tour, h) { (this.l[e] || (this.l[e] = [])).push(x, h || 0, z, ech, tour); };
-  Bois.prototype.verser = function (groupe, ombre) {
-    for (var e in this.l) {
-      var a = this.l[e], n = a.length / 5, base = ESPECES[e], g = new THREE.BufferGeometry(), k, bx = new THREE.Box3(), pt = new THREE.Vector3();
-      ['position', 'normal', 'uv', 'color'].forEach(function (nom) { g.setAttribute(nom, base.getAttribute(nom)); }); g.setIndex(base.getIndex());
-      var m = new THREE.InstancedMesh(g, M.uni, n);
-      for (k = 0; k < n; k++) { quat.setFromAxisAngle(vUp, a[k * 5 + 4]); vP.set(a[k * 5], a[k * 5 + 1], a[k * 5 + 2]); vS.setScalar(a[k * 5 + 3]); mat4.compose(vP, quat, vS); m.setMatrixAt(k, mat4); bx.expandByPoint(pt.copy(vP)); }
-      g.boundingSphere = bx.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 90; m.castShadow = !!ombre; groupe.add(m);
-    }
-  };
-  var VERGE = { desert: ['cactus', 'rocher', 'rocher', 'buisson'], neige: ['enneige', 'enneige', 'sapin', 'rocher'], sud: ['palmier', 'palmier', 'buisson', 'feuillu'], vert: ['feuillu', 'sapin', 'buisson', 'feuillu'] };
+  var Bois = NAT.Bois, VERGE = NAT.VERGE;
 
   /* ====================================================================== panneaux : un atlas de toiles */
   var PANNEAUX = [];
@@ -281,7 +248,7 @@ GTC3D.parties.atlas = function* (ctx) {
         bois.planter(k % 3 === 2 ? e[(r() * e.length) | 0] : es, px, pz, 0.8 + r() * 0.9, r() * 6);
       }
     }
-    bois.verser(gr, false); return gr;
+    NAT.littoral(bois, x0, z0, CASE, r, terreA); bois.verser(gr, false); return gr;
   }
   for (var gz = 0; gz < W * T; gz += CASE) for (var gx = 0; gx < W * T; gx += CASE) {
     var utile = false, a1, b1; for (a1 = 0; a1 < 4 && !utile; a1++) for (b1 = 0; b1 < 4; b1++) if (terreA(Math.floor((gx + a1 * CASE / 3.01) / T), Math.floor((gz + b1 * CASE / 3.01) / T))) { utile = true; break; }
@@ -426,8 +393,8 @@ GTC3D.parties.atlas = function* (ctx) {
       else if (d.k === 'boat') { un.boite(x - 26, -7, z - 9, x + 22, 2, z + 9, C('#e8e4dc')); un.boite(x - 10, 2, z - 6, x + 8, 9, z + 6, C('#3a6a8a')); }
       else if (d.k === 'fountain') { un.cyl(x, z, 34, 34, TR, 9, 14, C('#c8c2b4'), 1); un.cyl(x, z, 29, 29, 9, 9.4, 14, C('#4a9ab8'), 1); un.cyl(x, z, 6, 4, 9, 30, 8, C('#d8d2c4'), 1); un.cyl(x, z, 14, 14, 26, 29, 10, C('#d8d2c4'), 1); }
       else if (d.k === 'pool') { O.plan(un, x - 26, z - 17, x + 26, z + 17, TR + 0.5, C('#e8e4da')); O.plan(un, x - 21, z - 12, x + 21, z + 12, TR + 0.9, C('#3ab4d4')); }
-      else if (d.k === 'parasol') { var col = C(NEONS[(r() * 5) | 0], 0.7); un.cyl(x, z, 0.9, 0.9, TR, 22, 5, C('#e8e4da'), 0); un.cyl(x, z, 17, 0.5, 20, 29, 8, col, 0); for (i = 0; i < 2; i++) un.boite(x - 14 + i * 20, TR, z + 6, x - 6 + i * 20, TR + 3, z + 22, C('#f4f0e6')); }
     });
+    for (i = ci * 3; i < Math.min(n, ci * 3 + 3); i++) for (j = cj * 3; j < Math.min(n, cj * 3 + 3); j++) if ((c.v.blocs[j] || '')[i] === 'S') NAT.plage(bois, (c.tx + i * P + 3) * T, (c.ty + j * P + 3) * T, 10 * T, alea(c.k * 331 + j * 17 + i), amb);
     /* lampadaires, feux et bancs */
     var lu = sac.de('lueur');
     plan.lamps.forEach(function (l) {
@@ -483,6 +450,6 @@ GTC3D.parties.atlas = function* (ctx) {
     manque: function (rayon) { var p = foyer(); return items.some(function (it) { return !it.g && distance(it, p) < rayon; }); },
     secteurs: { lancer: lancer },
     bilan: function () { return { morceaux: items.length, poses: items.filter(function (i) { return i.g; }).length }; },
-    liberer: function () { items.forEach(function (it) { if (it.g) retirer(it); }); [texAuto, texRue, texTrottoir, texSol, texPan].forEach(function (x) { x.dispose(); }); Object.keys(ESPECES).forEach(function (k) { ESPECES[k].dispose(); }); }
+    liberer: function () { items.forEach(function (it) { if (it.g) retirer(it); }); [texAuto, texRue, texTrottoir, texSol, texPan].forEach(function (x) { x.dispose(); }); NAT.liberer(); }
   };
 };
