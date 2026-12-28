@@ -116,7 +116,7 @@ GTC3D.parties.interieur = function (ctx) {
 
   var roue, levier, essuies, oeil = [0, 0, 0], fiche = null;
   function vider() { auto.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); while (auto.children.length) auto.remove(auto.children[0]); }
-  function yeux(s) { var h = s.habiter; return [h.B[0] - 4.8, min(h.B[1] - 0.95, h.A[1] + 3.9), -h.wT * 0.48]; }
+  function yeux(s) { var h = s.habiter; return [min(h.B[0] - 4.8, h.A[0] - 10.8), min(h.B[1] - 0.95, h.A[1] + 3.9), -h.wT * 0.48]; }
 
   /* Une main sur la jante, vue du dos ; c = -1 à gauche, 1 à droite. Repère du volant : -X vers le conducteur. */
   function poignee(R, c) {

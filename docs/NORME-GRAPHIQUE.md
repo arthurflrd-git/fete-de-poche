@@ -68,5 +68,7 @@ Style visé : semi-réaliste. On reconnaît la matière avant la couleur.
 - **Végétation** : jamais deux palmiers identiques côte à côte ; tronc courbé, anneaux, palmes de plusieurs âges dont quelques-unes sèches.
 - **Mobilier** : épaisseurs réelles, pieds et fixations visibles, usure là où l'on touche et où l'eau stagne.
 - **Véhicules** : méthode en tête de `3d/vehicules.js`. Référence : la Ministre 8.
+- **Circulation** : peintures de série seulement (table `SOBRE` de `3d/vehicules.js`) ; la peinture choisie au garage reste telle quelle. Vitres teintées, optiques fumées.
+- **Vue conducteur** (`3d/interieur.js`) : planche gainée, compteurs et plan vivants, mains, rétroviseurs qui filment la route (coupés en qualité basse et sur téléphone léger : image peinte).
 - **Gens derrière les vitres** : fonction `silhouette` de `3d/monde.js`, mêmes proportions que les passants.
 - Qualité basse et téléphone : mêmes formes, relief et détails fins coupés.
