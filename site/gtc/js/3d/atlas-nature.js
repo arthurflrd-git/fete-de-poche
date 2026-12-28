@@ -469,7 +469,7 @@ GTC3D.nature = function (ctx, O, opt) {
 
   function liberer() {
     Object.keys(ESPECES).forEach(function (k) { ESPECES[k].dispose(); });
-    fixes.forEach(function (m) { if (m.isInstancedMesh) m.dispose(); m.geometry.dispose(); });
+    fixes.forEach(function (o) { o.traverse(function (m) { if (m.isInstancedMesh) m.dispose(); if (m.geometry) m.geometry.dispose(); }); });
     [texAtlas, texHerbe, texSable, texRoche, matFeuille, matOmbre, matMont].forEach(function (x) { x.dispose(); });
   }
   return { Bois: Bois, VERGE: VERGE, habillerSol: habillerSol, massifs: massifs, plage: plage, littoral: littoral, liberer: liberer };
