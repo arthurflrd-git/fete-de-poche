@@ -156,9 +156,9 @@ var GTC3D = (function () {
     C.yaw = angD(C.yaw, 0);
     var L = pc ? V.CARS[pc.type].len : 0, capot = pc && C.mode >= 2 && !V.CARS[pc.type].vol;
     var fiche = pc && C.mode === 3 && ctx.p.interieur && ctx.p.vehicules && ctx.p.vehicules.fiche(pc);
-    var loin = C.mode === 1 ? 1.45 : pc && C.mode >= 2 ? 0.8 : 1, dist = (pc ? 46 + L * 0.95 + v * 0.07 : 72 - C.vise * 30) * loin, piv = pc ? 13 + L * 0.12 : 19;
+    var loin = C.mode === 1 ? 1.45 : pc && C.mode >= 2 ? 0.8 : 1, dist = (pc ? 52 + L * 1.02 + v * 0.07 : 72 - C.vise * 30) * loin, piv = pc ? 13 + L * 0.12 : 19;
     dist += C.vole * (pc ? 34 : 26); piv += C.vole * (pc ? 5 : 16); if (portrait) dist *= 1.12;
-    var fov = (portrait ? 74 : 60) + (pc ? Math.min(14, v * 0.032) + (pc.boost > 0 && !C.vole ? 7 : 0) : -C.vise * 12);
+    var fov = (pc ? portrait ? 68 : 52 : portrait ? 74 : 60) + (pc ? Math.min(14, v * 0.032) + (pc.boost > 0 && !C.vole ? 7 : 0) : -C.vise * 12);
     C.fov += (fov - C.fov) * Math.min(1, dt * 5);
     if (Math.abs(camera.fov - C.fov) > 0.05) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
     var fx = Math.cos(C.yaw), fy = Math.sin(C.yaw), cp = Math.cos(C.pitch), sp = Math.sin(C.pitch), sec = G.secousse || 0;
@@ -169,8 +169,8 @@ var GTC3D = (function () {
       var o = ctx.p.interieur.oeil(fiche), ci = Math.cos(pc.a), si = Math.sin(pc.a), regard = C.libre > 0 ? angD(C.yaw, pc.a) : 0, leve = C.libre > 0 ? C.pitch - 0.2 : 0, dir = pc.a + regard;
       ctx.vue.interieur = { car: pc, fiche: fiche, regard: regard, hauteur: leve, col: null };
       camera.position.set(pc.x + ci * o[0] - si * o[2] + jx, C.h + o[1] + jy, pc.y + si * o[0] + ci * o[2]);
-      var ff = portrait ? 84 : 68; if (camera.fov !== ff) { camera.fov = C.fov = ff; camera.updateProjectionMatrix(); }
-      var pi = (portrait ? -0.3 : -0.17) - leve; camera.lookAt(camera.position.x + Math.cos(dir) * Math.cos(pi) * 100, camera.position.y + Math.sin(pi) * 100, camera.position.z + Math.sin(dir) * Math.cos(pi) * 100); return;
+      var rg = ctx.p.interieur.reglage(portrait), ff = rg.fov; if (camera.fov !== ff) { camera.fov = C.fov = ff; camera.updateProjectionMatrix(); }
+      var pi = rg.pente - leve; camera.lookAt(camera.position.x + Math.cos(dir) * Math.cos(pi) * 100, camera.position.y + Math.sin(pi) * 100, camera.position.z + Math.sin(dir) * Math.cos(pi) * 100); return;
     }
     if (capot) {
       var ca = Math.cos(pc.a), sa = Math.sin(pc.a), yy = C.libre > 0 ? C.yaw : pc.a;
