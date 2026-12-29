@@ -651,7 +651,7 @@ GTC3D.parties.mobilier = function* (ctx) { // par étapes : « yield » rend la 
   };
 
   yield; placer(); yield;
-  ville.decos.forEach(function (d) { fixes.push(fixe = new Modele()); if (d.k === 'chimney') cheminee(d); else if (d.k === 'crane') { socleGrue(d); grues.push(d); } else if (d.k === 'phare') monterPhare(d); else if (d.k === 'wheel') monterRoue(d); else if (d.k === 'boat') bateaux.push(d); });
+  ville.decos.forEach(function (o) { var d = V.posee(o); fixes.push(fixe = new Modele()); if (d.k === 'chimney') cheminee(d); else if (d.k === 'crane') { socleGrue(d); grues.push(d); } else if (d.k === 'phare') monterPhare(d); else if (d.k === 'wheel') monterRoue(d); else if (d.k === 'boat') bateaux.push(d); });
   /* Regroupés par grands carrés de la ville : un seul appel pour les cheminées voisines, éliminé hors champ. */
   var carres = {}; fixes.forEach(function (F) { if (!F.p.length) return; var k = Math.floor(F.p[0] / 1200) + ',' + Math.floor(F.p[2] / 1200), C = carres[k] || (carres[k] = new Modele()), d = C.p.length / 3, i; for (i = 0; i < F.p.length; i++) { C.p.push(F.p[i]); C.n.push(F.n[i]); C.c.push(F.c[i]); } for (i = 0; i < F.u.length; i++) C.u.push(F.u[i]); for (i = 0; i < F.x.length; i++) C.x.push(F.x[i]); for (i = 0; i < F.i.length; i++) C.i.push(d + F.i[i]); });
   Object.keys(carres).forEach(function (k) { var m = new THREE.Mesh(carres[k].fin(), MFIXE); m.name = 'mobilier-monument'; m.castShadow = m.receiveShadow = ctx.q.ombres; m.userData.ombre = 1; groupes.push(m); scene.add(m); });

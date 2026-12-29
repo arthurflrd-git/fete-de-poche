@@ -131,14 +131,17 @@ var BetonVille = (function () {
       for (i = Math.floor((o.x - ex) / CASE_S); i <= Math.floor((o.x + ex) / CASE_S); i++) for (j = Math.floor((o.y - ex) / CASE_S); j <= Math.floor((o.y + ex) / CASE_S); j++) (S.cases[i + ',' + j] || (S.cases[i + ',' + j] = [])).push(o);
     };
     c.trees.forEach(function (t) { S.ajouter({ x: t.x, y: t.y, r: 4.5 }); });
-    c.lamps.forEach(function (l) { S.ajouter({ x: l.x, y: l.y, r: 2.2 }); });
-    c.decos.forEach(function (d) {
+    if (REG.monde) c.lamps.forEach(function (l) { S.ajouter({ x: l.x, y: l.y, r: 2.2 }); }); // ailleurs, le mobilier de rue se renverse au passage (3d/mobilier.js)
+    c.decos.forEach(function (o) {
+      var d = posee(o);
       var r = { fountain: 34, chimney: 11, crane: 6, statue: 12 }[d.k]; if (r) S.ajouter({ x: d.x, y: d.y, r: r });
       if (d.k === 'wheel') [-30, 30].forEach(function (e) { S.ajouter({ x: d.x + e, y: d.y, r: 7 }); });
     });
     if (REG.solides) REG.solides(c, S.ajouter);
     return S;
   }
+  /* Où un objet du plan est réellement dressé (la fiche peut le décaler sans toucher au plan publié) : lu par le décor et par la collision. */
+  function posee(o) { return region().place ? region().place(o) : o; }
   /* Le premier solide touché par le cercle : {nx, ny, p} (normale de sortie, profondeur) ou null. */
   function touche(o, x, y, r) {
     if (o.forme) return o.forme(x, y, r);
@@ -226,7 +229,7 @@ var BetonVille = (function () {
   function encombrees() {
     var c = city(); if (c.gene) return c.gene;
     var g = c.gene = new Uint8Array(W * H);
-    c.lamps.concat(c.trees).forEach(function (o) { var tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); if (tx >= 0 && ty >= 0 && tx < W && ty < H) g[ty * W + tx] = 1; });
+    (REG.monde ? c.lamps.concat(c.trees) : c.trees).forEach(function (o) { var tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); if (tx >= 0 && ty >= 0 && tx < W && ty < H) g[ty * W + tx] = 1; });
     return g;
   }
   /* Point vers lequel avancer pour descendre le champ (look-ahead de k cases). */
@@ -373,9 +376,9 @@ var BetonVille = (function () {
     if (thr > 0.01) c.v += (c.v < 0 ? frein : acc * Math.max(0, 1 - Math.max(0, c.v) / vmax)) * thr * dt;
     else if (thr < -0.01) {
       if (c.v > 0) c.v = Math.max(route ? 0 : -1e9, c.v - frein * -thr * dt);
-      else { if (route && c.v > -4) c.arret = (c.arret || 0) + dt; if (!route || c.v <= -4 || c.arret > 0.18) c.v -= acc * 0.6 * Math.max(0, 1 + c.v / (vmax * 0.35)) * -thr * dt; } // un temps à l'arrêt avant de reculer
+      else { if (route && c.v > -4) c.aRec = (c.aRec || 0) + dt; if (!route || c.v <= -4 || c.aRec > 0.18) c.v -= acc * 0.6 * Math.max(0, 1 + c.v / (vmax * 0.35)) * -thr * dt; } // un temps à l'arrêt avant de reculer
     } else c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (route ? 70 : 100) * dt);
-    if (thr >= -0.01 || c.v > 1) c.arret = 0;
+    if (thr >= -0.01 || c.v > 1) c.aRec = 0;
     if (hb) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (route ? 190 : 240) * dt);
     var turn, lat;
     if (route) {
@@ -1006,7 +1009,7 @@ var BetonVille = (function () {
     makePed: makePed, makeCar: makeCar, drive: drive, carWalls: carWalls, carRadius: carRadius, angDiff: angDiff, scare: scare,
     initState: initState, beforeSave: beforeSave, afterLoad: afterLoad, propDef: propDef, playerPos: playerPos,
     nearPlace: nearPlace, nearCar: nearCar, enterCar: enterCar, exitCar: exitCar, enterProperty: enterProperty, leaveProperty: leaveProperty,
-    teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
+    teleport: teleport, posee: posee, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
     carMods: carMods, poserIle: poserIle, tuileIle: tuileIle, relief: relief, vol: vol, solidVol: solidVol, horsMer: horsMer,
     setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, aTerre: aTerre, lacherVehicule: lacherVehicule, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, genre: genre, bande: bande, caseVers: caseVers, chooseNext: chooseNext, creerPassant: creerPassant, creerTrafic: creerTrafic
   };
