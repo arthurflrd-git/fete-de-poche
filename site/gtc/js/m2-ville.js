@@ -211,8 +211,10 @@ var BetonVille = (function () {
     var s = ty * W + tx, h = 0, t = 0, x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1;
     if (grand) { x0 = Math.max(0, tx - FENETRE); x1 = Math.min(W - 1, tx + FENETRE - 1); y0 = Math.max(0, ty - FENETRE); y1 = Math.min(H - 1, ty + FENETRE - 1); }
     d[s] = 0; q[t++] = s;
+    var gene = gps ? encombrees() : null; // itinéraires : une case avec un poteau ou un tronc se touche mais ne se traverse pas
     while (h < t) {
       var cur = q[h++], cx = cur % W, cy = (cur / W) | 0, nd = d[cur] + 1;
+      if (gene && gene[cur] && cur !== s) continue;
       if (cx > x0 && d[cur - 1] < 0 && passable(c.tiles[cur - 1])) { d[cur - 1] = nd; q[t++] = cur - 1; }
       if (cx < x1 && d[cur + 1] < 0 && passable(c.tiles[cur + 1])) { d[cur + 1] = nd; q[t++] = cur + 1; }
       if (cy > y0 && d[cur - W] < 0 && passable(c.tiles[cur - W])) { d[cur - W] = nd; q[t++] = cur - W; }
@@ -220,6 +222,12 @@ var BetonVille = (function () {
     }
     B.t = t;
     return d;
+  }
+  function encombrees() {
+    var c = city(); if (c.gene) return c.gene;
+    var g = c.gene = new Uint8Array(W * H);
+    c.lamps.concat(c.trees).forEach(function (o) { var tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); if (tx >= 0 && ty >= 0 && tx < W && ty < H) g[ty * W + tx] = 1; });
+    return g;
   }
   /* Point vers lequel avancer pour descendre le champ (look-ahead de k cases). */
   function flowStep(ff, x, y, k) {

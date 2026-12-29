@@ -1145,7 +1145,8 @@ test('coop : roulade d\'un invité, mission et rencontre partagées, succès tra
   A.setWanted(o.st, 0); o.st.rt.renc = null; assert(L.lancerRenc(o.st, 'colis')); t = coopRun(o, 0.3, null, t); assert(g.st.rt.renc && g.st.rt.renc.objs.length === 4 && g.st.rt.renc.txt, 'rencontre répliquée');
   const r = o.st.rt.renc; C.swapIn(o.st, 'invite1'); V.teleport(o.st, r.x, r.y); C.swapIn(o.st, o.hostId); t = coopRun(o, 2.5, null, t);
   assert(g.st.vie && Object.keys(g.st.vie.succes).length >= 1, 'succès transmis');
-  // champs d'affichage
+  // champs d'affichage (l'invité revient près de l'hôte : on ne réplique que ce qui l'entoure, et le lieu de la rencontre est tiré au hasard)
+  C.swapIn(o.st, 'invite1'); V.teleport(o.st, v.x, v.y); C.swapIn(o.st, o.hostId); t = coopRun(o, 1, null, t);
   const veh = V.makeCar(o.st, 'van', o.st.player.x + 60, o.st.player.y, 0, null, { look: 'ambulance', keep: true }), ami = V.makePed(o.st, 'civ', o.st.player.x + 30, o.st.player.y, { ami: true, keep: true, mode: 'pose', geste: 'parle', qui: 'ondine' }); t = coopRun(o, 0.5, null, t);
   const gc = carOf(g.st, veh.id), gp = g.st.rt.peds.find((p) => p.id === ami.id); assert(gc && gc.look === 'ambulance' && gp && gp.ami && gp.geste === 'parle' && gp.qui === 'ondine', 'apparences répliquées');
 });
