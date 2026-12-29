@@ -292,6 +292,9 @@ var BetonEmpire = (function () {
       }
     }
     if (ch.rev <= 0 && Math.abs(c.v) < 10 && tgt > 20) { ch.stuck += dt; if (ch.stuck > 1.3) { ch.rev = 0.8; ch.stuck = 0; } } else ch.stuck = 0;
+    // coincé en travers d'une ruelle (ni avant ni arrière) : pivoter face à la cible, les murs le remettent dans l'axe
+    ch.coince = tgt > 20 && Math.abs(c.v) < 10 ? (ch.coince || 0) + dt : Math.max(0, (ch.coince || 0) - (Math.abs(c.v) > 40 ? dt * 3 : 0));
+    if (ch.coince > 2.5) { c.a += clamp(diff, -2.5 * dt, 2.5 * dt); if (Math.abs(diff) < 0.2) ch.coince = 0; else { ch.rev = 0; thr = 0.3; } }
     V.drive(c, thr, steer, tgt === 0 && c.v < 20, dt);
     V.carWalls(st, c);
   }
