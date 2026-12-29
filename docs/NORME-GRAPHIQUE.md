@@ -61,8 +61,9 @@ Chargement : environ 1 s de plus sur ce PC (textures peintes au démarrage). À 
 ## Personnages, végétation, véhicules (étape 5b, dans tout le jeu)
 Style visé : semi-réaliste. On reconnaît la matière avant la couleur.
 
-- **Personnages** : `3d/corps.js` (visages, mains, chaussures, matières) et `3d/persos.js` (tenues, gestes). Tête d'environ un septième et demi de la taille. Cinq doigts, paupières, oreilles creusées.
-  - Nouveau visage = une ligne dans `VISAGES`. Nouveau vêtement = lui donner un tissu (`tissuH`, `tissuB`) : les plis, coutures, boutons et poches suivent.
+- **Personnages** : `3d/corps.js` (visages, mains, chaussures, matières) et `3d/persos.js` (tenues, gestes). Tête d'environ un septième et demi de la taille.
+  - Têtes, corps, cheveux, chemises, vestes, pantalons et chaussures viennent de MakeHuman (CC0, `site/gtc/modeles/LICENCES.md`) : `site/gtc/modeles/humains.js`, fabriqué par `tools/gtc-humains.py` (ne pas le modifier à la main). Chaque pièce a sa version lointaine (`nom~`).
+  - Accessoires, chapeaux et tenues des années 1980 restent construits en code (`tissuH`, `tissuB`).
   - Teintes passées automatiquement (`apparence`) ; ne pas compenser en choisissant des couleurs vives.
 - **Bêtes** : `3d/mobilier.js`, pattes à articulations, jamais de boîtes.
 - **Végétation** : jamais deux palmiers identiques côte à côte ; tronc courbé, anneaux, palmes de plusieurs âges dont quelques-unes sèches.
