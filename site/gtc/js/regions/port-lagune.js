@@ -112,7 +112,7 @@
       for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) set(lx + x, ly + y, ground);
       // lampadaires aux coins des trottoirs
       [[lx - 1, ly - 1], [lx + 10, ly - 1], [lx - 1, ly + 10], [lx + 10, ly + 10], [lx + 4, ly - 1], [lx + 4, ly + 10]].forEach(function (c) {
-        lamps.push({ x: (c[0] + 0.5) * T, y: (c[1] + 0.5) * T });
+        lamps.push({ x: (c[0] + 0.5) * T + (c[0] < lx ? -9 : c[0] > lx + 9 ? 9 : 0), y: (c[1] + 0.5) * T + (c[1] < ly ? -9 : 9) }); // près du bord : les passants longent sans les traverser
       });
       if (bx2 === 3 && by2 === 3) { // Parc central
         for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) set(lx + x, ly + y, (x === 4 || x === 5 || y === 4 || y === 5) ? PLAZA : GRASS);
@@ -162,7 +162,7 @@
         } else {
           addBuilding(lx, ly, 10, 4, 60 + rnd() * 30, d, 'warehouse', key + 0, lx, ly);
           addBuilding(lx, ly + 6, 10, 4, 60 + rnd() * 30, d, 'warehouse', key + 1, lx, ly);
-          decos.push({ k: 'chimney', x: (lx + 1.5 + rnd() * 7) * T, y: (ly + 5) * T });
+          decos.push({ k: 'chimney', x: (lx + 1.5 + rnd() * 7) * T, y: (ly + 2) * T }); // sur le toit du premier hangar : l'allée entre les deux reste libre
         }
       } else if (d === 'port') {
         addBuilding(lx, ly, 10, 3, 52, d, 'hangar', key + 0, lx, ly);

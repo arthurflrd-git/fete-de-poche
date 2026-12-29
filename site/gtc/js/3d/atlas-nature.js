@@ -272,7 +272,6 @@ GTC3D.nature = function (ctx, O, opt) {
   /* Au-delà d'une courte distance : deux cartes croisées à la place du modèle, et les menus objets disparaissent. */
   var AU_LOIN = { palmier: 'loinPalmier', sapin: 'loinPin', enneige: 'loinNeige', feuillu: 'loinFeuillu', cerisier: 'loinFleurs', touffe: '', algues: '', serviette: '', buisson: '', rocher: '', transat: '' };
   var SERVIETTES = ['#d96a8a', '#3a8aa8', '#e0b44a', '#6aa87a', '#c4523a', '#e8e4da', '#7a62a8'];
-  var VERGE = { desert: ['cactus', 'rocher', 'rocher', 'buisson'], neige: ['enneige', 'enneige', 'sapin', 'rocher'], sud: ['palmier', 'palmier', 'buisson', 'feuillu', 'touffe'], vert: ['feuillu', 'sapin', 'buisson', 'feuillu', 'touffe'] };
 
   /* ---------- planter puis verser : un maillage instancié par espèce ---------- */
   var mat4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), vUp = new THREE.Vector3(0, 1, 0), vP = new THREE.Vector3(), vS = new THREE.Vector3(), coul = new THREE.Color();
@@ -403,7 +402,7 @@ GTC3D.nature = function (ctx, O, opt) {
     var k = clim(cx, cz), neige = k === 'neige' || m[1] < 140, mesa = k === 'desert', NA = 48, NR = 18, r = alea(404 + num * 17), ox = r() * 90, oz = r() * 90;
     var H = R * (mesa ? 0.42 : neige ? 0.78 : 0.5) * (0.85 + r() * 0.3);
     var cimes = [[0, 0, 1]], i, j; for (i = 0; i < 3; i++) { var a = r() * 6.28, d = 0.3 + r() * 0.3; cimes.push([Math.cos(a) * d, Math.sin(a) * d, 0.5 + r() * 0.35]); }
-    function rayon(a) { return R * (0.8 + 0.2 * bruit(Math.cos(a) * 2.6 + ox, Math.sin(a) * 2.6 + oz)); }
+    var rayon = A.rayonMassif(num); // la même silhouette que la collision
     function haut(x, z) {
       var dx = x - cx, dz = z - cz, q = Math.hypot(dx, dz) / rayon(Math.atan2(dz, dx)); if (q >= 0.999) return 0;
       var n = aretes(x / 330 + ox, z / 330 + oz), fin = bruit(x / 70 + oz, z / 70 + ox);
@@ -472,5 +471,5 @@ GTC3D.nature = function (ctx, O, opt) {
     fixes.forEach(function (o) { o.traverse(function (m) { if (m.isInstancedMesh) m.dispose(); if (m.geometry) m.geometry.dispose(); }); });
     [texAtlas, texHerbe, texSable, texRoche, matFeuille, matOmbre, matMont].forEach(function (x) { x.dispose(); });
   }
-  return { Bois: Bois, VERGE: VERGE, habillerSol: habillerSol, massifs: massifs, plage: plage, littoral: littoral, liberer: liberer };
+  return { Bois: Bois, habillerSol: habillerSol, massifs: massifs, plage: plage, littoral: littoral, liberer: liberer };
 };

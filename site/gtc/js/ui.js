@@ -286,16 +286,15 @@ var BetonUI = (function () {
     if (keys.d || keys.arrowright) mx += 1;
     var inCar = myCar(), useJoy = joy.id !== null;
     if (useJoy) { mx = joy.vx; my = joy.vy; }
-    var trois = en3D(), avant = 0;
+    var trois = en3D(), avant = 0, aide = false;
     if (trois && !inCar) { // à pied : « haut » = vers le fond de l'image
       var l3 = Math.min(1, Math.hypot(mx, my));
       if (l3 > 0.01) { avant = Math.atan2(my, mx) + G3.camera.yaw + Math.PI / 2; mx = Math.cos(avant) * l3; my = Math.sin(avant) * l3; }
-    } else if (trois && useJoy) { // au volant : gaz automatiques dès qu'on touche le joystick, vers le bas = freiner puis reculer
-      var gaz = my > 0.55 ? -my : Math.max(0.55, Math.min(1, Math.hypot(mx, my) * 1.15));
-      if (Math.hypot(mx, my) < 0.12) gaz = 0;
-      my = -gaz; mx = Math.sign(mx) * Math.pow(Math.abs(mx), 1.4); useJoy = false;
+    } else if (trois && useJoy) { // au volant : le pouce posé accélère tout seul, gauche-droite tourne, tirer vers le bas freine puis recule
+      var recule = my > 0.45 && my > Math.abs(mx) * 0.7, braque = Math.max(0, Math.min(1, (Math.abs(mx) - 0.08) / 0.84));
+      my = recule ? Math.min(1, (my - 0.3) * 1.6) : -Math.max(0.75, Math.min(1, 0.75 - my * 0.5)); mx = Math.sign(mx) * Math.pow(braque, 1.6); useJoy = false; aide = true;
     }
-    input = { mx: mx, my: my, abs: useJoy };
+    input = { mx: mx, my: my, abs: useJoy, aide: aide };
     input.sprint = !!keys.shift || sprintBtn;
     input.hb = inCar && (!!keys[' '] || sprintBtn);
     input.nitro = inCar && (!!keys.shift || nitroBtn);
