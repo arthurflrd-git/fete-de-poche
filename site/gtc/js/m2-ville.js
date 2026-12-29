@@ -677,7 +677,7 @@ var BetonVille = (function () {
     // bloqué trop longtemps : il recule un peu puis double par le côté libre
     if (block && !evite && c.stuck > 1.8 + (c.id % 4) * 0.5) { c.evite = 4.6; c.evR = 1.1; c.evX = c.x; c.evY = c.y; c.evA = Math.round(c.a / (Math.PI / 2)) * (Math.PI / 2); c.evC = gene > 3 ? -1 : gene < -3 ? 1 : -1; }
   }
-  function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+  function angDiff(a, b) { var d = a - b; if (!(Math.abs(d) < 100)) d = d % (2 * Math.PI) || 0; /* valeur aberrante reçue d'un invité : pas de boucle sans fin */ while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
 
   /* ---------- piétons civils ---------- */
   function spawnPed(st, px, py, near) {
@@ -896,7 +896,7 @@ var BetonVille = (function () {
         // inertie : on s'élance et on s'arrête en quelques pas, le corps pivote au lieu de sauter d'une direction à l'autre
         var vif = pl.roule > 0 ? 1 : 1 - Math.exp(-dt * (ml > 0.05 ? 11 : 16));
         pl.vx = (pl.vx || 0) + (mx * spd - (pl.vx || 0)) * vif; pl.vy = (pl.vy || 0) + (my * spd - (pl.vy || 0)) * vif;
-        if (Math.abs(pl.vx) + Math.abs(pl.vy) < 3 && ml <= 0.05) pl.vx = pl.vy = 0;
+        if (!isFinite(pl.vx + pl.vy) || Math.abs(pl.vx) + Math.abs(pl.vy) < 3 && ml <= 0.05) pl.vx = pl.vy = 0;
         var ax = pl.x, ay = pl.y; pl.x += pl.vx * dt; pl.y += pl.vy * dt;
         if (pl.roule > 0) pl.a = pl.ra;
         else if (input.aiming && input.face != null) pl.a = input.face;
