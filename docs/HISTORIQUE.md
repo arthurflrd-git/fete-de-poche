@@ -1,5 +1,12 @@
 # Historique
 
+## Grand Thune City : voitures, personnages, arbres, ponts et conduite (publié le 29 décembre 2026)
+
+- 13 carrosseries de voitures redessinées ; personnages à partir de modèles libres MakeHuman (CC0) ; végétation en volume avec de vraies feuilles (CC0).
+- Les ponts-routes se prennent en voiture et à pied ; piles, talus, glissières, arbres, poteaux et montagnes sont solides.
+- Conduite et marche refaites ; au tactile la voiture accélère seule et une aide garde sur la route.
+- Limites : camions, motos et bateaux inchangés ; animations peu changées ; freinage plus long qu’avant ; jamais essayé sur un vrai téléphone.
+
 ## Grand Thune City : rendu plus réaliste (publié le 28 décembre 2026)
 
 - Ciel, soleil, ombres et mer refaits ; fin des teintes rose et violet.
