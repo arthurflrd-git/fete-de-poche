@@ -10,6 +10,9 @@
  * Habillages (car.look : depanneuse, benne, toupie, crabe, fanfare, aquarium, mamies, pizza, ambulance) : géométries complètes
  * construites au premier besoin, dessinées à la place du modèle de base ; pièces mobiles et câbles dans de petits lots.
  *
+ * VOITURES DE SÉRIE : dessinées dans vehicules-modeles.js (Carrosserie : six bandes aux arêtes franches, passages de roues creusés, faces avant et arrière, équipements
+ * posés sur la tôle). La classe Caisse ci-dessous reste pour le camion, le fourgon d'intervention, les habillages du fourgon et les modèles d'époque.
+ *
  * MÉTHODE D'UN VÉHICULE CRÉDIBLE (référence : « Ministre 8 », epoque-80.js ; appliquée à tous les modèles)
  *  1. Volumes : la fiche `cles` donne le galbe ; bas de caisse rentré, épaule adoucie (`arete` ≈ 1), capot et coffre bombés (centre 0,5 à 0,7 au-dessus de
  *     l'épaule), pavillon plus étroit que la caisse (`wT` < 8), roue d'environ 0,64 m (`ra` ≈ 3,3) ; `lisse: true` = maillage de flanc plus serré.
@@ -372,183 +375,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     P.forEach(function (p) { g.save(); g.translate(0.13, -0.11); trait(p, true, 0.09, 'rgba(255,255,255,.12)'); g.restore(); trait(p, true, 0.13); });
   }
 
-  FICHES.citadine = { H: 16, hF: 9.4, ra: 3.35, lw: 2.2, ax: [11.6, -11.3], jeu: 0.5, galbe: 0.55, pli: 0.55, bow: 1.9, bowr: 1.3, arete: 1.2, cab: [-15.5, 12], fond: 2.7, jante: 1, nez: [[2, -0.5], [4, 0], [6, -0.3], [8.5, -1.1]], cul: [[2, -0.5], [4.6, 0.1], [8.5, -0.6]],
-    cles: [[-17.6, 3.2, 8.6, 8.9, 7.6, 8.3, 7.5], [-16.2, 2.7, 9.7, 10.1, 8.7, 9.3, 8.3], [-11.5, 2.4, 10.2, 10.6, 9.0, 9.7, 8.9], [-2, 2.3, 9.9, 10.5, 9.0, 9.6, 9.0], [6, 2.3, 9.6, 10.6, 9.0, 9.6, 8.9], [11.6, 2.4, 9.1, 10.4, 9.0, 9.6, 8.4], [15.2, 2.5, 8.0, 9.2, 8.4, 9.1, 7.5], [17.4, 2.9, 6.6, 7.5, 7.2, 7.9, 6.5]],
-    phare: [16, 6.6, 6.2], feu: [-17.3, 8, 6.6],
-    peindre: function (s, z) {
-      dessinZone(z.cote, function () { cotePortes(s, [[7.6, 9.6, 8, 4.4, 6.4, 3, -3, 3, -3.4, 5, -3, 9.9], [-15.2, 10.1, -15.4, 6.4]], 3); trait([-6.6, 6.6, 7.4, 6.4], false, 0.5, 'rgba(10,10,12,.9)'); trait([-8.4, 8.6, -7, 8.6, -7, 7.4, -8.4, 7.4], true, 0.12); });
-      dessinZone(z.dessus, function () { trait([15.4, -6.2, 12.6, -7.2, 9, -7.6], false); trait([15.4, 6.2, 12.6, 7.2, 9, 7.6], false); trait([15.4, -6.2, 15.9, 0, 15.4, 6.2], false); });
-      dessinZone(z.avant, function () { pave(-12, 0, 24, 3.3, '#0d0e11'); pave(-5.2, 4.5, 10.4, 1.3, '#08090b', 0.6); for (var i = 0; i < 3; i++) trait([-4.8, 4.8 + i * 0.33, 4.8, 4.8 + i * 0.33], false, 0.08, '#4a4e55'); plaqueImmat(3.65, s.imm); trait([-4.4, 6.2, 4.4, 6.2], false, 0.45, '#0a0b0d'); rond(0, 7.1, 0.75, '#c9ced4'); rond(0, 7.1, 0.5, '#24324a'); });
-      dessinZone(z.arriere, function () { pave(-12, 0, 24, 3.7, '#0d0e11'); plaqueImmat(6.6, s.imm); trait([-6.8, 9.2, -6.4, 4.6, 6.4, 4.6, 6.8, 9.2], false); pave(-1.4, 7.9, 2.8, 0.5, '#c9ced4', 0.2); });
-    },
-    habiter: { A: [12.4, 10.15], B: [5.0, 15.1], C: [-12.4, 14.9], D: [-16.9, 9.9], wT: 7.5, toit: 0.55, crown: 1.3, matToit: 'IVOIRE', rC: 0.08, montants: [[0, 0, 'P'], [9.7, 4.3, 'V'], [-2.6, -2.5, 'N'], [-3.7, -3.5, 'V'], [-11.2, -9.8, 'P']] },
-    plus: function (F, C, S, H) {
-      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), z = 5.6;
-      disque(F, av, z, 6.9, 1.75, 16, 0.12, CHROME); disque(F, av, z, 6.9, 1.45, 16, 0.22, PHARE, 'phareRond', 0.35); disque(F, av, 6.3, 4.6, 0.55, 8, 0.26, ORANGE, null, 0.1);
-      plaque(F, ar, [[6.3, 5.4], [7.7, 5.6], [7.4, 8.7], [6.2, 8.6]], 2, 3, 0.16, FEU, 'feuCarre', 0.15); plaque(F, ar, [[4.9, 4.6], [6, 4.6], [6, 5.2], [4.9, 5.2]], 1, 1, 0.1, RECUL);
-      poignee(F, ct, -1.6, 7.9); F.double(q); retro(F, 8.4, 10.9, 9.5, IVOIRE, 0.95); echap(F, -17.6, 2.9, 5.2, 0.5, true); essuie(F, H, -0.62); essuie(F, H, 0.02);
-      tige(F, [-10.5, 15.2, 0], [-12.6, 18.4, 0], 0.13, 0.05, 4, NOIR); // antenne
-      boite(F, -13.2, 14.55, 0, 2.6, 0.35, 11, NOIR, 0.12);
-    } };
-
-  FICHES.berline = { H: 15.2, hF: 10, ra: 3.55, lw: 2.4, ax: [13.4, -12.8], galbe: 0.4, pli: 0.62, bow: 1.8, bowr: 1.4, cab: [-14.8, 10], fond: 2.6, jante: 1, nez: [[2, -0.9], [3.6, 0.1], [5.4, 0.1], [7.6, -0.9]], cul: [[2, -0.6], [4.4, 0.2], [6, 0], [9.2, -0.7]],
-    cles: [[-20.8, 3.2, 9.1, 9.4, 8.6, 9.2, 8.2], [-19.4, 2.8, 9.8, 10.2, 9.7, 10.2, 9.1], [-15.5, 2.5, 10.0, 10.5, 10.1, 10.7, 9.6], [-7, 2.3, 9.9, 10.5, 10.1, 10.7, 9.9], [4, 2.3, 9.4, 10.1, 10.1, 10.7, 9.9], [12, 2.4, 8.8, 9.7, 10.1, 10.6, 9.5], [17.2, 2.5, 7.9, 8.9, 9.8, 10.3, 8.7], [19.6, 2.6, 7.1, 7.9, 9.1, 9.7, 7.8], [20.8, 2.9, 6.5, 7.1, 8.4, 9.0, 7.2]],
-    phare: [19.6, 6, 7], feu: [-20.6, 8, 7.4],
-    peindre: function (s, z) {
-      dessinZone(z.cote, function () { cotePortes(s, [[8, 9.2, 8.5, 5, 7.4, 3.1, -1.3, 3.1, -1.5, 9.6], [-1.5, 9.6, -1.3, 3.1, -7.6, 3.1, -9.2, 5.6, -10.4, 7.6, -10.2, 10]], 3.1); trait([-19, 5, 17.5, 4.9], false, 0.12, 'rgba(0,0,0,.35)'); trait([-15.6, 9, -14, 9, -14, 7.7, -15.6, 7.7], true, 0.12); trait([-19.6, 7.2, -17.6, 5.4], false); trait([17.2, 7.2, 17.6, 3], false); });
-      dessinZone(z.dessus, function () { trait([18.8, -5.6, 12, -7.4, 8.6, -8], false); trait([18.8, 5.6, 12, 7.4, 8.6, 8], false); trait([18.8, -5.6, 19.4, 0, 18.8, 5.6], false); trait([17.8, -3.2, 9.6, -4.4], false, 0.3, 'rgba(0,0,0,.18)'); trait([17.8, 3.2, 9.6, 4.4], false, 0.3, 'rgba(0,0,0,.18)'); trait([-14.8, -8.2, -20.2, -7.4], false); trait([-14.8, 8.2, -20.2, 7.4], false); trait([-20.2, -7.4, -20.2, 7.4], false); });
-      dessinZone(z.avant, function () { pave(-12, 0, 24, 2.9, '#0d0e11'); pave(-7, 2.7, 14, 1.4, '#07080a', 0.6); plaqueImmat(3.5, s.imm); trait([-9.4, 2.9, -7.8, 4.3], false, 0.14); trait([9.4, 2.9, 7.8, 4.3], false, 0.14); });
-      dessinZone(z.arriere, function () { pave(-12, 0, 24, 3.4, '#0d0e11'); plaqueImmat(6.4, s.imm); trait([-7.4, 9.4, -5.2, 9, -5, 5.2, 5, 5.2, 5.2, 9, 7.4, 9.4], false); trait([-11, 5, -5, 5], false, 0.1); trait([5, 5, 11, 5], false, 0.1); });
-    },
-    habiter: { A: [10.8, 9.55], B: [3.4, 14.2], C: [-8, 14.1], D: [-15, 10.15], wT: 7.7, montants: [[0, 0, 'P'], [8.0, 2.6, 'V'], [-1.1, -1.6, 'N'], [-2.1, -2.5, 'V'], [-10.4, -7.9, 'P']] },
-    plus: function (F, C, S, H) {
-      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote');
-      plaque(F, av, [[8.4, 4.8], [4.4, 4.7], [4.2, 6.2], [7.6, 6.6]], 4, 2, 0.12, LAQUE); plaque(F, av, [[8.2, 4.95], [4.7, 4.85], [4.5, 6.05], [7.5, 6.4]], 4, 2, 0.32, PHARE, 'phareLed', 0.25);
-      plaque(F, ct, [[17.9, 5.3], [19, 5.2], [18.9, 5.8], [17.8, 5.9]], 2, 1, 0.2, ORANGE);
-      plaque(F, ar, [[5, 6.7], [9.0, 6.6], [8.5, 8.8], [5, 8.7]], 3, 2, 0.16, FEU, 'feuLed', 0.18); plaque(F, ct, [[-20.75, 6.7], [-18.8, 7.1], [-18.9, 8.3], [-20.7, 8.7]], 2, 1, 0.14, FEU, 'feuCarre'); plaque(F, ar, [[5.2, 5.6], [7.6, 5.6], [7.6, 6.3], [5.2, 6.3]], 1, 1, 0.12, RECUL);
-      poignee(F, ct, 0.2, 8.4, PEINT); poignee(F, ct, -8.4, 8.7, PEINT); F.double(q);
-      plaque(F, av, [[4, 4.6], [-4, 4.6], [-3.8, 6.1], [3.8, 6.1]], 6, 2, 0.14, CHROME); plaque(F, av, [[3.8, 4.75], [-3.8, 4.75], [-3.6, 5.95], [3.6, 5.95]], 6, 2, 0.2, NOIR, 'lames'); disque(F, av, 0, 5.35, 0.62, 10, 0.3, CHROME, null, 0.1);
-      plaque(F, ar, [[-4.6, 8.15], [4.6, 8.15], [4.6, 8.55], [-4.6, 8.55]], 4, 1, 0.14, CHROME);
-      retro(F, 7.4, 10.8, 10, PEINT, 0.95); echap(F, -20.6, 3, 6.4, 0.55); essuie(F, H, -0.66); essuie(F, H, 0);
-    } };
-
-  FICHES.police = { H: 15.6, hF: 10.6, ra: 3.75, lw: 2.6, ax: [14.2, -13.6], galbe: 0.5, pli: 0.62, bow: 1.7, bowr: 1.3, cab: [-15.6, 10.4], fond: 2.8, jante: 0, nez: [[2, -0.9], [3.8, 0.1], [6, 0.1], [8.2, -0.7]], cul: [[2, -0.6], [4.6, 0.2], [6, 0], [9.6, -0.6]],
-    cles: [[-21.8, 3.5, 9.7, 10.0, 9.0, 9.7, 8.7], [-20.3, 3.0, 10.4, 10.8, 10.1, 10.7, 9.5], [-16, 2.7, 10.6, 11.0, 10.5, 11.2, 10], [-7, 2.5, 10.4, 10.9, 10.5, 11.1, 10.3], [4, 2.5, 10.0, 10.7, 10.5, 11.1, 10.3], [12, 2.6, 9.5, 10.5, 10.5, 11.1, 9.9], [18, 2.7, 8.7, 9.8, 10.2, 10.8, 9.2], [20.6, 2.8, 7.9, 8.9, 9.6, 10.2, 8.4], [21.8, 3.1, 7.4, 8.2, 8.9, 9.6, 7.9]],
-    phare: [20.6, 6.8, 7.4], feu: [-21.6, 8.6, 7.8], gyro: [-1.6, 16.2, 5],
-    peindre: function (s, z) {
-      dessinZone(z.cote, function () { // livrée : portières blanches, vague marine et liseré doré
-        pave(-50, 0, 100, 30, '#101a3c'); g.fillStyle = '#e9ecf1'; g.beginPath(); g.moveTo(9.4, 30); g.lineTo(9.4, 8); g.quadraticCurveTo(8.6, 4.6, 4, 4.6); g.lineTo(-7, 4.6); g.quadraticCurveTo(-11, 4.8, -12.6, 8.6); g.lineTo(-13.4, 30); g.closePath(); g.fill();
-        g.strokeStyle = '#d2a53a'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(21, 7.4); g.quadraticCurveTo(12, 7.6, 9.8, 7.2); g.moveTo(-13.1, 8.4); g.quadraticCurveTo(-16, 8.8, -22, 8.4); g.stroke();
-        cotePortes(s, [[8.4, 9.8, 8.9, 5.4, 7.8, 3.3, -1.5, 3.3, -1.7, 10.2], [-1.7, 10.2, -1.5, 3.3, -8, 3.3, -9.8, 6, -11, 8, -10.8, 10.6]], 3.3); trait([-20.4, 7.6, -18.4, 5.6], false); });
-      dessinZone(z.dessus, function () { pave(9.4, -14, 20, 28, '#101a3c'); pave(-30, -14, 14.4, 28, '#101a3c'); g.save(); g.translate(-3.4, 0); g.rotate(PI / 2); g.scale(1, -1); mot('27', 0, 0, 6.4, '#142354'); g.restore(); trait([19.8, -6, 12, -7.8, 9, -8.4], false); trait([19.8, 6, 12, 7.8, 9, 8.4], false); trait([19.8, -6, 20.4, 0, 19.8, 6], false); trait([-15.8, -8.6, -21, -7.8, -21, 7.8, -15.8, 8.6], false); });
-      dessinZone(z.avant, function () { pave(-13, 0, 26, 30, '#101a3c'); pave(-13, 0, 26, 3.1, '#0b0c0f'); pave(-7.4, 2.9, 14.8, 1.7, '#07080a', 0.6); });
-      dessinZone(z.arriere, function () { pave(-13, 0, 26, 30, '#101a3c'); pave(-13, 0, 26, 3.7, '#0b0c0f'); plaqueImmat(6.2, s.imm); mot('POLICE', 0, 8.8, 1.5, '#e9ecf1'); trait([-7.8, 10, -5.4, 9.6, -5.2, 5.2, 5.2, 5.2, 5.4, 9.6, 7.8, 10], false); });
-    },
-    habiter: { A: [11.2, 10.35], B: [4, 15.0], C: [-8.4, 14.9], D: [-15.8, 10.7], wT: 8.1, montants: [[0, 0, 'P'], [8.6, 3.2, 'V'], [-1.3, -1.7, 'N'], [-2.4, -2.7, 'V'], [-10.9, -8.3, 'P']] },
-    plus: function (F, C, S, H) {
-      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), k;
-      plaque(F, av, [[8.9, 5.2], [4.9, 5.1], [4.7, 7], [8.2, 7.5]], 4, 2, 0.12, LAQUE); plaque(F, av, [[8.7, 5.4], [5.2, 5.3], [5, 6.8], [8.1, 7.2]], 4, 2, 0.32, PHARE, 'phareDuo', 0.25);
-      plaque(F, ar, [[5.4, 6.8], [8.9, 6.7], [8.6, 9.3], [5.4, 9.2]], 3, 2, 0.16, FEU, 'feuBarres', 0.15); plaque(F, ct, [[-21.4, 7], [-19.6, 7.4], [-19.6, 8.7], [-21.3, 9.2]], 2, 1, 0.14, FEU, 'feuCarre'); plaque(F, ar, [[5.6, 5.7], [8, 5.7], [8, 6.4], [5.6, 6.4]], 1, 1, 0.12, RECUL);
-      poignee(F, ct, 0.2, 9.0, NOIR); poignee(F, ct, -8.9, 9.2, NOIR);
-      tige(F, [7.6, 11.6, 9.9], [8.8, 11.7, 10.0], 0.75, 0.75, 9, CHROME, PHARE); // projecteur de portière
-      F.double(q);
-      var FOND = mat(0xe9ecf1, 0, 0, 0.42);
-      [1, -1].forEach(function (sg) { // textes lisibles des deux côtés
-        function cs(x, y, o) { ct(x, y, o); o.z *= sg; o.nz *= sg; }
-        plaque(F, cs, [[-8.2 * sg, 5.35], [7.8 * sg, 5.35], [7.8 * sg, 8.35], [-8.2 * sg, 8.35]], 14, 5, 0.2, FOND, 'policeB'); plaque(F, cs, [[-6 * sg - 0.3, 4.68], [6 * sg - 0.3, 4.68], [6 * sg - 0.3, 5.35], [-6 * sg - 0.3, 5.35]], 10, 1, 0.19, FOND, 'lagune');
-      });
-      plaque(F, C.surf('dessus'), [[13.2, -2.1], [13.2, 2.1], [17.6, 2], [17.6, -2]], 4, 4, 0.08, MARINE, 'ecusson');
-      plaque(F, av, [[4.4, 5], [-4.4, 5], [-4.2, 6.9], [4.2, 6.9]], 6, 2, 0.14, NOIR, 'nid'); plaque(F, av, [[2.7, 3.2], [-2.7, 3.2], [-2.7, 4.3], [2.7, 4.3]], 2, 1, 0.2, BLANC);
-      pareBuffle(F, 23.1, 23, 3.6, 7.8, NOIR);
-      // rampe lumineuse
-      boite(F, -1.6, 15.75, 0, 2.6, 0.6, 14.2, NOIR, 0.15); boite(F, -1.6, 16.55, 0, 2.3, 1.1, 2.2, CHROME, 0.25);
-      q = F.marque(); boite(F, -1.6, 16.55, 4.1, 2.6, 1.25, 5.9, GYB, 0.35, function (k, o) { uvCel('gyro', k[2] / 6 + 0.5, k[1] / 1.4 + 0.5, o); }); boite(F, -1.6, 16.55, -4.1, 2.6, 1.25, 5.9, GYR, 0.35, function (k, o) { uvCel('gyro', k[2] / 6 + 0.5, k[1] / 1.4 + 0.5, o); });
-      retro(F, 8, 11.4, 10.4, NOIR); echap(F, -21.6, 3.2, 6.6, 0.6); essuie(F, H, -0.66); essuie(F, H, 0);
-      tige(F, [-12.8, 12.3, 5.4], [-13.6, 18.5, 5.4], 0.12, 0.05, 4, NOIR); tige(F, [-12.8, 12.3, -5.4], [-13.6, 17, -5.4], 0.12, 0.05, 4, NOIR);
-    } };
-  FICHES.police.mat = PEINT;
-
-  FICHES.muscle = { H: 14, hF: 11, ra: 3.85, lw: 3, ax: [14.4, -12.6], galbe: 0.7, pli: 0.6, bow: 0.8, bowr: 0.7, arete: 0.9, cab: [-16.5, 6], fond: 2.5, jante: 0, nez: [[2, -1.2], [3.8, 0], [5, -0.5], [7.4, -0.4], [9, 0.5]], cul: [[2, -0.8], [4, 0.2], [5.4, 0], [9.8, 0.5]],
-    cles: [[-21.7, 3.6, 9.9, 10.2, 8.9, 9.7, 9.0], [-20.2, 3, 10.4, 10.8, 10, 10.7, 9.6], [-13, 2.5, 10.5, 10.9, 10.4, 11, 9.8], [-5, 2.4, 9.7, 10.4, 10.3, 10.8, 10], [4, 2.4, 9.2, 10.0, 10.3, 10.8, 9.9], [13, 2.5, 9.3, 10.3, 10.4, 10.9, 9.8], [19, 2.6, 9.0, 9.9, 10.2, 10.6, 9.6], [21, 2.8, 8.7, 9.5, 9.8, 10.2, 9.2], [21.7, 3.1, 8.3, 9.0, 9.4, 9.8, 8.9]],
-    phare: [21.4, 6.7, 7.4], feu: [-21.9, 8, 6.5],
-    peindre: function (s, z) {
-      dessinZone(z.cote, function () { cotePortes(s, [[5, 9.1, 5.4, 4.8, 4.2, 3, -5.6, 3, -6.2, 5, -5.8, 9.7]], 3); trait([-20, 6.6, 20, 6.4], false, 0.14, 'rgba(0,0,0,.4)'); for (var i = 0; i < 3; i++) poly([7.4 + i * 1.1, 7.8, 7.9 + i * 1.1, 7.8, 7.5 + i * 1.1, 5.6, 7 + i * 1.1, 5.6], '#0a0b0d'); });
-      dessinZone(z.dessus, function () { trait([20.6, -7.4, 5.4, -8.2], false); trait([20.6, 7.4, 5.4, 8.2], false); trait([20.6, -7.4, 20.8, 0, 20.6, 7.4], false); trait([-16.8, -8.2, -21, -8], false); trait([-16.8, 8.2, -21, 8], false); });
-      dessinZone(z.avant, function () { pave(-13, 0, 26, 3.1, '#0b0c0f'); pave(-6.4, 3.2, 12.8, 1.1, '#07080a', 0.4); });
-      dessinZone(z.arriere, function () { pave(-13, 0, 26, 3.6, '#0b0c0f'); plaqueImmat(4.8, s.imm); pave(-9, 6.2, 18, 3.2, '#08090b', 0.4); mot('TAUREAU', 0, 7.8, 1.3, '#c5cad0', '900', 6); });
-    },
-    habiter: { A: [6.8, 9.9], B: [0.4, 13.2], C: [-7.4, 13.0], D: [-18, 10.4], wT: 7.8, gb: 0.35, crown: 0.9, montants: [[0, 0, 'P'], [4.4, 0, 'V'], [-6.2, -5.6, 'P'], [-7.4, -6.6, 'V'], [-10.6, -8.0, 'P']] },
-    plus: function (F, C, S, H) {
-      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), i;
-      [8.0, 5.3].forEach(function (z) { disque(F, av, z, 6.7, 1.25, 14, 0.3, CHROME); disque(F, av, z, 6.7, 1.05, 14, 0.4, PHARE, 'phareRond', 0.3); });
-      plaque(F, av, [[8.6, 3.5], [7, 3.5], [7, 4.3], [8.6, 4.3]], 1, 1, 0.1, ORANGE);
-      for (i = 0; i < 3; i++) plaque(F, ar, [[3.7 + i * 1.75, 6.6], [5.2 + i * 1.75, 6.6], [5.2 + i * 1.75, 9], [3.7 + i * 1.75, 9]], 1, 2, 0.14, FEU, 'feuCarre', 0.1);
-      plaque(F, ar, [[3.9, 3.9], [6, 3.9], [6, 4.6], [3.9, 4.6]], 1, 1, 0.12, RECUL); poignee(F, ct, -4.7, 8.5); plaque(F, ct, [[18.6, 5.4], [20, 5.4], [20, 6], [18.6, 6]], 2, 1, 0.2, ORANGE);
-      F.double(q);
-      plaque(F, av, [[9.2, 5.1], [-9.2, 5.1], [-8.9, 8.1], [8.9, 8.1]], 10, 2, 0.1, NOIR, 'nid'); plaque(F, av, [[9.4, 4.9], [-9.4, 4.9], [-9.4, 5.25], [9.4, 5.25]], 10, 1, 0.3, CHROME); plaque(F, av, [[9.1, 8.0], [-9.1, 8.0], [-9, 8.3], [9, 8.3]], 10, 1, 0.3, CHROME);
-      plaque(F, av, [[2.8, 3.1], [-2.8, 3.1], [-2.8, 4.3], [2.8, 4.3]], 2, 1, 0.24, BLANC);
-      // prise d'air du capot
-      surface(F, function (u, v, o) { var w = 3.3 - u * 0.5; o.x = 15 - u * 8; o.z = v * w; o.y = 9.9 + (1 - v * v * v * v) * (1.15 - u * 0.75) * lisse(-0.02, 0.08, u + 0.08); }, suite(0, 1, 4), suite(-1, 1, 8), [11, 0, 0], PEINT); surface(F, function (u, v, o) { o.x = 15.02; o.z = v * 3.1; o.y = 10 + u * (1 - v * v * v * v) * 0.95; }, [0, 1], suite(-1, 1, 8), [0, 10, 0], DESSOUS);
-      // becquet en queue de canard
-      surface(F, function (u, v, o) { o.x = -19.4 - u * 2.6 + v * v * 0.6; o.z = v * 9.1; o.y = 10.5 + u * u * 1.0; }, suite(0, 1, 3), suite(-1, 1, 6), [-19, 0, 0], PEINT); surface(F, function (u, v, o) { o.x = -22 - u * 0.05 + v * v * 0.6; o.z = v * 9.1; o.y = 11.5 - u * 1.8; }, [0, 1], suite(-1, 1, 6), [0, 10, 0], PEINT); q = F.marque(); surface(F, function (u, v, o) { o.x = -18.8 - u * 2.6; o.y = 9.4 + v * (1.1 + u * u); o.z = 9.1; }, suite(0, 1, 3), [0, 1], [-20, 10, 0], PEINT); F.double(q);
-      retro(F, 3.8, 10.5, 10.2, PEINT, 0.95); echap(F, -22, 3.2, 6.8, 0.72); echap(F, -22, 3.2, 8.3, 0.72); essuie(F, H, -0.66); essuie(F, H, 0); boite(F, 20.9, 2.75, 0, 1.4, 0.5, 17, NOIR, 0.12);
-    } };
-
-  FICHES.sport = { H: 12.2, hF: 9.8, ra: 3.65, lw: 3.1, jeu: 0.6, ax: [13.0, -12.4], galbe: 0.55, pli: 0.5, bow: 2.4, bowr: 1, arete: 1.6, cab: [-15.5, 9.6], fond: 1.9, jante: 0, nez: [[1.4, 0.6], [2.6, 0], [4.8, -1]], cul: [[2, 0.2], [4, 0.5], [6, -0.2], [9.4, 0.5]],
-    cles: [[-20.8, 3.8, 8.9, 9.3, 9.3, 9.8, 9.1], [-19.3, 3.2, 9.5, 9.9, 9.8, 10.3, 9.6], [-12.5, 2, 9.8, 10.1, 10.1, 10.5, 9.6], [-5, 1.6, 8.5, 8.9, 9.8, 10.2, 9.1], [3, 1.5, 7.7, 8.1, 9.6, 10, 8.8], [12.4, 1.6, 8.95, 7.6, 9.9, 10.4, 8.9], [16.8, 1.5, 7.2, 6.3, 9.7, 10.2, 8.3], [19.6, 1.5, 4.9, 5.0, 9.1, 9.6, 7.6], [20.9, 1.7, 3.9, 4.1, 8.3, 8.8, 6.9]],
-    phare: [17, 5.6, 7.6], feu: [-20.8, 8, 7],
-    peindre: function (s, z) {
-      dessinZone(z.cote, function () { cotePortes(s, [[7.8, 7.6, 8.4, 4.6, 7, 2.4, -2.4, 2.4, -3.6, 5, -2.8, 8.2]], 2.3); poly([-3.6, 7.6, -8, 8.3, -7.4, 5, -4.6, 4.2], '#07080a'); trait([-7.6, 5, 7.8, 3.6], false, 0.2, 'rgba(0,0,0,.45)'); });
-      dessinZone(z.dessus, function () { trait([18, -4.6, 10, -7.2], false); trait([18, 4.6, 10, 7.2], false); trait([18, -4.6, 18.6, 0, 18, 4.6], false); poly([15.4, -3.4, 12.4, -4.4, 12, -1.8, 14.6, -1.2], '#08090b'); poly([15.4, 3.4, 12.4, 4.4, 12, 1.8, 14.6, 1.2], '#08090b'); });
-      dessinZone(z.avant, function () { pave(-6.4, 1.7, 12.8, 1.6, '#07080a', 0.5); poly([-9, 1.8, -7, 1.8, -7.2, 3.6, -9, 3.2], '#07080a'); poly([9, 1.8, 7, 1.8, 7.2, 3.6, 9, 3.2], '#07080a'); });
-      dessinZone(z.arriere, function () { pave(-12, 0, 24, 4.4, '#0a0b0d'); pave(-9.6, 6.7, 19.2, 2.4, '#08090b', 0.8); plaqueImmat(5.6, s.imm); });
-    },
-    habiter: { A: [10.6, 7.55], B: [1.6, 11.45], C: [-5, 11.4], D: [-17.2, 9.7], wT: 6.8, gb: 0.6, crown: 0.9, bowA: 3, galbe: 0.55, matToit: 'P', matMontant: 'LAQUE', montants: [[0, 0, 'LAQUE'], [6.6, 1.0, 'V'], [-3.4, -4.2, 'P']], vD: 'PERS' },
-    plus: function (F, C, S, H) {
-      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), ds = C.surf('dessus'), i;
-      plaque(F, ds, [[18.6, 7.2], [13.8, 8.4], [12.6, 6.9], [18.2, 5.7]], 4, 2, 0.1, LAQUE); plaque(F, ds, [[18.3, 7.0], [14, 8.1], [13, 7.1], [17.9, 6]], 4, 2, 0.17, PHARE, 'phareLed', 0.12);
-      plaque(F, ar, [[2.6, 7.4], [8.9, 7.4], [8.7, 8.7], [2.6, 8.7]], 5, 1, 0.14, FEU, 'feuLed', 0.1); plaque(F, ar, [[4.4, 5.2], [6.6, 5.2], [6.6, 5.8], [4.4, 5.8]], 1, 1, 0.12, RECUL);
-      // écope latérale
-      boite(F, -6.2, 6.4, 10.2, 4.6, 0.35, 0.9, PEINT, 0.12);
-      for (i = 0; i < 4; i++) boite(F, -19.8, 3.1, 1.2 + i * 2, 3.4, 1.7, 0.25, NOIR, 0.05); F.double(q);
-      plaque(F, ar, [[-2.5, 7.8], [2.5, 7.8], [2.5, 8.3], [-2.5, 8.3]], 3, 1, 0.13, FEU, 'feuLed');
-      boite(F, 20.4, 1.55, 0, 2.6, 0.35, 17.2, LAQUE, 0.1); // lame avant
-      boite(F, -20.2, 2.4, 0, 3, 0.4, 17, NOIR, 0.1);
-      q = F.marque(); tige(F, [-19, 3.75, 1.05], [-21.6, 3.75, 1.05], 0.8, 0.85, 12, CHROME); tige(F, [-21.4, 3.75, 1.05], [-21.62, 3.75, 1.05], 0.66, 0.66, 12, DESSOUS, true); F.double(q);
-      // aileron de série
-      q = F.marque(); boite(F, -17.8, 10.6, 6.4, 1.6, 2.2, 0.4, LAQUE, 0.1); F.double(q);
-      surface(F, function (u, v, o) { var a = u * 2 * PI; o.x = -18.6 + cos(a) * 1.75 + v * v * 0.5; o.y = 11.95 + sin(a) * 0.24 - cos(a) * 0.2; o.z = v * 9.6; }, suite(0, 1, 6), suite(-1, 1, 6), function (u, v) { return [-18.6, 11.95, v * 9.6]; }, PEINT); q = F.marque(); boite(F, -18.4, 11.8, 9.7, 3.4, 1.3, 0.25, LAQUE, 0.08); F.double(q);
-      retro(F, 6.6, 9.0, 8.9, PEINT, 0.85); essuie(F, H, -0.4);
-    } };
-
-  FICHES.luxe = { H: 15.8, hF: 11.4, ra: 3.95, lw: 2.8, ax: [15.4, -14.2], galbe: 0.35, pli: 0.64, bow: 1.5, bowr: 1.4, arete: 1.2, cab: [-18.6, 7.6], fond: 2.6, jante: 2, nez: [[2, -0.8], [4, 0.1], [6, 0], [9.6, -0.5]], cul: [[2, -0.6], [4.6, 0.2], [6, 0], [9.6, -0.8]],
-    cles: [[-22.7, 3.4, 9.3, 9.7, 8.8, 9.5, 8.4], [-21, 2.9, 10.1, 10.6, 10.1, 10.7, 9.4], [-14, 2.5, 10.6, 11.1, 10.5, 11.1, 9.9], [0, 2.4, 10.4, 11, 10.5, 11.1, 10.2], [8, 2.4, 10.2, 11, 10.5, 11.1, 10.1], [16, 2.5, 9.9, 11, 10.4, 11, 9.8], [20.8, 2.6, 9.2, 10.5, 10.1, 10.6, 9.2], [22.7, 2.9, 8.5, 9.8, 9.3, 9.9, 8.5]],
-    phare: [21.8, 7.4, 7.8], feu: [-22.4, 8, 7.8],
-    peindre: function (s, z) {
-      dessinZone(z.cote, function () { cotePortes(s, [[7, 10, 7.4, 5, 6.4, 3.2, -2.4, 3.2, -2.6, 10.3], [-2.6, 10.3, -2.4, 3.2, -9.8, 3.2, -10.6, 6, -11.8, 8.4, -11.6, 10.5]], 3.1); trait([-20.6, 9, -19.2, 9, -19.2, 7.7, -20.6, 7.7], true, 0.12); });
-      dessinZone(z.dessus, function () { trait([21.4, -4.6, 7, -8.4], false); trait([21.4, 4.6, 7, 8.4], false); trait([-18, -8.8, -22, -7.6, -22, 7.6, -18, 8.8], false); });
-      dessinZone(z.avant, function () { pave(-13, 0, 26, 3, '#0b0c0f'); pave(-9, 3, 5.4, 1.2, '#07080a', 0.5); pave(3.6, 3, 5.4, 1.2, '#07080a', 0.5); });
-      dessinZone(z.arriere, function () { pave(-13, 0, 26, 3.4, '#0b0c0f'); plaqueImmat(5.4, s.imm); trait([-7.6, 9.7, -5.4, 9.4, -5.2, 4.8, 5.2, 4.8, 5.4, 9.4, 7.6, 9.7], false); });
-    },
-    habiter: { A: [8.6, 10.75], B: [1.6, 15.1], C: [-10.4, 15], D: [-19, 10.75], wT: 8.0, toit: 0.45, jonc: 'CHROME', montants: [[0, 0, 'P'], [6.4, 1, 'V'], [-2.3, -2.6, 'LAQUE'], [-3.2, -3.4, 'V'], [-11.0, -8.8, 'P'], [-11.9, -9.3, 'V'], [-14.4, -10.3, 'P']] },
-    plus: function (F, C, S, H) {
-      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), i;
-      plaque(F, av, [[9.1, 6.1], [5.2, 6], [5.2, 8.2], [8.6, 8.1]], 4, 2, 0.12, CHROME); plaque(F, av, [[8.9, 6.3], [5.4, 6.2], [5.4, 8], [8.5, 7.9]], 4, 2, 0.32, PHARE, 'phareLed', 0.2);
-      plaque(F, ar, [[5.6, 7], [8.8, 6.9], [8.4, 9.1], [5.6, 9]], 3, 2, 0.16, FEU, 'feuBarres', 0.15); plaque(F, ct, [[-22.2, 7.1], [-20.4, 7.6], [-20.4, 8.4], [-22.1, 9]], 2, 1, 0.14, FEU, 'feuCarre'); plaque(F, ar, [[5.6, 5.9], [8, 5.9], [8, 6.6], [5.6, 6.6]], 1, 1, 0.12, RECUL);
-      poignee(F, ct, -1.1, 8.9); poignee(F, ct, -10.2, 9.1); plaque(F, ct, [[-20, 4.9], [20, 4.8], [20, 5.15], [-20, 5.25]].map(function (p) { return [borne(p[0], -9.4, 10.6), p[1]]; }), 8, 1, 0.12, CHROME); F.double(q);
-      // calandre verticale chromée
-      boite(F, 22.5, 7.0, 0, 1.6, 5.4, 8.6, CHROME, 0.4); boite(F, 23.05, 7.0, 0, 0.7, 4.5, 7.6, DESSOUS, 0.05); for (i = -5; i <= 5; i++) boite(F, 23.4, 7.0, i * 0.68, 0.3, 4.5, 0.24, CHROME, 0.05);
-      oeuf(F, 22.3, 10.2, 0, 0.7, 0.5, 0.2, 5, 6, CHROME); plaque(F, av, [[2.8, 3], [-2.8, 3], [-2.8, 4.2], [2.8, 4.2]], 2, 1, 0.3, BLANC);
-      plaque(F, ar, [[-5, 8.5], [5, 8.5], [5, 8.9], [-5, 8.9]], 4, 1, 0.14, CHROME);
-      retro(F, 5.4, 11.5, 10.4, CHROME, 1); echap(F, -22.5, 3, 7, 0.65); essuie(F, H, -0.66); essuie(F, H, 0);
-    } };
-
-  FICHES.gang = { H: 13.6, hF: 10.8, ra: 3.6, lw: 2.7, ax: [14.4, -12.9], galbe: 0.25, pli: 0.66, bow: 0.9, bowr: 0.6, arete: 0.8, cab: [-14.6, 5], fond: 2.2, jante: 2, nez: [[2, -1.4], [4, -0.6], [6, -0.2], [8.3, 1.3]], cul: [[2, -0.6], [4.6, 0.3], [6, -0.2], [10.6, 1.2]],
-    cles: [[-21.6, 3.4, 11.1, 9.6, 9.2, 9.9, 9.6], [-18, 2.7, 11.0, 9.9, 10, 10.6, 10.1], [-11, 2.2, 10.1, 9.9, 10.3, 10.8, 10.1], [-2, 2, 9.2, 9.8, 10.3, 10.8, 10], [8, 2, 8.9, 9.8, 10.3, 10.8, 9.9], [16, 2.1, 8.7, 9.5, 10.2, 10.7, 9.7], [20.4, 2.4, 8.4, 9, 9.8, 10.2, 9.2], [21.6, 3, 8, 8.4, 9.5, 9.9, 8.9]],
-    phare: [21.4, 6.8, 7.6], feu: [-22, 9, 9],
-    peindre: function (s, z) {
-      dessinZone(z.cote, function () { // ouïes, dents et ventre clair
-        g.fillStyle = 'rgba(214,218,222,.9)'; g.beginPath(); g.moveTo(24, 0); g.lineTo(24, 5.2); g.quadraticCurveTo(8, 4.4, -2, 4.6); g.quadraticCurveTo(-14, 5, -24, 3.4); g.lineTo(-24, 0); g.closePath(); g.fill();
-        cotePortes(s, [[3.4, 9, 3.8, 4.6, 2.6, 2.7, -7.2, 2.7, -7.8, 5, -7.4, 9.6]], 2.6); for (var i = 0; i < 4; i++) { g.beginPath(); g.moveTo(8.4 - i * 1.15, 7.9); g.quadraticCurveTo(7.4 - i * 1.15, 6.4, 8.4 - i * 1.15, 4.9); g.lineWidth = 0.34; g.strokeStyle = '#08090b'; g.stroke(); } });
-      dessinZone(z.dessus, function () { trait([20.4, -7.6, 4.6, -8.4], false); trait([20.4, 7.6, 4.6, 8.4], false); trait([-15.4, -8, -21, -7.8, -21, 7.8, -15.4, 8], false); trait([20, -1.1, 6, -1.6], false, 0.3, 'rgba(0,0,0,.3)'); trait([20, 1.1, 6, 1.6], false, 0.3, 'rgba(0,0,0,.3)'); });
-      dessinZone(z.avant, function () { pave(-13, 0, 26, 2.8, '#0b0c0f'); });
-      dessinZone(z.arriere, function () { pave(-13, 0, 26, 3.3, '#0b0c0f'); plaqueImmat(5, s.imm); trait([-7.6, 9.4, -7.4, 6.4, 7.4, 6.4, 7.6, 9.4], false); mot('REQUIN', 0, 7.8, 1.3, '#c5cad0'); });
-    },
-    habiter: { A: [6.6, 9.75], B: [0.6, 12.9], C: [-8.2, 12.8], D: [-15, 9.95], wT: 7.8, gb: 0.25, crown: 0.8, matToit: 'NOIRMAT', jonc: 'CHROME', montants: [[0, 0, 'P'], [4.4, 0.2, 'V'], [-7.6, -5.8, 'NOIRMAT']] },
-    plus: function (F, C, S, H) {
-      var q = F.marque(), av = C.surf('avant'), ar = C.surf('arriere'), ct = C.surf('cote'), i;
-      [8.1, 5.9].forEach(function (z) { disque(F, av, z, 6.7, 1.05, 12, 0.24, CHROME); disque(F, av, z, 6.7, 0.88, 12, 0.34, PHARE, 'phareRond', 0.2); });
-      plaque(F, ar, [[8.3, 6.6], [9.5, 6.6], [9.5, 9.9], [8.8, 9.9]], 1, 4, 0.16, FEU, 'feuCarre', 0.12); plaque(F, ar, [[5.4, 4.2], [7.2, 4.2], [7.2, 4.9], [5.4, 4.9]], 1, 1, 0.12, RECUL);
-      poignee(F, ct, -6.2, 8.1); plaque(F, ct, [[-9.4, 3.3], [10.8, 3.3], [10.8, 3.7], [-9.4, 3.7]], 6, 1, 0.13, CHROME);
-      for (i = 0; i < 6; i++) { var zt = 0.75 + i * 1.5; plaque(F, av, [[zt + 0.05, 5.5], [zt + 0.05, 5.5], [zt + 0.7, 4.35], [zt - 0.7, 4.35]].map(function (p) { return [p[0], p[1]]; }), 1, 1, 0.34, IVOIRE); plaque(F, av, [[zt - 0.55, 3.35], [zt + 0.55, 3.35], [zt, 4.2], [zt, 4.2]], 1, 1, 0.34, IVOIRE); }
-      F.double(q);
-      plaque(F, av, [[9.4, 3.3], [-9.4, 3.3], [-9.2, 5.6], [9.2, 5.6]], 10, 2, 0.12, DESSOUS); plaque(F, av, [[4.6, 5.8], [-4.6, 5.8], [-4.6, 7.6], [4.6, 7.6]], 6, 1, 0.16, NOIR, 'lames');
-      plaque(F, av, [[9.6, 5.55], [-9.6, 5.55], [-9.6, 5.85], [9.6, 5.85]], 10, 1, 0.3, CHROME);
-      surface(F, function (u, v, o) { var h = Math.pow(1 - u, 0.6); o.x = -5.4 - u * 5.2 - v * 2.6; o.y = 12.7 + v * h * 2.6; o.z = 0.16; }, suite(0, 1, 3), [0, 1], [-7, 12, -5], NOIR); surface(F, function (u, v, o) { var h = Math.pow(1 - u, 0.6); o.x = -5.4 - u * 5.2 - v * 2.6; o.y = 12.7 + v * h * 2.6; o.z = -0.16; }, suite(0, 1, 3), [0, 1], [-7, 12, 5], NOIR); // aileron dorsal
-      retro(F, 4, 10.4, 10.1, CHROME, 0.8); echap(F, -22, 2.9, 7.6, 0.62); essuie(F, H, -0.66); essuie(F, H, 0);
-    } };
-
-  FICHES.van = { H: 22.4, hF: 11.4, ra: 3.85, lw: 2.7, ax: [16.2, -14.8], galbe: 0.4, pli: 0.55, bow: 2, bowr: 0.7, arete: 0.8, cab: [-23, 20], fond: 3, jante: 1, nez: [[2, -0.8], [4, 0.2], [6, 0], [9, -1.1]], cul: [[2, -0.1], [4.6, 0.3], [6, 0], [11, 0]],
+  var FOURGON = { H: 22.4, hF: 11.4, ra: 3.85, lw: 2.7, ax: [16.2, -14.8], galbe: 0.4, pli: 0.55, bow: 2, bowr: 0.7, arete: 0.8, cab: [-23, 20], fond: 3, jante: 1, nez: [[2, -0.8], [4, 0.2], [6, 0], [9, -1.1]], cul: [[2, -0.1], [4.6, 0.3], [6, 0], [11, 0]],
     cles: [[-23.6, 3.4, 11.6, 11.7, 10.9, 11.4, 11.1], [-22.4, 3, 11.7, 11.9, 11.5, 11.9, 11.5], [-10, 2.6, 11.8, 12.1, 11.6, 12.0, 11.6], [6, 2.6, 11.7, 12.3, 11.6, 12.0, 11.5], [15, 2.6, 11.2, 12.4, 11.5, 11.9, 11.0], [20.6, 2.7, 9.8, 11.3, 11.0, 11.4, 9.9], [22.8, 2.9, 8.8, 9.9, 10.2, 10.7, 8.9], [23.7, 3.3, 8.1, 9, 9.4, 9.9, 8.2]],
     phare: [22.4, 6.9, 8.4], feu: [-23.8, 9, 10.4],
     peindre: function (s, z) {
@@ -661,7 +488,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
   /* ================= assemblage d'une voiture ================= */
   var NOMS = { P: PEINT, V: VITRE, N: LAQUE, IVOIRE: IVOIRE, LAQUE: LAQUE, CHROME: CHROME, NOIRMAT: mat(0x141418, 0, 0, 0.7), PERS: null, VIDE: mat(0, -2, 0, 1) };
   function monterVoiture(type, look) { // look : même base, sans enseigne ni caisse, avec son habillage
-    var L = look && LOOKS[look], s = L && L.fiche || FICHES[type], F = new Forme(), C = new Caisse(type, s), h = s.habiter, o = {}, k; s.imm = s.imm || IMM[type];
+    var L = look && LOOKS[look], s = L && L.fiche || FICHES[type], F = new Forme(), C = s.carrosserie ? new s.carrosserie(O, s) : new Caisse(type, s), h = s.habiter, o = {}, k; s.imm = s.imm || IMM[type];
     if (s.nue) C.zc.uv = C.zd.uv = C.zav.uv = C.zar.uv = function (u, v, w) { w[0] = VIDE[0]; w[1] = VIDE[1]; return w; }; // carrosserie sans dessin d'atlas : ses lignes sont des pièces
     if (!look) s.peindre(s, { cote: C.zc, dessus: C.zd, avant: C.zav, arriere: C.zar });
     if (L && L.seul) { L.plus(F, C, s); return F; }
@@ -671,7 +498,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     /* vitre à habitacle : la « couleur » porte les repères des sièges (dossier avant, banquette, ceinture de caisse), lus par le programme graphique */
     var VH = { c: [o.B[0] - 3.4, max(o.C[0] - 1, o.B[0] - 14), o.A[1]], p: -1, m: 0, r: 0.05, f: 0 }; o.vA = o.vA || VH; o.vD = o.vD || VH;
     o.montants = h.montants.map(function (m) { return [m[0], m[1], m[2] === 'V' ? VH : NOMS[m[2]]]; });
-    var tp = {}; o.base = function (x, r) { C.sec(borne(x, C.x0, C.x1), 5.75, tp); r.y = tp.y - 0.1; r.z = tp.z; };
+    var tp = {}; o.base = C.ceinture ? function (x, r) { C.ceinture(x, r); } : function (x, r) { C.sec(borne(x, C.x0, C.x1), 5.75, tp); r.y = tp.y - 0.1; r.z = tp.z; };
     o.uvc = C.zc.uv; o.uvd = C.zd.uv;
     var H = habitacle(F, o); s.plus(F, C, s, H, look); if (L) L.plus(F, C, s, H);
     F.dedans = F.i.length; F.ouvert = !!o.ouvert; dedansVoiture(F, C, s, o); // à la fin : la version de loin s'arrête avant
@@ -1088,8 +915,8 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
   /* Époques (GTC3D.epoques, voir epoque-80.js) : chacune ajoute ses modèles et choisit lequel montrer pour une voiture. Aucune déclarée : rien ne change. */
   var EPOQUES = GTC3D.epoques || {}, JANTES = {}, ep; function epoque() { var r = V.region(); return EPOQUES[r.epoque.style] || null; }
   var ENTIERS = {}, O = { g: g, looks: LOOKS, fiches: FICHES, jantes: JANTES, cellules: CEL, dessinCel: dessinCel, uvCel: uvCel, pave: pave, rond: rond, mat: mat, Forme: Forme, surface: surface, suite: suite, boite: boite, tige: tige, tuyau: tuyau, oeuf: oeuf, plaque: plaque, disque: disque, retro: retro, rainure: rainure, echap: echap, essuie: essuie, poignee: poignee, gauche: gauche,
-    M: { PEINT: PEINT, PEINT2: PEINT2, NOIR: NOIR, LAQUE: LAQUE, GOMME: GOMME, CHROME: CHROME, ALU: ALU, ACIER: ACIER, NOIRMAT: NOMS.NOIRMAT, VITRE: VITRE, DESSOUS: DESSOUS, IVOIRE: IVOIRE, PHARE: PHARE, FEU: FEU, RECUL: RECUL, ORANGE: ORANGE, PEINT: PEINT, DESSOUS: DESSOUS }, fuseau: fuseau, pareBuffle: pareBuffle, entiers: ENTIERS, pieces: MOBILES };
-  if (GTC3D.modeles) { GTC3D.modeles.ajouter(O); yield; }
+    M: { PEINT: PEINT, PEINT2: PEINT2, NOIR: NOIR, LAQUE: LAQUE, GOMME: GOMME, CHROME: CHROME, ALU: ALU, ACIER: ACIER, NOIRMAT: NOMS.NOIRMAT, VITRE: VITRE, DESSOUS: DESSOUS, IVOIRE: IVOIRE, PHARE: PHARE, FEU: FEU, RECUL: RECUL, ORANGE: ORANGE, MARINE: MARINE, CUIR: CUIR, GYB: GYB, GYR: GYR, PLASTIC: mat(0x17181b, 0, 0, 0.66) }, fuseau: fuseau, BLANC: BLANC, pareBuffle: pareBuffle, entiers: ENTIERS, pieces: MOBILES };
+  if (GTC3D.modeles) { GTC3D.modeles.ajouter(O); LOOKS.aquarium.fiche = LOOKS.ambulance.fiche = FOURGON; yield; }
   for (ep in EPOQUES) if (EPOQUES[ep].vehicules) { EPOQUES[ep].vehicules(O); yield; }
   for (type in FICHES) FICHES[type].lisse = true;
   var FORMES = {}, LOTS = {}, CAPOTS = {}, type;
@@ -1332,7 +1159,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
     if (c.type === 'velo') { roue(RVELO, M, 7.2, 3.4, 0.001, borne(e.br, -0.3, 0.3), e.rot, 3.4, 0.9, mort); roue(RVELO, M, -6.6, 3.4, 0.001, 0, e.rot, 3.4, 0.9, mort); }
     else if (C.moto) { roue(ROUES[4], M, 10.2, 3.75, 0.001, borne(e.br, -0.3, 0.3), e.rot, 3.75, 2.1, mort); roue(ROUES[4], M, -10.1, 3.75, 0.001, 0, e.rot, 3.75, 2.7, mort); }
     else if (s) { // les roues suivent le sol, la caisse bouge au-dessus
-      var i, k, W = C.wid / 2 - s.lw / 2 - 0.35, tot = !s.ax.length ? 0 : s.axe2 ? 3 : 2, LR = d > [200, 260, 420][reglage.niveau] ? RLOIN : ROUES[s.jante], tm = Math.atan2(hv - hr, C.len * 0.64), rm = Math.atan2(hg - hd, C.wid * 0.84);
+      var i, k, W = s.voie || C.wid / 2 - s.lw / 2 - 0.35, tot = !s.ax.length ? 0 : s.axe2 ? 3 : 2, LR = d > [200, 260, 420][reglage.niveau] ? RLOIN : ROUES[s.jante], tm = Math.atan2(hv - hr, C.len * 0.64), rm = Math.atan2(hg - hd, C.wid * 0.84);
       if (tire) { tm += 0.1; } if (c.h > 0) tm += e.air; base(MR, c.x, (c.h > 0 ? h - 0.8 : (hv + hr) / 2) + (tire ? C.len * 0.032 : 0), c.y, c.a, tm, rm); for (i = 0; i < tot; i++) for (k = -1; k <= 1; k += 2) { var ax = i === 0 ? s.ax[0] : s.axe2 ? s.axe2[i - 1] : s.ax[1]; if (cap) continue; roue(LR, MR, ax, s.ra - (mort ? 0.7 : 0), W * k, i === 0 ? e.br : 0, e.rot + i, s.ra, s.lw, mort); }
       if (c.cm && !pol && !mort && !cap) { if ((c.cm.eng || 0) >= 2 && c.type !== 'van' && c.type !== 'camion' && c.type !== 'sport' && c.type !== 'citadine') { var yq = s.cles[1][3]; decaler(M, s.cles[0][0] + 2.4, yq - 0.2, 0, 1, 1, C.wid / 22); poser(LAIL, R, col, deg, 0, 0, 0, 0, 0, 0, e.gr, 0); } if ((c.cm.grip || 0) >= 2 && s.ax.length > 1) { decaler(M, (s.ax[0] + s.ax[1]) / 2, 0, 0, (s.ax[0] - s.ax[1] - 2 * s.ra - 2) / 16.6, 1, C.wid / 22.6); poser(LJUP, R, col, deg, 0, 0, 0, 0, 0, 0, e.gr, 0); } }
     }
