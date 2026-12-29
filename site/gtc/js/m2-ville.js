@@ -119,8 +119,45 @@ var BetonVille = (function () {
     var tx = Math.max(0, Math.min(W - 1, Math.floor(x / T))), ty = Math.max(0, Math.min(H - 1, Math.floor(y / T)));
     return DLIST[city().dist[ty * W + tx]];
   }
-  /* Repousse un cercle hors des tuiles solides. Renvoie {x,y,hit,nx,ny}. boat : vrai pour un bateau, ou une fonction (tx, ty) → solide ? */
-  function pushOut(x, y, r, boat) {
+  /* ---------- objets solides (poteaux, troncs, piles, talus, monuments) ----------
+   * Une seule source pour la simulation et le décor : le plan (arbres, lampadaires, décors) et ce que la région ajoute (REG.solides : tout de suite ;
+   * REG.solidesProches : au fil des besoins). Formes : cercle {x,y,r}, rectangle {x,y,w,h} (demi-côtés, tourné de ux,uy), ou {forme(x,y,r)}. */
+  var CASE_S = 256;
+  function solides() {
+    var c = city(); if (c.sol) return c.sol;
+    var S = c.sol = /** @type {any} */ ({ cases: {}, vus: {} });
+    S.ajouter = function (o) {
+      var ex = (o.r != null ? o.r : Math.hypot(o.w, o.h)) + 40, i, j; // marge : le rayon du plus gros mobile
+      for (i = Math.floor((o.x - ex) / CASE_S); i <= Math.floor((o.x + ex) / CASE_S); i++) for (j = Math.floor((o.y - ex) / CASE_S); j <= Math.floor((o.y + ex) / CASE_S); j++) (S.cases[i + ',' + j] || (S.cases[i + ',' + j] = [])).push(o);
+    };
+    c.trees.forEach(function (t) { S.ajouter({ x: t.x, y: t.y, r: 4.5 }); });
+    if (REG.monde) c.lamps.forEach(function (l) { S.ajouter({ x: l.x, y: l.y, r: 2.2 }); }); // ailleurs, le mobilier de rue se renverse au passage (3d/mobilier.js)
+    c.decos.forEach(function (o) {
+      var d = posee(o);
+      var r = { fountain: 34, chimney: 11, crane: 6, statue: 12 }[d.k]; if (r) S.ajouter({ x: d.x, y: d.y, r: r });
+      if (d.k === 'wheel') [-30, 30].forEach(function (e) { S.ajouter({ x: d.x + e, y: d.y, r: 7 }); });
+    });
+    if (REG.solides) REG.solides(c, S.ajouter);
+    return S;
+  }
+  /* Où un objet du plan est réellement dressé (la fiche peut le décaler sans toucher au plan publié) : lu par le décor et par la collision. */
+  function posee(o) { return region().place ? region().place(o) : o; }
+  /* Le premier solide touché par le cercle : {nx, ny, p} (normale de sortie, profondeur) ou null. */
+  function touche(o, x, y, r) {
+    if (o.forme) return o.forme(x, y, r);
+    var dx = x - o.x, dy = y - o.y, d;
+    if (o.r != null) { d = Math.hypot(dx, dy); return d >= r + o.r ? null : d < 1e-4 ? { nx: 1, ny: 0, p: r + o.r } : { nx: dx / d, ny: dy / d, p: r + o.r - d }; }
+    var ux = o.ux == null ? 1 : o.ux, uy = o.uy || 0, u = dx * ux + dy * uy, v = -dx * uy + dy * ux, cu = Math.max(-o.w, Math.min(o.w, u)), cv = Math.max(-o.h, Math.min(o.h, v)), eu = u - cu, ev = v - cv, p;
+    d = Math.hypot(eu, ev);
+    if (d >= r) return null;
+    if (d > 1e-4) { eu /= d; ev /= d; p = r - d; }
+    else if (o.w - Math.abs(u) < o.h - Math.abs(v)) { eu = u < 0 ? -1 : 1; ev = 0; p = o.w - Math.abs(u) + r; }
+    else { eu = 0; ev = v < 0 ? -1 : 1; p = o.h - Math.abs(v) + r; }
+    return { nx: eu * ux - ev * uy, ny: eu * uy + ev * ux, p: p };
+  }
+  /* Repousse un cercle hors des tuiles et des objets solides. Renvoie {x,y,hit,nx,ny}. boat : vrai pour un bateau, ou une fonction (tx, ty) → solide ?
+   * libre : sans les objets (engin en l'air). Les bateaux ne les voient jamais. */
+  function pushOut(x, y, r, boat, libre) {
     city();
     var solid = typeof boat === 'function' ? boat : boat ? solidBoat : solidTile;
     var hit = false, nx = 0, ny = 0;
@@ -141,6 +178,12 @@ var BetonVille = (function () {
         }
         hit = true;
       }
+    }
+    if (libre !== true && (!boat || libre === false)) {
+      var S = solides();
+      if (REG.solidesProches) REG.solidesProches(CITY, x, y, S);
+      var L = S.cases[Math.floor(x / CASE_S) + ',' + Math.floor(y / CASE_S)];
+      if (L) for (var i = 0; i < L.length; i++) { var t = touche(L[i], x, y, r); if (t) { x += t.nx * t.p; y += t.ny * t.p; nx += t.nx; ny += t.ny; hit = true; } }
     }
     var nl = Math.hypot(nx, ny) || 1;
     return { x: x, y: y, hit: hit, nx: nx / nl, ny: ny / nl };
@@ -171,8 +214,10 @@ var BetonVille = (function () {
     var s = ty * W + tx, h = 0, t = 0, x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1;
     if (grand) { x0 = Math.max(0, tx - FENETRE); x1 = Math.min(W - 1, tx + FENETRE - 1); y0 = Math.max(0, ty - FENETRE); y1 = Math.min(H - 1, ty + FENETRE - 1); }
     d[s] = 0; q[t++] = s;
+    var gene = gps ? encombrees() : null; // itinéraires : une case avec un poteau ou un tronc se touche mais ne se traverse pas
     while (h < t) {
       var cur = q[h++], cx = cur % W, cy = (cur / W) | 0, nd = d[cur] + 1;
+      if (gene && gene[cur] && cur !== s) continue;
       if (cx > x0 && d[cur - 1] < 0 && passable(c.tiles[cur - 1])) { d[cur - 1] = nd; q[t++] = cur - 1; }
       if (cx < x1 && d[cur + 1] < 0 && passable(c.tiles[cur + 1])) { d[cur + 1] = nd; q[t++] = cur + 1; }
       if (cy > y0 && d[cur - W] < 0 && passable(c.tiles[cur - W])) { d[cur - W] = nd; q[t++] = cur - W; }
@@ -180,6 +225,12 @@ var BetonVille = (function () {
     }
     B.t = t;
     return d;
+  }
+  function encombrees() {
+    var c = city(); if (c.gene) return c.gene;
+    var g = c.gene = new Uint8Array(W * H);
+    (REG.monde ? c.lamps.concat(c.trees) : c.trees).forEach(function (o) { var tx = Math.floor(o.x / T), ty = Math.floor(o.y / T); if (tx >= 0 && ty >= 0 && tx < W && ty < H) g[ty * W + tx] = 1; });
+    return g;
   }
   /* Point vers lequel avancer pour descendre le champ (look-ahead de k cases). */
   function flowStep(ff, x, y, k) {
@@ -305,35 +356,73 @@ var BetonVille = (function () {
     var m = BetonEco.mods(st), cm = c.cm || {};
     return { v: 1 + m.carSpeed + (cm.eng || 0) * 0.07, grip: 1 + m.carGrip + (cm.grip || 0) * 0.12 };
   }
-  /* Physique arcade commune à toutes les voitures. */
+  /* Physique arcade commune à toutes les voitures. Avec mm (la voiture du joueur), conduite « posée » : gaz progressifs, volant qui tourne à sa
+   * vitesse, rayon de braquage qui grandit avec la vitesse (accélération latérale bornée par la tenue de route) et dérapage qui se raccroche en douceur.
+   * La circulation et les adversaires (sans mm) gardent leur conduite simple. */
+  var FREIN = 460; // décélération au frein, unités/s²
+  function vers(a, b, pas) { return a < b ? Math.min(b, a + pas) : Math.max(b, a - pas); }
   function drive(c, thr, steer, hb, dt, mm) {
-    if (mm) { // confort du joueur : volant progressif, direction plus douce à haute vitesse
-      c.vol = (c.vol || 0) + (steer - (c.vol || 0)) * Math.min(1, dt * (Math.abs(steer) < Math.abs(c.vol || 0) ? 14 : 10));
-      steer = c.vol * (hb ? 1 : 1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(c.v) - 170) / 230)));
-    }
     var C = CARS[c.type] || CARS.berline, vmax = C.v * (mm ? mm.v : 1), acc = C.acc * (mm ? (0.5 + mm.v * 0.5) : 1), grip = C.grip * (mm ? mm.grip : 1) * (C.boat ? 1 : WGRIP);
     if (c.boost > 0) { vmax *= 1.4; acc *= 1.9; thr = Math.max(thr, 0.6); }
     c.brk = thr < -0.05 && c.v > 10 || (hb && Math.abs(c.v) > 10);
     if (c.hp <= 0) { thr = 0; steer *= 0.3; }
-    if (thr > 0.05) c.v += (c.v < 0 ? 620 : acc * Math.max(0, 1 - Math.max(0, c.v) / vmax)) * thr * dt;
-    else if (thr < -0.05) c.v -= (c.v > 0 ? 620 : acc * 0.6 * Math.max(0, 1 + c.v / (vmax * 0.35))) * -thr * dt;
-    else c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 100 * dt);
-    if (hb) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 240 * dt);
-    var sp = Math.max(-1, Math.min(1, c.v / 130));
-    var turn = steer * C.steer * (mm ? (0.6 + mm.grip * 0.4) : 1) * sp * (hb ? 1.45 : 1);
-    c.a += turn * dt;
-    c.vs += -turn * Math.abs(c.v) * (hb ? 0.5 : 0.16) * dt;
-    c.vs -= c.vs * Math.min(1, grip * (hb ? 0.3 : 1) * dt);
+    var route = !!mm && !C.boat && !C.vol; // bateaux et engins volants : leur conduite d'origine
+    if (route) { // la pédale et le volant ne sautent pas d'un bout à l'autre
+      var g = c.gaz || 0; if (g * thr <= 0) g = 0; c.gaz = thr = vers(g, thr, dt * (Math.abs(thr) > Math.abs(g) ? 3.5 : 8));
+      c.vol = vers(c.vol || 0, steer, dt * (Math.abs(steer) > Math.abs(c.vol || 0) && steer * (c.vol || 0) >= 0 ? 4.5 : 9)); steer = c.vol;
+      c.derive = hb ? 1 : Math.max(0, (c.derive || 0) - dt * 2.2);
+    } else if (mm) { c.vol = (c.vol || 0) + (steer - (c.vol || 0)) * Math.min(1, dt * (Math.abs(steer) < Math.abs(c.vol || 0) ? 14 : 10)); steer = c.vol * (hb ? 1 : 1 - 0.3 * Math.max(0, Math.min(1, (Math.abs(c.v) - 170) / 230))); }
+    var frein = route ? FREIN : 620;
+    if (thr > 0.01) c.v += (c.v < 0 ? frein : acc * Math.max(0, 1 - Math.max(0, c.v) / vmax)) * thr * dt;
+    else if (thr < -0.01) {
+      if (c.v > 0) c.v = Math.max(route ? 0 : -1e9, c.v - frein * -thr * dt);
+      else { if (route && c.v > -4) c.aRec = (c.aRec || 0) + dt; if (!route || c.v <= -4 || c.aRec > 0.18) c.v -= acc * 0.6 * Math.max(0, 1 + c.v / (vmax * 0.35)) * -thr * dt; } // un temps à l'arrêt avant de reculer
+    } else c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (route ? 70 : 100) * dt);
+    if (thr >= -0.01 || c.v > 1) c.aRec = 0;
+    if (hb) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (route ? 190 : 240) * dt);
+    var turn, lat;
+    if (route) {
+      var av = Math.abs(c.v), d = c.derive || 0, rayon = 58 * 2.6 / C.steer / (0.6 + mm.grip * 0.4), alat = 390 * grip / 6;
+      turn = steer * Math.sign(c.v) * Math.min(av / rayon, alat / Math.max(1, av)) * (1 + 0.75 * d * Math.min(1, av / 120));
+      lat = 0.12 + 0.42 * d;
+      c.a += turn * dt;
+      c.vs += -turn * av * lat * dt;
+      c.vs -= c.vs * Math.min(1, grip * (1 - 0.72 * d) * dt);
+      var vsm = av * 0.55; c.vs = Math.max(-vsm, Math.min(vsm, c.vs));
+    } else {
+      var sp = Math.max(-1, Math.min(1, c.v / 130));
+      turn = steer * C.steer * (mm ? 0.6 + mm.grip * 0.4 : 1) * sp * (hb ? 1.45 : 1);
+      c.a += turn * dt;
+      c.vs += -turn * Math.abs(c.v) * (hb ? 0.5 : 0.16) * dt;
+      c.vs -= c.vs * Math.min(1, grip * (hb ? 0.3 : 1) * dt);
+    }
     var fx = Math.cos(c.a), fy = Math.sin(c.a);
     c.x += (fx * c.v - fy * c.vs) * dt;
     c.y += (fy * c.v + fx * c.vs) * dt;
-    c.skid = Math.abs(c.vs) > 38 || (hb && Math.abs(c.v) > 90);
+    c.skid = Math.abs(c.vs) > 34 || (hb && Math.abs(c.v) > 90);
+  }
+  /* Aide au volant lâché : la voiture s'aligne sur la rue ou l'autoroute ; au tactile (voie : vrai), elle revient aussi au milieu de sa voie. */
+  function aider(c, steer, voie, dt) {
+    var sol = tileAt(c.x, c.y); if (sol !== ROAD || c.pont) return;
+    var axe = null, ecart = 0, r = REG.axe && REG.axe(c.x, c.y);
+    if (r) { var sens = Math.cos(c.a) * r.tx + Math.sin(c.a) * r.ty >= 0 ? 1 : -1; axe = Math.atan2(r.ty * sens, r.tx * sens); ecart = r.lat * sens - (Math.abs(r.lat) > 46 ? 66 : 26); if (r.lat * sens < 0) ecart = null; }
+    else {
+      axe = Math.round(c.a / (Math.PI / 2)) * (Math.PI / 2);
+      var long = Math.abs(Math.cos(axe)) > 0.5, q = (long ? c.y : c.x) / T, m = ((q % P) + P) % P; // en travers : position dans la rue (0 à 2 tuiles)
+      var droite = long ? Math.cos(axe) > 0 ? 1 : -1 : Math.sin(axe) > 0 ? -1 : 1; // côté de la voie de droite sur cet axe
+      ecart = m < 2 ? ((m - 1) * T - droite * T / 2) * droite : null;
+    }
+    var diff = angDiff(axe, c.a); if (Math.abs(diff) > (voie ? 0.45 : 0.2)) return;
+    if (voie && ecart != null) diff -= Math.max(-0.16, Math.min(0.16, ecart / 130));
+    c.a += diff * Math.min(1, dt * (voie ? 3.2 : 2.2)) * (1 - Math.abs(steer) / 0.3);
   }
   /* Collisions voiture ↔ bâtiments. Renvoie l'impact (vitesse perdue). */
   function carWalls(st, c) {
     var C = CARS[c.type] || CARS.berline, fx = Math.cos(c.a), fy = Math.sin(c.a), off = C.len * 0.28, r = C.wid * 0.55, impact = 0;
+    if (REG.pont && !C.boat && !(c.h > 0)) REG.pont(c, r, C.len / 2); // ponts-routes : sur le tablier, ou rien
+    var libre = !!c.pont || c.h > 0 || !!C.boat;
     for (var s = -1; s <= 1; s += 2) {
-      var px = c.x + fx * off * s, py = c.y + fy * off * s, o = pushOut(px, py, r, C.vol ? solidVol : C.boat);
+      var px = c.x + fx * off * s, py = c.y + fy * off * s, o = pushOut(px, py, r, C.vol ? solidVol : C.boat, libre);
       if (o.hit) {
         c.x += o.x - px; c.y += o.y - py;
         var vx = fx * c.v - fy * c.vs, vy = fy * c.v + fx * c.vs, into = -(vx * o.nx + vy * o.ny);
@@ -352,7 +441,7 @@ var BetonVille = (function () {
       c.hp = Math.max(0, c.hp - dmg);
       if (c.drv === 'player') BetonCore.emit(st, 'crash', { x: c.x, y: c.y, f: Math.min(1, impact / 300) });
     }
-    if (REG.murs && c.drv === 'player') { var choc = REG.murs(st, c); if (choc > 90) { c.hp = Math.max(0, c.hp - (choc - 90) * 0.06); BetonCore.emit(st, 'crash', { x: c.x, y: c.y, f: Math.min(1, choc / 300) }); } } // terre-pleins et glissières
+    if (REG.murs && !c.hw && !c.pont) { var choc = REG.murs(st, c); if (choc > 90 && c.drv === 'player') { c.hp = Math.max(0, c.hp - (choc - 90) * 0.06); BetonCore.emit(st, 'crash', { x: c.x, y: c.y, f: Math.min(1, choc / 300) }); } } // terre-pleins et glissières
     return impact;
   }
   function carRadius(c) { return (CARS[c.type] || CARS.berline).len * 0.42; }
@@ -431,14 +520,16 @@ var BetonVille = (function () {
       var land = landNear(c.x, c.y);
       if (!land) { BetonCore.emit(st, 'noExit', {}); return false; }
       st.player.x = land.x; st.player.y = land.y;
+      piedAuSol(st.player);
       c.drv = null; c.parked = true; c.v *= 0.3; rt.playerCar = null; st.player.car = null;
       BetonCore.emit(st, 'exitCar', {});
       return true;
     }
     var side = [1.57, -1.57, 0, Math.PI], placed = false;
+    piedAuSol(st.player); if (c.pont) { st.player.pont = c.pont; st.player.z = c.z; st.player.hs = c.z; }
     for (var i = 0; i < side.length && !placed; i++) {
       var px = c.x + Math.cos(c.a + side[i]) * 28, py = c.y + Math.sin(c.a + side[i]) * 28;
-      var o = pushOut(px, py, 8);
+      var o = pushOut(px, py, 8, false, !!c.pont);
       if (!o.hit) { st.player.x = px; st.player.y = py; placed = true; }
     }
     if (!placed) { var o2 = pushOut(c.x, c.y, 8); st.player.x = o2.x; st.player.y = o2.y; }
@@ -447,6 +538,7 @@ var BetonVille = (function () {
     BetonCore.emit(st, 'exitCar', {});
     return true;
   }
+  function piedAuSol(pl) { pl.vx = pl.vy = 0; delete pl.pont; delete pl.z; delete pl.hs; }
   /* Entrer dans une propriété (le joueur disparaît de la rue). */
   function enterProperty(st, pid) {
     if (!st.props[pid] || !propIci(pid)) return false;
@@ -491,7 +583,7 @@ var BetonVille = (function () {
   }
   function teleport(st, x, y) {
     if (st.player.car && !exitCar(st)) { st.rt.playerCar.drv = null; st.rt.playerCar = null; st.player.car = null; }
-    st.rt.inside = null; st.player.para = null;
+    st.rt.inside = null; st.player.para = null; piedAuSol(st.player);
     var o = pushOut(x, y, 8);
     st.player.x = o.x; st.player.y = o.y;
   }
@@ -588,7 +680,7 @@ var BetonVille = (function () {
     // bloqué trop longtemps : il recule un peu puis double par le côté libre
     if (block && !evite && c.stuck > 1.8 + (c.id % 4) * 0.5) { c.evite = 4.6; c.evR = 1.1; c.evX = c.x; c.evY = c.y; c.evA = Math.round(c.a / (Math.PI / 2)) * (Math.PI / 2); c.evC = gene > 3 ? -1 : gene < -3 ? 1 : -1; }
   }
-  function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+  function angDiff(a, b) { var d = a - b; if (!(Math.abs(d) < 100)) d = d % (2 * Math.PI) || 0; /* valeur aberrante reçue d'un invité : pas de boucle sans fin */ while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
 
   /* ---------- piétons civils ---------- */
   function spawnPed(st, px, py, near) {
@@ -662,7 +754,7 @@ var BetonVille = (function () {
     var cars = st.rt.cars;
     for (var i = 0; i < cars.length; i++) for (var j = i + 1; j < cars.length; j++) {
       var a = cars[i], b = cars[j], ra = carRadius(a), rb = carRadius(b);
-      if ((a.h > 0 || b.h > 0) && Math.abs(vol(a) - vol(b)) > 16) continue; // l'un passe au-dessus de l'autre
+      if ((a.h > 0 || b.h > 0) && Math.abs(vol(a) - vol(b)) > 16 || Math.abs((a.z || 0) - (b.z || 0)) > 24) continue; // l'un passe au-dessus de l'autre
       if (a.drv === 'remorque' || b.drv === 'remorque') continue;
       var dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, rr = ra * 0.8 + rb * 0.8;
       if (d2 >= rr * rr || d2 < 0.01) continue;
@@ -701,7 +793,7 @@ var BetonVille = (function () {
     var sp = Math.abs(c.v); if (sp < 45 || vol(c) > 12) return;
     var peds = st.rt.peds, R = BetonCore.rnd, r = carRadius(c) + 6, fx = Math.cos(c.a), fy = Math.sin(c.a);
     for (var i = 0; i < peds.length; i++) {
-      var p = peds[i]; if (p.mode === 'ko' || p.ami || p.fare) continue;
+      var p = peds[i]; if (p.mode === 'ko' || p.ami || p.fare || (c.z || 0) > 24) continue;
       var dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
       if (c.drv === 'npc' && d < r + 40 && Math.abs(-dx * fy + dy * fx) > (CARS[c.type] || CARS.berline).wid / 2 + 7) continue; // la circulation ordinaire ne fait pas sursauter le trottoir
       // esquive anticipée
@@ -747,6 +839,7 @@ var BetonVille = (function () {
     // voiture du joueur (après chargement)
     if (pl.car && !rt.playerCar) {
       var pc = makeCar(st, pl.car.type, pl.x, pl.y, pl.a, 'player');
+      delete pl.hs; if (pl.pont) { pc.pont = pl.pont; pc.z = pl.z; }
       pc.col = pl.car.col || pc.col; pc.hp = pl.car.hp != null ? pl.car.hp : pc.hp; pc.pris = true; if (pl.car.look) pc.look = pl.car.look;
       if (pl.car.cm) pc.cm = pl.car.cm;
       if (pl.car.h > 0 && CARS[pc.type] && CARS[pc.type].vol) { pc.h = pl.car.h; pc.v = CARS[pc.type].v * 0.8; } // partie enregistrée en plein vol
@@ -775,17 +868,14 @@ var BetonVille = (function () {
           if (input.nitro && c.n2o > 0.05 && c.v > 40) { c.boost = 1; c.n2o = Math.max(0, c.n2o - dt * 0.35); }
           else { c.boost = 0; c.n2o = Math.min(1, c.n2o + dt * 0.08); }
         } else c.boost = 0;
-        // aide à la trajectoire : volant lâché dans une rue, la voiture se remet doucement droite
-        if (Math.abs(steer) < 0.12 && !input.hb && c.v > 90 && !(CARS[c.type] || {}).boat && tileAt(c.x, c.y) === ROAD) {
-          var axe = Math.round(c.a / (Math.PI / 2)) * (Math.PI / 2), ec = axe - c.a;
-          if (Math.abs(ec) < 0.2) c.a += ec * Math.min(1, dt * 2.2);
-        }
+        // aide à la trajectoire : volant presque lâché, la voiture suit la route
+        if (Math.abs(steer) < (input.aide ? 0.3 : 0.12) && !input.hb && c.v > (input.aide ? 40 : 90) && !(CARS[c.type] || {}).boat && !(c.h > 0)) aider(c, steer, !!input.aide, dt);
         if (!large() || !large().piloter(st, c, thr, steer, input, dt)) { // vol et sauts : m8-large.js
           drive(c, thr, steer, !!input.hb, dt, carMods(st, c));
           carWalls(st, c);
         }
         if (rt.playerCar !== c) return;
-        pl.x = c.x; pl.y = c.y; pl.a = c.a;
+        pl.x = c.x; pl.y = c.y; pl.a = c.a; if (c.pont) { pl.pont = c.pont; pl.z = c.z; } else { delete pl.pont; delete pl.z; }
         pl.car.hp = c.hp;
         if (c.hp <= 0 && !c.burnT) { c.burnT = 4; BetonCore.emit(st, 'carDead', { x: c.x, y: c.y }); exitCar(st); }
         // bateau en panne au large : la vedette de secours ramène au ponton (jamais bloqué)
@@ -806,11 +896,18 @@ var BetonVille = (function () {
           pl.roule = Math.max(0, pl.roule - dt);
           mx = Math.cos(pl.ra); my = Math.sin(pl.ra); ml = 1; spd = 160 + 170 * (pl.roule / ROULE);
         }
-        pl.x += mx * spd * dt; pl.y += my * spd * dt;
+        // inertie : on s'élance et on s'arrête en quelques pas, le corps pivote au lieu de sauter d'une direction à l'autre
+        var vif = pl.roule > 0 ? 1 : 1 - Math.exp(-dt * (ml > 0.05 ? 11 : 16));
+        pl.vx = (pl.vx || 0) + (mx * spd - (pl.vx || 0)) * vif; pl.vy = (pl.vy || 0) + (my * spd - (pl.vy || 0)) * vif;
+        if (!isFinite(pl.vx + pl.vy) || Math.abs(pl.vx) + Math.abs(pl.vy) < 3 && ml <= 0.05) pl.vx = pl.vy = 0;
+        var ax = pl.x, ay = pl.y; pl.x += pl.vx * dt; pl.y += pl.vy * dt;
         if (pl.roule > 0) pl.a = pl.ra;
         else if (input.aiming && input.face != null) pl.a = input.face;
-        else if (ml > 0.1) pl.a = Math.atan2(my, mx);
-        var o = pushOut(pl.x, pl.y, 8); pl.x = o.x; pl.y = o.y;
+        else if (ml > 0.1) pl.a += angDiff(Math.atan2(my, mx), pl.a) * Math.min(1, dt * 16);
+        if (REG.pont) REG.pont(pl, 6, 8);
+        var o = pushOut(pl.x, pl.y, 8, false, !!pl.pont); pl.x = o.x; pl.y = o.y;
+        if (REG.murs && !pl.pont) { var m = rt.piedMur || (rt.piedMur = { type: 'velo', a: 0, v: 0, vs: 0 }); if (m.ox !== ax || m.oy !== ay) m.mur = null; m.x = pl.x; m.y = pl.y; REG.murs(st, m); pl.x = m.ox = m.x; pl.y = m.oy = m.y; } // glissières et terre-plein
+        if (o.hit) { var vn = pl.vx * o.nx + pl.vy * o.ny; if (vn < 0) { pl.vx -= o.nx * vn; pl.vy -= o.ny * vn; } }
         pl.moving = ml > 0.1 ? ml * (input.sprint ? 1.6 : 1) : 0;
       }
     }
@@ -912,7 +1009,7 @@ var BetonVille = (function () {
     makePed: makePed, makeCar: makeCar, drive: drive, carWalls: carWalls, carRadius: carRadius, angDiff: angDiff, scare: scare,
     initState: initState, beforeSave: beforeSave, afterLoad: afterLoad, propDef: propDef, playerPos: playerPos,
     nearPlace: nearPlace, nearCar: nearCar, enterCar: enterCar, exitCar: exitCar, enterProperty: enterProperty, leaveProperty: leaveProperty,
-    teleport: teleport, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
+    teleport: teleport, posee: posee, step: step, distAll: distAll, stepCiv: stepCiv, lanePt: lanePt, nodeXY: nodeXY,
     carMods: carMods, poserIle: poserIle, tuileIle: tuileIle, relief: relief, vol: vol, solidVol: solidVol, horsMer: horsMer,
     setGrip: setGrip, solidBoat: solidBoat, landNear: landNear, aTerre: aTerre, lacherVehicule: lacherVehicule, anchors: anchors, ancre: ancre, ringNearest: ringNearest, blockDistrict: blockDistrict, genre: genre, bande: bande, caseVers: caseVers, chooseNext: chooseNext, creerPassant: creerPassant, creerTrafic: creerTrafic
   };

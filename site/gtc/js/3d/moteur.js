@@ -139,14 +139,17 @@ var GTC3D = (function () {
     if (!C.init || Math.hypot(px - C.x, py - C.y) > 260) { C.x = px; C.y = py; C.yaw = pc ? pc.a : st.player.a; C.h = 0; C.init = true; C.libre = 0; C.pitch = 0.22; }
     C.x += (px - C.x) * (pc ? Math.min(1, dt * 22) : k); C.y += (py - C.y) * (pc ? Math.min(1, dt * 22) : k);
     var haut3 = pc ? pc.h || 0 : st.player.para ? st.player.para.h : 0, vole = haut3 > 0 && (!pc || V.CARS[pc.type].vol); // altitude : vol, saut, parachute
-    C.h += ((bateau ? MER : Math.max(haut3, solY(px, py))) - C.h) * Math.min(1, dt * (haut3 > 0 ? 11 : 8)); if (neuf && haut3 > 0) C.h = haut3;
+    var surPont = (pc ? pc.z : st.player.z) || 0; // sur un pont-route, la caméra monte avec le tablier
+    C.h += ((bateau ? MER : Math.max(haut3, solY(px, py) + surPont)) - C.h) * Math.min(1, dt * (haut3 > 0 ? 11 : 8)); if (neuf && haut3 > 0) C.h = haut3;
     C.vole = (C.vole || 0) + ((vole ? 1 : 0) - (C.vole || 0)) * Math.min(1, dt * 1.6); ctx.vue.alt = haut3 > 0 ? Math.max(0, haut3 - Math.max(0, solY(px, py))) : 0;
     C.libre = Math.max(0, C.libre - dt);
     C.vise += ((C.viseOn && !pc ? 1 : 0) - C.vise) * Math.min(1, dt * 10);
     var v = pc ? Math.abs(pc.v) : 0;
     if (C.libre <= 0) { // la caméra revient toute seule derrière
       if (pc) {
-        if (v > 14) { var cap = pc.a + (pc.v < -20 ? Math.PI : 0) + Math.max(-0.35, Math.min(0.35, -(pc.vs || 0) / 260)); C.yaw += angD(cap, C.yaw) * Math.min(1, dt * (2 + v / 90)); }
+        C.marche = pc.v < -40 ? (C.marche || 0) + dt : pc.v > 5 ? 0 : C.marche || 0; // une courte marche arrière ne fait pas tourner l'image
+        var anticipe = (pc.vol || 0) * 0.2 * Math.min(1, v / 110) * (pc.v < 0 ? -1 : 1); C.virage = (C.virage || 0) + (anticipe - (C.virage || 0)) * Math.min(1, dt * 3);
+        if (v > 14) { var cap = pc.a + (C.marche > 2 ? Math.PI : 0) + C.virage + Math.max(-0.22, Math.min(0.22, -(pc.vs || 0) / 340)); C.yaw += angD(cap, C.yaw) * Math.min(1, dt * (2.6 + v / 110)); }
         C.pitch += (0.17 - C.pitch) * Math.min(1, dt * 1.6);
       } else if (st.player.moving > 0.1 && !C.viseOn) {
         var d = angD(st.player.a, C.yaw); C.yaw += Math.sin(d) * Math.min(1, dt * 1.5);

@@ -177,7 +177,7 @@ var BetonAtlas = (function () {
       var c = v.blocs[by][bx], lx = bx * P + 3, ly = by * P + 3, d = f.ordre[+v.zones[by][bx]], si, noms = [];
       for (si = 0; si < 4; si++) if (nommes[bx + ',' + by + ',' + si]) noms.push(si);
       sol(c, lx, ly);
-      [[lx - 1, ly - 1], [lx + 10, ly - 1], [lx - 1, ly + 10], [lx + 10, ly + 10]].forEach(function (q) { lamps.push({ x: (q[0] + 0.5) * T, y: (q[1] + 0.5) * T }); });
+      [[-1, -1], [10, -1], [-1, 10], [10, 10]].forEach(function (q) { lamps.push({ x: (lx + q[0] + 0.5) * T + (q[0] < 0 ? -9 : 9), y: (ly + q[1] + 0.5) * T + (q[1] < 0 ? -9 : 9) }); }); // près du bord : les passants longent sans les traverser
       if (noms.length) { // un bloc avec une enseigne : quatre parcelles, quel que soit le bloc
         for (si = 0; si < 4; si++) {
           var p = nommes[bx + ',' + by + ',' + si], q = QUAD[si], maison = 'HVFDS'.indexOf(c) >= 0, haut = c === 'T' && !p;
@@ -344,7 +344,134 @@ var BetonAtlas = (function () {
     return best;
   }
   /* Une ouverture dans la glissière extérieure tous les 1 600 : on peut quitter l'autoroute pour la campagne. */
-  function ouvert(h, s) { return s < 520 || s > h.len - 520 || s % 1600 < 260; }
+  function ouvert(h, s) { if (s < 520 || s > h.len - 520) return true; if (s % 1600 >= 260) return false; var p = au(h, s); return surTerre(p.x, p.y); } // sur un pont au-dessus de l'eau, aucun passage
+  function plan() { return BetonVille.city(); }
+  function surTerre(x, y) { var tx = Math.floor(x / T), ty = Math.floor(y / T); return tx >= 0 && ty >= 0 && tx < W && ty < W && plan().terre[ty * W + tx] !== K.WATER; }
+  function alea(graine) { var s = (graine * 2654435761 >>> 0) || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; } // le même tirage que le décor
+
+  /* ---------- massifs : la même silhouette pour le relief dessiné et pour la collision ---------- */
+  function hasard(i, j) { var h = Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
+  function bruit(x, y) { var i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); var u = hasard(i, j), v = hasard(i + 1, j), w = hasard(i, j + 1), z = hasard(i + 1, j + 1); return u + (v - u) * a + (w - u) * b + (u - v - w + z) * a * b; }
+  function rayonMassif(num) { // angle → rayon du pied du massif num
+    var r = alea(404 + num * 17), ox = r() * 90, oz = r() * 90, R0 = MASSIFS[num][2] * S;
+    return function (a) { return R0 * (0.8 + 0.2 * bruit(Math.cos(a) * 2.6 + ox, Math.sin(a) * 2.6 + oz)); };
+  }
+
+  /* ---------- ponts-routes : une petite route passe au-dessus de l'autoroute, on peut la prendre ----------
+   * d : distance en travers de l'autoroute. Tablier à la hauteur H jusqu'à D, talus jusqu'à RL ; L : demi-largeur. */
+  var PONT = { H: 72, D: 150, RL: 450, L: 36 };
+  function ponts() {
+    var c = plan(); if (c.ponts) return c.ponts;
+    var l = c.ponts = [];
+    HW.forEach(function (h) {
+      for (var s = 2600; s < h.len - 1500; s += 3400) {
+        var p = au(h, s), b = { h: h, s: s, x: p.x, y: p.y, tx: p.tx, ty: p.ty, nx: -p.ty, ny: p.tx };
+        var libre = [-PONT.RL - 30, -PONT.D, 0, PONT.D, PONT.RL + 30].every(function (d) {
+          var x = b.x + b.nx * d, y = b.y + b.ny * d, v = surRoute(x, y, 130);
+          return surTerre(x, y) && !zoneDe(x, y, 80) && (!v || v.h === h) && MASSIFS.every(function (m) { return Math.hypot(x - m[0] * S, y - m[1] * S) > m[2] * S + 30; });
+        });
+        if (libre) l.push(b);
+      }
+    });
+    return l;
+  }
+  function presDunPont(x, y, marge) { return ponts().some(function (b) { var dx = x - b.x, dy = y - b.y; return Math.abs(dx * b.nx + dy * b.ny) < PONT.RL + marge && Math.abs(dx * b.tx + dy * b.ty) < PONT.L + marge; }); }
+  function pontA(h, s, marge) { return ponts().some(function (b) { return b.h === h && Math.abs(b.s - s) < marge; }); }
+  /* Une voiture (ou le joueur à pied) sur un pont-route : on y entre par le pied d'un talus, les bords retiennent, z donne la hauteur.
+   * e reçoit pont (numéro + 1), z et pente ; demi : demi-largeur du mobile, avant : sa demi-longueur. */
+  function pont(e, demi, avant) {
+    var L = ponts(), i, b, d, l, x, y;
+    function ici(q) { x = e.x - q.x; y = e.y - q.y; d = x * q.nx + y * q.ny; l = x * q.tx + y * q.ty; }
+    if (e.pont) { b = L[e.pont - 1]; if (b) ici(b); if (!b || Math.abs(d) > PONT.RL + avant + demi + 10 || Math.abs(l) > PONT.L + 40) { delete e.pont; delete e.z; delete e.pente; delete e.hs; b = null; } }
+    if (!b) for (i = 0; i < L.length; i++) {
+      ici(L[i]);
+      if (Math.abs(d) > PONT.RL - 45 && Math.abs(d) <= PONT.RL + avant + demi + 8 && Math.abs(l) <= PONT.L - demi * 0.5) { e.pont = i + 1; b = L[i]; break; }
+    }
+    if (!b) return;
+    var bord = Math.max(2, PONT.L - demi);
+    if (Math.abs(l) > bord && Math.abs(d) < PONT.RL) { // parapet et flancs du talus
+      var c = l > 0 ? 1 : -1, ec = l - c * bord; e.x -= b.tx * ec; e.y -= b.ty * ec; l = c * bord;
+      if (e.v != null) { var fx = Math.cos(e.a), fy = Math.sin(e.a), vx = fx * e.v - fy * e.vs, vy = fy * e.v + fx * e.vs, dehors = (vx * b.tx + vy * b.ty) * c; if (dehors > 0) { vx -= b.tx * c * dehors * 1.2; vy -= b.ty * c * dehors * 1.2; e.v = (vx * fx + vy * fy) * 0.98; e.vs = (-vx * fy + vy * fx) * 0.5; } }
+    }
+    var k = (PONT.RL - Math.abs(d)) / (PONT.RL - PONT.D);
+    e.z = PONT.H * Math.max(0, Math.min(1, k)); e.hs = e.z;
+    e.pente = k > 0 && k < 1 ? -(d > 0 ? 1 : -1) * PONT.H / (PONT.RL - PONT.D) * (Math.cos(e.a) * b.nx + Math.sin(e.a) * b.ny) : 0;
+    if (e.v != null && e.drv === 'player' && Math.abs(e.vol || 0) < 0.25 && Math.abs(e.v) > 30) { // volant lâché : elle reste au milieu du pont
+      var axe = Math.atan2(b.ny, b.nx); if (Math.cos(e.a - axe) < 0) axe += Math.PI;
+      var diff = BetonVille.angDiff(axe, e.a), signe = Math.cos(axe) * b.nx + Math.sin(axe) * b.ny >= 0 ? 1 : -1;
+      if (Math.abs(diff) < 0.6) e.a += (diff + Math.max(-0.14, Math.min(0.14, l / 120)) * signe) * 0.05;
+    }
+  }
+  /* Axe de l'autoroute sous un point (aide à la conduite). */
+  function axe(x, y) { var r = surRoute(x, y, DEMI); if (!r || r.s < 300 || r.s > r.h.len - 300 || zoneDe(x, y)) return null; var p = au(r.h, r.s); return { tx: p.tx, ty: p.ty, lat: r.lat }; }
+
+  /* ---------- mobilier solide des autoroutes et de la campagne (le décor lit les mêmes listes) ---------- */
+  function cote(h, s, d) { var p = au(h, s); return { x: p.x - p.ty * d, y: p.y + p.tx * d, tx: p.tx, ty: p.ty }; }
+  function portiques(h) { return [700, h.len / 2, h.len - 700].filter(function (s) { return !pontA(h, s, 200); }); }
+  function affiches(h) {
+    var out = [], s; for (s = 1500; s < h.len - 900; s += 2300) { var c = (s / 2300 | 0) % 2 ? 1 : -1, m = cote(h, s, c * 205); if (surTerre(m.x, m.y) && !presDunPont(m.x, m.y, 90)) out.push({ s: s, c: c, x: m.x, y: m.y }); }
+    return out;
+  }
+  var VERGE = { desert: ['cactus', 'rocher', 'rocher', 'buisson'], neige: ['enneige', 'enneige', 'sapin', 'rocher'], sud: ['palmier', 'palmier', 'buisson', 'feuillu', 'touffe'], vert: ['feuillu', 'sapin', 'buisson', 'feuillu', 'touffe'] };
+  function climatNom(x, y) { var c = climat(x, y); return c === 1 ? 'desert' : c === 2 ? 'neige' : y / S > 430 ? 'sud' : 'vert'; }
+  var TRONC = { feuillu: 4.5, sapin: 4.5, enneige: 4.5, palmier: 4, cactus: 4, rocher: 7 };
+  var TRONCON = 1500, CASE = 1792;
+  function verge(h, s0) { // bas-côtés d'un tronçon de 1500
+    var c = plan(), cle = 'v' + h.n + '/' + s0, out = (c.bois || (c.bois = {}))[cle]; if (out) return out;
+    out = c.bois[cle] = []; var r = alea(h.n * 977 + Math.round(s0)), s1 = Math.min(h.len, s0 + TRONCON), s;
+    for (s = s0; s < s1; s += 46) {
+      if (s < 250 || s > h.len - 250) continue; var v = cote(h, s, 0);
+      [-1, 1].forEach(function (k) {
+        if (r() < 0.25) return; var d = 130 + r() * 190, mx = v.x - v.ty * d * k + v.tx * (r() - 0.5) * 40, my = v.y + v.tx * d * k + v.ty * (r() - 0.5) * 40;
+        if (!surTerre(mx, my) || zoneDe(mx, my, 40) || BetonVille.tileAt(mx, my) !== K.GRASS) return;
+        var e = VERGE[climatNom(mx, my)], a = { e: e[(r() * e.length) | 0], x: mx, y: my, ech: 0.75 + r() * 0.6, tour: r() * 6 };
+        if (!presDunPont(mx, my, 40)) out.push(a);
+      });
+    }
+    return out;
+  }
+  function bosquets(x0, z0) { // campagne d'une case de 1792
+    var c = plan(), cle = 'b' + x0 + '/' + z0, out = (c.bois || (c.bois = {}))[cle]; if (out) return out;
+    out = c.bois[cle] = []; var r = alea((x0 * 31 + z0) | 0 || 5), i, k;
+    for (i = 0; i < 34; i++) {
+      var x = x0 + r() * CASE, z = z0 + r() * CASE, e = VERGE[climatNom(x, z)], nb = climatNom(x, z) === 'desert' ? 1 + (r() * 3 | 0) : 2 + (r() * 6 | 0), es = e[(r() * e.length) | 0];
+      for (k = 0; k < nb; k++) {
+        var px = x + (r() - 0.5) * 150, pz = z + (r() - 0.5) * 150; if (BetonVille.tileAt(px, pz) !== K.GRASS || zoneDe(px, pz, 60) || surRoute(px, pz, 330)) continue;
+        var a = { e: k % 3 === 2 ? e[(r() * e.length) | 0] : es, x: px, y: pz, ech: 0.8 + r() * 0.9, tour: r() * 6 };
+        if (!presDunPont(px, pz, 40)) out.push(a);
+      }
+    }
+    return out;
+  }
+  function planter(liste, ajouter) { liste.forEach(function (a) { var t = TRONC[a.e]; if (t) ajouter({ x: a.x, y: a.y, r: t * a.ech }); }); }
+  function solidesProches(c, x, y, G) {
+    var vus = G.vus, i, j;
+    for (i = Math.floor((x - 260) / CASE); i <= Math.floor((x + 260) / CASE); i++) for (j = Math.floor((y - 260) / CASE); j <= Math.floor((y + 260) / CASE); j++) if (!vus[i + ':' + j]) { vus[i + ':' + j] = 1; planter(bosquets(i * CASE, j * CASE), G.ajouter); }
+    var cle = Math.floor(x / 512) + '.' + Math.floor(y / 512); if (vus[cle]) return; vus[cle] = 1;
+    var cx = (Math.floor(x / 512) + 0.5) * 512, cy = (Math.floor(y / 512) + 0.5) * 512;
+    HW.forEach(function (h) { h.pts.forEach(function (p, n) { if (Math.abs(p[0] - cx) > 700 || Math.abs(p[1] - cy) > 700) return; var s0 = Math.floor(h.s[n] / TRONCON) * TRONCON, k = 'h' + h.n + '/' + s0; if (!vus[k]) { vus[k] = 1; planter(verge(h, s0), G.ajouter); } }); });
+  }
+  /* Partie des monuments qui dépasse de leur parcelle : [dx, dy, demi-largeur, demi-profondeur] ou [dx, dy, rayon]. */
+  var DEBORDS = { neige: [[-130, -10, 18, 120]], lacs: [[75, 0, 35, 30]], neon: [[90, 40, 37, 37]], riviera: [[-40, 0, 72, 32]], desert: [[0, 0, 112]], port: [[-117, -30, 5], [-117, 30, 5], [-73, -30, 5], [-73, 30, 5], [73, -30, 5], [73, 30, 5], [117, -30, 5], [117, 30, 5]], balneaire: [[100, 0, 6], [180, 0, 6]] };
+  function solidesFixes(c, ajouter) {
+    c.blds.forEach(function (b) { if (b.kind !== 'repere') return; var x = (b.x + b.w / 2) * T, y = (b.y + b.h / 2) * T; (DEBORDS[VD[b.v].v.amb] || []).forEach(function (q) { ajouter(q.length === 3 ? { x: x + q[0], y: y + q[1], r: q[2] } : { x: x + q[0], y: y + q[1], w: q[2], h: q[3] }); }); });
+    MASSIFS.forEach(function (m, num) {
+      var R0 = m[2] * S, mx = m[0] * S, my = m[1] * S; if (R0 < 60) return; var ray = rayonMassif(num);
+      ajouter({ x: mx, y: my, w: R0, h: R0, forme: function (x, y, r) { var dx = x - mx, dy = y - my, d = Math.hypot(dx, dy) || 1; if (d > R0 + r) return null; var p = ray(Math.atan2(dy, dx)) * 0.95 + r - d; return p > 0 ? { nx: dx / d, ny: dy / d, p: p } : null; } });
+    });
+    ponts().forEach(function (b) {
+      [-1, 1].forEach(function (k) {
+        var d = k * (PONT.D + PONT.RL) / 2; ajouter({ x: b.x + b.nx * d, y: b.y + b.ny * d, ux: b.nx, uy: b.ny, w: (PONT.RL - PONT.D) / 2, h: PONT.L }); // talus
+        [-18, 18].forEach(function (l) { ajouter({ x: b.x + b.nx * k * 134 + b.tx * l, y: b.y + b.ny * k * 134 + b.ty * l, r: 11 }); }); // piles
+      });
+    });
+    HW.forEach(function (h) {
+      portiques(h).forEach(function (s) { [-118, 118].forEach(function (d) { var m = cote(h, s, d); ajouter({ x: m.x, y: m.y, r: 4 }); }); });
+      affiches(h).forEach(function (a) { ajouter({ x: a.x, y: a.y, r: 5 }); });
+      [-22, 22].forEach(function (d) { var m = cote(h, h.len * 0.3, 134 + d); ajouter({ x: m.x, y: m.y, r: 2 }); });
+      for (var s = 3300; s < h.len - 800; s += 5200) { var e = cote(h, s + 240, 150); ajouter({ x: e.x, y: e.y, w: 16, h: 12 }); } // engin de chantier
+    });
+  }
 
   /* ---------- le plan du monde ---------- */
   var ORDRE = [], QUARTIERS = {};
@@ -480,7 +607,7 @@ var BetonAtlas = (function () {
   /* Terre-plein en béton et glissières : la voiture du joueur ne les traverse pas. */
   function murs(st, c) {
     var r = surRoute(c.x, c.y, 150), av = c.mur; if (!r || c.h > 0) { c.mur = null; return 0; }
-    c.mur = { h: r.h.n, lat: r.lat }; if (!av || av.h !== r.h.n || r.s < 520 || r.s > r.h.len - 520) return 0;
+    c.mur = { h: r.h.n, lat: r.lat }; if (!av || av.h !== r.h.n || r.s < 170 || r.s > r.h.len - 170 || zoneDe(c.x, c.y)) return 0;
     var demi = (BetonVille.CARS[c.type] || BetonVille.CARS.berline).wid * 0.5, bornes = [[0, 5 + demi]], lat = r.lat, out = null;
     if (!ouvert(r.h, r.s)) bornes.push([DEMI, 2 + demi], [-DEMI, 2 + demi]);
     bornes.forEach(function (b) { var e0 = av.lat - b[0], e1 = lat - b[0], cote = e0 >= 0 ? 1 : -1; if (Math.abs(e0) < b[1] - 1 && Math.abs(e0) < 4) return; if (e1 * cote < b[1] && Math.abs(e0) < 70) out = b[0] + cote * b[1]; });
@@ -502,12 +629,13 @@ var BetonAtlas = (function () {
     bassin: function (bx, by) { var c = villeDuBloc(bx, by); return !c || c.v.blocs[by - c.by][bx - c.bx] === 'W'; }, // hors des villes : ni trottoirs ni passants
     carrefour: function (i, j) { return CARREFOURS[j * (NB + 1) + i] === 1; },
     construire: construireMonde, route: itineraire, peupler: peupler, conduire: conduire, murs: murs,
-    flux: { proche: 700, charge: 3000, libere: 3900 }, etapes: 150
+    flux: { proche: 700, charge: 3000, libere: 3900 }, etapes: 150,
+    solides: solidesFixes, solidesProches: solidesProches, pont: pont, axe: axe
   });
 
   /* ---------- Port-Lagune, sur ses îles : le ferry ---------- */
   function quai(id) { var c = VID[id], k = Math.floor(c.n / 2) + 1; return { region: MONDE, x: c.x0 + (k * P + 1) * T + 16, y: c.y0 + (c.n * P + 1) * T - 170, a: -Math.PI / 2 }; }
   /** @type {[string, number][]} */ ([['port-santos', 3], ['oceanview', 4], ['vice-bay', 5]]).forEach(function (q) { R.relier({ id: 'at_ferry_' + q[0], type: 'ferry', n: 'Ferry', a: { region: 'port-lagune', x: (q[1] * P + 1) * T + 16, y: (8 * P + 1) * T - 170, a: -Math.PI / 2 }, b: quai(q[0]) }); });
 
-  return { VILLES: VILLES, DEPART: DEPART, S: S, DIM: DIM, MONDE: MONDE, VD: VD, HW: HW, MASSIFS: MASSIFS, DEMI: DEMI, au: au, surRoute: surRoute, ouvert: ouvert, climat: climat, depart: depart, zoneDe: zoneDe };
+  return { PONT: PONT, ponts: ponts, pontA: pontA, portiques: portiques, affiches: affiches, verge: verge, bosquets: bosquets, rayonMassif: rayonMassif, VILLES: VILLES, DEPART: DEPART, S: S, DIM: DIM, MONDE: MONDE, VD: VD, HW: HW, MASSIFS: MASSIFS, DEMI: DEMI, au: au, surRoute: surRoute, ouvert: ouvert, climat: climat, depart: depart, zoneDe: zoneDe };
 })();

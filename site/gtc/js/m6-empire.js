@@ -283,7 +283,18 @@ var BetonEmpire = (function () {
     var ch = c.ai || (c.ai = { stuck: 0, rev: 0 });
     var steer = clamp(diff * 2.4, -1, 1);
     if (ch.rev > 0) { ch.rev -= dt; thr = -0.8; steer = -steer; }
-    else if (Math.abs(c.v) < 10 && tgt > 20) { ch.stuck += dt; if (ch.stuck > 1.3) { ch.rev = 0.8; ch.stuck = 0; } } else ch.stuck = 0;
+    else { // un poteau ou un tronc droit devant : contourner (les trajets suivent les tuiles, pas les objets)
+      var fx = Math.cos(c.a), fy = Math.sin(c.a), large = C.wid * 0.55 + 4;
+      for (var av = C.len * 0.5 + 8; av <= C.len * 0.5 + 56; av += 16) {
+        var px = c.x + fx * av, py = c.y + fy * av, o = V.pushOut(px, py, large), m = V.pushOut(px, py, large, false, true); // avec et sans les objets
+        var lat = -(o.x - m.x) * fy + (o.y - m.y) * fx;
+        if (Math.hypot(o.x - m.x, o.y - m.y) > 0.5) { steer = clamp(steer + (lat < -0.5 ? -1.2 : 1.2), -1, 1); if (tgt > 90 && c.v > 90) thr = -0.4; break; }
+      }
+    }
+    if (ch.rev <= 0 && Math.abs(c.v) < 10 && tgt > 20) { ch.stuck += dt; if (ch.stuck > 1.3) { ch.rev = 0.8; ch.stuck = 0; } } else ch.stuck = 0;
+    // coincé en travers d'une ruelle (ni avant ni arrière) : pivoter face à la cible, les murs le remettent dans l'axe
+    ch.coince = tgt > 20 && Math.abs(c.v) < 10 ? (ch.coince || 0) + dt : Math.max(0, (ch.coince || 0) - (Math.abs(c.v) > 40 ? dt * 3 : 0));
+    if (ch.coince > 2.5) { c.a += clamp(diff, -2.5 * dt, 2.5 * dt); if (Math.abs(diff) < 0.2) ch.coince = 0; else { ch.rev = 0; thr = 0.3; } }
     V.drive(c, thr, steer, tgt === 0 && c.v < 20, dt);
     V.carWalls(st, c);
   }

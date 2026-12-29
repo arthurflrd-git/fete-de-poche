@@ -12,6 +12,11 @@ interface FicheRegion {
   quartiers: { [id: string]: Quartier }; ordre: string[]; lieux?: Lieu[];
   quartier(bx: number, by: number): string; bassin?(bx: number, by: number): boolean; construire(f: FicheRegion): any;
   epoque?: { an: number; style: string };
+  /** Facultatif : position réelle d'un décor du plan. */
+  place?(o: any): any;
+  /** Facultatif : objets solides, ponts praticables et axe de la route, lus par la simulation (grand monde). */
+  solides?(plan: any, ajouter: (o: any) => void): void; solidesProches?(plan: any, x: number, y: number, grille: any): void;
+  pont?(mobile: any, demi: number, avant: number): void; axe?(x: number, y: number): { tx: number; ty: number; lat: number } | null;
   /** Facultatif : faux là où la grille n'a pas de carrefour (en mer). */
   carrefour?(i: number, j: number): boolean;
   /** Facultatif, grand monde (regions/atlas.js) : une région qui couvre plusieurs villes, avec sa propre route et sa propre circulation. */
