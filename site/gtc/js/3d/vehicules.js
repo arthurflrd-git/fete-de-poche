@@ -489,6 +489,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
   var NOMS = { P: PEINT, V: VITRE, N: LAQUE, IVOIRE: IVOIRE, LAQUE: LAQUE, CHROME: CHROME, NOIRMAT: mat(0x141418, 0, 0, 0.7), PERS: null, VIDE: mat(0, -2, 0, 1) };
   function monterVoiture(type, look) { // look : même base, sans enseigne ni caisse, avec son habillage
     var L = look && LOOKS[look], s = L && L.fiche || FICHES[type], F = new Forme(), C = s.carrosserie ? new s.carrosserie(O, s) : new Caisse(type, s), h = s.habiter, o = {}, k; s.imm = s.imm || IMM[type];
+    if (!s.nue && s.carrosserie) { C.zc = zone(type, 'cote', s); C.zd = zone(type, 'dessus', s); C.zav = zone(type, 'avant', s); C.zar = zone(type, 'arriere', s); } // livrée peinte dans l'atlas
     if (s.nue) C.zc.uv = C.zd.uv = C.zav.uv = C.zar.uv = function (u, v, w) { w[0] = VIDE[0]; w[1] = VIDE[1]; return w; }; // carrosserie sans dessin d'atlas : ses lignes sont des pièces
     if (!look) s.peindre(s, { cote: C.zc, dessus: C.zd, avant: C.zav, arriere: C.zar });
     if (L && L.seul) { L.plus(F, C, s); return F; }
@@ -915,7 +916,7 @@ GTC3D.parties.vehicules = function* (ctx) { // par étapes : « yield » rend la
   /* Époques (GTC3D.epoques, voir epoque-80.js) : chacune ajoute ses modèles et choisit lequel montrer pour une voiture. Aucune déclarée : rien ne change. */
   var EPOQUES = GTC3D.epoques || {}, JANTES = {}, ep; function epoque() { var r = V.region(); return EPOQUES[r.epoque.style] || null; }
   var ENTIERS = {}, O = { g: g, looks: LOOKS, fiches: FICHES, jantes: JANTES, cellules: CEL, dessinCel: dessinCel, uvCel: uvCel, pave: pave, rond: rond, mat: mat, Forme: Forme, surface: surface, suite: suite, boite: boite, tige: tige, tuyau: tuyau, oeuf: oeuf, plaque: plaque, disque: disque, retro: retro, rainure: rainure, echap: echap, essuie: essuie, poignee: poignee, gauche: gauche,
-    M: { PEINT: PEINT, PEINT2: PEINT2, NOIR: NOIR, LAQUE: LAQUE, GOMME: GOMME, CHROME: CHROME, ALU: ALU, ACIER: ACIER, NOIRMAT: NOMS.NOIRMAT, VITRE: VITRE, DESSOUS: DESSOUS, IVOIRE: IVOIRE, PHARE: PHARE, FEU: FEU, RECUL: RECUL, ORANGE: ORANGE, MARINE: MARINE, CUIR: CUIR, GYB: GYB, GYR: GYR, PLASTIC: mat(0x17181b, 0, 0, 0.66) }, fuseau: fuseau, BLANC: BLANC, pareBuffle: pareBuffle, entiers: ENTIERS, pieces: MOBILES };
+    M: { PEINT: PEINT, PEINT2: PEINT2, NOIR: NOIR, LAQUE: LAQUE, GOMME: GOMME, CHROME: CHROME, ALU: ALU, ACIER: ACIER, NOIRMAT: NOMS.NOIRMAT, VITRE: VITRE, DESSOUS: DESSOUS, IVOIRE: IVOIRE, PHARE: PHARE, FEU: FEU, RECUL: RECUL, ORANGE: ORANGE, MARINE: MARINE, CUIR: CUIR, GYB: GYB, GYR: GYR, PLASTIC: mat(0x17181b, 0, 0, 0.66) }, fuseau: fuseau, dessinZone: dessinZone, mot: mot, BLANC: BLANC, pareBuffle: pareBuffle, entiers: ENTIERS, pieces: MOBILES };
   if (GTC3D.modeles) { GTC3D.modeles.ajouter(O); LOOKS.aquarium.fiche = LOOKS.ambulance.fiche = FOURGON; yield; }
   for (ep in EPOQUES) if (EPOQUES[ep].vehicules) { EPOQUES[ep].vehicules(O); yield; }
   for (type in FICHES) FICHES[type].lisse = true;
